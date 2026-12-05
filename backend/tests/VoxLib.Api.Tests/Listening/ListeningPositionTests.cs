@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using VoxLib.Api.Tests.Account;
 using VoxLib.Api.Tests.Infrastructure;
@@ -108,6 +109,88 @@ public class ListeningPositionTests(AccountApiFixture fixture)
         Assert.Equal(HttpStatusCode.NotFound, read.StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, report.StatusCode);
         Assert.Equal(1, await Positions.StoredForBookAsync(fixture, book.Id));
+    }
+
+    /// <summary>
+    /// Nobody can have listened to a book with no recording, so a report about
+    /// one names nothing there is to continue, and is answered as a missing book.
+    /// </summary>
+    [Fact]
+    public async Task A_book_without_a_recording_takes_no_position()
+    {
+        var book = await Positions.CreateBookAsync(fixture, recorded: false);
+        var (client, _) = await Accounts.SignedInAsync(fixture);
+
+        var report = await Positions.PutAsync(client, book.Slug, 1, 30, false, Reached);
+        var read = await client.GetAsync(Positions.PathFor(book.Slug));
+
+        Assert.Equal(HttpStatusCode.NotFound, report.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, read.StatusCode);
+        Assert.Equal(0, await Positions.StoredForBookAsync(fixture, book.Id));
+
+        await Positions.DeleteBookAsync(fixture, book.Id);
+    }
+
+    /// <summary>As for an unpublished book: hidden while there is nothing to play, and kept.</summary>
+    [Fact]
+    public async Task A_position_in_a_book_that_loses_its_recording_is_hidden_and_kept()
+    {
+        var book = await Positions.CreateBookAsync(fixture);
+        var (client, _) = await Accounts.SignedInAsync(fixture);
+
+        await Positions.PutAsync(client, book.Slug, 2, 30, false, Reached);
+
+        await fixture.ReadAsync(database => database.Chapters
+            .Where(chapter => chapter.Id == book.ChapterIds[1])
+            .ExecuteUpdateAsync(set => set.SetProperty(
+                chapter => chapter.RecordingKey,
+                (string?)null)));
+
+        Assert.Null(await Positions.ReadAsync(client, book.Slug));
+        Assert.Equal(1, await Positions.StoredForBookAsync(fixture, book.Id));
+
+        await Positions.DeleteBookAsync(fixture, book.Id);
+    }
+
+    /// <summary>FR-026: only the last chapter playing to its end finishes a book.</summary>
+    [Fact]
+    public async Task Finishing_at_a_chapter_before_the_last_is_refused()
+    {
+        var (client, _) = await Accounts.SignedInAsync(fixture);
+
+        var response = await Positions.PutAsync(
+            client,
+            Slug,
+            SeededCatalogue.RecordedChapterCount - 1,
+            30,
+            true,
+            Reached);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+
+        var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
+
+        Assert.True(problem.GetProperty("errors").TryGetProperty("finished", out _));
+        Assert.Null(await Positions.ReadAsync(client, Slug));
+    }
+
+    [Fact]
+    public async Task Finishing_at_the_last_chapter_is_accepted()
+    {
+        var (client, _) = await Accounts.SignedInAsync(fixture);
+
+        var response = await Positions.PutAsync(
+            client,
+            Slug,
+            SeededCatalogue.RecordedChapterCount,
+            30,
+            true,
+            Reached);
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.Equal(
+            new Positions.Saved(SeededCatalogue.RecordedChapterCount, 30, true, Reached),
+            await Positions.ReadAsync(client, Slug));
     }
 
     [Theory]

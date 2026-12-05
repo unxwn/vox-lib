@@ -46,6 +46,12 @@ public sealed class RecordingSeeder(IAudioStorage storage, ILogger<RecordingSeed
             return;
         }
 
+        // Every object would fail alike, and the adapter has already said why.
+        if (!storage.IsConfigured)
+        {
+            return;
+        }
+
         var uploaded = 0;
 
         foreach (var file in Directory.EnumerateFiles(directory, "*.mp3", SearchOption.AllDirectories))
@@ -68,16 +74,27 @@ public sealed class RecordingSeeder(IAudioStorage storage, ILogger<RecordingSeed
 
                 uploaded++;
             }
+            catch (HttpRequestException unreachable)
+            {
+                // No answer from storage at all, which the S3 client surfaces
+                // as this rather than as a service error. Every remaining
+                // object would fail the same way.
+                logger.LogWarning(
+                    unreachable,
+                    "Audio storage could not be reached at '{RecordingKey}'. No more "
+                        + "recordings will be stored until the next start.",
+                    recordingKey);
+                return;
+            }
             catch (Exception failure) when (failure is not OperationCanceledException)
             {
+                // Storage answered and refused this one object, or the file
+                // could not be read: the rest may still succeed.
                 logger.LogWarning(
                     failure,
                     "Recording '{RecordingKey}' could not be stored. It will be tried again "
                         + "on the next start.",
                     recordingKey);
-
-                // One unreachable store fails every remaining object too.
-                return;
             }
         }
 

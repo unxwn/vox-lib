@@ -97,7 +97,9 @@ paths:
       summary: Read the caller's listening position in one book
       description: >
         Only ever the caller's own (FR-027); there is no way to name another account. A position
-        in an unpublished book is not returned (spec edge case).
+        in an unpublished book is not returned (spec edge case), nor one in a book that has no
+        recording (`hasRecording` false); either is kept for when the book can be listened to
+        again.
       operationId: getListeningPosition
       security:
         - session: []
@@ -113,8 +115,8 @@ paths:
           description: No session.
         '404':
           description: >
-            No position saved, or no published book with this slug. The client treats both as
-            "nothing to continue".
+            No position saved, no published book with this slug, or a book with no recording. The
+            client treats all three as "nothing to continue".
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
@@ -125,6 +127,11 @@ paths:
         report older than the stored one is accepted and ignored, so replaying a queue of offline
         reports in any order converges (FR-023). A time in the future is stored as the server's
         current time (research R7).
+
+        Only a book with a recording takes a position: a report for a book whose `hasRecording`
+        is false is answered 404, as for a slug with no book, and nothing is stored. Only the
+        book's last chapter can be reported `finished: true` (FR-026); on any other chapter the
+        report is refused with 400, keyed `finished`, and nothing is stored.
 
         Sent with `keepalive: true` on pagehide and visibilitychange, so the response may never
         be read; it carries no body either way.
@@ -155,14 +162,15 @@ paths:
         '400':
           description: >
             The body is malformed, the chapter position is not one this book has, the offset is
-            negative, or the antiforgery token is missing or was issued to someone else.
+            negative, `finished` is true on a chapter that is not the book's last, or the
+            antiforgery token is missing or was issued to someone else.
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/ValidationProblem' }
         '401':
           description: No session. The client keeps the report queued for this account.
         '404':
-          description: No published book with this slug.
+          description: No published book with this slug, or one with no recording.
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
@@ -244,8 +252,9 @@ components:
         finished:
           type: boolean
           description: >
-            True once the last chapter has played to its end (FR-026). A later report with
-            `finished: false` clears it, which is what starting the book again does.
+            True once the last chapter has played to its end (FR-026), and only ever on the last
+            chapter: the server refuses it on any other. A later report with `finished: false`
+            clears it, which is what starting the book again does.
         updatedAt:
           type: string
           format: date-time

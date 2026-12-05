@@ -1,8 +1,12 @@
+using Amazon.S3;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using VoxLib.Api.Tests.Infrastructure;
 using VoxLib.Dal.Book;
 using VoxLib.Dal.Persistence;
+using VoxLib.Dal.Seed;
+using VoxLib.Model.Storage;
 
 namespace VoxLib.Api.Tests.Catalogue;
 
@@ -49,6 +53,88 @@ public class RecordingSeedTests(CatalogueApiFixture fixture)
         }
 
         Assert.DoesNotContain("recordings/", body, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// Storage refusing one object says nothing about the next, so the rest are
+    /// still stored and the refused one waits for the next start.
+    /// </summary>
+    [Fact]
+    public async Task One_refused_recording_does_not_stop_the_others()
+    {
+        var storage = new ScriptedAudioStorage(
+            key => key == "b.mp3" ? new AmazonS3Exception("Access Denied") : null);
+
+        await SeedAsync(storage, "a.mp3", "b.mp3", "c.mp3");
+
+        Assert.Equal(["a.mp3", "c.mp3"], storage.Stored.Order());
+    }
+
+    /// <summary>No answer at all means every remaining object would fail the same way.</summary>
+    [Fact]
+    public async Task Unreachable_storage_stops_at_the_first_recording()
+    {
+        var storage = new ScriptedAudioStorage(_ => new HttpRequestException("Connection refused"));
+
+        await SeedAsync(storage, "a.mp3", "b.mp3", "c.mp3");
+
+        Assert.Single(storage.Attempted);
+        Assert.Empty(storage.Stored);
+    }
+
+    private static async Task SeedAsync(IAudioStorage storage, params string[] files)
+    {
+        var directory = Directory.CreateTempSubdirectory("vox-lib-recordings-");
+
+        try
+        {
+            foreach (var file in files)
+            {
+                await File.WriteAllBytesAsync(Path.Combine(directory.FullName, file), [0]);
+            }
+
+            await new RecordingSeeder(storage, NullLogger<RecordingSeeder>.Instance)
+                .SeedAsync(directory.FullName);
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    /// <summary>Holds nothing, and fails a put with whatever the script names for its key.</summary>
+    private sealed class ScriptedAudioStorage(Func<string, Exception?> failureFor) : IAudioStorage
+    {
+        public List<string> Attempted { get; } = [];
+
+        public List<string> Stored { get; } = [];
+
+        public bool IsConfigured => true;
+
+        public Uri SignedUrl(string recordingKey, TimeSpan lifetime) =>
+            throw new NotSupportedException();
+
+        public Task<DateTimeOffset?> StoredAtAsync(
+            string recordingKey,
+            CancellationToken cancellationToken) =>
+            Task.FromResult<DateTimeOffset?>(null);
+
+        public Task PutAsync(
+            string recordingKey,
+            Stream content,
+            string contentType,
+            CancellationToken cancellationToken)
+        {
+            Attempted.Add(recordingKey);
+
+            if (failureFor(recordingKey) is { } failure)
+            {
+                throw failure;
+            }
+
+            Stored.Add(recordingKey);
+            return Task.CompletedTask;
+        }
     }
 
     private Task<List<ChapterDao>> RecordedBookChaptersAsync() =>

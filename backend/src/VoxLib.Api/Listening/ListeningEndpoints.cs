@@ -153,9 +153,18 @@ public static class ListeningEndpoints
                                 ],
                             }),
 
+                        PositionReportOutcome.FinishedBeforeLastChapter => InvalidPosition(
+                            new Dictionary<string, string[]>
+                            {
+                                [FinishedField] =
+                                [
+                                    $"Only the last chapter of '{bookSlug}' can finish it.",
+                                ],
+                            }),
+
                         _ => Results.Problem(
                             title: "No such book",
-                            detail: $"The catalogue has no book '{bookSlug}'.",
+                            detail: $"The catalogue has no book '{bookSlug}' to listen to.",
                             statusCode: StatusCodes.Status404NotFound),
                     };
                 })
@@ -173,6 +182,8 @@ public static class ListeningEndpoints
     }
 
     private const string ChapterPositionField = "chapterPosition";
+
+    private const string FinishedField = "finished";
 
     /// <summary>
     /// The shape every field has to have before the book is looked at. Whether
@@ -194,7 +205,7 @@ public static class ListeningEndpoints
 
         if (request.Finished is null)
         {
-            errors["finished"] = ["Whether the book is finished is required."];
+            errors[FinishedField] = ["Whether the book is finished is required."];
         }
 
         if (request.UpdatedAt is null)

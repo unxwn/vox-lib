@@ -48,14 +48,18 @@ internal static class Positions
     /// <summary>
     /// A published book with two chapters that only this test knows about, so
     /// deleting or unpublishing it cannot disturb a test reading the seeded
-    /// catalogue.
+    /// catalogue. Recorded unless <paramref name="recorded"/> says otherwise,
+    /// because only a book with a recording has a position. The keys name
+    /// nothing in storage, and nothing here asks storage for them.
     /// </summary>
-    public static async Task<OwnBook> CreateBookAsync(AccountApiFixture fixture)
+    public static async Task<OwnBook> CreateBookAsync(AccountApiFixture fixture, bool recorded = true)
     {
+        var slug = $"positions-{Guid.NewGuid():N}";
+
         var book = new BookDao
         {
             Id = Guid.NewGuid(),
-            Slug = $"positions-{Guid.NewGuid():N}",
+            Slug = slug,
             Title = "Книжка для перевірки позицій",
             PublicationState = PublicationState.Published,
             AddedToCatalogue = DateTimeOffset.UtcNow,
@@ -67,6 +71,7 @@ internal static class Positions
                     Title = "Перший розділ",
                     Position = 1,
                     RunningTime = TimeSpan.FromMinutes(10),
+                    RecordingKey = recorded ? $"recordings/{slug}/01.mp3" : null,
                 },
                 new ChapterDao
                 {
@@ -74,6 +79,7 @@ internal static class Positions
                     Title = "Другий розділ",
                     Position = 2,
                     RunningTime = TimeSpan.FromMinutes(10),
+                    RecordingKey = recorded ? $"recordings/{slug}/02.mp3" : null,
                 },
             ],
         };

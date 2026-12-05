@@ -27,17 +27,24 @@ public abstract record PositionReportOutcome
     /// <summary>Normally stopped earlier, by the endpoint's authorisation policy.</summary>
     public sealed record NotSignedIn : PositionReportOutcome;
 
-    /// <summary>No listed book with that slug.</summary>
+    /// <summary>No listed book with that slug, or none with a recording to listen to.</summary>
     public sealed record NoSuchBook : PositionReportOutcome;
 
     /// <summary>The book has no chapter at that position.</summary>
     public sealed record NoSuchChapter : PositionReportOutcome;
+
+    /// <summary>
+    /// Finished at a chapter that is not the book's last. Only the last chapter
+    /// ending finishes a book (FR-026).
+    /// </summary>
+    public sealed record FinishedBeforeLastChapter : PositionReportOutcome;
 }
 
 /// <summary>
 /// Reads and records where a listener has got to in a book. The rules around the
-/// store live here: only a listed book has a position, the chapter must be one
-/// of that book's, and the reported time is capped by
+/// store live here: only a listed book with a recording has a position, the
+/// chapter must be one of that book's, only its last chapter can finish it, and
+/// the reported time is capped by
 /// <see cref="ListeningPosition.Record"/>. The account is always the listener's
 /// own, taken from the session (FR-027).
 /// </summary>
@@ -48,8 +55,8 @@ public sealed class ListeningProgress(
 {
     /// <summary>
     /// The listener's position in the book, or null when there is none to offer:
-    /// nobody signed in, no listed book with that slug, nothing saved, or a saved
-    /// chapter the book no longer lists.
+    /// nobody signed in, no listed book with that slug, a book with no recording,
+    /// nothing saved, or a saved chapter the book no longer lists.
     /// </summary>
     public async Task<PositionInBook?> ReadAsync(
         Listener listener,
@@ -62,10 +69,11 @@ public sealed class ListeningProgress(
         }
 
         // Through the repository, which returns listed books only, so a
-        // position in an unpublished book is hidden rather than offered.
+        // position in an unpublished book is hidden rather than offered. So is
+        // one in a book that has lost its recording: there is nothing to continue.
         var book = await books.FindBySlugAsync(slug, cancellationToken);
 
-        if (book is null)
+        if (book is null || !book.HasRecording)
         {
             return null;
         }
@@ -100,7 +108,9 @@ public sealed class ListeningProgress(
 
         var book = await books.FindBySlugAsync(slug, cancellationToken);
 
-        if (book is null)
+        // Nobody can have listened to a book with no recording, so a position
+        // in one is not stored.
+        if (book is null || !book.HasRecording)
         {
             return new PositionReportOutcome.NoSuchBook();
         }
@@ -110,6 +120,11 @@ public sealed class ListeningProgress(
         if (chapter is null)
         {
             return new PositionReportOutcome.NoSuchChapter();
+        }
+
+        if (isFinished && chapter.Position != book.Chapters.Max(static chapter => chapter.Position))
+        {
+            return new PositionReportOutcome.FinishedBeforeLastChapter();
         }
 
         var position = ListeningPosition.Record(

@@ -70,12 +70,15 @@ public class ListeningPositionOrderTests(AccountApiFixture fixture)
     {
         var (client, _) = await Accounts.SignedInAsync(fixture);
 
+        // The newest report finishes the book, so it is on the last chapter.
+        const int FirstChapter = SeededCatalogue.RecordedChapterCount - 4;
+
         foreach (var report in order)
         {
             var response = await Positions.PutAsync(
                 client,
                 Slug,
-                report + 1,
+                FirstChapter + report,
                 report * 100,
                 report == 4,
                 Reached.AddMinutes(report));
@@ -84,7 +87,7 @@ public class ListeningPositionOrderTests(AccountApiFixture fixture)
         }
 
         Assert.Equal(
-            new Positions.Saved(5, 400, true, Reached.AddMinutes(4)),
+            new Positions.Saved(SeededCatalogue.RecordedChapterCount, 400, true, Reached.AddMinutes(4)),
             await Positions.ReadAsync(client, Slug));
     }
 
