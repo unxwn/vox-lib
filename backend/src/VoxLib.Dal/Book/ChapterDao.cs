@@ -13,4 +13,6 @@ public sealed class ChapterDao
     public int Position { get; set; }
 
     public TimeSpan RunningTime { get; set; }
+
+    public string? RecordingKey { get; set; }
 }

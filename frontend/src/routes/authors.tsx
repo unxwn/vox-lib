@@ -1,6 +1,7 @@
 import { Link } from 'react-router'
 import { fetchAuthors, type AuthorSummary } from '../api/catalogue'
 import { ErrorState } from '../components/ErrorState'
+import { SITE_NAME } from '../brand'
 import '../styles/catalogue.css'
 
 export type AuthorsState = { status: 'ok'; authors: AuthorSummary[] } | { status: 'unavailable' }
@@ -13,10 +14,10 @@ export async function loader(): Promise<AuthorsState> {
 
 export function meta() {
   return [
-    { title: 'Автори · vox-lib' },
+    { title: `Автори · ${SITE_NAME}` },
     {
       name: 'description',
-      content: 'Усі автори та упорядники, чиї книжки є в каталозі аудіокниг vox-lib.',
+      content: `Усі автори та упорядники, чиї книжки є в каталозі аудіокниг ${SITE_NAME}.`,
     },
   ]
 }

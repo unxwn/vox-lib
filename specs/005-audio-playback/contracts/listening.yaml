@@ -1,0 +1,271 @@
+openapi: 3.1.0
+info:
+  title: vox-lib listening
+  version: '1.0'
+  description: >
+    What 005-audio-playback adds to the API: whether a book can be listened to, a short-lived
+    address for one chapter's recording, and the caller's listening position in a book.
+
+    Only the first is public. It is a boolean on the existing book resource and carries nothing
+    an address can be derived from (FR-011). The other two require a signed-in session, are
+    personal, and are never cached (`Cache-Control: no-store`) or indexed
+    (`X-Robots-Tag: noindex`). None of them is subject to the account rate limit policy
+    (research R9).
+
+    The API never returns audio bytes (Principle III). The address it returns points at object
+    storage, which serves the bytes with HTTP Range support.
+
+servers:
+  - url: /
+    description: Same origin. The browser reaches these paths through the dev server proxy.
+
+paths:
+  /api/books/{slug}:
+    get:
+      summary: Read one published book with its chapters
+      description: >
+        Unchanged except for one new required field on the response, `hasRecording`. Still
+        public, still prerendered into the book's document. See catalogue.yaml in
+        specs/004-site-shell/ for the rest of the shape.
+      operationId: getBook
+      parameters:
+        - $ref: '#/components/parameters/Slug'
+      responses:
+        '200':
+          description: The book.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BookDetailListeningFields' }
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/books/{slug}/chapters/{position}/recording:
+    get:
+      summary: Issue a short-lived address for one chapter's recording
+      description: >
+        A grant, not a stored resource: every call signs a new address, valid for 15 minutes
+        (FR-010), for exactly this chapter's object (FR-014). Safe and idempotent in effect, which
+        is why it is a GET and carries no antiforgery token: nothing is stored, and another site
+        can neither read the response (no CORS) nor send the session cookie (SameSite=Strict).
+
+        The client asks again before the address lapses and whenever a request with it fails
+        (research R4). Calling it every few minutes for hours is the expected pattern.
+      operationId: getRecordingAccess
+      security:
+        - session: []
+      parameters:
+        - $ref: '#/components/parameters/Slug'
+        - name: position
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1 }
+          description: The chapter's one-based position, as BookDetail lists it.
+      responses:
+        '200':
+          description: The address and how long it stays valid.
+          headers:
+            Cache-Control: { $ref: '#/components/headers/NoStore' }
+            X-Robots-Tag: { $ref: '#/components/headers/NoIndex' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecordingAccess' }
+              example:
+                url: 'http://localhost:9000/vox-lib-audio/recordings/0193f6c2-....mp3?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Expires=900&...'
+                expiresInSeconds: 900
+        '401':
+          description: No session, or a session that has ended. No body is promised.
+        '404':
+          description: >
+            No published book with this slug, no chapter at this position, or a book that has no
+            recording yet. One answer for all three, as for the book resource itself.
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '503':
+          description: Audio storage is not configured on this server.
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+
+  /api/account/listening-positions/{bookSlug}:
+    parameters:
+      - name: bookSlug
+        in: path
+        required: true
+        schema: { type: string, maxLength: 200 }
+    get:
+      summary: Read the caller's listening position in one book
+      description: >
+        Only ever the caller's own (FR-027); there is no way to name another account. A position
+        in an unpublished book is not returned (spec edge case).
+      operationId: getListeningPosition
+      security:
+        - session: []
+      responses:
+        '200':
+          description: The most recent position this account reported for this book.
+          headers:
+            Cache-Control: { $ref: '#/components/headers/NoStore' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ListeningPosition' }
+        '401':
+          description: No session.
+        '404':
+          description: >
+            No position saved, or no published book with this slug. The client treats both as
+            "nothing to continue".
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+    put:
+      summary: Report the caller's listening position in one book
+      description: >
+        Last write wins on `updatedAt`, the time the client reached the position (FR-024). A
+        report older than the stored one is accepted and ignored, so replaying a queue of offline
+        reports in any order converges (FR-023). A time in the future is stored as the server's
+        current time (research R7).
+
+        Sent with `keepalive: true` on pagehide and visibilitychange, so the response may never
+        be read; it carries no body either way.
+
+        State-changing, so it requires the antiforgery header, like every other write here. The
+        token must have been issued to the signed-in user (research R8).
+      operationId: putListeningPosition
+      security:
+        - session: []
+      parameters:
+        - name: X-XSRF-TOKEN
+          in: header
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ListeningPosition' }
+            example:
+              chapterPosition: 2
+              offsetSeconds: 750
+              finished: false
+              updatedAt: '2026-11-23T18:04:31Z'
+      responses:
+        '204':
+          description: Accepted. Applied or superseded; the caller cannot act on the difference.
+        '400':
+          description: >
+            The body is malformed, the chapter position is not one this book has, the offset is
+            negative, or the antiforgery token is missing or was issued to someone else.
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/ValidationProblem' }
+        '401':
+          description: No session. The client keeps the report queued for this account.
+        '404':
+          description: No published book with this slug.
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: vox_lib_session
+      description: The HttpOnly session cookie from 002-user-accounts.
+
+  parameters:
+    Slug:
+      name: slug
+      in: path
+      required: true
+      schema: { type: string, maxLength: 200 }
+
+  headers:
+    NoStore:
+      schema: { type: string, const: no-store }
+    NoIndex:
+      schema: { type: string, const: noindex }
+
+  responses:
+    NotFound:
+      description: No published book with this slug.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+
+  schemas:
+    BookDetailListeningFields:
+      type: object
+      description: >
+        The fields this feature adds to BookDetail. The rest of BookDetail is unchanged.
+      required: [hasRecording]
+      properties:
+        hasRecording:
+          type: boolean
+          description: >
+            True when every chapter of the book has a recording (research R6). False for a book
+            with no chapters, or with any chapter not yet recorded. The book page offers no
+            control to start listening when this is false (FR-007), to anyone.
+
+    RecordingAccess:
+      type: object
+      required: [url, expiresInSeconds]
+      properties:
+        url:
+          type: string
+          format: uri
+          description: >
+            A presigned GET for one object in the private audio bucket. Opaque to the client: it
+            is put into the audio element's src and never parsed, stored or logged.
+        expiresInSeconds:
+          type: integer
+          minimum: 1
+          maximum: 900
+          description: >
+            Relative rather than a timestamp, so a device whose clock is wrong still refreshes in
+            time. The client subtracts a margin of 60 seconds.
+
+    ListeningPosition:
+      type: object
+      required: [chapterPosition, offsetSeconds, finished, updatedAt]
+      properties:
+        chapterPosition:
+          type: integer
+          minimum: 1
+          description: The chapter's one-based position in the book.
+        offsetSeconds:
+          type: integer
+          minimum: 0
+          description: >
+            Whole seconds into the chapter. May exceed the recording's actual length if the
+            recording was replaced; the client then starts that chapter from its beginning.
+        finished:
+          type: boolean
+          description: >
+            True once the last chapter has played to its end (FR-026). A later report with
+            `finished: false` clears it, which is what starting the book again does.
+        updatedAt:
+          type: string
+          format: date-time
+          description: When the client reached this position, by its own clock.
+
+    Problem:
+      type: object
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+
+    ValidationProblem:
+      allOf:
+        - $ref: '#/components/schemas/Problem'
+        - type: object
+          properties:
+            errors:
+              type: object
+              additionalProperties:
+                type: array
+                items: { type: string }

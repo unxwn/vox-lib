@@ -4,6 +4,7 @@ import { BookList } from '../components/BookList'
 import { ErrorState } from '../components/ErrorState'
 import { Pagination } from '../components/Pagination'
 import { loadSearch, searchHref, type SearchState } from '../catalogue/search'
+import { SITE_NAME } from '../brand'
 import '../styles/catalogue.css'
 
 /**
@@ -21,7 +22,7 @@ export async function clientLoader({ request }: { request: Request }) {
 
 export function meta() {
   return [
-    { title: 'Пошук аудіокниг · vox-lib' },
+    { title: `Пошук аудіокниг · ${SITE_NAME}` },
     // Result pages are not for indexing: they are one visitor's query, they
     // duplicate content that already has a permanent address in the catalogue,
     // and an indexed one sends a reader to a page that may no longer match.

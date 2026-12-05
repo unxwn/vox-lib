@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { StatusRegion } from './StatusRegion'
-import { sendAccountRequest } from '../api/account'
+import { signOut as endSession } from '../api/account'
 import { useSession } from '../account/useSession'
+import { usePlayer } from '../player/usePlayer'
 
 /**
  * The banner's account slot: who is signed in, on every page.
@@ -33,10 +34,19 @@ import { useSession } from '../account/useSession'
  */
 export function SessionMenu() {
   const { session, refresh } = useSession()
+  const { clear } = usePlayer()
   const [signedOut, setSignedOut] = useState(false)
 
   async function signOut() {
-    await sendAccountRequest('/api/account/session', 'DELETE')
+    const ended = await endSession()
+
+    // Playback stops and the player region goes with the session, so a shared
+    // device is not left playing somebody else's book. Only when the session
+    // did go: a failed request leaves the person signed in, and listening.
+    if (ended.ok) {
+      clear()
+    }
+
     await refresh()
     setSignedOut(true)
   }

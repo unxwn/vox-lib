@@ -3,6 +3,7 @@ import { authorMeta } from '../catalogue/meta'
 import { BookList } from '../components/BookList'
 import { ErrorState } from '../components/ErrorState'
 import { NotFound } from './not-found'
+import { SITE_NAME } from '../brand'
 import '../styles/catalogue.css'
 
 export type AuthorState =
@@ -59,7 +60,7 @@ export const handle = {
 /** `loaderData`, not `data`: see the note on the same export in book.tsx. */
 export function meta({ loaderData: data }: { loaderData?: AuthorState }) {
   if (data?.status !== 'ok') {
-    return [{ title: 'Автора не знайдено · vox-lib' }]
+    return [{ title: `Автора не знайдено · ${SITE_NAME}` }]
   }
 
   return authorMeta(data.author.name, data.author.slug, data.author.bookCount)

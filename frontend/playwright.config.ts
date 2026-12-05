@@ -5,6 +5,9 @@ import { defineConfig, devices } from '@playwright/test'
 // and SC-004 are measured here rather than in a simulated document.
 export default defineConfig({
   testDir: './tests',
+  // Node's own runner owns tests/unit (pnpm test:unit). Playwright would
+  // otherwise collect its *.test.ts files too and fail on node:test.
+  testIgnore: 'unit/**',
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,

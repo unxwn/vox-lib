@@ -112,7 +112,8 @@ public static class BookEndpoints
             book.Language,
             book.ChapterCount,
             (int)book.TotalRunningTime.TotalSeconds,
-            [.. book.Chapters.Select(ToChapter)]);
+            [.. book.Chapters.Select(ToChapter)],
+            book.HasRecording);
 
     private static ResponseChapter ToChapter(DomainChapter chapter) =>
         new(chapter.Position, chapter.Title, (int)chapter.RunningTime.TotalSeconds);

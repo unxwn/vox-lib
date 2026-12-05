@@ -54,6 +54,16 @@ public static class SeededCatalogue
 
     public const string CompilerSlug = "dmytro-savchenko";
 
+    /// <summary>
+    /// The one book with development recordings (FR-035), and its real chapter
+    /// structure (FR-038): eight chapters, 12:17:34 in all, as content.md records.
+    /// </summary>
+    public const string RecordedSlug = "stratehiia-i-taktyka-liderstva";
+
+    public const int RecordedChapterCount = 8;
+
+    public const int RecordedRunningTimeSeconds = 44_254;
+
     /// <summary>A book credited to an author, for contrast with the compiler.</summary>
     public const string AuthoredSlug = "stratehiia-i-taktyka-liderstva";
 

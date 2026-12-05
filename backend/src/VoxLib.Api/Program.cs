@@ -7,6 +7,7 @@ using Microsoft.EntityFrameworkCore;
 using VoxLib.Api.Account;
 using VoxLib.Api.Author;
 using VoxLib.Api.Book;
+using VoxLib.Api.Listening;
 using VoxLib.Api.OpenApi;
 using VoxLib.Api.Search;
 using VoxLib.Dal.Account;
@@ -19,6 +20,7 @@ using VoxLib.Model.Messaging;
 using VoxLib.Model.Storage;
 using VoxLib.Orchestrator.Account;
 using VoxLib.Orchestrator.Book;
+using VoxLib.Orchestrator.Listening;
 using VoxLib.Platform.Email;
 using VoxLib.Platform.Storage;
 
@@ -64,6 +66,15 @@ builder.Services.Configure<CoverStorageOptions>(
     builder.Configuration.GetSection(CoverStorageOptions.Section));
 builder.Services.AddSingleton<ICoverStorage, S3CoverStorage>();
 builder.Services.AddScoped<CoverSeeder>();
+
+// Audio storage: a private bucket, separate from covers. Singleton for the same
+// reason. Development recordings are uploaded from the directory the generator
+// writes, named in appsettings.Development.json and nowhere else.
+builder.Services.Configure<AudioStorageOptions>(
+    builder.Configuration.GetSection(AudioStorageOptions.Section));
+builder.Services.AddSingleton<IAudioStorage, S3AudioStorage>();
+builder.Services.AddScoped<RecordingSeeder>();
+builder.Services.AddScoped<RecordingAccess>();
 
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddHttpContextAccessor();
@@ -300,6 +311,13 @@ await using (var startup = app.Services.CreateAsyncScope())
     // Beside the catalogue seeder, and guarded per object rather than per run:
     // the bucket and the database are separate volumes with separate lifetimes.
     await startup.ServiceProvider.GetRequiredService<CoverSeeder>().SeedAsync();
+
+    // Relative to the content root, so the same setting works from dotnet watch
+    // and from the test host. Empty means there is nothing to upload.
+    var recordings = app.Configuration["Audio:SeedDirectory"] is { Length: > 0 } relative
+        ? Path.GetFullPath(relative, app.Environment.ContentRootPath)
+        : null;
+    await startup.ServiceProvider.GetRequiredService<RecordingSeeder>().SeedAsync(recordings);
 }
 
 // A query parameter that will not parse is the caller's mistake, and the
@@ -360,6 +378,7 @@ app.MapAuthorEndpoints();
 app.MapSearchEndpoints();
 app.MapAccountEndpoints();
 app.MapSessionEndpoints();
+app.MapListeningEndpoints();
 
 var summaries = new[]
 {

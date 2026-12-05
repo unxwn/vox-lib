@@ -112,6 +112,13 @@ pnpm lint     # oxlint
   the row. The `EmbeddedResource` glob for covers must match `Seed\covers\*.webp` only — a glob
   over `Seed\covers\**` compiles the 3.7 MB of source PNGs into the assembly as well.
 
+- **`CatalogueSeeder` seeds an empty catalogue only, so seed changes never reach an existing
+  development database.** One from before `005-audio-playback` still holds «Стратегія і тактика
+  лідерства» as one chapter with no recording, and the book simply offers no way to listen. The
+  API logs a warning naming the book on start; the fix is the one-time reseed in
+  `specs/005-audio-playback/quickstart.md` (truncate `books` and `authors` with `CASCADE`, restart
+  the API). Accounts survive it; listening positions do not.
+
 - **The catalogue is smaller than one page, and three things quietly depend on that.** Four books
   against `PageRequest.FixedPageSize = 20` means nothing paginates, so paging is proved only by
   `frontend/tests/a11y/paging-fixture.ts`, which seeds rows and deletes them again; its titles all

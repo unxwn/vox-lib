@@ -1,0 +1,545 @@
+/*
+ * The player region: a bar fixed to the bottom of the viewport while there is
+ * room for it, and in flow when there is not (FR-033, research R13). While it
+ * is fixed, Player.tsx gives the body a bottom padding of its height, so the
+ * end of every page, the footer included, scrolls clear of it.
+ *
+ * Above the bar, when opened, the expanded view covers the viewport and
+ * scrolls inside itself, and the page behind it is inert. At a short viewport
+ * both are in flow instead, one after the other, and cover nothing.
+ *
+ * Reads from tokens.css and declares no value of its own.
+ *
+ * **Fully opaque, and that is load-bearing.** axe resolves what is behind a
+ * text node by walking the elements covering it and stopping at the first
+ * opaque one, treating a background-image as a stop it cannot read. A
+ * translucent bar over the decorated ground turns every contrast result inside
+ * it from pass to incomplete, and the suite stays green while checking nothing.
+ * The same is true of the expanded view's blurred cover: every piece of text
+ * in the view sits on an opaque panel above it.
+ */
+.player {
+  position: fixed;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: 1;
+  padding: 0 var(--space-4);
+  background-color: var(--surface-raised);
+  border-top: 1px solid var(--border-structural);
+  box-shadow: var(--shadow-region);
+}
+
+/*
+ * At a short viewport, which 400% zoom reaches, a pinned bar would take most of
+ * the screen. It stops pinning and sits in flow above the footer, covering
+ * nothing. Player.tsx drops the body and scroll padding to match.
+ */
+@media (max-height: 30em) {
+  .player {
+    position: static;
+  }
+}
+
+/* --- The bar ------------------------------------------------------------- */
+
+/* Along the top edge, for the eye only: the slider in the view says it in
+   words. Scaled rather than sized, so a second's progress repaints without
+   laying anything out. Placed against the bar rather than the region, which is
+   static at a short viewport, and out across the region's side padding. */
+.player__progress {
+  position: absolute;
+  inset-inline: calc(-1 * var(--space-4));
+  top: 0;
+  height: var(--space-1);
+  overflow: hidden;
+  background-color: var(--border-structural);
+}
+
+.player__progress-fill {
+  display: block;
+  height: 100%;
+  background-color: var(--action);
+  transform-origin: left center;
+}
+
+/* One height whatever it holds: a cover of any proportions, a long title and
+   an error message all fit inside it rather than growing it. */
+.player__bar {
+  position: relative;
+  display: flex;
+  box-sizing: border-box;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  height: var(--player-bar);
+  padding-block: var(--space-2);
+}
+
+.player__cover {
+  flex: 0 0 auto;
+  width: var(--player-cover);
+  height: auto;
+  aspect-ratio: 2 / 3;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+}
+
+.player__cover--placeholder {
+  display: block;
+  aspect-ratio: 2 / 3;
+  background-color: var(--surface);
+  border: 1px solid var(--border-control);
+}
+
+/* Takes the slack, and each line ends in an ellipsis rather than wrapping, so
+   a long title neither pushes the bar sideways at 320px nor makes it taller.
+   The whole text stays in the accessibility tree, and the book's page shows it
+   in full. */
+.player__titles {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.3;
+}
+
+.player__book,
+.player__chapter,
+.player__status {
+  margin: 0;
+  overflow: hidden;
+}
+
+.player__book,
+.player__chapter {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.player__book {
+  color: var(--heading);
+  font-weight: 600;
+}
+
+.player__chapter {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+/* The transport sits in the middle of the bar on a wide screen, with the
+   titles and the aside taking equal shares either side of it. */
+.player__transport {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.player__aside {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+@media (min-width: 40em) {
+  .player__titles,
+  .player__aside {
+    flex: 1 1 0;
+  }
+}
+
+/* Below 40em the view has these; the bar keeps cover, titles, skip back,
+   play/pause and the toggle. Scoped to the bar so it outweighs the display
+   each of them declares further down. */
+@media (max-width: 39.99em) {
+  .player__bar .player__wide-only {
+    display: none;
+  }
+
+  .player__bar {
+    gap: var(--space-2);
+  }
+}
+
+/* Every player button is an icon with its name in aria-label, on no fill of
+   its own, so the icon is the whole of what is drawn. */
+.player__button {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--target-min);
+  min-height: var(--target-min);
+  padding: var(--space-2);
+  color: var(--heading);
+  background-color: transparent;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.player__button:hover {
+  background-color: var(--surface);
+}
+
+/* The one control drawn as a filled disc, so it is found first. */
+.player__button--play {
+  width: var(--player-play);
+  height: var(--player-play);
+  color: var(--ground);
+  background-color: var(--heading);
+}
+
+.player__button--play:hover {
+  background-color: var(--text);
+}
+
+/* Nowhere to go: still focusable and still named, and drawn as quieter so the
+   eye does not expect it to do anything (FR-031). */
+.player__button[aria-disabled='true'] {
+  color: var(--text-muted);
+  cursor: default;
+}
+
+.player__button[aria-disabled='true']:hover {
+  background-color: transparent;
+}
+
+/* Points up to open, and down once open, over the view it opened. */
+.player__toggle .player__icon {
+  transition: transform 150ms ease;
+}
+
+.player[data-expanded] .player__toggle .player__icon {
+  transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .player__toggle .player__icon {
+    transition: none;
+  }
+}
+
+/* Drawn in currentColor, so forced colours repaint it with the button's text
+   rather than leaving an author colour that may have vanished. */
+.player__icon {
+  width: var(--space-5);
+  height: var(--space-5);
+}
+
+.player__clock {
+  margin-inline-end: var(--space-2);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* In place of the chapter line, and at most two lines of it: with the book's
+   line above, that is all the bar's height holds. */
+.player__status {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  color: var(--danger);
+  font-size: var(--text-sm);
+}
+
+/* Beside the text rather than inside it, so clamping the text can never hide
+   the way back in, and it keeps a full-size target. */
+.player__sign-in {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  min-height: var(--target-min);
+}
+
+/* --- Speed --------------------------------------------------------------- */
+
+/*
+ * A native select, so every platform's own picker and every screen reader's
+ * handling of it come free (research R14). Only its face is restyled: a pill
+ * with the gauge drawn inside it, over the select's own padding.
+ */
+.player__speed {
+  position: relative;
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+}
+
+.player__speed .player__icon {
+  position: absolute;
+  inset-inline-start: var(--space-3);
+  color: var(--heading);
+  pointer-events: none;
+}
+
+.player__speed-select {
+  appearance: none;
+  min-height: var(--target-min);
+  padding: var(--space-2) var(--space-4) var(--space-2) var(--space-8);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--heading);
+  background-color: var(--surface);
+  border: 1px solid var(--border-control);
+  border-radius: var(--target-min);
+  cursor: pointer;
+}
+
+/* --- The expanded view --------------------------------------------------- */
+
+/*
+ * Over the viewport above the bar: its bottom edge is the bar's top, and its
+ * height is the rest of the viewport. It never scrolls the page behind it,
+ * which is inert while it is open.
+ */
+.player__view {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 100%;
+  height: calc(100dvh - 100%);
+  overflow: hidden;
+  background-color: var(--ground);
+}
+
+/* Exactly the view's box and no larger. Scaled up to hide the blur's soft
+   edge, its box reached over the bar, and axe reports text a box overlaps as
+   incomplete even where overflow clips the box away. */
+.player__backdrop {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: var(--player-backdrop);
+}
+
+.player__scroller {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* In flow after the bar at a short viewport, where nothing is pinned and the
+   page itself scrolls. */
+@media (max-height: 30em) {
+  .player__view {
+    position: relative;
+    height: auto;
+  }
+
+  .player__scroller {
+    position: relative;
+    overflow: visible;
+  }
+}
+
+/* One column when narrow; the chapter list beside the cover when wide. */
+.player__layout {
+  display: grid;
+  gap: var(--space-5);
+  box-sizing: border-box;
+  max-width: 72rem;
+  margin: 0 auto;
+  padding: var(--space-5) var(--space-4) var(--space-6);
+}
+
+@media (min-width: 60em) {
+  .player__layout {
+    grid-template-columns: minmax(0, 1fr) var(--player-chapters);
+    align-items: start;
+    padding-inline: var(--space-6);
+  }
+}
+
+.player__now {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-5);
+  min-width: 0;
+}
+
+.player__art {
+  width: var(--player-art-narrow);
+  height: auto;
+  aspect-ratio: 2 / 3;
+  object-fit: cover;
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-region);
+}
+
+@media (min-width: 40em) {
+  .player__art {
+    width: var(--player-art);
+  }
+}
+
+.player__art--placeholder {
+  display: block;
+  background-color: var(--surface);
+  border: 1px solid var(--border-control);
+}
+
+/* Every piece of text in the view is on one of these two panels, opaque, over
+   the blurred cover: see the top of this file. */
+.player__panel,
+.player__chapters {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: var(--space-4);
+  background-color: var(--surface);
+  border: 1px solid var(--border-structural);
+  border-radius: var(--radius-lg);
+}
+
+.player__panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-4);
+  max-width: 40rem;
+  text-align: center;
+}
+
+.player__heading {
+  margin: 0;
+  color: var(--heading);
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.player__byline {
+  margin: calc(-1 * var(--space-3)) 0 0;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.player__position {
+  width: 100%;
+}
+
+.player__slider {
+  display: block;
+  width: 100%;
+  min-height: var(--target-min);
+  margin: 0;
+  accent-color: var(--action);
+}
+
+.player__times {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 var(--space-3);
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+/* One row from 375px up; wraps rather than overflowing at 320px, where four
+   48px targets and a 72px disc are more than the panel holds. */
+.player__transport--large {
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+.player__transport--large .player__button--play {
+  width: var(--player-play-large);
+  height: var(--player-play-large);
+}
+
+.player__transport--large .player__icon {
+  width: var(--space-6);
+  height: var(--space-6);
+}
+
+.player__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+/* --- The chapter list in the view ---------------------------------------- */
+
+.player__chapters-heading {
+  margin: 0 0 var(--space-3);
+  color: var(--heading);
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+}
+
+.player__chapter-list {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Number, title and duration in fixed columns, so a long title wraps inside
+   its own column and the durations stay aligned. */
+.player__chapter-button {
+  display: grid;
+  grid-template-columns: var(--space-5) minmax(0, 1fr) auto;
+  gap: var(--space-3);
+  align-items: center;
+  width: 100%;
+  min-height: var(--target-min);
+  padding: var(--space-2) var(--space-3);
+  font: inherit;
+  font-size: var(--text-sm);
+  color: var(--text);
+  text-align: start;
+  background-color: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+
+.player__chapter-button:hover {
+  background-color: var(--surface-raised);
+}
+
+/* The loaded chapter, on the raised fill and edged in the action colour, so
+   it is not told by colour alone. */
+.player__chapter-button[aria-current='true'] {
+  color: var(--heading);
+  font-weight: 600;
+  background-color: var(--surface-raised);
+  border-color: var(--action);
+}
+
+.player__chapter-number,
+.player__chapter-duration {
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.player__chapter-title {
+  overflow-wrap: anywhere;
+}
+
+@media (forced-colors: active) {
+  .player__icon {
+    forced-color-adjust: auto;
+  }
+
+  .player__chapter-button[aria-current='true'] {
+    border-color: Highlight;
+  }
+}

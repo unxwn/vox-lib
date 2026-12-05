@@ -1,0 +1,771 @@
+import AxeBuilder from '@axe-core/playwright'
+import { expect, test, type Locator, type Page } from '@playwright/test'
+import { BOOK } from './pages'
+import { signIn } from './session-fixture'
+import { clearSingleChapterBook, seedSingleChapterBook } from './single-chapter-fixture'
+import { waitForHydration } from './support'
+
+/**
+ * User Story 2 on the page: every acceptance scenario the player's own
+ * controls carry, against the real stack, with the names, states and focus
+ * behaviour of contracts/player.md section 2 (bar variant B and the expanded
+ * view). The lock screen's half is player-media-session.spec.ts; the layout
+ * obligations of the expanded view are player-layout.spec.ts.
+ *
+ * Serial, with one session for the file, because signing in goes through a
+ * mailbox and is slow.
+ */
+
+const STATE = 'test-results/player-controls-state.json'
+const BOOK_PATH = `/books/${BOOK}`
+const REGION = 'section[aria-label="Програвач"]'
+
+/** The real book's chapters, in order, as the catalogue gives them. */
+const CHAPTERS = [
+  'Вступ',
+  'Частина 1, розділ 1',
+  'Частина 1, розділ 2',
+  'Частина 1, розділ 3',
+  'Частина 2, розділ 1',
+  'Частина 2, розділ 2',
+  'Частина 2, розділ 3',
+  'Частина 2, розділ 4',
+] as const
+
+/** The player's own announcements: the status region outside its section. */
+function announcements(page: Page) {
+  return page.locator('body > [role="status"]')
+}
+
+function player(page: Page) {
+  return page.getByRole('region', { name: 'Програвач' })
+}
+
+function toggle(page: Page) {
+  return player(page).getByRole('button', { name: 'Розгорнути програвач', exact: true })
+}
+
+/** The expanded view: the element the toggle's `aria-controls` names. */
+async function view(page: Page): Promise<Locator> {
+  const id = await toggle(page).getAttribute('aria-controls')
+  expect(id, 'the toggle names the view it controls').toBeTruthy()
+  return page.locator(`[id="${id}"]`)
+}
+
+async function expand(page: Page): Promise<Locator> {
+  await toggle(page).click()
+  await expect(toggle(page)).toHaveAttribute('aria-expanded', 'true')
+  const expanded = await view(page)
+  await expect(expanded).toBeVisible()
+  return expanded
+}
+
+function button(scope: Locator, name: string) {
+  return scope.getByRole('button', { name, exact: true })
+}
+
+async function audio(page: Page) {
+  return page.evaluate(() => {
+    const element = document.querySelector('audio')!
+
+    return {
+      paused: element.paused,
+      currentTime: element.currentTime,
+      duration: element.duration,
+      src: element.getAttribute('src'),
+      playbackRate: element.playbackRate,
+      preservesPitch: element.preservesPitch,
+    }
+  })
+}
+
+async function expectPlaying(page: Page) {
+  await expect.poll(async () => (await audio(page)).paused, { timeout: 10_000 }).toBe(false)
+  await expect
+    .poll(async () => (await audio(page)).currentTime, { timeout: 10_000 })
+    .toBeGreaterThan(0)
+}
+
+/**
+ * How many times the element has been emptied, which every chapter start does
+ * before it puts the new address on (contracts/player.md section 5). Counted
+ * rather than read off a changed `src`, because restarting the same chapter
+ * within one second is granted the very same address.
+ */
+function chapterStarts(page: Page) {
+  return page.evaluate(() => (window as unknown as { __emptied: number }).__emptied)
+}
+
+/** A chapter start after the `before`th, playing. */
+async function expectNewChapterPlaying(page: Page, before: number) {
+  await expect.poll(() => chapterStarts(page), { timeout: 10_000 }).toBeGreaterThan(before)
+  await expectPlaying(page)
+}
+
+async function openBook(page: Page, path = BOOK_PATH) {
+  await page.goto(path)
+  await waitForHydration(page)
+  await expect(page.locator('.session-menu__slot[data-session="signedIn"]')).toBeVisible()
+}
+
+/** Starts a chapter of the real book from the book page's own list, and waits for it to play. */
+async function startChapter(page: Page, title: string) {
+  await openBook(page)
+  await page
+    .getByRole('main')
+    .getByRole('button', { name: `Слухати розділ ${title}` })
+    .click()
+  await expectPlaying(page)
+  await expect(player(page)).toContainText(title)
+}
+
+/**
+ * Moves the element itself to `seconds` and waits until it plays on from
+ * there, so a control's effect can be measured from a known point. The player
+ * learns the point from the element's `seeking`, as it would from any seek.
+ */
+async function playFrom(page: Page, seconds: number) {
+  await expect
+    .poll(async () => (await audio(page)).duration, { timeout: 10_000 })
+    .toBeGreaterThan(0)
+  await page.evaluate((at) => {
+    document.querySelector('audio')!.currentTime = at
+  }, seconds)
+  await expect
+    .poll(async () => (await audio(page)).currentTime, { timeout: 10_000 })
+    .toBeGreaterThan(seconds)
+  await expect.poll(async () => (await audio(page)).paused).toBe(false)
+}
+
+/** Moves to `secondsBeforeEnd` from the end of the chapter, playing. */
+async function playNearTheEnd(page: Page, secondsBeforeEnd: number) {
+  await expect
+    .poll(async () => (await audio(page)).duration, { timeout: 10_000 })
+    .toBeGreaterThan(0)
+  await playFrom(page, (await audio(page)).duration - secondsBeforeEnd)
+}
+
+/** Every text the live region takes from now on, in order, empty ones left out. */
+async function recordAnnouncements(page: Page) {
+  await page.evaluate(() => {
+    const region = document.querySelector('body > [role="status"]')!
+    const said: string[] = []
+
+    ;(window as unknown as { __said: string[] }).__said = said
+    new MutationObserver(() => {
+      const text = region.textContent ?? ''
+
+      if (text !== '') {
+        said.push(text)
+      }
+    }).observe(region, { childList: true, characterData: true, subtree: true })
+  })
+
+  return () => page.evaluate(() => (window as unknown as { __said: string[] }).__said.slice())
+}
+
+/** The controls in the region's accessibility tree, as role and name. */
+async function controlsInTree(page: Page): Promise<string[]> {
+  const snapshot = await page.locator(REGION).ariaSnapshot()
+
+  return snapshot
+    .split('\n')
+    .map((line) => /^\s*- (button|slider|combobox|link|checkbox|textbox) "(.*?)"/.exec(line))
+    .filter((match) => match !== null)
+    .map((match) => `${match[1]} "${match[2]}"`)
+}
+
+function duplicates(names: string[]): string[] {
+  return names.filter((name, index) => names.indexOf(name) !== index)
+}
+
+test.describe('the player controls, signed in', () => {
+  test.describe.configure({ mode: 'serial' })
+
+  test.beforeAll(async ({ browser }) => {
+    const context = await browser.newContext({ storageState: undefined })
+    await signIn(await context.newPage())
+    await context.storageState({ path: STATE })
+    await context.close()
+  })
+
+  test.use({ storageState: STATE })
+
+  test.beforeEach(async ({ page }) => {
+    // Media events do not bubble, but a capturing listener on the document
+    // still sees them, and the audio element exists only after hydration.
+    await page.addInitScript(() => {
+      const counter = window as unknown as { __emptied: number }
+
+      counter.__emptied = 0
+      document.addEventListener('emptied', () => counter.__emptied++, { capture: true })
+    })
+  })
+
+  test('names every control as the contract gives it, each once, in both states', async ({
+    page,
+  }) => {
+    await startChapter(page, 'Вступ')
+    const region = player(page)
+
+    // The compact bar, variant B, at a desktop width.
+    await expect(button(region, 'Назад на 10 секунд')).toHaveCount(1)
+    await expect(button(region, 'Пауза')).toHaveCount(1)
+    await expect(button(region, 'Вперед на 10 секунд')).toHaveCount(1)
+    const speed = region.getByLabel('Швидкість відтворення')
+    await expect(speed).toHaveCount(1)
+    await expect(speed.locator('option')).toHaveText([
+      '0,5×',
+      '0,75×',
+      '1×',
+      '1,25×',
+      '1,5×',
+      '1,75×',
+      '2×',
+      '2,25×',
+      '2,5×',
+      '2,75×',
+      '3×',
+    ])
+    await expect(toggle(page)).toHaveAttribute('aria-expanded', 'false')
+    await expect(await view(page)).toBeHidden()
+    // The position is said in words by the slider in the view; the bar's
+    // line and clock are for the eye only.
+    await expect(region.getByRole('slider')).toHaveCount(0)
+    await expect(region.locator('.player__progress')).toHaveAttribute('aria-hidden', 'true')
+    await expect(region.locator('.player__clock')).toHaveAttribute('aria-hidden', 'true')
+
+    expect(duplicates(await controlsInTree(page)), 'no control twice, collapsed').toEqual([])
+
+    // The toggle keeps its name; its state is aria-expanded.
+    await toggle(page).focus()
+    await page.keyboard.press('Enter')
+    await expect(toggle(page)).toHaveAttribute('aria-expanded', 'true')
+    await expect(toggle(page)).toHaveAccessibleName('Розгорнути програвач')
+
+    const expanded = await view(page)
+    await expect(expanded).toBeVisible()
+    await expect(expanded.getByRole('heading', { name: 'Вступ', exact: true })).toBeVisible()
+    await expect(expanded).toContainText('Стратегія і тактика лідерства')
+    await expect(expanded).toContainText('Джоко Віллінк')
+
+    const slider = expanded.getByRole('slider', { name: 'Позиція в розділі' })
+    await expect(slider).toHaveCount(1)
+    await expect(slider).toHaveAttribute('step', '10')
+    await expect(slider).toHaveAttribute('aria-valuetext', /^\d+ секунд\S* з 27 хвилин 40 секунд$/)
+    await expect(expanded.locator('.player__times')).toHaveAttribute('aria-hidden', 'true')
+    await expect(expanded.locator('.player__times')).toContainText('Розділ 1 з 8')
+
+    await expect(button(expanded, 'Попередній розділ: Вступ, з початку')).toHaveCount(1)
+    await expect(button(expanded, 'Назад на 10 секунд')).toHaveCount(1)
+    await expect(button(expanded, 'Пауза')).toHaveCount(1)
+    await expect(button(expanded, 'Вперед на 10 секунд')).toHaveCount(1)
+    await expect(button(expanded, 'Наступний розділ: Частина 1, розділ 1')).toHaveCount(1)
+    await expect(expanded.getByLabel('Швидкість відтворення')).toHaveCount(1)
+
+    await expect(expanded.getByRole('heading', { name: 'Розділи книжки' })).toBeVisible()
+    for (const title of CHAPTERS) {
+      await expect(button(expanded, title)).toHaveCount(1)
+      await expect(button(expanded, title)).toHaveAccessibleDescription(/^\d+ (год|хв)/)
+    }
+    await expect(expanded.locator('button[aria-current="true"]')).toHaveAccessibleName('Вступ')
+
+    // While expanded, the bar renders none of the transport or speed controls.
+    await expect(region.locator('.player__bar button')).toHaveCount(1)
+    await expect(region.locator('.player__bar select')).toHaveCount(0)
+    expect(duplicates(await controlsInTree(page)), 'no control twice, expanded').toEqual([])
+  })
+
+  test('expanding and collapsing keep focus on the toggle and shut the page behind', async ({
+    page,
+  }) => {
+    await startChapter(page, 'Вступ')
+
+    const covered = page.locator('.site-header, #main, .site-footer')
+    await expect(covered).toHaveCount(3)
+
+    await toggle(page).focus()
+    await page.keyboard.press('Enter')
+    await expect(toggle(page)).toHaveAttribute('aria-expanded', 'true')
+    await expect(toggle(page)).toBeFocused()
+
+    for (const element of await covered.all()) {
+      await expect(element).toHaveJSProperty('inert', true)
+    }
+
+    // The next Tab enters the view, which follows the bar in source order.
+    const expanded = await view(page)
+    await page.keyboard.press('Tab')
+    expect(await expanded.evaluate((element) => element.contains(document.activeElement))).toBe(
+      true,
+    )
+
+    // Round the whole tab ring, both ways: nothing behind the view is reached.
+    for (const key of ['Tab', 'Shift+Tab']) {
+      for (let step = 0; step < 24; step++) {
+        await page.keyboard.press(key)
+
+        const where = await page.evaluate((region) => {
+          const active = document.activeElement
+
+          if (active === null || active === document.body) {
+            return 'nowhere'
+          }
+
+          return document.querySelector(region)!.contains(active) ? 'player' : active.outerHTML
+        }, REGION)
+
+        expect(['player', 'nowhere'], `${key} ${step + 1} stays in the player`).toContain(where)
+      }
+    }
+
+    // Escape inside the view collapses it, and focus goes back to the toggle
+    // rather than being left on a control that is no longer there.
+    await expanded.getByRole('slider').focus()
+    await page.keyboard.press('Escape')
+    await expect(toggle(page)).toHaveAttribute('aria-expanded', 'false')
+    await expect(expanded).toBeHidden()
+    await expect(toggle(page)).toBeFocused()
+    for (const element of await covered.all()) {
+      await expect(element).toHaveJSProperty('inert', false)
+    }
+
+    // Escape on the toggle itself collapses it as well, leaving focus there.
+    await page.keyboard.press('Enter')
+    await expect(toggle(page)).toHaveAttribute('aria-expanded', 'true')
+    await page.keyboard.press('Escape')
+    await expect(toggle(page)).toHaveAttribute('aria-expanded', 'false')
+    await expect(toggle(page)).toBeFocused()
+
+    // Activating it again collapses it too.
+    await page.keyboard.press('Enter')
+    await page.keyboard.press('Enter')
+    await expect(toggle(page)).toHaveAttribute('aria-expanded', 'false')
+    await expect(toggle(page)).toBeFocused()
+
+    // Outside the player Escape is not the player's: with focus nowhere, it
+    // leaves the view open.
+    await page.keyboard.press('Enter')
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+    await page.keyboard.press('Escape')
+    await expect(toggle(page)).toHaveAttribute('aria-expanded', 'true')
+  })
+
+  test('skips 10 seconds each way, stopping at the chapter start', async ({ page }) => {
+    await startChapter(page, 'Вступ')
+    const region = player(page)
+
+    await playFrom(page, 100)
+    await button(region, 'Вперед на 10 секунд').click()
+    await expect.poll(async () => (await audio(page)).currentTime).toBeGreaterThanOrEqual(110)
+    expect((await audio(page)).currentTime).toBeLessThan(114)
+    await expect.poll(async () => (await audio(page)).paused).toBe(false)
+
+    await playFrom(page, 200)
+    await button(region, 'Назад на 10 секунд').click()
+    await expect.poll(async () => (await audio(page)).currentTime).toBeLessThan(194)
+    expect((await audio(page)).currentTime).toBeGreaterThanOrEqual(190)
+    await expect.poll(async () => (await audio(page)).paused).toBe(false)
+
+    // Less than 10 seconds played: to the chapter's start, and no further.
+    await playFrom(page, 3)
+    await button(region, 'Назад на 10 секунд').click()
+    await expect.poll(async () => (await audio(page)).currentTime).toBeLessThan(2.5)
+    await expect(region).toContainText('Вступ')
+    await expect.poll(async () => (await audio(page)).paused).toBe(false)
+  })
+
+  test('skipping forward with less than 10 seconds left starts the next chapter', async ({
+    page,
+  }) => {
+    await startChapter(page, 'Вступ')
+    const said = await recordAnnouncements(page)
+
+    await playNearTheEnd(page, 5)
+    const starts = await chapterStarts(page)
+    await button(player(page), 'Вперед на 10 секунд').click()
+
+    await expectNewChapterPlaying(page, starts)
+    expect((await audio(page)).currentTime).toBeLessThan(5)
+    await expect(player(page)).toContainText('Частина 1, розділ 1')
+    expect(await said()).toEqual(['Розділ: Частина 1, розділ 1'])
+  })
+
+  test('skipping forward on the last chapter goes to its end, and the book ends', async ({
+    page,
+  }) => {
+    await startChapter(page, 'Частина 2, розділ 4')
+
+    await playNearTheEnd(page, 5)
+    await button(player(page), 'Вперед на 10 секунд').click()
+
+    await expect(announcements(page)).toHaveText('Книжку завершено.', { timeout: 10_000 })
+    await expect.poll(async () => (await audio(page)).paused).toBe(true)
+    await expect(player(page)).toContainText('Частина 2, розділ 4')
+  })
+
+  test('previous restarts the first chapter; next and previous start theirs, announced', async ({
+    page,
+  }) => {
+    await startChapter(page, 'Вступ')
+    const said = await recordAnnouncements(page)
+    const expanded = await expand(page)
+
+    // Previous on the first chapter restarts it from its beginning.
+    await playFrom(page, 60)
+    let starts = await chapterStarts(page)
+    const previous = button(expanded, 'Попередній розділ: Вступ, з початку')
+    await previous.focus()
+    await page.keyboard.press('Enter')
+    await expectNewChapterPlaying(page, starts)
+    expect((await audio(page)).currentTime).toBeLessThan(5)
+    await expect(expanded.getByRole('heading', { level: 2 }).first()).toHaveText('Вступ')
+    await expect(previous).toBeFocused()
+
+    // Next starts the following chapter from its beginning, announced, and
+    // the control keeps focus under its new name.
+    starts = await chapterStarts(page)
+    const next = button(expanded, 'Наступний розділ: Частина 1, розділ 1')
+    await next.focus()
+    await page.keyboard.press('Enter')
+    await expectNewChapterPlaying(page, starts)
+    expect((await audio(page)).currentTime).toBeLessThan(5)
+    await expect(expanded.getByRole('heading', { level: 2 }).first()).toHaveText(
+      'Частина 1, розділ 1',
+    )
+    await expect(expanded.locator('.player__times')).toContainText('Розділ 2 з 8')
+    await expect(expanded.locator('button[aria-current="true"]')).toHaveAccessibleName(
+      'Частина 1, розділ 1',
+    )
+    await expect(page.locator('.player__transport--large button').last()).toBeFocused()
+    await expect(page.locator('.player__transport--large button').last()).toHaveAccessibleName(
+      'Наступний розділ: Частина 1, розділ 2',
+    )
+    await expect(page.locator('.player__transport--large button').first()).toHaveAccessibleName(
+      'Попередній розділ: Вступ',
+    )
+
+    // And previous goes back to the chapter before, from its beginning.
+    await playFrom(page, 60)
+    starts = await chapterStarts(page)
+    await button(expanded, 'Попередній розділ: Вступ').click()
+    await expectNewChapterPlaying(page, starts)
+    expect((await audio(page)).currentTime).toBeLessThan(5)
+    await expect(expanded.getByRole('heading', { level: 2 }).first()).toHaveText('Вступ')
+
+    expect(await said()).toEqual(['Розділ: Вступ', 'Розділ: Частина 1, розділ 1', 'Розділ: Вступ'])
+
+    // The view stayed open throughout.
+    await expect(toggle(page)).toHaveAttribute('aria-expanded', 'true')
+  })
+
+  test('next on the last chapter says there is none, keeps focus and does nothing', async ({
+    page,
+  }) => {
+    await startChapter(page, 'Частина 2, розділ 3')
+    const expanded = await expand(page)
+
+    // Focus is on next as the last chapter starts: it is renamed, not removed.
+    const starts = await chapterStarts(page)
+    const next = page.locator('.player__transport--large button').last()
+    await expect(next).toHaveAccessibleName('Наступний розділ: Частина 2, розділ 4')
+    await next.focus()
+    await page.keyboard.press('Enter')
+    await expectNewChapterPlaying(page, starts)
+
+    await expect(next).toHaveAccessibleName('Наступного розділу немає')
+    await expect(next).toHaveAttribute('aria-disabled', 'true')
+    await expect(next).toBeFocused()
+
+    const said = await recordAnnouncements(page)
+    const started = await chapterStarts(page)
+    const before = await audio(page)
+
+    await page.keyboard.press('Enter')
+    await page.keyboard.press('Space')
+    // Forced: Playwright counts aria-disabled as not actionable, and the point
+    // is that a pointer reaching it anyway does nothing.
+    await next.click({ force: true })
+    await page.waitForTimeout(1_000)
+
+    const after = await audio(page)
+    expect(await chapterStarts(page), 'nothing started').toBe(started)
+    expect(after.src).toBe(before.src)
+    expect(after.currentTime).toBeGreaterThanOrEqual(before.currentTime)
+    expect(after.paused).toBe(false)
+    await expect(next).toBeFocused()
+    await expect(expanded.getByRole('heading', { level: 2 }).first()).toHaveText(
+      'Частина 2, розділ 4',
+    )
+    expect(await said()).toEqual([])
+  })
+
+  test('on a one-chapter book, previous and next say there is none and do nothing', async ({
+    page,
+  }) => {
+    const book = await seedSingleChapterBook()
+
+    try {
+      await openBook(page, `/books/${book.slug}`)
+      await page.getByRole('main').locator('.listen__button').click()
+      await expectPlaying(page)
+      await expect(player(page)).toContainText(book.chapterTitle)
+
+      const expanded = await expand(page)
+      await playFrom(page, 30)
+
+      const previous = button(expanded, 'Попереднього розділу немає')
+      const next = button(expanded, 'Наступного розділу немає')
+      await expect(previous).toHaveAttribute('aria-disabled', 'true')
+      await expect(next).toHaveAttribute('aria-disabled', 'true')
+
+      const said = await recordAnnouncements(page)
+      const starts = await chapterStarts(page)
+      const src = (await audio(page)).src
+
+      // Focusable, in the tab order: the slider, then previous.
+      await toggle(page).focus()
+      await page.keyboard.press('Tab')
+      await page.keyboard.press('Tab')
+      await expect(previous).toBeFocused()
+      await page.keyboard.press('Enter')
+      await page.keyboard.press('Space')
+      await expect(previous).toBeFocused()
+
+      await next.focus()
+      await expect(next).toBeFocused()
+      await page.keyboard.press('Enter')
+      await page.keyboard.press('Space')
+      await expect(next).toBeFocused()
+
+      await page.waitForTimeout(1_000)
+      const now = await audio(page)
+      expect(await chapterStarts(page), 'nothing started').toBe(starts)
+      expect(now.src).toBe(src)
+      expect(now.currentTime, 'neither restarted the chapter').toBeGreaterThan(30)
+      expect(now.paused).toBe(false)
+      expect(await said()).toEqual([])
+    } finally {
+      await clearSingleChapterBook(book)
+    }
+  })
+
+  test('the position slider steps 10 and 60 seconds, in words, and holds still while focused', async ({
+    page,
+  }) => {
+    await startChapter(page, 'Вступ')
+    const expanded = await expand(page)
+    const slider = expanded.getByRole('slider', { name: 'Позиція в розділі' })
+
+    await playFrom(page, 101)
+
+    // Focused, it shows where playback was and stays there while it plays on.
+    await toggle(page).focus()
+    await page.keyboard.press('Tab')
+    await expect(slider).toBeFocused()
+    const frozen = await slider.getAttribute('aria-valuetext')
+    expect(frozen).toMatch(/^1 хвилина 4?\d секунд\S* з 27 хвилин 40 секунд$/)
+    const frozenValue = await slider.inputValue()
+    expect(frozenValue).toBe('100')
+
+    const timeBefore = (await audio(page)).currentTime
+    await page.waitForTimeout(2_500)
+    expect((await audio(page)).currentTime).toBeGreaterThan(timeBefore + 1.5)
+    await expect(slider).toHaveAttribute('aria-valuetext', frozen!)
+    await expect(slider).toHaveValue(frozenValue)
+
+    // Arrows: 10 seconds, native, and the seek follows.
+    const steps: [string, number, string][] = [
+      ['ArrowRight', 110, '1 хвилина 50 секунд з 27 хвилин 40 секунд'],
+      ['PageUp', 170, '2 хвилини 50 секунд з 27 хвилин 40 секунд'],
+      ['PageDown', 110, '1 хвилина 50 секунд з 27 хвилин 40 секунд'],
+      ['ArrowLeft', 100, '1 хвилина 40 секунд з 27 хвилин 40 секунд'],
+    ]
+
+    for (const [key, seconds, words] of steps) {
+      await page.keyboard.press(key)
+      await expect(slider, `${key} moves to ${seconds}`).toHaveValue(String(seconds))
+      await expect(slider).toHaveAttribute('aria-valuetext', words)
+      await expect.poll(async () => (await audio(page)).currentTime).toBeGreaterThanOrEqual(seconds)
+      expect((await audio(page)).currentTime).toBeLessThan(seconds + 4)
+    }
+
+    // Still focused, playback moves neither the value nor its words.
+    await page.waitForTimeout(2_500)
+    await expect(slider).toHaveValue('100')
+    await expect(slider).toHaveAttribute(
+      'aria-valuetext',
+      '1 хвилина 40 секунд з 27 хвилин 40 секунд',
+    )
+    await expect(slider).toBeFocused()
+
+    // It catches up once focus leaves.
+    await page.keyboard.press('Shift+Tab')
+    await expect(slider).not.toHaveAttribute(
+      'aria-valuetext',
+      '1 хвилина 40 секунд з 27 хвилин 40 секунд',
+    )
+    await expect(slider).toHaveAttribute('aria-valuetext', /^1 хвилина 4\d секунд\S* з /)
+  })
+
+  test('a seek near the end of the longest chapter plays within 3 seconds', async ({ page }) => {
+    await startChapter(page, 'Частина 1, розділ 1')
+    const expanded = await expand(page)
+    const slider = expanded.getByRole('slider', { name: 'Позиція в розділі' })
+
+    await expect
+      .poll(async () => (await audio(page)).duration, { timeout: 10_000 })
+      .toBeGreaterThan(11_040)
+
+    // From the moment the slider says where to, to the element playing there.
+    await page.evaluate(() => {
+      const element = document.querySelector('audio')!
+      const marks = window as unknown as { __askedAt?: number; __playingAt?: number }
+
+      document
+        .querySelector<HTMLInputElement>('input[type="range"]')!
+        .addEventListener('change', () => (marks.__askedAt ??= performance.now()), {
+          capture: true,
+        })
+      element.addEventListener('timeupdate', () => {
+        if (marks.__askedAt !== undefined && !element.paused && element.currentTime > 11_040.2) {
+          marks.__playingAt ??= performance.now()
+        }
+      })
+    })
+
+    await slider.fill('11040')
+
+    // SC-002.
+    const elapsed = await page.waitForFunction(
+      () => {
+        const marks = window as unknown as { __askedAt?: number; __playingAt?: number }
+        return marks.__playingAt !== undefined && marks.__askedAt !== undefined
+          ? marks.__playingAt - marks.__askedAt
+          : false
+      },
+      undefined,
+      { timeout: 10_000 },
+    )
+    expect(await elapsed.jsonValue()).toBeLessThan(3_000)
+
+    const now = await audio(page)
+    expect(now.currentTime).toBeGreaterThan(11_040)
+    expect(now.currentTime).toBeLessThan(11_046)
+    expect(now.paused).toBe(false)
+  })
+
+  test('speed holds across a chapter change and a reload, with pitch preserved', async ({
+    page,
+  }) => {
+    await startChapter(page, 'Вступ')
+
+    await player(page).getByLabel('Швидкість відтворення').selectOption('2.5')
+    await expect
+      .poll(async () => {
+        const { playbackRate, preservesPitch } = await audio(page)
+        return { playbackRate, preservesPitch }
+      })
+      .toEqual({ playbackRate: 2.5, preservesPitch: true })
+    expect(await page.evaluate(() => localStorage.getItem('voxlib.playbackRate'))).toBe('2.5')
+
+    // A chapter change puts a new address on the element; the speed goes back on.
+    const expanded = await expand(page)
+    const starts = await chapterStarts(page)
+    await button(expanded, 'Наступний розділ: Частина 1, розділ 1').click()
+    await expectNewChapterPlaying(page, starts)
+    const changed = await audio(page)
+    expect({ rate: changed.playbackRate, pitch: changed.preservesPitch }).toEqual({
+      rate: 2.5,
+      pitch: true,
+    })
+    await expect(expanded.getByLabel('Швидкість відтворення')).toHaveValue('2.5')
+
+    // A reload, before the next start: remembered on this device.
+    await page.reload()
+    await waitForHydration(page)
+    await expect(page.locator('.session-menu__slot[data-session="signedIn"]')).toBeVisible()
+    await expect(player(page)).toHaveCount(0)
+    expect(await page.evaluate(() => localStorage.getItem('voxlib.playbackRate'))).toBe('2.5')
+
+    await page.getByRole('main').locator('.listen__button').click()
+    await expectPlaying(page)
+    const reloaded = await audio(page)
+    expect({ rate: reloaded.playbackRate, pitch: reloaded.preservesPitch }).toEqual({
+      rate: 2.5,
+      pitch: true,
+    })
+    await expect(player(page).getByLabel('Швидкість відтворення')).toHaveValue('2.5')
+  })
+
+  test("the view's chapter list starts a chapter from its beginning and stays open", async ({
+    page,
+  }) => {
+    await startChapter(page, 'Вступ')
+    const said = await recordAnnouncements(page)
+    const expanded = await expand(page)
+    await playFrom(page, 60)
+
+    const starts = await chapterStarts(page)
+    const target = button(expanded, 'Частина 1, розділ 2')
+    await target.focus()
+    await page.keyboard.press('Enter')
+
+    await expectNewChapterPlaying(page, starts)
+    expect((await audio(page)).currentTime).toBeLessThan(5)
+    await expect(target).toHaveAttribute('aria-current', 'true')
+    await expect(expanded.locator('button[aria-current="true"]')).toHaveCount(1)
+    await expect(target).toBeFocused()
+    await expect(toggle(page)).toHaveAttribute('aria-expanded', 'true')
+    await expect(expanded.getByRole('heading', { level: 2 }).first()).toHaveText(
+      'Частина 1, розділ 2',
+    )
+    expect(await said()).toEqual(['Розділ: Частина 1, розділ 2'])
+
+    // The book page's list follows the player (FR-040), behind the view.
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('main').locator('li[aria-current="true"]')).toContainText(
+      'Частина 1, розділ 2',
+    )
+  })
+
+  test('says nothing while time passes, only the chapter changing', async ({ page }) => {
+    await startChapter(page, 'Вступ')
+
+    // Nothing inside the region can speak on its own.
+    await expect(
+      page.locator(
+        `${REGION} :is([aria-live], [role="status"], [role="alert"], [role="log"], [role="timer"], [role="marquee"])`,
+      ),
+    ).toHaveCount(0)
+
+    const said = await recordAnnouncements(page)
+
+    await page.waitForTimeout(3_000)
+    const expanded = await expand(page)
+    await expanded.getByRole('slider').focus()
+    await page.waitForTimeout(3_000)
+    await toggle(page).focus()
+    await page.waitForTimeout(2_000)
+    expect(await said(), 'nothing while it plays').toEqual([])
+
+    const starts = await chapterStarts(page)
+    await button(expanded, 'Наступний розділ: Частина 1, розділ 1').click()
+    await expectNewChapterPlaying(page, starts)
+    await page.waitForTimeout(2_000)
+    expect(await said()).toEqual(['Розділ: Частина 1, розділ 1'])
+  })
+
+  test('has no critical or serious violations with the view expanded', async ({ page }) => {
+    await startChapter(page, 'Вступ')
+    await expand(page)
+
+    const { violations } = await new AxeBuilder({ page }).analyze()
+
+    expect(
+      violations
+        .filter((violation) => violation.impact === 'critical' || violation.impact === 'serious')
+        .map((violation) => `${violation.id}: ${violation.help}`),
+    ).toEqual([])
+  })
+})

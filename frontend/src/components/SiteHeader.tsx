@@ -1,6 +1,7 @@
 import { Link, NavLink } from 'react-router'
 import { HeaderSearch } from './HeaderSearch'
 import { SessionMenu } from './SessionMenu'
+import { SITE_NAME } from '../brand'
 
 /**
  * The banner, on every page, in the order a keyboard walks it.
@@ -36,7 +37,7 @@ export function SiteHeader() {
         so this is the only place the site says its own name out loud.
       */}
       <Link className="site-header__wordmark" to="/">
-        vox-lib
+        {SITE_NAME}
       </Link>
 
       <nav className="site-nav" aria-label="Основна навігація">

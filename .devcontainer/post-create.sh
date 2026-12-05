@@ -112,4 +112,11 @@ if [ -f "$REPO_ROOT/frontend/package.json" ]; then
     || warn "playwright install failed; run 'pnpm --filter frontend exec playwright install --with-deps chromium'"
 fi
 
+# Stand-in audio for the one development book with recordings. Skips every
+# chapter already generated, so a rebuild costs nothing; the API uploads the
+# files to storage on its next start.
+log "Development recordings..."
+"$REPO_ROOT/backend/src/VoxLib.Dal/Seed/generate-recordings.sh" \
+  || warn "recording generation failed; run backend/src/VoxLib.Dal/Seed/generate-recordings.sh"
+
 log "Done. node $(node --version) / pnpm $(pnpm --version) / dotnet $(dotnet --version)"

@@ -1,0 +1,888 @@
+import {
+  createContext,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from 'react'
+import type { BookDetail } from '../api/catalogue'
+import { useSession } from '../account/useSession'
+import * as mediaSession from './mediaSession'
+import { DEFAULT_RATE, readPlaybackRate, writePlaybackRate } from './playbackRate'
+import { needsRecovery, RecordingAddresses, type GrantFailure } from './recordingAccess'
+
+/** The states in data-model.md, "Player state". */
+export type PlayerStatus =
+  'idle' | 'loading' | 'playing' | 'paused' | 'recovering' | 'failed' | 'finished' | 'signedOut'
+
+/** Why the player stopped, when it stopped on its own. Shown in its status line. */
+export type PlayerProblem = 'unplayable' | 'unavailable' | 'networkLost' | 'signedOut'
+
+export type PlayerState = {
+  status: PlayerStatus
+  /** The book the player was started from. Null until something is loaded in this visit. */
+  book: BookDetail | null
+  chapterPosition: number
+  /**
+   * What the play/pause control offers: true while playing or about to, when it
+   * says «Пауза». The person's intent rather than the element's state, so the
+   * name changes the moment they act rather than when the network answers.
+   */
+  playing: boolean
+  problem: PlayerProblem | null
+  /** The playback speed, 0.5 to 3, as remembered on this device (FR-018). */
+  rate: number
+}
+
+/** Where playback is in the loaded chapter, in whole seconds. */
+export type Progress = { elapsed: number; duration: number }
+
+/** The position, for `useSyncExternalStore`. */
+export type ProgressSource = {
+  read: () => Progress
+  subscribe: (listener: () => void) => () => void
+}
+
+/**
+ * The position, kept apart from `PlayerState` because it changes every second
+ * while playing. In state it would re-render everything that reads the player,
+ * the book page included, once a second; here only the slider, the clock and
+ * the progress line subscribe to it.
+ */
+class ProgressStore implements ProgressSource {
+  private value: Progress = { elapsed: 0, duration: 0 }
+  private readonly listeners = new Set<() => void>()
+
+  read = (): Progress => this.value
+
+  subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener)
+    return () => {
+      this.listeners.delete(listener)
+    }
+  }
+
+  set(elapsed: number, duration: number): void {
+    const next = { elapsed: Math.floor(elapsed), duration: Math.floor(duration) }
+
+    if (next.elapsed === this.value.elapsed && next.duration === this.value.duration) {
+      return
+    }
+
+    this.value = next
+    this.listeners.forEach((listener) => listener())
+  }
+}
+
+export type PlayerContextValue = {
+  state: PlayerState
+  /** Loads a chapter from its beginning and plays it. Only ever from a person's action. */
+  start: (book: BookDetail, chapterPosition: number) => void
+  /**
+   * Asks the element to play once, so the platform lets it play from then on.
+   * Call it synchronously in the handler of a person's gesture, before any
+   * await, whenever that gesture may lead to `start` (research R5).
+   */
+  unlock: () => void
+  toggle: () => void
+  /** 10 s earlier, or to the chapter's start if less has been played. */
+  skipBack: () => void
+  /** 10 s later, or the next chapter's start if less remains; on the last chapter, its end. */
+  skipForward: () => void
+  /** Starts the chapter before this one; on the first chapter, restarts it. */
+  previous: () => void
+  /** Starts the chapter after this one. Does nothing on the last. */
+  next: () => void
+  /** Moves to a point in the chapter, replacing the address first if it has lapsed. */
+  seek: (seconds: number) => void
+  /** Applies a speed at once and remembers it on this device. */
+  setRate: (rate: number) => void
+  progress: ProgressSource
+  /** Stops, forgets everything, and removes the player. For sign-out. */
+  clear: () => void
+}
+
+export const PlayerContext = createContext<PlayerContextValue | null>(null)
+
+const IDLE: PlayerState = {
+  status: 'idle',
+  book: null,
+  chapterPosition: 1,
+  playing: false,
+  problem: null,
+  rate: DEFAULT_RATE,
+}
+
+/** Everything the player ever says: contracts/player.md section 3, and nothing else. */
+export const ANNOUNCEMENTS = {
+  chapter: (title: string) => `Розділ: ${title}`,
+  finished: 'Книжку завершено.',
+  unplayable: (title: string) => `Не вдається відтворити розділ «${title}». Інші розділи доступні.`,
+  unavailable: 'Аудіо зараз недоступне. Спробуйте пізніше.',
+  networkLost: 'Зв’язок втрачено. Відтворення зупинено.',
+  signedOut: 'Сеанс завершився. Увійдіть, щоб слухати далі.',
+} as const
+
+export function problemText(problem: PlayerProblem, chapterTitle: string): string {
+  switch (problem) {
+    case 'unplayable':
+      return ANNOUNCEMENTS.unplayable(chapterTitle)
+    case 'unavailable':
+      return ANNOUNCEMENTS.unavailable
+    case 'networkLost':
+      return ANNOUNCEMENTS.networkLost
+    case 'signedOut':
+      return ANNOUNCEMENTS.signedOut
+  }
+}
+
+type Loaded = { book: BookDetail; position: number }
+
+/** What the skip buttons, and the lock screen's when it names no step of its own, move by. */
+const SKIP_SECONDS = 10
+
+/**
+ * The speed on the element, with the pitch kept natural (FR-018). Set as the
+ * default rate too, which is what the element falls back to on its next load.
+ */
+function applyRate(audio: HTMLAudioElement, rate: number): void {
+  audio.defaultPlaybackRate = rate
+  audio.playbackRate = rate
+  audio.preservesPitch = true
+}
+
+const noSubscription = () => () => {}
+
+/**
+ * False while the prerendered document is being hydrated and true after, so
+ * the audio element exists only in the browser and never in a prerendered
+ * document.
+ */
+function useHydrated(): boolean {
+  return useSyncExternalStore(
+    noSubscription,
+    () => true,
+    () => false,
+  )
+}
+
+function titleOf(loaded: Loaded): string {
+  return loaded.book.chapters.find((chapter) => chapter.position === loaded.position)?.title ?? ''
+}
+
+function indexOf(loaded: Loaded): number {
+  return loaded.book.chapters.findIndex((chapter) => chapter.position === loaded.position)
+}
+
+/**
+ * The recording's own length once the element knows it, and the length the
+ * catalogue gives until then, so the slider has a range from the first moment.
+ */
+function durationOf(audio: HTMLAudioElement, loaded: Loaded): number {
+  if (Number.isFinite(audio.duration) && audio.duration > 0) {
+    return audio.duration
+  }
+
+  return loaded.book.chapters[indexOf(loaded)]?.runningTimeSeconds ?? 0
+}
+
+/**
+ * The one audio element and everything that drives it, mounted once above the
+ * routes so in-site navigation never interrupts playback (FR-003).
+ *
+ * The element is rendered after hydration and never replaced or unmounted: an
+ * element unlocked by a gesture has to be the one that keeps playing (research
+ * R5). It has no `controls`, so it is neither visible nor in the accessibility
+ * tree, and no `crossorigin`, so storage needs no CORS and nothing reads the
+ * bytes from script.
+ *
+ * Nothing here ever starts playback on its own (FR-006): every path to `play()`
+ * begins with a person's action on the page, the lock screen or headphones, or
+ * is the continuation of one (recovery, auto-advance).
+ */
+export function PlayerProvider({ children }: { children: ReactNode }) {
+  const hydrated = useHydrated()
+  const { refresh } = useSession()
+  const [state, setState] = useState<PlayerState>(IDLE)
+  const [announcement, setAnnouncement] = useState('')
+
+  const audioRef = useRef<HTMLAudioElement>(null)
+  const [addresses] = useState(() => new RecordingAddresses())
+  const [progress] = useState(() => new ProgressStore())
+  /** The speed, mirrored from `state.rate` for the element's handlers. */
+  const rate = useRef(DEFAULT_RATE)
+
+  /** What is loaded, for event handlers that must not read stale state. */
+  const loaded = useRef<Loaded | null>(null)
+  /** The person's intent, mirrored from `state.playing` for the same reason. */
+  const wantsToPlay = useRef(false)
+  const lastKnownTime = useRef(0)
+  const startedOnce = useRef(false)
+  const unlocked = useRef(false)
+  /** Bumped by every load, so an answer to a superseded one is dropped. */
+  const loadToken = useRef(0)
+  /**
+   * True from a chapter switch until the new chapter's address is on the
+   * element. Until then every element event belongs to the chapter being left
+   * and is ignored: an `ended` from it must not advance past the one just
+   * picked.
+   */
+  const switching = useRef(false)
+  /** The text last given to the live region, and the timer repeating it. */
+  const spoken = useRef('')
+  const repeatTimer = useRef<number | undefined>(undefined)
+
+  // A live region added when it first speaks is often missed, so this one is
+  // always there and only its text changes. Repeating the same text clears it
+  // first, or nothing would be announced the second time.
+  const announce = useCallback((text: string) => {
+    window.clearTimeout(repeatTimer.current)
+
+    if (spoken.current === text) {
+      setAnnouncement('')
+      repeatTimer.current = window.setTimeout(() => setAnnouncement(text), 100)
+    } else {
+      setAnnouncement(text)
+    }
+
+    spoken.current = text
+  }, [])
+
+  const stopWith = useCallback(
+    (problem: PlayerProblem) => {
+      const current = loaded.current
+
+      if (current === null) {
+        return
+      }
+
+      wantsToPlay.current = false
+      audioRef.current?.pause()
+
+      const status: PlayerStatus =
+        problem === 'signedOut' ? 'signedOut' : problem === 'networkLost' ? 'paused' : 'failed'
+
+      setState((previous) => ({ ...previous, status, playing: false, problem }))
+      announce(problemText(problem, titleOf(current)))
+    },
+    [announce],
+  )
+
+  const fail = useCallback(
+    (reason: GrantFailure) => {
+      switch (reason) {
+        case 'signedOut':
+          stopWith('signedOut')
+          // The session ended somewhere else; the header has to stop saying
+          // the person is signed in.
+          void refresh()
+          return
+        case 'network':
+          stopWith('networkLost')
+          return
+        case 'unavailable':
+          // Nothing can be played, so saying that other chapters can would
+          // be false.
+          stopWith('unavailable')
+          return
+        case 'notFound':
+          stopWith('unplayable')
+      }
+    },
+    [refresh, stopWith],
+  )
+
+  /**
+   * Grants, sets `src`, restores a position, and plays if the person still
+   * wants it playing by the time the address arrives.
+   */
+  const load = useCallback(
+    async (target: Loaded, startAt: number, usePrefetched = false) => {
+      const audio = audioRef.current
+
+      if (audio === null) {
+        return
+      }
+
+      const token = ++loadToken.current
+      const { result, issuedAt } = await addresses.grant(
+        target.book.slug,
+        target.position,
+        usePrefetched,
+      )
+
+      if (token !== loadToken.current) {
+        return
+      }
+
+      if (!result.ok) {
+        fail(result.reason)
+        return
+      }
+
+      addresses.apply(audio, result.value, issuedAt)
+      // Loading a new address resets the element's speed in some browsers, so
+      // the remembered one goes back on with every address (research R16).
+      applyRate(audio, rate.current)
+      switching.current = false
+
+      if (startAt > 0) {
+        // Before metadata this sets the default start position, which is
+        // exactly what is wanted.
+        audio.currentTime = startAt
+      }
+
+      lastKnownTime.current = startAt
+
+      if (!wantsToPlay.current) {
+        setState((previous) => ({ ...previous, status: 'paused' }))
+        return
+      }
+
+      audio.play().catch((error: unknown) => {
+        // AbortError means a newer load replaced this one, which is not a
+        // failure. Anything else means the browser refused to play.
+        if (error instanceof DOMException && error.name === 'AbortError') {
+          return
+        }
+
+        if (token === loadToken.current) {
+          wantsToPlay.current = false
+          setState((previous) => ({ ...previous, status: 'paused', playing: false }))
+        }
+      })
+    },
+    [addresses, fail],
+  )
+
+  const resume = useCallback(() => {
+    const audio = audioRef.current
+    const current = loaded.current
+
+    if (audio === null || current === null) {
+      return
+    }
+
+    wantsToPlay.current = true
+    addresses.resetRecovery()
+    setState((previous) => ({ ...previous, playing: true, problem: null }))
+
+    // After a pause long enough for the address to lapse, or after a failure,
+    // the address is replaced first and the position restored, so the play
+    // that follows is never refused by storage (contracts/player.md section 5).
+    if (addresses.isExpired() || audio.error !== null) {
+      setState((previous) => ({ ...previous, status: 'loading' }))
+      void load(current, lastKnownTime.current)
+      return
+    }
+
+    audio.play().catch(() => {
+      // Refused by the browser, or replaced by a newer load; the element's own
+      // events say which state it ended up in.
+    })
+  }, [addresses, load])
+
+  const pause = useCallback(() => {
+    wantsToPlay.current = false
+    audioRef.current?.pause()
+    setState((previous) =>
+      previous.status === 'loading' || previous.status === 'playing'
+        ? { ...previous, status: 'paused', playing: false }
+        : { ...previous, playing: false },
+    )
+  }, [])
+
+  const toggle = useCallback(() => {
+    if (wantsToPlay.current) {
+      pause()
+    } else {
+      resume()
+    }
+  }, [pause, resume])
+
+  /**
+   * Takes the chapter being left off the element: it stops, its address and
+   * position go, and its events are ignored until the next address is applied.
+   * Without this, a grant that fails leaves the old chapter's audio on the
+   * element for the next «Відтворити» to resume under the new title.
+   */
+  const detach = useCallback(() => {
+    const audio = audioRef.current
+
+    switching.current = true
+    addresses.expire()
+
+    if (audio !== null && audio.hasAttribute('src')) {
+      // Removing the attribute alone keeps the old resource playing; load()
+      // with no source pauses without a `pause` event and empties the element.
+      audio.removeAttribute('src')
+      audio.load()
+    }
+  }, [addresses])
+
+  /** Moves to another chapter and plays it from its beginning. */
+  const switchTo = useCallback(
+    (target: Loaded, usePrefetched: boolean) => {
+      const title = titleOf(target)
+
+      if (startedOnce.current) {
+        announce(ANNOUNCEMENTS.chapter(title))
+      }
+
+      startedOnce.current = true
+      loaded.current = target
+      wantsToPlay.current = true
+      lastKnownTime.current = 0
+      addresses.resetRecovery()
+      detach()
+      progress.set(0, target.book.chapters[indexOf(target)]?.runningTimeSeconds ?? 0)
+      setState((previous) => ({
+        status: 'loading',
+        book: target.book,
+        chapterPosition: target.position,
+        playing: true,
+        problem: null,
+        rate: previous.rate,
+      }))
+
+      mediaSession.describe(target.book, title)
+
+      void load(target, 0, usePrefetched)
+    },
+    [addresses, announce, detach, load, progress],
+  )
+
+  /**
+   * Moves within the loaded chapter. When the address has lapsed, or the
+   * element failed, or a chapter switch is still waiting for its address, the
+   * address is replaced first and the position given to it, so a seek after a
+   * long pause is never refused by storage (contracts/player.md section 5).
+   */
+  const seekTo = useCallback(
+    (seconds: number, fast = false) => {
+      const audio = audioRef.current
+      const current = loaded.current
+
+      if (audio === null || current === null) {
+        return
+      }
+
+      const duration = durationOf(audio, current)
+      const target = Math.min(Math.max(seconds, 0), duration)
+
+      lastKnownTime.current = target
+      progress.set(target, duration)
+      addresses.resetRecovery()
+
+      // Moving back into a finished book makes it an unfinished one again.
+      setState((previous) =>
+        previous.status === 'finished' ? { ...previous, status: 'paused' } : previous,
+      )
+
+      if (switching.current || addresses.isExpired() || audio.error !== null) {
+        if (wantsToPlay.current) {
+          setState((previous) => ({ ...previous, status: 'loading' }))
+        }
+
+        void load(current, target)
+        return
+      }
+
+      if (fast && typeof audio.fastSeek === 'function') {
+        audio.fastSeek(target)
+      } else {
+        audio.currentTime = target
+      }
+    },
+    [addresses, load, progress],
+  )
+
+  const seek = useCallback((seconds: number) => seekTo(seconds), [seekTo])
+
+  /** The chapter `offset` places from the loaded one, if the book has it. */
+  const neighbour = useCallback((offset: number): Loaded | null => {
+    const current = loaded.current
+
+    if (current === null) {
+      return null
+    }
+
+    const chapter = current.book.chapters[indexOf(current) + offset]
+
+    return chapter === undefined ? null : { book: current.book, position: chapter.position }
+  }, [])
+
+  const skip = useCallback(
+    (seconds: number) => {
+      const audio = audioRef.current
+      const current = loaded.current
+
+      if (audio === null || current === null) {
+        return
+      }
+
+      const duration = durationOf(audio, current)
+      const target = lastKnownTime.current + seconds
+
+      if (seconds > 0 && target > duration) {
+        const following = neighbour(1)
+
+        if (following !== null) {
+          switchTo(following, false)
+        } else {
+          seekTo(duration)
+        }
+
+        return
+      }
+
+      seekTo(target)
+    },
+    [neighbour, seekTo, switchTo],
+  )
+
+  const skipBack = useCallback(() => skip(-SKIP_SECONDS), [skip])
+  const skipForward = useCallback(() => skip(SKIP_SECONDS), [skip])
+
+  // A restart of the first chapter is a start like any other: from its
+  // beginning, on a fresh address, playing.
+  const previous = useCallback(() => {
+    const target = neighbour(-1) ?? loaded.current
+
+    if (target !== null) {
+      switchTo(target, false)
+    }
+  }, [neighbour, switchTo])
+
+  const next = useCallback(() => {
+    const target = neighbour(1)
+
+    if (target !== null) {
+      switchTo(target, false)
+    }
+  }, [neighbour, switchTo])
+
+  const setRate = useCallback((value: number) => {
+    rate.current = value
+    writePlaybackRate(value)
+
+    if (audioRef.current !== null) {
+      applyRate(audioRef.current, value)
+    }
+
+    setState((previous) => ({ ...previous, rate: value }))
+  }, [])
+
+  // WebKit lifts the element's gesture restriction for good once it has been
+  // asked to play during a gesture, so every later play on it succeeds, after a
+  // refresh, on auto-advance and from the lock screen (research R5). Only a call
+  // inside the gesture counts, which is why this is separate from `start`: a
+  // caller that has to await something first unlocks before it, and `unlocked`
+  // is never spent by a call that came too late to work. With no source yet the
+  // promise rejects, which is expected.
+  const unlock = useCallback(() => {
+    const audio = audioRef.current
+
+    if (audio === null || unlocked.current) {
+      return
+    }
+
+    unlocked.current = true
+    audio.play().catch(() => {})
+  }, [])
+
+  const start = useCallback(
+    (book: BookDetail, chapterPosition: number) => {
+      if (audioRef.current === null) {
+        return
+      }
+
+      switchTo({ book, position: chapterPosition }, false)
+    },
+    [switchTo],
+  )
+
+  const clear = useCallback(() => {
+    const audio = audioRef.current
+
+    loadToken.current++
+    loaded.current = null
+    switching.current = false
+    wantsToPlay.current = false
+    startedOnce.current = false
+    lastKnownTime.current = 0
+    addresses.reset()
+
+    if (audio !== null) {
+      audio.pause()
+      audio.removeAttribute('src')
+      audio.load()
+    }
+
+    mediaSession.reset()
+    progress.set(0, 0)
+    // The speed belongs to the device, not to the session, so it outlives one.
+    setState({ ...IDLE, rate: rate.current })
+    window.clearTimeout(repeatTimer.current)
+    spoken.current = ''
+    setAnnouncement('')
+  }, [addresses, progress])
+
+  // The remembered speed, read once in the browser: storage does not exist
+  // while the document is being prerendered.
+  useEffect(() => {
+    if (!hydrated) {
+      return
+    }
+
+    rate.current = readPlaybackRate()
+    setState((previous) => ({ ...previous, rate: rate.current }))
+  }, [hydrated])
+
+  // The lock screen, the system controls and headphones act through the same
+  // actions as the page's own controls (contracts/player.md section 4). Play
+  // and pause are the two halves of the page's toggle, so a lock-screen play
+  // after a long pause takes the same expired-address refresh as the button.
+  // Registered again for each book, because previous and next exist only on a
+  // book with more than one chapter.
+  const book = state.book
+
+  useEffect(() => {
+    if (book === null) {
+      return
+    }
+
+    mediaSession.handle(
+      {
+        play: () => {
+          if (!wantsToPlay.current) {
+            resume()
+          }
+        },
+        pause: () => {
+          if (wantsToPlay.current) {
+            pause()
+          }
+        },
+        skip,
+        seek: seekTo,
+        previous,
+        next,
+      },
+      book.chapters.length,
+    )
+  }, [book, next, pause, previous, resume, seekTo, skip])
+
+  // The element's events, attached once. Every handler reads refs, so none of
+  // them can act on a book or chapter that has since been replaced, and none
+  // acts while a switch is waiting for its address.
+  useEffect(() => {
+    const audio = audioRef.current
+
+    if (audio === null) {
+      return
+    }
+
+    const onPlaying = () => {
+      if (loaded.current === null || switching.current) {
+        return
+      }
+
+      addresses.resetRecovery()
+      wantsToPlay.current = true
+      // Here as well as on `play`: the unlocking play() of a first start
+      // leaves the element unpaused, so the play() that follows its address
+      // fires no `play` event, and the lock screen would go on saying `none`.
+      mediaSession.mirror('playing')
+      setState((previous) => ({ ...previous, status: 'playing', playing: true, problem: null }))
+    }
+
+    const onPlay = () => {
+      if (loaded.current !== null && !switching.current) {
+        mediaSession.mirror('playing')
+        mediaSession.position(audio)
+      }
+    }
+
+    // The slider, the clock and the progress line, and the lock screen's own
+    // position bar, at the moments each can have gone wrong.
+    const onPosition = (event: Event) => {
+      const current = loaded.current
+
+      if (current === null || switching.current) {
+        return
+      }
+
+      progress.set(audio.currentTime, durationOf(audio, current))
+
+      if (event.type !== 'durationchange') {
+        mediaSession.position(audio)
+      }
+    }
+
+    const onPause = () => {
+      if (loaded.current === null || switching.current) {
+        return
+      }
+
+      mediaSession.mirror('paused')
+      mediaSession.position(audio)
+
+      // Paused by the platform (a headphone unplugged, another app taking
+      // audio) as well as by this page. The end of a chapter pauses too, and
+      // `ended` decides what follows; so does a failed request, and recovery
+      // decides what follows that.
+      if (!audio.ended && audio.error === null) {
+        wantsToPlay.current = false
+        setState((previous) =>
+          previous.status === 'playing'
+            ? { ...previous, status: 'paused', playing: false }
+            : previous,
+        )
+      }
+    }
+
+    // A seek past what is buffered opens a new request, and if that request
+    // fails the seek never completes. The position asked for is the one to
+    // come back to, not the one before it.
+    const onSeeking = () => {
+      if (loaded.current !== null && !switching.current) {
+        lastKnownTime.current = audio.currentTime
+      }
+    }
+
+    const onTimeUpdate = () => {
+      const current = loaded.current
+
+      if (current === null || switching.current) {
+        return
+      }
+
+      lastKnownTime.current = audio.currentTime
+      progress.set(audio.currentTime, durationOf(audio, current))
+
+      const index = indexOf(current)
+
+      addresses.prefetchNear(audio, current.book.slug, current.book.chapters[index + 1]?.position)
+    }
+
+    const onEnded = () => {
+      const current = loaded.current
+
+      if (current === null || switching.current) {
+        return
+      }
+
+      const index = current.book.chapters.findIndex(
+        (chapter) => chapter.position === current.position,
+      )
+      const next = current.book.chapters[index + 1]
+
+      if (next === undefined) {
+        wantsToPlay.current = false
+        setState((previous) => ({ ...previous, status: 'finished', playing: false }))
+        announce(ANNOUNCEMENTS.finished)
+        return
+      }
+
+      // FR-005, on the address fetched in the last minute.
+      switchTo({ book: current.book, position: next.position }, true)
+    }
+
+    const onTrouble = (event: Event) => {
+      const current = loaded.current
+
+      if (
+        current === null ||
+        switching.current ||
+        !needsRecovery(event, audio, addresses.isExpired())
+      ) {
+        return
+      }
+
+      // One attempt per episode; a second failure means the chapter cannot be
+      // played, and the player stays on it, paused (research R4).
+      if (!addresses.takeRecovery()) {
+        stopWith('unplayable')
+        return
+      }
+
+      setState((previous) => ({ ...previous, status: 'recovering' }))
+      void load(current, lastKnownTime.current)
+    }
+
+    // Losing the connection mid-play is said once, and playback stops rather
+    // than running on into a buffer that will not be refilled.
+    const onOffline = () => {
+      if (loaded.current !== null && wantsToPlay.current) {
+        stopWith('networkLost')
+      }
+    }
+
+    audio.addEventListener('playing', onPlaying)
+    audio.addEventListener('play', onPlay)
+    audio.addEventListener('pause', onPause)
+    audio.addEventListener('seeking', onSeeking)
+    audio.addEventListener('seeked', onPosition)
+    audio.addEventListener('loadedmetadata', onPosition)
+    audio.addEventListener('durationchange', onPosition)
+    audio.addEventListener('ratechange', onPosition)
+    audio.addEventListener('timeupdate', onTimeUpdate)
+    audio.addEventListener('ended', onEnded)
+    audio.addEventListener('error', onTrouble)
+    audio.addEventListener('waiting', onTrouble)
+    audio.addEventListener('stalled', onTrouble)
+    window.addEventListener('offline', onOffline)
+
+    return () => {
+      audio.removeEventListener('playing', onPlaying)
+      audio.removeEventListener('play', onPlay)
+      audio.removeEventListener('pause', onPause)
+      audio.removeEventListener('seeking', onSeeking)
+      audio.removeEventListener('seeked', onPosition)
+      audio.removeEventListener('loadedmetadata', onPosition)
+      audio.removeEventListener('durationchange', onPosition)
+      audio.removeEventListener('ratechange', onPosition)
+      audio.removeEventListener('timeupdate', onTimeUpdate)
+      audio.removeEventListener('ended', onEnded)
+      audio.removeEventListener('error', onTrouble)
+      audio.removeEventListener('waiting', onTrouble)
+      audio.removeEventListener('stalled', onTrouble)
+      window.removeEventListener('offline', onOffline)
+    }
+  }, [hydrated, addresses, announce, load, progress, stopWith, switchTo])
+
+  return (
+    <PlayerContext
+      value={{
+        state,
+        start,
+        unlock,
+        toggle,
+        skipBack,
+        skipForward,
+        previous,
+        next,
+        seek,
+        setRate,
+        progress,
+        clear,
+      }}
+    >
+      {children}
+
+      {/*
+        Outside the player's own section and present from the first render, so
+        it is in place before it ever has anything to say (FR-030). It says only
+        the texts in ANNOUNCEMENTS.
+      */}
+      <div className="visually-hidden" role="status" aria-live="polite" aria-atomic="true">
+        {announcement}
+      </div>
+
+      {hydrated && <audio ref={audioRef} preload="none" />}
+    </PlayerContext>
+  )
+}

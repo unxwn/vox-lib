@@ -1,4 +1,5 @@
 import { createContext, useCallback, useEffect, useState, type ReactNode } from 'react'
+import { renewAntiforgeryToken } from '../api/account'
 
 export type Session =
   | { state: 'loading' }
@@ -40,7 +41,16 @@ let inFlight: Promise<Session> | null = null
  * somebody who turns out to be signed in already.
  */
 export function readSession(): Promise<Session> {
-  inFlight ??= fetchSession()
+  inFlight ??= fetchSession().then(async (session) => {
+    // A token cookie left from an earlier anonymous visit looks valid and is
+    // not (research R8). Replaced before anyone is told who is signed in, so no
+    // write from this page, a keepalive one included, ever carries it.
+    if (session.state === 'signedIn') {
+      await renewAntiforgeryToken()
+    }
+
+    return session
+  })
   return inFlight
 }
 

@@ -160,6 +160,7 @@ public sealed class VoxLibDbContext(DbContextOptions<VoxLibDbContext> options)
             chapter.Property(c => c.Title).HasColumnName("title").HasMaxLength(500).IsRequired();
             chapter.Property(c => c.Position).HasColumnName("position");
             chapter.Property(c => c.RunningTime).HasColumnName("running_time");
+            chapter.Property(c => c.RecordingKey).HasColumnName("recording_key").HasMaxLength(200);
 
             chapter
                 .HasOne(c => c.Book)
@@ -174,6 +175,14 @@ public sealed class VoxLibDbContext(DbContextOptions<VoxLibDbContext> options)
                 .HasIndex(c => new { c.BookId, c.Position })
                 .IsUnique()
                 .HasDatabaseName("ix_chapters_book_id_position");
+
+            // One object serves one chapter, so a signed address for a chapter
+            // can only ever fetch that chapter (FR-014). PostgreSQL treats nulls
+            // as distinct, so every unrecorded chapter fits under it.
+            chapter
+                .HasIndex(c => c.RecordingKey)
+                .IsUnique()
+                .HasDatabaseName("ix_chapters_recording_key");
         });
 
         modelBuilder.Entity<BookAuthorDao>(credit =>

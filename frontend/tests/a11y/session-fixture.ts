@@ -101,7 +101,11 @@ export async function signIn(page: Page): Promise<string> {
 
   const id = await awaitMessageFor(page, email)
   await page.goto(await confirmationLink(page, id))
-  await expect(page.getByRole('heading', { level: 1 })).toBeVisible({ timeout: 30_000 })
+  // The outcome, not just a heading: the page renders «Підтверджуємо адресу…»
+  // before its request lands, and leaving then can abandon the confirmation.
+  await expect(
+    page.getByRole('heading', { level: 1, name: /^Адресу (вже )?підтверджено$/ }),
+  ).toBeVisible({ timeout: 30_000 })
 
   await page.goto('/sign-in')
   await waitForHydration(page)

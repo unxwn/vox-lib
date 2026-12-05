@@ -15,7 +15,7 @@ public class NoAudioExposureTests(SampleCatalogueApiFixture fixture)
     /// Anything here in a response is either audio or close enough to it to be
     /// worth failing over: a file, a container format, or a way of reaching one.
     /// </summary>
-    private static readonly string[] Forbidden =
+    internal static readonly string[] Forbidden =
     [
         "audio",
         "mp3",
@@ -33,6 +33,15 @@ public class NoAudioExposureTests(SampleCatalogueApiFixture fixture)
         "bucket",
         "s3://",
         "blob.core",
+
+        // What a leaked grant or recording key would look like (FR-011,
+        // research R6). A book now says whether it has a recording, as
+        // hasRecording, and none of these is part of that word.
+        "x-amz",
+        "signature",
+        "recordings/",
+        "recordingkey",
+        "recording_key",
     ];
 
     private readonly HttpClient _client = fixture.CreateClient();
@@ -106,5 +115,47 @@ public class NoAudioExposureTests(SampleCatalogueApiFixture fixture)
         var detail = await _client.GetStringAsync("/api/books/haidamaky");
 
         Assert.Contains("Гайдамаки", detail, StringComparison.Ordinal);
+    }
+}
+
+/// <summary>
+/// The same sweep over the shipped catalogue, which is the one holding a book
+/// with recordings: every public catalogue, author and search response, so a
+/// key or a signature cannot leak through a response nobody thought to check.
+/// </summary>
+[Collection(CatalogueCollection.Name)]
+public class NoRecordingExposureTests(CatalogueApiFixture fixture)
+{
+    private readonly HttpClient _client = fixture.CreateClient();
+
+    [Fact]
+    public async Task No_public_response_mentions_a_recording_or_where_it_is_kept()
+    {
+        var paths = new List<string> { "/api/books", "/api/authors", "/api/search-suggestions" };
+
+        paths.AddRange(SeededCatalogue.SlugsInOrder.Select(slug => $"/api/books/{slug}"));
+        paths.AddRange(SeededCatalogue.AuthorSlugsInOrder.Select(slug => $"/api/authors/{slug}"));
+        paths.Add($"/api/books?q={Uri.EscapeDataString("Стратегія")}");
+
+        foreach (var path in paths)
+        {
+            var body = await _client.GetStringAsync(path);
+
+            foreach (var token in NoAudioExposureTests.Forbidden)
+            {
+                Assert.False(
+                    body.Contains(token, StringComparison.OrdinalIgnoreCase),
+                    $"{path} contains '{token}'.");
+            }
+        }
+    }
+
+    /// <summary>Guards the guard: the recorded book is really in what was swept.</summary>
+    [Fact]
+    public async Task The_sweep_includes_the_recorded_book()
+    {
+        var body = await _client.GetStringAsync($"/api/books/{SeededCatalogue.RecordedSlug}");
+
+        Assert.Contains("\"hasRecording\":true", body, StringComparison.Ordinal);
     }
 }

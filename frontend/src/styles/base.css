@@ -95,6 +95,13 @@ body {
   display: flex;
   flex-direction: column;
 
+  /*
+   * The fixed player's room is a bottom padding on this element (Player.tsx).
+   * Inside the minimum height rather than added to it, so a short page docks
+   * its footer just above the bar instead of under it.
+   */
+  box-sizing: border-box;
+
   font-family: var(--font-text);
   font-size: var(--text-base);
   color: var(--text);

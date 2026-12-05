@@ -17,7 +17,7 @@ namespace VoxLib.Dal.Persistence.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.12")
+                .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -380,6 +380,11 @@ namespace VoxLib.Dal.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("position");
 
+                    b.Property<string>("RecordingKey")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("recording_key");
+
                     b.Property<TimeSpan>("RunningTime")
                         .HasColumnType("interval")
                         .HasColumnName("running_time");
@@ -391,6 +396,10 @@ namespace VoxLib.Dal.Persistence.Migrations
                         .HasColumnName("title");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("RecordingKey")
+                        .IsUnique()
+                        .HasDatabaseName("ix_chapters_recording_key");
 
                     b.HasIndex("BookId", "Position")
                         .IsUnique()

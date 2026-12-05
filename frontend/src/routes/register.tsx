@@ -5,11 +5,12 @@ import { StatusRegion } from '../components/StatusRegion'
 import { sendAccountRequest, type AccountResult } from '../api/account'
 import { describePolicy, usePasswordPolicy } from '../account/usePasswordPolicy'
 import { useFocusOnChange } from '../account/useFocusOnChange'
+import { SITE_NAME } from '../brand'
 import '../styles/account.css'
 
 export function meta() {
   return [
-    { title: 'Створити обліковий запис · vox-lib' },
+    { title: `Створити обліковий запис · ${SITE_NAME}` },
     // FR-028. The page is also absent from the prerender list, so no document
     // for it is ever emitted; this covers a crawler that reaches it through the
     // single-page fallback.

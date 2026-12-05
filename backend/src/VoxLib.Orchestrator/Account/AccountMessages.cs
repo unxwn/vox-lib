@@ -1,4 +1,5 @@
 using VoxLib.Model.Account;
+using VoxLib.Model.Common;
 using VoxLib.Model.Messaging;
 
 namespace VoxLib.Orchestrator.Account;
@@ -27,11 +28,11 @@ public sealed class AccountMessages(IEmailSender sender, SiteAddress site) : IAc
         return sender.SendAsync(
             new EmailMessage(
                 email,
-                "Підтвердьте адресу для vox-lib",
+                $"Підтвердьте адресу для {Brand.SiteName}",
                 $"""
                 Вітаємо!
 
-                Щоб користуватися обліковим записом vox-lib, підтвердьте цю адресу
+                Щоб користуватися обліковим записом {Brand.SiteName}, підтвердьте цю адресу
                 електронної пошти. Перейдіть за посиланням:
 
                 {link}
@@ -42,7 +43,7 @@ public sealed class AccountMessages(IEmailSender sender, SiteAddress site) : IAc
                 $"""
                 <p>Вітаємо!</p>
                 <p>
-                  Щоб користуватися обліковим записом vox-lib, підтвердьте цю адресу
+                  Щоб користуватися обліковим записом {Brand.SiteName}, підтвердьте цю адресу
                   електронної пошти.
                 </p>
                 <p><a href="{link}">Підтвердити адресу</a></p>
@@ -71,11 +72,11 @@ public sealed class AccountMessages(IEmailSender sender, SiteAddress site) : IAc
         return sender.SendAsync(
             new EmailMessage(
                 email,
-                "Обліковий запис vox-lib для цієї адреси вже існує",
+                $"Обліковий запис {Brand.SiteName} для цієї адреси вже існує",
                 $"""
                 Вітаємо!
 
-                Хтось намагався створити обліковий запис vox-lib із цією адресою, але
+                Хтось намагався створити обліковий запис {Brand.SiteName} із цією адресою, але
                 вона вже використовується. Нового запису не створено.
 
                 Якщо це були ви, увійдіть: {signIn}
@@ -86,7 +87,7 @@ public sealed class AccountMessages(IEmailSender sender, SiteAddress site) : IAc
                 $"""
                 <p>Вітаємо!</p>
                 <p>
-                  Хтось намагався створити обліковий запис vox-lib із цією адресою, але
+                  Хтось намагався створити обліковий запис {Brand.SiteName} із цією адресою, але
                   вона вже використовується. Нового запису не створено.
                 </p>
                 <p>Якщо це були ви, <a href="{signIn}">увійдіть</a>.</p>
@@ -107,11 +108,11 @@ public sealed class AccountMessages(IEmailSender sender, SiteAddress site) : IAc
         return sender.SendAsync(
             new EmailMessage(
                 email,
-                "Відновлення пароля vox-lib",
+                $"Відновлення пароля {Brand.SiteName}",
                 $"""
                 Вітаємо!
 
-                Ви попросили встановити новий пароль для vox-lib. Перейдіть за
+                Ви попросили встановити новий пароль для {Brand.SiteName}. Перейдіть за
                 посиланням:
 
                 {link}
@@ -124,7 +125,7 @@ public sealed class AccountMessages(IEmailSender sender, SiteAddress site) : IAc
                 """,
                 $"""
                 <p>Вітаємо!</p>
-                <p>Ви попросили встановити новий пароль для vox-lib.</p>
+                <p>Ви попросили встановити новий пароль для {Brand.SiteName}.</p>
                 <p><a href="{link}">Встановити новий пароль</a></p>
                 <p>
                   Посилання дійсне 24 години й спрацює один раз. Щойно ви встановите

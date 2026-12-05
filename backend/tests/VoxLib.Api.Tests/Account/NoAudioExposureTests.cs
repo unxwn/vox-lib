@@ -1,4 +1,5 @@
 using VoxLib.Api.Tests.Infrastructure;
+using VoxLib.Model.Common;
 
 namespace VoxLib.Api.Tests.Account;
 
@@ -69,10 +70,16 @@ public class NoAudioExposureTests(AccountApiFixture fixture)
 
         Assert.NotNull(message);
 
+        // The site's name says "AUDIO" and every message signs with it, which
+        // is the brand rather than a leak. It is taken out before looking, so
+        // the word is still caught anywhere else in the message.
+        var plainText = message.PlainTextBody.Replace(Brand.SiteName, string.Empty, StringComparison.Ordinal);
+        var html = message.HtmlBody.Replace(Brand.SiteName, string.Empty, StringComparison.Ordinal);
+
         foreach (var word in Forbidden)
         {
-            Assert.DoesNotContain(word, message.PlainTextBody, StringComparison.OrdinalIgnoreCase);
-            Assert.DoesNotContain(word, message.HtmlBody, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain(word, plainText, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain(word, html, StringComparison.OrdinalIgnoreCase);
         }
     }
 }

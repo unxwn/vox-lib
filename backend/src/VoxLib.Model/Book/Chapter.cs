@@ -1,9 +1,12 @@
 namespace VoxLib.Model.Book;
 
 /// <summary>
-/// One part of a book. Carries no audio: not a file location, not a storage key,
-/// nothing that could be mistaken for one. FR-010 is a property of this model
-/// rather than something the endpoints have to remember to strip.
+/// One part of a book, and one recording.
+/// <para>
+/// <see cref="RecordingKey"/> is where that recording is kept, and it never
+/// leaves the server: no catalogue response carries it, and a listener only ever
+/// receives a short-lived signed address built from it (FR-011).
+/// </para>
 /// </summary>
 public sealed class Chapter
 {
@@ -18,4 +21,10 @@ public sealed class Chapter
     public required int Position { get; init; }
 
     public required TimeSpan RunningTime { get; init; }
+
+    /// <summary>
+    /// The recording's object key in audio storage: opaque, never parsed, and
+    /// unique across chapters. Null until the chapter has been recorded.
+    /// </summary>
+    public string? RecordingKey { get; init; }
 }

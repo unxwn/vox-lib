@@ -21,7 +21,7 @@ namespace VoxLib.Api.Tests.Infrastructure;
 /// test would pass for the wrong reason.
 /// </para>
 /// </summary>
-public sealed class AccountApiFixture : ApiFixture
+public class AccountApiFixture : ApiFixture
 {
     public RecordingEmailSender Email { get; } = new();
 

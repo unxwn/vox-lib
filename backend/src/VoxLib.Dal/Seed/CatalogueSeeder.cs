@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using VoxLib.Dal.Book;
 using VoxLib.Dal.Persistence;
 using VoxLib.Model.Book;
@@ -20,7 +21,7 @@ namespace VoxLib.Dal.Seed;
 /// a misspelt credit becomes a second author page nobody notices.
 /// </para>
 /// </summary>
-public sealed class CatalogueSeeder(VoxLibDbContext database)
+public sealed class CatalogueSeeder(VoxLibDbContext database, ILogger<CatalogueSeeder> logger)
 {
     private const string BooksResource = "VoxLib.Dal.Seed.books.json";
     private const string AuthorsResource = "VoxLib.Dal.Seed.authors.json";
@@ -37,13 +38,16 @@ public sealed class CatalogueSeeder(VoxLibDbContext database)
     /// </summary>
     public async Task SeedAsync(CancellationToken cancellationToken = default)
     {
+        var seedBooks = Read<SeedBook>(BooksResource);
+
         if (await database.Books.AnyAsync(cancellationToken))
         {
+            await WarnAboutMissingRecordingsAsync(seedBooks, cancellationToken);
             return;
         }
 
         var seedAuthors = Read<SeedAuthor>(AuthorsResource);
-        var seedBooks = Read<SeedBook>(BooksResource);
+        RequireDistinctRecordingKeys(seedBooks);
 
         var authorsByName = BuildAuthors(seedAuthors);
         var addedToCatalogue = DateTimeOffset.UtcNow;
@@ -82,12 +86,44 @@ public sealed class CatalogueSeeder(VoxLibDbContext database)
                             Title = chapter.Title,
                             Position = chapter.Position,
                             RunningTime = TimeSpan.FromSeconds(chapter.RunningTimeSeconds),
+                            RecordingKey = chapter.RecordingKey,
                         }),
                     ],
                 });
         }
 
         await database.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// A database seeded before recordings existed keeps the recorded book
+    /// without them, and nothing else says so: the book simply offers no way to
+    /// listen. Left alone deliberately (research R12), but named, with the step
+    /// that fixes it.
+    /// </summary>
+    private async Task WarnAboutMissingRecordingsAsync(
+        IReadOnlyList<SeedBook> seedBooks,
+        CancellationToken cancellationToken)
+    {
+        var recordedSlugs = seedBooks
+            .Where(book => book.Chapters.Any(chapter => chapter.RecordingKey is not null))
+            .Select(book => book.Slug)
+            .ToList();
+
+        var unrecorded = await database.Books
+            .Where(book => recordedSlugs.Contains(book.Slug))
+            .Where(book => !book.Chapters.Any(chapter => chapter.RecordingKey != null))
+            .Select(book => book.Slug)
+            .ToListAsync(cancellationToken);
+
+        foreach (var slug in unrecorded)
+        {
+            logger.LogWarning(
+                "The book '{Slug}' has recordings in books.json but none in the database, which "
+                    + "was seeded before they existed. Reseed it once: see \"One time: reseed an "
+                    + "existing development database\" in specs/005-audio-playback/quickstart.md.",
+                slug);
+        }
     }
 
     /// <summary>
@@ -138,6 +174,38 @@ public sealed class CatalogueSeeder(VoxLibDbContext database)
         return byName;
     }
 
+    /// <summary>
+    /// One recording serves one chapter. The unique index would refuse a shared
+    /// key too, but as a database exception that names neither the key nor the
+    /// chapters, so it is checked here first, before anything is written.
+    /// </summary>
+    private static void RequireDistinctRecordingKeys(IReadOnlyList<SeedBook> seedBooks)
+    {
+        var owners = new Dictionary<string, string>(StringComparer.Ordinal);
+
+        foreach (var book in seedBooks)
+        {
+            foreach (var chapter in book.Chapters)
+            {
+                if (chapter.RecordingKey is not { } key)
+                {
+                    continue;
+                }
+
+                var chapterName = $"'{book.Slug}' chapter {chapter.Position}";
+
+                if (owners.TryGetValue(key, out var owner))
+                {
+                    throw new InvalidOperationException(
+                        $"books.json gives the recording key '{key}' to both {owner} and "
+                            + $"{chapterName}. Each chapter needs its own recording.");
+                }
+
+                owners[key] = chapterName;
+            }
+        }
+    }
+
     private static AuthorDao Credited(
         Dictionary<string, AuthorDao> authorsByName,
         string name,
@@ -174,5 +242,9 @@ public sealed class CatalogueSeeder(VoxLibDbContext database)
 
     private sealed record SeedCredit(string Name, CreditRole Role);
 
-    private sealed record SeedChapter(int Position, string Title, int RunningTimeSeconds);
+    private sealed record SeedChapter(
+        int Position,
+        string Title,
+        int RunningTimeSeconds,
+        string? RecordingKey);
 }

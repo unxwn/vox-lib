@@ -7,9 +7,10 @@ namespace VoxLib.Api.Book.Contracts.Responses;
 /// specs/004-site-shell/contracts/catalogue.yaml, which is what the
 /// frontend's types are generated from.
 /// <para>
-/// It carries no audio field, no link to one and no storage key, and it never
-/// will: FR-010 holds on the detail view exactly as it does on the listing, and
-/// this is the response where the temptation would be.
+/// It carries no link to a recording and no storage key, and it never will:
+/// FR-011 holds on the detail view exactly as it does on the listing, and this
+/// is the response where the temptation would be. Whether the book can be
+/// listened to is a flag and nothing more.
 /// </para>
 /// </summary>
 /// <param name="Slug">The book's stable, address-safe name.</param>
@@ -25,6 +26,10 @@ namespace VoxLib.Api.Book.Contracts.Responses;
 /// </param>
 /// <param name="TotalRunningTimeSeconds">Zero when the book has no chapters yet.</param>
 /// <param name="Chapters">In position order. Empty when none have been added.</param>
+/// <param name="HasRecording">
+/// True when every chapter is recorded (research R6). False offers nobody a
+/// control to start listening (FR-007).
+/// </param>
 public sealed record BookDetail(
     string Slug,
     string Title,
@@ -35,4 +40,5 @@ public sealed record BookDetail(
     string Language,
     int ChapterCount,
     int TotalRunningTimeSeconds,
-    IReadOnlyList<Chapter> Chapters);
+    IReadOnlyList<Chapter> Chapters,
+    bool HasRecording);

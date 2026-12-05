@@ -114,9 +114,16 @@ services:
         condition: service_healthy
     # The filer is named explicitly; left to discovery through the master, the
     # shell fails with "dial tcp: missing address".
-    entrypoint: >
-      /bin/sh -c "echo 's3.bucket.create -name vox-lib-covers'
-      | weed shell -master=localhost:9333 -filer=localhost:8888"
+    # vox-lib-audio is private: seaweedfs-s3.json grants anonymous reads on the
+    # covers bucket only, so a recording is reachable only by a signed URL.
+    # A list, not a string: Compose splits a string entrypoint itself and turns
+    # "\n" inside quotes into "n", which ran one command creating "vox-lib-audion".
+    entrypoint:
+      - /bin/sh
+      - -c
+      - >-
+        printf '%s\n' 's3.bucket.create -name vox-lib-covers' 's3.bucket.create -name vox-lib-audio'
+        | weed shell -master=localhost:9333 -filer=localhost:8888
 
   mailpit:
     image: axllent/mailpit:v1.31.1

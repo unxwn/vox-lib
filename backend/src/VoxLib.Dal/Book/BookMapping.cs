@@ -48,6 +48,7 @@ public static class BookMapping
                         Title = chapter.Title,
                         Position = chapter.Position,
                         RunningTime = chapter.RunningTime,
+                        RecordingKey = chapter.RecordingKey,
                     }),
             ],
         };

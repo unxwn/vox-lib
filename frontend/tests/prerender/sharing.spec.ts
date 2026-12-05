@@ -71,7 +71,8 @@ test.describe('sharing a link', () => {
     expect(authorMeta.get('og:url') ?? '').toMatch(/^https?:\/\/.+\/authors\//)
 
     const landing = metaOf(`${build}/index.html`)
-    expect(landing.get('og:title') ?? '').toContain('vox-lib')
+    expect(landing.get('og:title') ?? '').toContain('AUDIO library')
+    expect(landing.get('og:site_name')).toBe('AUDIO library')
     expect(landing.get('og:type')).toBe('website')
   })
 

@@ -15,7 +15,7 @@ namespace VoxLib.Model.Storage;
 /// fetches them from storage directly.
 /// </para>
 /// <para>
-/// <c>IAudioStorage</c> is a separate interface that does not exist yet, and it
+/// <see cref="IAudioStorage"/> is a separate interface, and it
 /// is deliberately not a generalisation of this one: covers are public and
 /// cacheable, audio is signed and must never be cached, and one interface
 /// serving both would have to be told on every call which it was holding.

@@ -28,6 +28,10 @@ export interface paths {
     /** A small random sample of things worth searching for */
     get: operations["ListSearchSuggestions"];
   };
+  "/api/books/{slug}/chapters/{position}/recording": {
+    /** Issue a short-lived address for one chapter's recording */
+    get: operations["GetRecordingAccess"];
+  };
   "/api/weatherforecast": {
     get: operations["GetWeatherForecast"];
   };
@@ -111,6 +115,7 @@ export interface components {
       /** Format: int32 */
       totalRunningTimeSeconds: number;
       chapters: components["schemas"]["Chapter"][];
+      hasRecording: boolean;
     };
     BookSummary: {
       slug: string;
@@ -188,6 +193,11 @@ export interface components {
       status?: null | number;
       detail?: null | string;
       instance?: null | string;
+    };
+    RecordingAccess: {
+      url: string;
+      /** Format: int32 */
+      expiresInSeconds: number;
     };
     RegistrationRequest: {
       email: null | string;
@@ -338,6 +348,39 @@ export interface operations {
       200: {
         content: {
           "application/json": components["schemas"]["SearchSuggestions"];
+        };
+      };
+    };
+  };
+  /** Issue a short-lived address for one chapter's recording */
+  GetRecordingAccess: {
+    parameters: {
+      path: {
+        slug: string;
+        position: number;
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["RecordingAccess"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        content: never;
+      };
+      /** @description Not Found */
+      404: {
+        content: {
+          "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        content: {
+          "application/problem+json": components["schemas"]["ProblemDetails"];
         };
       };
     };

@@ -67,7 +67,10 @@ test.describe('every page has a skeleton', () => {
       // SC-003. The decorated ground repeats a mark dozens of times and is
       // aria-hidden, so it must contribute nothing; the banner's wordmark is the
       // one place the site says its own name out loud.
-      await expect(page.getByRole('link', { name: 'vox-lib', exact: true })).toHaveCount(1)
+      await expect(page.getByRole('link', { name: 'AUDIO library', exact: true })).toHaveCount(1)
+      await expect(page.getByRole('banner').locator('.site-header__wordmark')).toHaveAccessibleName(
+        'AUDIO library',
+      )
 
       const groundIsHidden = await page
         .locator('.ground')
@@ -211,7 +214,7 @@ test.describe('the footer', () => {
 
     const footer = page.getByRole('contentinfo')
 
-    await expect(footer).toContainText('vox-lib')
+    await expect(footer).toContainText('AUDIO library')
     await expect(footer.getByRole('link', { name: 'Про проєкт' })).toBeVisible()
 
     // FR-003. The licence ships with the site and was linked from nowhere at

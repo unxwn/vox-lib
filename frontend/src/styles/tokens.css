@@ -149,6 +149,32 @@
    */
   --measure-prose: 45rem;
 
+  /* The cover in the player's bar: 40px wide at the default root size, in a
+     2:3 box (60px tall) the image fills whatever its own proportions. */
+  --player-cover: 2.5rem;
+
+  /* The bar's height, fixed: the cover box plus --space-2 above and below.
+     Neither the cover's proportions nor an error message can change it. */
+  --player-bar: 4.75rem;
+
+  /* The round play/pause: in the bar, inside its height with --space-2 to
+     spare, and in the expanded view, where it is the largest target. */
+  --player-play: 3rem;
+  --player-play-large: 4.5rem;
+
+  /* The cover in the expanded view: 256px when wide, 192px when narrow, the
+     sizes the view's srcset tells the browser about. */
+  --player-art: 16rem;
+  --player-art-narrow: 12rem;
+
+  /* The column the chapter list takes beside the cover when the view is wide. */
+  --player-chapters: 26rem;
+
+  /* The cover behind the expanded view: blurred past recognition and darkened
+     so it reads as a tint of the ground. Never under text without an opaque
+     panel between (player.css). */
+  --player-backdrop: blur(3rem) brightness(35%) saturate(130%);
+
   /* --- Thresholds -------------------------------------------------------- */
 
   /* Not steps on a scale. Each is a floor a requirement names. */

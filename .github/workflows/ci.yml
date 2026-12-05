@@ -127,6 +127,9 @@ jobs:
       - name: Lint
         run: pnpm lint
 
+      - name: Unit tests
+        run: pnpm --filter frontend test:unit
+
       # The prerender reads the API rather than the committed seed file, so the
       # build exercises the same path production uses. The API applies pending
       # migrations and seeds an empty catalogue at startup, so nothing else has
