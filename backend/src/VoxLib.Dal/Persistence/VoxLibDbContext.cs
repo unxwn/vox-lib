@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using VoxLib.Dal.Account;
 using VoxLib.Dal.Book;
+using VoxLib.Dal.Listening;
 using VoxLib.Model.Book;
 
 namespace VoxLib.Dal.Persistence;
@@ -46,6 +47,8 @@ public sealed class VoxLibDbContext(DbContextOptions<VoxLibDbContext> options)
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
     public DbSet<SessionDao> Sessions => Set<SessionDao>();
+
+    public DbSet<ListeningPositionDao> ListeningPositions => Set<ListeningPositionDao>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -213,6 +216,45 @@ public sealed class VoxLibDbContext(DbContextOptions<VoxLibDbContext> options)
                 .HasOne(c => c.Author)
                 .WithMany(a => a.Credits)
                 .HasForeignKey(c => c.AuthorId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<ListeningPositionDao>(position =>
+        {
+            position.ToTable("listening_positions");
+
+            // One row per person per book (FR-021). The key is also what the
+            // conditional upsert conflicts on, so it is what settles two devices
+            // saving at once.
+            position.HasKey(p => new { p.AccountId, p.BookId });
+            position.Property(p => p.AccountId).HasColumnName("account_id");
+            position.Property(p => p.BookId).HasColumnName("book_id");
+            position.Property(p => p.ChapterId).HasColumnName("chapter_id");
+            position.Property(p => p.Offset).HasColumnName("offset");
+            position.Property(p => p.IsFinished).HasColumnName("is_finished").HasDefaultValue(false);
+            position.Property(p => p.UpdatedAt).HasColumnName("updated_at");
+            position.Property(p => p.ReceivedAt).HasColumnName("received_at");
+
+            // A position cannot outlive the person, the book or the chapter it
+            // names. The chapter cascade is the spec's edge case of a saved
+            // position in a chapter that no longer exists: the row goes, and
+            // the page offers to start rather than to continue.
+            position
+                .HasOne<AccountDao>()
+                .WithMany()
+                .HasForeignKey(p => p.AccountId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            position
+                .HasOne<BookDao>()
+                .WithMany()
+                .HasForeignKey(p => p.BookId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            position
+                .HasOne<ChapterDao>()
+                .WithMany()
+                .HasForeignKey(p => p.ChapterId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
     }

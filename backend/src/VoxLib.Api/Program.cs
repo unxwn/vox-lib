@@ -12,10 +12,12 @@ using VoxLib.Api.OpenApi;
 using VoxLib.Api.Search;
 using VoxLib.Dal.Account;
 using VoxLib.Dal.Book;
+using VoxLib.Dal.Listening;
 using VoxLib.Dal.Persistence;
 using VoxLib.Dal.Seed;
 using VoxLib.Model.Account;
 using VoxLib.Model.Book;
+using VoxLib.Model.Listening;
 using VoxLib.Model.Messaging;
 using VoxLib.Model.Storage;
 using VoxLib.Orchestrator.Account;
@@ -75,6 +77,8 @@ builder.Services.Configure<AudioStorageOptions>(
 builder.Services.AddSingleton<IAudioStorage, S3AudioStorage>();
 builder.Services.AddScoped<RecordingSeeder>();
 builder.Services.AddScoped<RecordingAccess>();
+builder.Services.AddScoped<IListeningPositionStore, ListeningPositionStore>();
+builder.Services.AddScoped<ListeningProgress>();
 
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddHttpContextAccessor();

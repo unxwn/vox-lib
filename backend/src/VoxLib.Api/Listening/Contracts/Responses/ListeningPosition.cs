@@ -1,0 +1,18 @@
+namespace VoxLib.Api.Listening.Contracts.Responses;
+
+/// <summary>
+/// The caller's most recent position in one book. Matches ListeningPosition in
+/// specs/005-audio-playback/contracts/listening.yaml.
+/// </summary>
+/// <param name="ChapterPosition">The chapter's one-based position in the book.</param>
+/// <param name="OffsetSeconds">
+/// Whole seconds into the chapter. May exceed the recording's actual length; the
+/// client then starts that chapter from its beginning.
+/// </param>
+/// <param name="Finished">True once the last chapter has played to its end (FR-026).</param>
+/// <param name="UpdatedAt">When the client reached this position, capped at the server's time.</param>
+public sealed record ListeningPosition(
+    int ChapterPosition,
+    int OffsetSeconds,
+    bool Finished,
+    DateTimeOffset UpdatedAt);

@@ -87,6 +87,14 @@ public class AccountApiFixture : ApiFixture
         return await SendWithTokenAsync(client, request);
     }
 
+    public static async Task<HttpResponseMessage> PutAsync(
+        HttpClient client,
+        string path,
+        object payload) =>
+        await SendWithTokenAsync(
+            client,
+            new HttpRequestMessage(HttpMethod.Put, path) { Content = JsonContent.Create(payload) });
+
     public static async Task<HttpResponseMessage> DeleteAsync(HttpClient client, string path) =>
         await SendWithTokenAsync(client, new HttpRequestMessage(HttpMethod.Delete, path));
 

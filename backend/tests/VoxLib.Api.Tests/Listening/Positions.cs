@@ -1,0 +1,107 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using VoxLib.Api.Tests.Infrastructure;
+using VoxLib.Dal.Book;
+using VoxLib.Model.Book;
+
+namespace VoxLib.Api.Tests.Listening;
+
+/// <summary>
+/// Reporting and reading listening positions as a browser does, and a book of
+/// a test's own for the cases that change or delete one.
+/// </summary>
+internal static class Positions
+{
+    public static string PathFor(string slug) => $"/api/account/listening-positions/{slug}";
+
+    /// <summary>A report as the client sends it, with the antiforgery header.</summary>
+    public static Task<HttpResponseMessage> PutAsync(
+        HttpClient client,
+        string slug,
+        int chapterPosition,
+        int offsetSeconds,
+        bool finished,
+        DateTimeOffset updatedAt) =>
+        AccountApiFixture.PutAsync(
+            client,
+            PathFor(slug),
+            new { chapterPosition, offsetSeconds, finished, updatedAt });
+
+    /// <summary>The stored position, or null when the server answers 404.</summary>
+    public static async Task<Saved?> ReadAsync(HttpClient client, string slug)
+    {
+        var response = await client.GetAsync(PathFor(slug));
+
+        if (response.StatusCode == HttpStatusCode.NotFound)
+        {
+            return null;
+        }
+
+        response.EnsureSuccessStatusCode();
+
+        return await response.Content.ReadFromJsonAsync<Saved>(
+            new JsonSerializerOptions(JsonSerializerDefaults.Web));
+    }
+
+    /// <summary>
+    /// A published book with two chapters that only this test knows about, so
+    /// deleting or unpublishing it cannot disturb a test reading the seeded
+    /// catalogue.
+    /// </summary>
+    public static async Task<OwnBook> CreateBookAsync(AccountApiFixture fixture)
+    {
+        var book = new BookDao
+        {
+            Id = Guid.NewGuid(),
+            Slug = $"positions-{Guid.NewGuid():N}",
+            Title = "Книжка для перевірки позицій",
+            PublicationState = PublicationState.Published,
+            AddedToCatalogue = DateTimeOffset.UtcNow,
+            Chapters =
+            [
+                new ChapterDao
+                {
+                    Id = Guid.NewGuid(),
+                    Title = "Перший розділ",
+                    Position = 1,
+                    RunningTime = TimeSpan.FromMinutes(10),
+                },
+                new ChapterDao
+                {
+                    Id = Guid.NewGuid(),
+                    Title = "Другий розділ",
+                    Position = 2,
+                    RunningTime = TimeSpan.FromMinutes(10),
+                },
+            ],
+        };
+
+        await fixture.ReadAsync(async database =>
+        {
+            database.Books.Add(book);
+            return await database.SaveChangesAsync();
+        });
+
+        return new OwnBook(book.Id, book.Slug, [.. book.Chapters.Select(chapter => chapter.Id)]);
+    }
+
+    public static Task<int> DeleteBookAsync(AccountApiFixture fixture, Guid bookId) =>
+        fixture.ReadAsync(database => database.Books
+            .Where(book => book.Id == bookId)
+            .ExecuteDeleteAsync());
+
+    /// <summary>How many positions are stored for a book, by anyone, read from the table itself.</summary>
+    public static Task<int> StoredForBookAsync(AccountApiFixture fixture, Guid bookId) =>
+        fixture.ReadAsync(database => database.ListeningPositions
+            .CountAsync(position => position.BookId == bookId));
+
+    internal sealed record Saved(
+        int ChapterPosition,
+        int OffsetSeconds,
+        bool Finished,
+        DateTimeOffset UpdatedAt);
+
+    internal sealed record OwnBook(Guid Id, string Slug, Guid[] ChapterIds);
+}
