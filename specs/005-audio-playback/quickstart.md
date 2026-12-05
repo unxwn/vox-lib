@@ -22,8 +22,10 @@ pnpm dev                                             # API on :5080, web on :517
 curl -s localhost:5080/health                        # {"status":"ok",...}
 ```
 
-The API log shows `Stored 8 recordings.` on the first start after a rebuild, and nothing about
-recordings on later starts.
+The API log shows `Stored 8 recordings.` on the first start after the recordings are generated,
+which is the rebuild that brings this feature in, and nothing about recordings on later starts.
+Later rebuilds log nothing either: `.dev-recordings/` and the storage volume both survive a
+rebuild, generation skips a chapter already made, and the API skips an object already stored.
 
 ### One time: reseed an existing development database
 
@@ -84,7 +86,9 @@ dotnet format backend/VoxLib.slnx --verify-no-changes
 
 The browser suite shares one client address and the API rate-limits accounts, so running it
 several times in a row can fail account specs with a 429; restarting the API resets the limiter
-(CLAUDE.md).
+(CLAUDE.md). After a restart, wait until `curl -s localhost:5080/health` answers and open one page
+on `localhost:5173` before running the suite: a page rendered before the API is up leaves Vite
+replaying a `fetch failed` overlay to the first browser that connects (CLAUDE.md).
 
 ## Success criteria
 
@@ -103,10 +107,12 @@ several times in a row can fail account specs with a 429; restarting the API res
 
 ### SC-010 by hand
 
-```bash
-# Every chapter at its declared duration, and nothing tracked by git.
-# (the loop from contracts/dev-recordings.md, "Verification")
+First run the two checks under "Verification" in
+[contracts/dev-recordings.md](./contracts/dev-recordings.md): every chapter's `actual` duration
+is its `declared` one to within a tenth of a second, and git tracks no audio file
+(`none tracked`). Then:
 
+```bash
 curl -s localhost:5080/api/books | jq -r '.items[].slug' | while read -r slug; do
   echo "$slug $(curl -s localhost:5080/api/books/$slug | jq .hasRecording)"
 done

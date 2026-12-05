@@ -99,6 +99,19 @@ pnpm lint     # oxlint
   because every provider does that part differently. S3 is on `localhost:9000` and the object
   browser is the filer on `localhost:8888`.
 
+- **The audio bucket is private only because `.devcontainer/seaweedfs-s3.json` scopes anonymous
+  reads to covers.** The `anonymous` identity holds `Read:vox-lib-covers`, not a bare `Read`.
+  Widen it and every recording is public at `localhost:9000/vox-lib-audio/<key>` while every test
+  still passes, because no test fetches audio without a signature. A new public bucket gets its own
+  `Read:<bucket>` entry. The check is an unsigned `curl` of a recording key, which must answer
+  `403`, as in `specs/005-audio-playback/quickstart.md`.
+
+- **AWSSDK.S3 presigns an `https://` address even when the endpoint is `http://`.** Against
+  SeaweedFS on `http://localhost:9000` that is an address nothing answers, and the browser reports
+  only a media error. `S3Bucket` sets the request's `Protocol` from the scheme of the configured
+  `ServiceUrl`, never from the environment name, and `RecordingAccessTests` asserts the issued
+  address's scheme against configuration, so a regression fails in CI.
+
 - **`frontend/site-rules.ts` is the one place the redirect and static-file rules are written.**
   They are installed as dev-server middleware by `frontend/vite/site-rules-plugin.ts`, ahead of
   React Router's own, because that middleware answers every unmatched address with the document
@@ -142,6 +155,13 @@ pnpm lint     # oxlint
   fail with what looks like a broken flow and is actually a 429. The limiter is in memory:
   restarting the API resets it.
 
+- **An antiforgery token is bound to the identity it was issued to, so a cached one goes stale on
+  sign-in and on sign-out.** The `XSRF-TOKEN` cookie from an anonymous visit looks valid and is
+  refused once the person signs in, and the other way round. `signIn`, `signOut` and
+  `readSession` in the frontend renew it, and `send` in `frontend/src/api/account.ts` retries once
+  on the antiforgery problem; a new state-changing call must go through `send`. The backend tests
+  cannot see this, because `AccountApiFixture` fetches a fresh token for every request.
+
 - **An SVG referenced as an image cannot reach the page's webfonts.** It renders in an
   isolated document, so a wordmark drawn as a `background-image`, an `<img>` or `content`
   silently comes out in a fallback family with nothing visibly wrong. That is why the
@@ -164,6 +184,12 @@ just added>`, and restart the dev server rather than hunting the CSS. Touching t
   does not help. Unrelated but adjacent: after adding an import, Vite can answer with
   `504 (Outdated Optimize Dep)`, which leaves client-rendered routes blank while the
   prerendered ones look fine; that is also a restart.
+
+- **After restarting `pnpm dev`, wait for the API before touching the web server.** If the web
+  server is polled or a page is opened before `localhost:5080` answers, the server-side render
+  fails with `fetch failed`, and Vite keeps that error and replays it as an error overlay to the
+  first browser that connects. In Playwright that looks like a broken page. Wait until
+  `curl -s localhost:5080/health` answers, then warm the web server with one visit, then run.
 
 ## What this project is
 
