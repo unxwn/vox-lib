@@ -195,7 +195,10 @@ export class PositionSync {
     }
 
     const done = deliver(entry, keepalive).then((outcome) => {
-      if (outcome === 'retry') {
+      // Signing out waits for this only so long, and then forgets the
+      // account. An answer that comes after that keeps nothing of theirs on
+      // the device.
+      if (outcome === 'retry' && this.account === entry.account) {
         enqueue(entry)
       } else {
         dequeue(entry)

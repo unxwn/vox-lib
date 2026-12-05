@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import { positionInWords } from '../../src/player/timeInWords'
 import { BOOK } from './pages'
 import { signIn } from './session-fixture'
 import { clearSingleChapterBook, seedSingleChapterBook } from './single-chapter-fixture'
@@ -19,6 +20,8 @@ import { waitForHydration } from './support'
 const STATE = 'test-results/player-controls-state.json'
 const BOOK_PATH = `/books/${BOOK}`
 const REGION = 'section[aria-label="Програвач"]'
+const GRANT = /\/api\/books\/[^/]+\/chapters\/\d+\/recording$/
+const SESSION = /\/api\/account\/session$/
 
 /** The real book's chapters, in order, as the catalogue gives them. */
 const CHAPTERS = [
@@ -351,6 +354,43 @@ test.describe('the player controls, signed in', () => {
     await expect(toggle(page)).toHaveAttribute('aria-expanded', 'true')
   })
 
+  test('following «Увійти» from the bar closes the view, so the sign-in form can be reached', async ({
+    page,
+  }) => {
+    await startChapter(page, 'Вступ')
+    const expanded = await expand(page)
+
+    // The session ending elsewhere, with the view open: the next grant answers
+    // 401, and the session read that follows finds nobody signed in.
+    await page.route(GRANT, (route) => route.fulfill({ status: 401 }))
+    await page.route(SESSION, (route) =>
+      route.request().method() === 'GET'
+        ? route.fulfill({ json: { signedIn: false, email: null, isVerifiedBeneficiary: false } })
+        : route.fallback(),
+    )
+    await button(expanded, 'Наступний розділ: Частина 1, розділ 1').click()
+    await expect(player(page)).toContainText('Сеанс завершився. Увійдіть, щоб слухати далі.')
+
+    const covered = page.locator('.site-header, #main, .site-footer')
+    for (const element of await covered.all()) {
+      await expect(element).toHaveJSProperty('inert', true)
+    }
+
+    await player(page).getByRole('link', { name: 'Увійти', exact: true }).click()
+    await expect(page).toHaveURL(/\/sign-in\?returnTo=/)
+
+    // The view is closed and the page it led to is no longer behind it.
+    await expect(toggle(page)).toHaveAttribute('aria-expanded', 'false')
+    await expect(expanded).toBeHidden()
+    for (const element of await covered.all()) {
+      await expect(element).toHaveJSProperty('inert', false)
+    }
+
+    const address = page.getByLabel('Адреса електронної пошти')
+    await address.click()
+    await expect(address).toBeFocused()
+  })
+
   test('skips 10 seconds each way, stopping at the chapter start', async ({ page }) => {
     await startChapter(page, 'Вступ')
     const region = player(page)
@@ -550,62 +590,108 @@ test.describe('the player controls, signed in', () => {
     }
   })
 
-  test('the position slider steps 10 and 60 seconds, in words, and holds still while focused', async ({
+  test('the position slider moves 10 and 60 seconds, in words, and holds still while focused', async ({
     page,
   }) => {
     await startChapter(page, 'Вступ')
     const expanded = await expand(page)
     const slider = expanded.getByRole('slider', { name: 'Позиція в розділі' })
+    const total = 1660
+
+    /** The second its words name: they come from the real position, the knob from the grid. */
+    async function said(): Promise<number> {
+      const words = await slider.getAttribute('aria-valuetext')
+      const seconds = Array.from({ length: total + 1 }, (_, index) => index).find(
+        (candidate) => positionInWords(candidate, total) === words,
+      )
+      expect(seconds, `"${words}" names a second of the chapter`).toBeDefined()
+      return seconds!
+    }
+
+    /** The knob is on the 10 s grid, at most 5 s from the real position. */
+    async function expectKnobNear(seconds: number) {
+      expect(Math.abs(Number(await slider.inputValue()) - seconds)).toBeLessThanOrEqual(5)
+    }
 
     await playFrom(page, 101)
 
-    // Focused, it shows where playback was and stays there while it plays on.
+    // Focused, it says where playback was, to the second rather than snapped
+    // to the grid, and stays there while it plays on.
     await toggle(page).focus()
     await page.keyboard.press('Tab')
     await expect(slider).toBeFocused()
-    const frozen = await slider.getAttribute('aria-valuetext')
-    expect(frozen).toMatch(/^1 хвилина 4?\d секунд\S* з 27 хвилин 40 секунд$/)
+    const frozenSeconds = await said()
+    expect(frozenSeconds).toBeGreaterThanOrEqual(101)
+    expect(frozenSeconds).toBeLessThan(106)
+    const frozen = positionInWords(frozenSeconds, total)
     const frozenValue = await slider.inputValue()
-    expect(frozenValue).toBe('100')
+    await expectKnobNear(frozenSeconds)
 
     const timeBefore = (await audio(page)).currentTime
     await page.waitForTimeout(2_500)
     expect((await audio(page)).currentTime).toBeGreaterThan(timeBefore + 1.5)
-    await expect(slider).toHaveAttribute('aria-valuetext', frozen!)
+    await expect(slider).toHaveAttribute('aria-valuetext', frozen)
     await expect(slider).toHaveValue(frozenValue)
 
-    // Arrows: 10 seconds, native, and the seek follows.
-    const steps: [string, number, string][] = [
-      ['ArrowRight', 110, '1 хвилина 50 секунд з 27 хвилин 40 секунд'],
-      ['PageUp', 170, '2 хвилини 50 секунд з 27 хвилин 40 секунд'],
-      ['PageDown', 110, '1 хвилина 50 секунд з 27 хвилин 40 секунд'],
-      ['ArrowLeft', 100, '1 хвилина 40 секунд з 27 хвилин 40 секунд'],
+    // Arrows exactly 10 seconds from the real position, not to the next mark
+    // on the grid, and the page keys 60; the seek follows.
+    const steps: [string, number][] = [
+      ['ArrowRight', frozenSeconds + 10],
+      ['ArrowUp', frozenSeconds + 20],
+      ['PageUp', frozenSeconds + 80],
+      ['PageDown', frozenSeconds + 20],
+      ['ArrowDown', frozenSeconds + 10],
+      ['ArrowLeft', frozenSeconds],
     ]
 
-    for (const [key, seconds, words] of steps) {
+    for (const [key, seconds] of steps) {
       await page.keyboard.press(key)
-      await expect(slider, `${key} moves to ${seconds}`).toHaveValue(String(seconds))
-      await expect(slider).toHaveAttribute('aria-valuetext', words)
+      await expect(slider, `${key} moves to ${seconds}`).toHaveAttribute(
+        'aria-valuetext',
+        positionInWords(seconds, total),
+      )
+      await expectKnobNear(seconds)
       await expect.poll(async () => (await audio(page)).currentTime).toBeGreaterThanOrEqual(seconds)
       expect((await audio(page)).currentTime).toBeLessThan(seconds + 4)
     }
 
     // Still focused, playback moves neither the value nor its words.
     await page.waitForTimeout(2_500)
-    await expect(slider).toHaveValue('100')
-    await expect(slider).toHaveAttribute(
-      'aria-valuetext',
-      '1 хвилина 40 секунд з 27 хвилин 40 секунд',
-    )
+    await expect(slider).toHaveValue(frozenValue)
+    await expect(slider).toHaveAttribute('aria-valuetext', frozen)
     await expect(slider).toBeFocused()
 
     // It catches up once focus leaves.
     await page.keyboard.press('Shift+Tab')
-    await expect(slider).not.toHaveAttribute(
-      'aria-valuetext',
-      '1 хвилина 40 секунд з 27 хвилин 40 секунд',
-    )
-    await expect(slider).toHaveAttribute('aria-valuetext', /^1 хвилина 4\d секунд\S* з /)
+    await expect(slider).not.toHaveAttribute('aria-valuetext', frozen)
+    await expect.poll(said).toBeGreaterThan(frozenSeconds)
+  })
+
+  test("End reaches the chapter's exact end, though it is not on the 10 s grid", async ({
+    page,
+  }) => {
+    await startChapter(page, 'Частина 2, розділ 4')
+    const expanded = await expand(page)
+    const slider = expanded.getByRole('slider', { name: 'Позиція в розділі' })
+
+    // Paused, so reaching the end does not finish the book under the test.
+    await button(expanded, 'Пауза').click()
+    await expect.poll(async () => (await audio(page)).paused).toBe(true)
+
+    const end = Math.floor((await audio(page)).duration)
+    expect(end % 10, 'a chapter whose end is not a multiple of 10').not.toBe(0)
+    const top = Math.ceil(end / 10) * 10
+    await expect(slider).toHaveAttribute('max', String(top))
+
+    await slider.focus()
+    await page.keyboard.press('End')
+
+    // The knob goes to the top of the grid; the seek and the words stop at
+    // the real end.
+    await expect(slider).toHaveValue(String(top))
+    await expect(slider).toHaveAttribute('aria-valuetext', positionInWords(end, end))
+    await expect.poll(async () => (await audio(page)).currentTime).toBeGreaterThanOrEqual(end)
+    expect((await audio(page)).currentTime).toBeLessThan(end + 1)
   })
 
   test('a seek near the end of the longest chapter plays within 3 seconds', async ({ page }) => {

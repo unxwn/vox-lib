@@ -11,6 +11,7 @@ import {
 import { elapsedInWords } from '../../src/player/timeInWords'
 import { BOOK } from './pages'
 import { signIn } from './session-fixture'
+import { clearSingleChapterBook, seedSingleChapterBook } from './single-chapter-fixture'
 import { waitForHydration } from './support'
 
 /**
@@ -518,6 +519,179 @@ test.describe('continuing where you stopped', () => {
     await expect(player(page)).toContainText(INTRODUCTION.title)
   })
 
+  test('«Слухати» pressed before the saved position arrives waits for it and continues there', async ({
+    page,
+    context,
+  }) => {
+    await save(context, {
+      chapterPosition: LONG_CHAPTER.position,
+      offsetSeconds: 754,
+      finished: false,
+    })
+
+    // The read is held back until after the press, so the button still says
+    // «Слухати» when it is pressed.
+    let release = () => {}
+    const held = new Promise<void>((resolve) => (release = resolve))
+    await page.route(POSITION, async (route) => {
+      if (route.request().method() === 'GET') {
+        await held
+      }
+
+      await route.fallback()
+    })
+
+    const saves: Position[] = []
+    page.on('request', (request) => {
+      if (isSave(request)) {
+        saves.push(reported(request))
+      }
+    })
+
+    const asked = page.waitForRequest(
+      (request) => POSITION.test(request.url()) && request.method() === 'GET',
+    )
+    await page.goto(BOOK_PATH)
+    await waitForHydration(page)
+    await expect(page.locator('.session-menu__slot[data-session="signedIn"]')).toBeVisible()
+    await asked
+
+    await expect(listenButton(page)).toHaveAccessibleName('Слухати')
+    await listenButton(page).click()
+    await page.waitForTimeout(500)
+    release()
+
+    await expectPlaying(page)
+    await expect(player(page)).toContainText(LONG_CHAPTER.title)
+    await expect
+      .poll(async () => (await audio(page))?.currentTime ?? 0, { timeout: 10_000 })
+      .toBeGreaterThanOrEqual(754)
+
+    // Nothing started the book over, so nothing reported that it had.
+    expect(saves.filter((position) => position.chapterPosition === INTRODUCTION.position)).toEqual(
+      [],
+    )
+    expect(await saved(context.request)).toMatchObject({
+      chapterPosition: LONG_CHAPTER.position,
+      offsetSeconds: 754,
+    })
+  })
+
+  test('with the saved position unreadable, «Слухати» plays from the start and saves nothing over it', async ({
+    page,
+    context,
+  }) => {
+    await save(context, {
+      chapterPosition: LONG_CHAPTER.position,
+      offsetSeconds: 754,
+      finished: false,
+    })
+
+    await page.route(POSITION, (route) =>
+      route.request().method() === 'GET' ? route.fulfill({ status: 503 }) : route.fallback(),
+    )
+
+    const saves: Position[] = []
+    page.on('request', (request) => {
+      if (isSave(request)) {
+        saves.push(reported(request))
+      }
+    })
+
+    await openBook(page)
+    await expect(listenButton(page)).toHaveAccessibleName('Слухати')
+    await listenButton(page).click()
+
+    await expectPlaying(page)
+    await expect(player(page)).toContainText(INTRODUCTION.title)
+    await page.waitForTimeout(1_000)
+
+    expect(saves).toEqual([])
+    expect(await saved(context.request)).toMatchObject({
+      chapterPosition: LONG_CHAPTER.position,
+      offsetSeconds: 754,
+    })
+  })
+
+  test('a save about a book the API does not have leaves the queue', async ({ page }) => {
+    await openBook(page)
+    const account = await page.locator('.session-menu__who').textContent()
+
+    // As if the book had been unlisted since this report was queued.
+    await page.route(POSITION, (route) =>
+      route.request().method() === 'PUT'
+        ? route.fulfill({ status: 404, json: { title: 'No such book' } })
+        : route.fallback(),
+    )
+    await page.evaluate(
+      ([key, entry]) => localStorage.setItem(key, JSON.stringify({ version: 1, entries: [entry] })),
+      [
+        QUEUE,
+        {
+          account,
+          bookSlug: BOOK,
+          chapterPosition: LONG_CHAPTER.position,
+          offsetSeconds: 30,
+          finished: false,
+          updatedAt: new Date().toISOString(),
+        },
+      ] as const,
+    )
+
+    const refused = page.waitForResponse(
+      (response) => isSave(response.request()) && response.status() === 404,
+    )
+    await page.evaluate(() => window.dispatchEvent(new Event('online')))
+    await refused
+
+    // Sending it again could never succeed, so it is not kept to be sent again.
+    await expect.poll(() => page.evaluate((key) => localStorage.getItem(key), QUEUE)).toBeNull()
+  })
+
+  test('starting another book saves the place reached in the one it replaces', async ({
+    page,
+    context,
+  }) => {
+    const other = await seedSingleChapterBook()
+
+    try {
+      await openBook(page)
+      await page
+        .getByRole('main')
+        .getByRole('button', { name: `Слухати розділ ${LONG_CHAPTER.title}` })
+        .click()
+      await expectPlaying(page)
+      await seekTo(page, 1500)
+
+      // No pause and no timer: only the switch can save this.
+      const left = page.waitForRequest(
+        (request) => isSave(request) && request.url().endsWith(`/listening-positions/${BOOK}`),
+        { timeout: 10_000 },
+      )
+
+      await page.evaluate(
+        (to) =>
+          (
+            window as unknown as { __reactRouterDataRouter: { navigate: (to: string) => void } }
+          ).__reactRouterDataRouter.navigate(to),
+        `/books/${other.slug}`,
+      )
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText(other.title)
+      await listenButton(page).click()
+
+      const report = reported(await left)
+      expect(report).toMatchObject({ chapterPosition: LONG_CHAPTER.position, finished: false })
+      expect(report.offsetSeconds).toBeGreaterThanOrEqual(1500)
+
+      await expect(player(page)).toContainText(other.title)
+      await expect
+        .poll(async () => (await saved(context.request))?.offsetSeconds, { timeout: 10_000 })
+        .toBe(report.offsetSeconds)
+    } finally {
+      await clearSingleChapterBook(other)
+    }
+  })
+
   test('has no critical or serious violations with the offer shown', async ({ page, context }) => {
     await save(context, {
       chapterPosition: LONG_CHAPTER.position,
@@ -579,6 +753,51 @@ test.describe('continuing where you stopped', () => {
       position: { chapterPosition: LONG_CHAPTER.position, finished: false },
     })
     expect(last.position!.offsetSeconds).toBeGreaterThanOrEqual(4000)
+  })
+})
+
+test.describe('signing out before a save is answered', () => {
+  test('leaves nothing of the account queued on the device', async ({ browser }) => {
+    const context = await browser.newContext({ storageState: undefined })
+
+    try {
+      const page = await context.newPage()
+      await signIn(page)
+      await openBook(page)
+      await page
+        .getByRole('main')
+        .getByRole('button', { name: `Слухати розділ ${LONG_CHAPTER.title}` })
+        .click()
+      await expectPlaying(page)
+      await seekTo(page, 500)
+
+      // The save signing out makes is answered only after signing out has
+      // stopped waiting for it, and then with a failure worth sending again.
+      await page.route(POSITION, async (route) => {
+        if (route.request().method() !== 'PUT') {
+          await route.fallback()
+          return
+        }
+
+        await new Promise((resolve) => setTimeout(resolve, 3_000))
+        await route.fulfill({ status: 503 })
+      })
+      const answered = page.waitForResponse((response) => isSave(response.request()), {
+        timeout: 10_000,
+      })
+
+      await page.getByRole('button', { name: 'Вийти' }).click()
+      await expect(page.locator('.session-menu__slot[data-session="anonymous"]')).toBeVisible()
+      await expect(player(page)).toHaveCount(0)
+
+      expect((await answered).status()).toBe(503)
+      await page.waitForTimeout(500)
+
+      // Nothing of theirs, their address included, waits to be sent later.
+      expect(await page.evaluate((key) => localStorage.getItem(key), QUEUE)).toBeNull()
+    } finally {
+      await context.close()
+    }
   })
 })
 

@@ -204,7 +204,9 @@ test.describe('the lock screen and media keys, signed in', () => {
         title: current.title,
         artist: current.artist,
         album: current.album,
-        artwork: current.artwork.map(({ src, type }) => ({ src, type })),
+        // `sizes` read back as "" when none was given, the dictionary's
+        // default, so an empty one is how its absence shows here.
+        artwork: current.artwork.map(({ src, sizes, type }) => ({ src, sizes, type })),
       }
     })
 
@@ -212,7 +214,8 @@ test.describe('the lock screen and media keys, signed in', () => {
       title: 'Частина 1, розділ 1',
       artist: 'Джоко Віллінк',
       album: 'Стратегія і тактика лідерства',
-      artwork: cover.map((source) => ({ src: source.url, type: 'image/webp' })),
+      // No `sizes` (contracts/player.md section 4, amended 2026-12-05).
+      artwork: cover.map((source) => ({ src: source.url, sizes: '', type: 'image/webp' })),
     })
     expect(metadata.artwork.length).toBeGreaterThan(0)
 

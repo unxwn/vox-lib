@@ -45,11 +45,11 @@ function offerFor(book: BookDetail, position: ListeningPosition | null): Offer {
       }
 }
 
-/** The saved position's offer, or a plain start when it cannot be read. */
-async function readOffer(book: BookDetail): Promise<Offer> {
+/** The saved position's offer, or null when it cannot be read. */
+async function readOffer(book: BookDetail): Promise<Offer | null> {
   const result = await listeningPosition(book.slug)
 
-  return result.ok ? offerFor(book, result.value) : START
+  return result.ok ? offerFor(book, result.value) : null
 }
 
 function assign(ref: Ref<HTMLButtonElement> | undefined, element: HTMLButtonElement | null) {
@@ -83,8 +83,13 @@ export function ListenControl({ book, buttonRef }: ListenControlProps) {
   const [open, setOpen] = useState(false)
   const explanationId = useId()
   const firstButton = useRef<HTMLButtonElement | null>(null)
-  /** The offer read for a book, kept with its slug so another book's is never shown. */
-  const [saved, setSaved] = useState<{ slug: string; offer: Offer } | null>(null)
+  /**
+   * The offer read for a book, kept with its slug so another book's is never
+   * shown. Null when it could not be read.
+   */
+  const [saved, setSaved] = useState<{ slug: string; offer: Offer | null } | null>(null)
+  /** The latest read, in flight or done, so a press that comes before it lands can wait for it. */
+  const reading = useRef<{ slug: string; offer: Promise<Offer | null> } | null>(null)
 
   const loadedHere = player.state.book?.slug === book.slug
   const signedIn = session.state === 'signedIn'
@@ -107,10 +112,13 @@ export function ListenControl({ book, buttonRef }: ListenControlProps) {
     }
 
     let cancelled = false
+    const offer = readOffer(book)
 
-    void readOffer(book).then((offer) => {
+    reading.current = { slug: book.slug, offer }
+
+    void offer.then((read) => {
       if (!cancelled) {
-        setSaved({ slug: book.slug, offer })
+        setSaved({ slug: book.slug, offer: read })
       }
     })
 
@@ -133,8 +141,9 @@ export function ListenControl({ book, buttonRef }: ListenControlProps) {
     return <p className="listen listen--absent">Аудіо для цієї книжки ще немає.</p>
   }
 
-  // Until it has been read, and for anybody not signed in, the offer is a start.
-  const offer = signedIn && saved?.slug === book.slug ? saved.offer : START
+  // Until it has been read, when it cannot be, and for anybody not signed in,
+  // the offer is a start.
+  const offer = (signedIn && saved?.slug === book.slug ? saved.offer : null) ?? START
 
   // An unknown session is treated as anonymous until it resolves (scenario 7).
   const name = loadedHere
@@ -151,8 +160,16 @@ export function ListenControl({ book, buttonRef }: ListenControlProps) {
     player.start(book, book.chapters[0].position)
   }
 
-  function act(chosen: Offer) {
-    if (chosen.kind === 'continue') {
+  function act(chosen: Offer | null) {
+    if (chosen === null) {
+      // The saved position could not be read, so it may be anywhere. Playback
+      // starts from the beginning, as the button offered, but without the
+      // report a start makes at once: newer than anything saved, it would
+      // replace a position nobody has seen with one nobody has listened to.
+      // A resume from 0 is exactly that start. What the person then listens
+      // to is saved as usual, because it is now the most recent listening.
+      player.resume(book, book.chapters[0].position, 0)
+    } else if (chosen.kind === 'continue') {
       player.resume(book, chosen.chapterPosition, chosen.offsetSeconds)
     } else {
       startFromBeginning()
@@ -165,9 +182,13 @@ export function ListenControl({ book, buttonRef }: ListenControlProps) {
       return
     }
 
+    // Pressed before the saved position has been read, this waits for it, as
+    // an early press waits for the session below: acting on the «Слухати» it
+    // stands in for would start the book over and save that over where the
+    // person had got to.
     if (signedIn) {
       player.unlock()
-      act(offer)
+      act(await (reading.current?.slug === book.slug ? reading.current.offer : readOffer(book)))
       return
     }
 

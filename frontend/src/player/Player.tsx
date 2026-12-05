@@ -41,6 +41,16 @@ export function Player() {
     setExpanded(false)
   }
 
+  // Following a link, the bar's «Увійти» among them, leads to a page the view
+  // would cover and keep inert, so a new address closes it.
+  const address = pathname + search
+  const [lastAddress, setLastAddress] = useState(address)
+
+  if (address !== lastAddress) {
+    setLastAddress(address)
+    setExpanded(false)
+  }
+
   useKeepContentAboveTheBar(region, book !== null)
   // Only while the view covers the page. At a short viewport the bar and the
   // view are in flow, cover nothing, and leave the page as reachable as ever.

@@ -88,11 +88,14 @@ async function wrapMediaSession(page: Page) {
 test.describe('playing a chapter, signed in', () => {
   test.describe.configure({ mode: 'serial' })
 
+  /** The file's account, for signing in again after a session made to end. */
+  let email = ''
+
   test.beforeAll(async ({ browser }) => {
     const context = await browser.newContext({ storageState: undefined })
     const page = await context.newPage()
 
-    await signIn(page)
+    email = await signIn(page)
 
     await context.storageState({ path: STATE })
     await context.close()
@@ -436,6 +439,46 @@ test.describe('playing a chapter, signed in', () => {
         .filter((violation) => violation.impact === 'critical' || violation.impact === 'serious')
         .map((violation) => `${violation.id}: ${violation.help}`),
     ).toEqual([])
+  })
+
+  test('signing in again from the bar clears «Сеанс завершився», and playing resumes', async ({
+    page,
+  }) => {
+    await page.goto(BOOK_PATH)
+    await waitForHydration(page)
+    await expect(page.locator('.session-menu__slot[data-session="signedIn"]')).toBeVisible()
+
+    // The session ending elsewhere: the grant answers 401, and the session
+    // read that follows finds nobody signed in.
+    await page.route(GRANT, (route) => route.fulfill({ status: 401 }))
+    await page.route(SESSION, (route) =>
+      route.request().method() === 'GET'
+        ? route.fulfill({ json: { signedIn: false, email: null, isVerifiedBeneficiary: false } })
+        : route.fallback(),
+    )
+    await listenButton(page).click()
+
+    await expect(player(page)).toContainText('Сеанс завершився. Увійдіть, щоб слухати далі.')
+    await expect(page.locator('.session-menu__slot[data-session="anonymous"]')).toBeVisible()
+
+    await page.unroute(GRANT)
+    await page.unroute(SESSION)
+
+    await player(page).getByRole('link', { name: 'Увійти', exact: true }).click()
+    await page.getByLabel('Адреса електронної пошти').fill(email)
+    await page.getByLabel('Пароль').fill(goodPassword)
+    await page.getByRole('button', { name: 'Увійти', exact: true }).click()
+
+    await expect(page).toHaveURL(BOOK_PATH)
+    await expect(page.locator('.session-menu__slot[data-session="signedIn"]')).toBeVisible()
+
+    // Neither the problem nor its «Увійти» is true any more.
+    await expect(player(page)).not.toContainText('Сеанс завершився')
+    await expect(player(page).getByRole('link', { name: 'Увійти' })).toHaveCount(0)
+    await expect(player(page)).toContainText('Вступ')
+
+    await player(page).getByRole('button', { name: 'Відтворити', exact: true }).click()
+    await expectPlaying(page)
   })
 
   // Before the real sign-out below, which ends the session this file shares.

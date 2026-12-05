@@ -20,6 +20,8 @@ export type AccountFailure =
   | { ok: false; reason: 'tooManyAttempts'; detail: string }
   /** The link has been used or has expired. */
   | { ok: false; reason: 'linkExpired'; detail: string }
+  /** The address names nothing the API has: a book no longer listed, for example. */
+  | { ok: false; reason: 'notFound' }
   /** The API could not be reached or did not answer properly. */
   | { ok: false; reason: 'unavailable' }
 
@@ -195,6 +197,8 @@ async function interpret<T>(response: Response): Promise<AccountResult<T>> {
       return { ok: false, reason: 'notRecognised', detail }
     case 403:
       return { ok: false, reason: 'notConfirmed', detail }
+    case 404:
+      return { ok: false, reason: 'notFound' }
     case 410:
       return { ok: false, reason: 'linkExpired', detail }
     case 429:

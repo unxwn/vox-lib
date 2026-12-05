@@ -484,6 +484,13 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         announce(ANNOUNCEMENTS.chapter(title))
       }
 
+      // Another book's place is saved before it stops being the one loaded:
+      // after this, every save reports the new book, and up to 15 seconds of
+      // the old one's listening since its last save would be lost.
+      if (loaded.current !== null && loaded.current.book.slug !== target.book.slug) {
+        void sync.save()
+      }
+
       startedOnce.current = true
       loaded.current = target
       wantsToPlay.current = true
@@ -724,6 +731,19 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     sync.setAccount(account)
   }, [account, sync])
+
+  // Signed in again after the session ended under the player: «Сеанс
+  // завершився» and its «Увійти» are no longer true, so the player waits,
+  // paused, for «Відтворити», which asks for a new address.
+  const [knownAccount, setKnownAccount] = useState(account)
+
+  if (account !== knownAccount) {
+    setKnownAccount(account)
+
+    if (account !== null && state.problem === 'signedOut') {
+      setState({ ...state, status: 'paused', problem: null })
+    }
+  }
 
   useEffect(
     () => sync.start(snapshotReader({ loaded, lastKnownTime, finished, wantsToPlay })),

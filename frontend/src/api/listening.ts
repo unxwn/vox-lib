@@ -92,7 +92,10 @@ export type SaveResult =
   | 'saved'
   /** The network, the session (401) or the server: worth sending again later. */
   | 'retry'
-  /** Refused as invalid (400): sending the same report again cannot succeed. */
+  /**
+   * Refused as invalid (400), or about a book that is not there to listen to
+   * (404): sending the same report again cannot succeed.
+   */
   | 'refused'
 
 /**
@@ -121,6 +124,8 @@ export async function saveListeningPosition(
   }
 
   // `send` says `unavailable` for an unreachable API and for any status it has
-  // no name for (404 and 5xx among them), and `notRecognised` for a 401.
-  return result.reason === 'invalid' ? 'refused' : 'retry'
+  // no name for (5xx among them), and `notRecognised` for a 401. A 404 is
+  // permanent like a 400: the book has been unlisted or removed, or has no
+  // recording, so kept in the queue it would be sent again forever.
+  return result.reason === 'invalid' || result.reason === 'notFound' ? 'refused' : 'retry'
 }

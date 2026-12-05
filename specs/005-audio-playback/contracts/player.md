@@ -115,9 +115,10 @@ focus: it stays on the toggle, and the next Tab enters the view, which follows t
 order. `Escape` collapses the view while focus is inside the player region, and does nothing
 anywhere else; if focus was inside the view, it returns to the toggle, because the control it was
 on is no longer shown (amended 2026-12-05: this is the one move, and it follows the person's own
-key press). When the bar is static (a viewport shorter than `30em`), the view instead opens in
-flow after the bar and nothing is made inert. One disclosure holds every secondary control and the
-chapter list (FR-039).
+key press). Following a link to another page, the bar's «Увійти» included, collapses the view
+and so lifts `inert` from the page it leads to (amended 2026-12-05). When the bar is static (a
+viewport shorter than `30em`), the view instead opens in flow after the bar and nothing is made
+inert. One disclosure holds every secondary control and the chapter list (FR-039).
 
 Behaviour:
 
@@ -127,9 +128,14 @@ Behaviour:
 - **Previous and next** start the target chapter from its beginning; previous on the first chapter
   restarts it (P2 scenario 3). A control with `aria-disabled="true"` does nothing and stays
   focusable; none of them is ever removed while focused (FR-031).
-- **Position**: `step="10"`; arrows move 10 s (native); `PageUp`/`PageDown` move 60 s (handled);
-  `Home`/`End` are native. The seek happens on `change`. **While the slider has focus, playback
-  does not update its value or `aria-valuetext`.** It catches up on blur (FR-030).
+- **Position**: `step="10"`, so a screen reader's increment moves 10 s; arrows move exactly 10 s
+  from the real position and `PageUp`/`PageDown` 60 s (both handled); `Home`/`End` are native.
+  `max` is the chapter's length rounded up to the next multiple of 10, and every seek from the
+  slider is clamped to the real length, so `End` and a drag to the far right reach the chapter's
+  exact end. `aria-valuetext` and the visible times come from the real position; the knob sits on
+  the 10 s grid and may be up to 5 s from it (amended 2026-12-05). The seek happens on `change`.
+  **While the slider has focus, playback does not update its value or `aria-valuetext`.** It
+  catches up on blur (FR-030).
 - **Speed** applies at once, persists to `localStorage["voxlib.playbackRate"]`, and is applied on
   every later `src` change with `preservesPitch = true` (FR-018).
 - **Chapter list** (in the expanded view): closed until the view is opened; starting any chapter
