@@ -196,13 +196,16 @@ test.describe('the decoration', () => {
       // The aria snapshot is the browser's own tree rendered as text, so this
       // asks the question the way assistive technology would rather than by
       // reading attributes back off the markup.
-      const snapshot = await page.locator('body').ariaSnapshot()
-
+      //
+      // The wordmark is the site's name, which the header and footer also
+      // show, so looking for the word in the whole page proves nothing. The
+      // ground's own snapshot must be empty instead: with aria-hidden lifted it
+      // reads as an image named by every repeat of the name.
       expect(
-        snapshot.includes('ZALIZNA'),
+        await ground.ariaSnapshot(),
         `the wordmark appears in the accessibility tree on ${name}, which means a screen ` +
           'reader will read it, once per instance, on every page.',
-      ).toBe(false)
+      ).toBe('')
     })
 
     test(`holds nothing focusable on ${name}`, async ({ page }) => {

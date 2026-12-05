@@ -1,3 +1,5 @@
+import { SITE_NAME } from '../brand'
+
 /**
  * The decorated ground: a grain layer and the repeated wordmark, behind
  * everything, reaching nothing.
@@ -40,7 +42,7 @@ export function Ground() {
             patternTransform="rotate(-24)"
           >
             <text className="ground__wordmark" x="0" y="60">
-              ZALIZNA biblioteka
+              {SITE_NAME}
             </text>
             {/*
               Offset on the second row so the mark reads as a scattered texture
@@ -48,23 +50,26 @@ export function Ground() {
               tile to the left.
 
               A pattern tile clips at its own edge; it does not spill into the
-              next repeat. The wordmark renders 287 units wide, so this row
+              next repeat. The wordmark is SITE_NAME, so its width changes with
+              the brand. "ZALIZNA biblioteka" renders 287 units wide, so this row
               starts at 210 and wants to run to 497, and everything past 420 is
               simply cut: every second line came out as "ZALIZNA bibli", an "o"
               sliced down the middle, and nothing after it. The copy at -210
               covers the same string shifted one tile back, so the part this tile
               loses off its right edge is the part the next tile draws at its
-              left, and the two halves meet exactly on the boundary.
+              left, and the two halves meet exactly on the boundary. The interim
+              "AUDIO library" is 204 wide and fits without it; the twin stays so
+              the longer name needs no change here.
 
-              The first row needs no such twin: it starts at 0 and ends at 287,
-              inside the tile. Any change to the wordmark's rendered width, the
-              tile, or the stagger has to keep both of those true.
+              The first row needs no such twin: it starts at 0 and ends inside
+              the tile as long as the name is under 420 units. Any change to the
+              brand, the tile, or the stagger has to keep both of those true.
             */}
             <text className="ground__wordmark" x="210" y="160">
-              ZALIZNA biblioteka
+              {SITE_NAME}
             </text>
             <text className="ground__wordmark" x="-210" y="160">
-              ZALIZNA biblioteka
+              {SITE_NAME}
             </text>
           </pattern>
         </defs>
