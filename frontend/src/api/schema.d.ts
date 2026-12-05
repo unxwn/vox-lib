@@ -71,6 +71,12 @@ export interface paths {
     /** Sign out */
     delete: operations["SignOut"];
   };
+  "/api/account/listening-positions/{bookSlug}": {
+    /** Read the caller's listening position in one book */
+    get: operations["GetListeningPosition"];
+    /** Report the caller's listening position in one book */
+    put: operations["PutListeningPosition"];
+  };
 }
 
 export type webhooks = Record<string, never>;
@@ -160,6 +166,24 @@ export interface components {
       errors?: {
         [key: string]: string[];
       };
+    };
+    ListeningPosition: {
+      /** Format: int32 */
+      chapterPosition: number;
+      /** Format: int32 */
+      offsetSeconds: number;
+      finished: boolean;
+      /** Format: date-time */
+      updatedAt: string;
+    };
+    ListeningPositionRequest: {
+      /** Format: int32 */
+      chapterPosition: null | number;
+      /** Format: int32 */
+      offsetSeconds: null | number;
+      finished: null | boolean;
+      /** Format: date-time */
+      updatedAt: null | string;
     };
     PagedBooks: {
       items: components["schemas"]["BookSummary"][];
@@ -586,6 +610,67 @@ export interface operations {
       /** @description No Content */
       204: {
         content: never;
+      };
+    };
+  };
+  /** Read the caller's listening position in one book */
+  GetListeningPosition: {
+    parameters: {
+      path: {
+        bookSlug: string;
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["ListeningPosition"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        content: never;
+      };
+      /** @description Not Found */
+      404: {
+        content: {
+          "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+    };
+  };
+  /** Report the caller's listening position in one book */
+  PutListeningPosition: {
+    parameters: {
+      path: {
+        bookSlug: string;
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ListeningPositionRequest"];
+      };
+    };
+    responses: {
+      /** @description No Content */
+      204: {
+        content: never;
+      };
+      /** @description Bad Request */
+      400: {
+        content: {
+          "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        content: never;
+      };
+      /** @description Not Found */
+      404: {
+        content: {
+          "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
       };
     };
   };

@@ -1,8 +1,10 @@
+import { send } from './account'
 import type { components } from './schema'
 
 /**
- * The listening calls. A grant is personal, so these carry the session cookie;
- * they read nothing, so they carry no antiforgery token.
+ * The listening calls. A grant and a position are personal, so these carry the
+ * session cookie. Only saving a position changes anything, so only that call
+ * carries the antiforgery token.
  */
 export type RecordingAccess = components['schemas']['RecordingAccess']
 
@@ -47,4 +49,78 @@ export async function recordingAccess(slug: string, position: number): Promise<G
   } catch {
     return { ok: false, reason: 'unavailable' }
   }
+}
+
+export type ListeningPosition = components['schemas']['ListeningPosition']
+
+export type PositionResult =
+  | { ok: true; value: ListeningPosition }
+  /** 404: nothing saved, or the book is no longer listed. Both mean "nothing to continue". */
+  | { ok: true; value: null }
+  /** 401, the network, or an answer that was not a position. The page offers no continuation. */
+  | { ok: false }
+
+/** The signed-in person's position in one book. Never asked for an anonymous visitor. */
+export async function listeningPosition(slug: string): Promise<PositionResult> {
+  let response: Response
+
+  try {
+    response = await fetch(`/api/account/listening-positions/${encodeURIComponent(slug)}`, {
+      credentials: 'same-origin',
+      headers: { Accept: 'application/json' },
+    })
+  } catch {
+    return { ok: false }
+  }
+
+  if (response.status === 404) {
+    return { ok: true, value: null }
+  }
+
+  if (!response.ok) {
+    return { ok: false }
+  }
+
+  try {
+    return { ok: true, value: (await response.json()) as ListeningPosition }
+  } catch {
+    return { ok: false }
+  }
+}
+
+export type SaveResult =
+  | 'saved'
+  /** The network, the session (401) or the server: worth sending again later. */
+  | 'retry'
+  /** Refused as invalid (400): sending the same report again cannot succeed. */
+  | 'refused'
+
+/**
+ * Reports a position. Through the account helper, which adds the antiforgery
+ * header from the `XSRF-TOKEN` cookie and retries once on a stale token.
+ *
+ * With `keepalive`, the request outlives the page, which is what a save from
+ * `pagehide` needs. The cookie is read synchronously when it is there, which it
+ * is for anyone signed in (the session read replaces it), so the request leaves
+ * before the page is gone rather than waiting on a fetch for a token.
+ */
+export async function saveListeningPosition(
+  slug: string,
+  position: ListeningPosition,
+  { keepalive = false }: { keepalive?: boolean } = {},
+): Promise<SaveResult> {
+  const result = await send<void>(
+    `/api/account/listening-positions/${encodeURIComponent(slug)}`,
+    'PUT',
+    position,
+    { keepalive },
+  )
+
+  if (result.ok) {
+    return 'saved'
+  }
+
+  // `send` says `unavailable` for an unreachable API and for any status it has
+  // no name for (404 and 5xx among them), and `notRecognised` for a 401.
+  return result.reason === 'invalid' ? 'refused' : 'retry'
 }

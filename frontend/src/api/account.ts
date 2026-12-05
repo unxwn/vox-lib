@@ -82,12 +82,14 @@ async function attempt(
   path: string,
   method: 'POST' | 'PUT' | 'DELETE',
   body: unknown,
+  keepalive: boolean,
 ): Promise<Response | undefined> {
   const token = await antiforgeryToken()
 
   try {
     return await fetch(path, {
       method,
+      keepalive,
       credentials: 'same-origin',
       headers: {
         Accept: 'application/json',
@@ -117,17 +119,20 @@ async function isAntiforgeryFailure(response: Response): Promise<boolean> {
  * One state-changing request, with the antiforgery header. A refusal by the
  * antiforgery check is retried once with a fresh token: a cookie left over from
  * another identity looks valid until the API says otherwise.
+ *
+ * `keepalive` lets the request outlive the page, for a save made as it closes.
  */
 export async function send<T>(
   path: string,
   method: 'POST' | 'PUT' | 'DELETE',
   body?: unknown,
+  { keepalive = false }: { keepalive?: boolean } = {},
 ): Promise<AccountResult<T>> {
-  let response = await attempt(path, method, body)
+  let response = await attempt(path, method, body, keepalive)
 
   if (response !== undefined && (await isAntiforgeryFailure(response))) {
     await renewAntiforgeryToken()
-    response = await attempt(path, method, body)
+    response = await attempt(path, method, body, keepalive)
   }
 
   return response === undefined ? { ok: false, reason: 'unavailable' } : interpret<T>(response)

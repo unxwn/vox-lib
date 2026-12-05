@@ -6,11 +6,13 @@ import {
   useState,
   useSyncExternalStore,
   type ReactNode,
+  type RefObject,
 } from 'react'
 import type { BookDetail } from '../api/catalogue'
 import { useSession } from '../account/useSession'
 import * as mediaSession from './mediaSession'
 import { DEFAULT_RATE, readPlaybackRate, writePlaybackRate } from './playbackRate'
+import { PositionSync, type Snapshot } from './positionSync'
 import { needsRecovery, RecordingAddresses, type GrantFailure } from './recordingAccess'
 
 /** The states in data-model.md, "Player state". */
@@ -81,6 +83,12 @@ export type PlayerContextValue = {
   /** Loads a chapter from its beginning and plays it. Only ever from a person's action. */
   start: (book: BookDetail, chapterPosition: number) => void
   /**
+   * Loads a chapter and plays it from a saved point, or from its beginning if
+   * the recording turns out to be shorter than that (spec edge case). Only ever
+   * from a person's action.
+   */
+  resume: (book: BookDetail, chapterPosition: number, offsetSeconds: number) => void
+  /**
    * Asks the element to play once, so the platform lets it play from then on.
    * Call it synchronously in the handler of a person's gesture, before any
    * await, whenever that gesture may lead to `start` (research R5).
@@ -100,7 +108,12 @@ export type PlayerContextValue = {
   /** Applies a speed at once and remembers it on this device. */
   setRate: (rate: number) => void
   progress: ProgressSource
-  /** Stops, forgets everything, and removes the player. For sign-out. */
+  /** Pauses and saves the position, with anything still queued. For before signing out. */
+  pauseAndSave: () => Promise<void>
+  /**
+   * Stops, forgets everything, the account's undelivered positions included,
+   * and removes the player. For after signing out.
+   */
   clear: () => void
 }
 
@@ -155,6 +168,33 @@ function applyRate(audio: HTMLAudioElement, rate: number): void {
 
 const noSubscription = () => () => {}
 
+type SnapshotSource = {
+  loaded: RefObject<Loaded | null>
+  lastKnownTime: RefObject<number>
+  finished: RefObject<boolean>
+  wantsToPlay: RefObject<boolean>
+}
+
+/**
+ * What a save reports. It reads the player's refs when asked, so it is current
+ * whenever a trigger fires, the page closing included.
+ */
+function snapshotReader(source: SnapshotSource): () => Snapshot | null {
+  return () => {
+    const current = source.loaded.current
+
+    return current === null
+      ? null
+      : {
+          bookSlug: current.book.slug,
+          chapterPosition: current.position,
+          offsetSeconds: Math.floor(source.lastKnownTime.current),
+          finished: source.finished.current,
+          playing: source.wantsToPlay.current,
+        }
+  }
+}
+
 /**
  * False while the prerendered document is being hydrated and true after, so
  * the audio element exists only in the browser and never in a prerendered
@@ -204,7 +244,7 @@ function durationOf(audio: HTMLAudioElement, loaded: Loaded): number {
  */
 export function PlayerProvider({ children }: { children: ReactNode }) {
   const hydrated = useHydrated()
-  const { refresh } = useSession()
+  const { session, refresh } = useSession()
   const [state, setState] = useState<PlayerState>(IDLE)
   const [announcement, setAnnouncement] = useState('')
 
@@ -219,6 +259,14 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   /** The person's intent, mirrored from `state.playing` for the same reason. */
   const wantsToPlay = useRef(false)
   const lastKnownTime = useRef(0)
+  /** True once the last chapter has played to its end, until anything moves the position. */
+  const finished = useRef(false)
+  /**
+   * A saved point to start from once the recording's real length is known, or
+   * null. Not given to the element as its start position, because a point past
+   * the end would end the chapter at once and advance to the next.
+   */
+  const startOnMetadata = useRef<number | null>(null)
   const startedOnce = useRef(false)
   const unlocked = useRef(false)
   /** Bumped by every load, so an answer to a superseded one is dropped. */
@@ -233,6 +281,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   /** The text last given to the live region, and the timer repeating it. */
   const spoken = useRef('')
   const repeatTimer = useRef<number | undefined>(undefined)
+
+  const [sync] = useState(() => new PositionSync())
 
   // A live region added when it first speaks is often missed, so this one is
   // always there and only its text changes. Repeating the same text clears it
@@ -328,7 +378,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       applyRate(audio, rate.current)
       switching.current = false
 
-      if (startAt > 0) {
+      if (startAt > 0 && startOnMetadata.current === null) {
         // Before metadata this sets the default start position, which is
         // exactly what is wanted.
         audio.currentTime = startAt
@@ -357,7 +407,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     [addresses, fail],
   )
 
-  const resume = useCallback(() => {
+  const playOn = useCallback(() => {
     const audio = audioRef.current
     const current = loaded.current
 
@@ -398,9 +448,9 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     if (wantsToPlay.current) {
       pause()
     } else {
-      resume()
+      playOn()
     }
-  }, [pause, resume])
+  }, [pause, playOn])
 
   /**
    * Takes the chapter being left off the element: it stops, its address and
@@ -422,9 +472,12 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     }
   }, [addresses])
 
-  /** Moves to another chapter and plays it from its beginning. */
+  /**
+   * Moves to another chapter and plays it from its beginning, or from
+   * `resumeAt`, a saved point, once the recording's length is known.
+   */
   const switchTo = useCallback(
-    (target: Loaded, usePrefetched: boolean) => {
+    (target: Loaded, usePrefetched: boolean, resumeAt?: number) => {
       const title = titleOf(target)
 
       if (startedOnce.current) {
@@ -434,10 +487,12 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       startedOnce.current = true
       loaded.current = target
       wantsToPlay.current = true
-      lastKnownTime.current = 0
+      lastKnownTime.current = resumeAt ?? 0
+      startOnMetadata.current = resumeAt ?? null
+      finished.current = false
       addresses.resetRecovery()
       detach()
-      progress.set(0, target.book.chapters[indexOf(target)]?.runningTimeSeconds ?? 0)
+      progress.set(resumeAt ?? 0, target.book.chapters[indexOf(target)]?.runningTimeSeconds ?? 0)
       setState((previous) => ({
         status: 'loading',
         book: target.book,
@@ -449,9 +504,16 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
       mediaSession.describe(target.book, title)
 
-      void load(target, 0, usePrefetched)
+      // A chapter change is saved at once, from its beginning. Starting the
+      // book again this way is what turns a finished book unfinished (FR-026).
+      // Resuming changes nothing that is saved, so it reports nothing.
+      if (resumeAt === undefined) {
+        void sync.save()
+      }
+
+      void load(target, resumeAt ?? 0, usePrefetched)
     },
-    [addresses, announce, detach, load, progress],
+    [addresses, announce, detach, load, progress, sync],
   )
 
   /**
@@ -473,6 +535,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       const target = Math.min(Math.max(seconds, 0), duration)
 
       lastKnownTime.current = target
+      startOnMetadata.current = null
+      finished.current = false
       progress.set(target, duration)
       addresses.resetRecovery()
 
@@ -604,6 +668,26 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     [switchTo],
   )
 
+  const resume = useCallback(
+    (book: BookDetail, chapterPosition: number, offsetSeconds: number) => {
+      if (audioRef.current === null) {
+        return
+      }
+
+      switchTo({ book, position: chapterPosition }, false, Math.max(0, offsetSeconds))
+    },
+    [switchTo],
+  )
+
+  const pauseAndSave = useCallback(async () => {
+    if (loaded.current !== null) {
+      pause()
+      await sync.save()
+    }
+
+    await sync.flush()
+  }, [pause, sync])
+
   const clear = useCallback(() => {
     const audio = audioRef.current
 
@@ -613,7 +697,10 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     wantsToPlay.current = false
     startedOnce.current = false
     lastKnownTime.current = 0
+    startOnMetadata.current = null
+    finished.current = false
     addresses.reset()
+    sync.forget()
 
     if (audio !== null) {
       audio.pause()
@@ -628,7 +715,20 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     window.clearTimeout(repeatTimer.current)
     spoken.current = ''
     setAnnouncement('')
-  }, [addresses, progress])
+  }, [addresses, progress, sync])
+
+  // Saving runs only for somebody signed in (P3 scenario 8), and signing in,
+  // on page load or on this page, sends what was left queued.
+  const account = session.state === 'signedIn' ? session.email : null
+
+  useEffect(() => {
+    sync.setAccount(account)
+  }, [account, sync])
+
+  useEffect(
+    () => sync.start(snapshotReader({ loaded, lastKnownTime, finished, wantsToPlay })),
+    [sync],
+  )
 
   // The remembered speed, read once in the browser: storage does not exist
   // while the document is being prerendered.
@@ -658,7 +758,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       {
         play: () => {
           if (!wantsToPlay.current) {
-            resume()
+            playOn()
           }
         },
         pause: () => {
@@ -673,7 +773,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       },
       book.chapters.length,
     )
-  }, [book, next, pause, previous, resume, seekTo, skip])
+  }, [book, next, pause, playOn, previous, seekTo, skip])
 
   // The element's events, attached once. Every handler reads refs, so none of
   // them can act on a book or chapter that has since been replaced, and none
@@ -692,6 +792,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
       addresses.resetRecovery()
       wantsToPlay.current = true
+      // Playing a finished book again, from wherever, makes it unfinished.
+      finished.current = false
       // Here as well as on `play`: the unlocking play() of a first start
       // leaves the element unpaused, so the play() that follows its address
       // fires no `play` event, and the lock screen would go on saying `none`.
@@ -713,6 +815,16 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
       if (current === null || switching.current) {
         return
+      }
+
+      // A saved point is applied once the real length is known: at or past
+      // the end, the chapter starts from its beginning instead (spec edge case).
+      if (event.type === 'loadedmetadata' && startOnMetadata.current !== null) {
+        const from = startOnMetadata.current < audio.duration ? startOnMetadata.current : 0
+
+        startOnMetadata.current = null
+        lastKnownTime.current = from
+        audio.currentTime = from
       }
 
       progress.set(audio.currentTime, durationOf(audio, current))
@@ -741,6 +853,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
             ? { ...previous, status: 'paused', playing: false }
             : previous,
         )
+        void sync.save()
       }
     }
 
@@ -756,7 +869,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     const onTimeUpdate = () => {
       const current = loaded.current
 
-      if (current === null || switching.current) {
+      // Until a saved point is applied, the element is at 0 and says so.
+      if (current === null || switching.current || startOnMetadata.current !== null) {
         return
       }
 
@@ -782,8 +896,10 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
       if (next === undefined) {
         wantsToPlay.current = false
+        finished.current = true
         setState((previous) => ({ ...previous, status: 'finished', playing: false }))
         announce(ANNOUNCEMENTS.finished)
+        void sync.save()
         return
       }
 
@@ -852,13 +968,14 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       audio.removeEventListener('stalled', onTrouble)
       window.removeEventListener('offline', onOffline)
     }
-  }, [hydrated, addresses, announce, load, progress, stopWith, switchTo])
+  }, [hydrated, addresses, announce, load, progress, stopWith, switchTo, sync])
 
   return (
     <PlayerContext
       value={{
         state,
         start,
+        resume,
         unlock,
         toggle,
         skipBack,
@@ -868,6 +985,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         seek,
         setRate,
         progress,
+        pauseAndSave,
         clear,
       }}
     >
