@@ -116,6 +116,17 @@ test.describe('the documents the build emits for readers', () => {
     }
   })
 
+  test('the landing page carries nothing of the signed-in section (008 SC-006)', () => {
+    // «Продовжити слухати» is on the page only for a signed-in person with a
+    // book in progress, and is drawn in the browser. The document is the
+    // visitor's, and has to be the same as it was before the section existed.
+    const document = readFileSync(`${build}/index.html`, 'utf8')
+
+    expect(document).not.toContain('Продовжити слухати')
+    expect(document).not.toContain('Уся моя бібліотека')
+    expect(document).not.toContain('landing__continue')
+  })
+
   test('the search results are not emitted, because they depend on a query', () => {
     expect(existsSync(`${build}/search/index.html`)).toBe(false)
   })
