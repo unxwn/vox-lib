@@ -1,0 +1,184 @@
+openapi: 3.1.0
+info:
+  title: vox-lib feedback
+  version: '1.0'
+  description: >
+    What 007-feedback-form adds to the API: one operation that accepts a message from anyone,
+    signed in or not.
+
+    There is deliberately no way to read a message back. Messages reach the owner by email and are
+    otherwise read from storage (research R10); nothing a visitor sends is ever served to anyone
+    (FR-024). A GET on the same path is not mapped and answers 405.
+
+    Every response carries `Cache-Control: no-store` and `X-Robots-Tag: noindex` (FR-025).
+
+servers:
+  - url: /
+    description: Same origin. The browser reaches this path through the dev server proxy.
+
+paths:
+  /api/feedback:
+    post:
+      summary: Send a message to the library's owner
+      description: >
+        Stores the message, then makes one attempt to email it to the configured recipient, and
+        answers 202 whatever that attempt did (FR-013, research R1). A failed or skipped email is
+        retried in the background.
+
+        A submission whose `extra` field is not empty is answered exactly as an accepted one and
+        is neither stored nor sent (FR-026). That check comes before validation, so an invalid
+        junk submission also gets 202.
+
+        Requires the antiforgery header, like every state-changing endpoint, for anonymous callers
+        too (FR-029). Subject to the `feedback-by-client` rate limit policy, 10 per client address
+        per hour, counted separately from the account policy (FR-027). Request bodies over 32 KB
+        are refused by the server before binding (research R12).
+      operationId: sendFeedback
+      parameters:
+        - name: X-XSRF-TOKEN
+          in: header
+          required: true
+          description: The value of the `XSRF-TOKEN` cookie set by `GET /api/account/antiforgery-token`.
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FeedbackRequest' }
+            examples:
+              idea:
+                value: { kind: idea, message: 'Додайте, будь ласка, таймер сну.' }
+              bookRequest:
+                value:
+                  kind: bookRequest
+                  bookTitle: 'Чорна рада'
+                  bookAuthor: 'Пантелеймон Куліш'
+                  replyEmail: 'reader@example.com'
+              bug:
+                value:
+                  kind: bug
+                  message: 'Після перемотування звук пропадає.'
+                  page: '/books/stratehiia-i-taktyka-liderstva'
+      responses:
+        '202':
+          description: >
+            The message is stored (or was junk and was dropped; the caller cannot tell). No body.
+          headers:
+            Cache-Control: { schema: { type: string, const: no-store } }
+            X-Robots-Tag: { schema: { type: string, const: noindex } }
+        '400':
+          description: >
+            Either a field is wrong (a validation problem with `errors` keyed by field), or the
+            antiforgery check refused the request (a problem titled «Запит відхилено», which the
+            client renews and retries once). The two are told apart by `title`, as for the
+            account endpoints.
+          content:
+            application/problem+json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/FeedbackValidationProblem'
+                  - $ref: '#/components/schemas/Problem'
+              examples:
+                invalid:
+                  value:
+                    type: https://tools.ietf.org/html/rfc9110#section-15.5.1
+                    title: Перевірте введені дані
+                    status: 400
+                    detail: Деякі поля заповнено неправильно.
+                    errors:
+                      bookTitle: ['Вкажіть назву книжки.']
+                      replyEmail: ['Це не схоже на адресу електронної пошти.']
+                antiforgery:
+                  value:
+                    type: https://vox-lib/problems/antiforgery-failed
+                    title: Запит відхилено
+                    status: 400
+                    detail: Не вдалося підтвердити, що запит надійшов із цього сайту. Оновіть сторінку.
+        '413':
+          description: The body is larger than 32 KB. Enforced by Kestrel; no problem body promised.
+        '429':
+          description: >
+            The client address has sent 10 messages in the current hour. `Retry-After` is the
+            number of seconds left in this window, and `detail` states it in whole minutes,
+            rounded up (FR-027). Unlike the account policy, the wait is the real one.
+          headers:
+            Retry-After: { schema: { type: integer, minimum: 1 } }
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+              example:
+                type: https://vox-lib/problems/too-many-messages
+                title: Забагато повідомлень
+                status: 429
+                detail: З цієї мережі надіслано забагато повідомлень. Спробуйте ще раз через 42 хв.
+        '500':
+          description: The message could not be stored. Nothing was kept; the page says to try again.
+
+components:
+  schemas:
+    FeedbackRequest:
+      type: object
+      description: >
+        Every property is optional on the wire so that a missing field is reported as a field
+        problem rather than as a binding failure. Which fields are required depends on `kind`
+        (data-model.md, Rules). Properties that do not belong to `kind` are ignored, not refused.
+        Lengths are UTF-16 code units after trimming, and for `message` after normalising line
+        breaks to LF.
+      properties:
+        kind:
+          type: string
+          enum: [idea, bookRequest, bug]
+        message:
+          type: [string, 'null']
+          description: >
+            The idea, the description of what happened, or a book request's optional comment.
+            Required for `idea` and `bug`. At most 4000 characters. Line breaks and tabs allowed.
+        bookTitle:
+          type: [string, 'null']
+          description: '`bookRequest` only, required there. One line, at most 300 characters.'
+        bookAuthor:
+          type: [string, 'null']
+          description: '`bookRequest` only. One line, at most 300 characters.'
+        page:
+          type: [string, 'null']
+          description: '`bug` only. One line, at most 500 characters. Free text, usually a path.'
+        replyEmail:
+          type: [string, 'null']
+          description: >
+            Any kind. One line, at most 254 characters, an email address as the account forms
+            judge one. Used only as the email's Reply-To; the site never writes to it (FR-020).
+        extra:
+          type: [string, 'null']
+          description: >
+            The hidden field (research R5). Must be absent or empty. Anything else drops the
+            submission silently.
+      additionalProperties: false
+
+    FeedbackValidationProblem:
+      type: object
+      required: [title, status, errors]
+      properties:
+        type: { type: string }
+        title: { type: string, const: Перевірте введені дані }
+        status: { type: integer, const: 400 }
+        detail: { type: string, const: Деякі поля заповнено неправильно. }
+        errors:
+          type: object
+          description: >
+            One entry per failing field, keyed by the request's property name, each holding
+            exactly one Ukrainian sentence from contracts/ui.md section 5.
+          propertyNames:
+            enum: [kind, message, bookTitle, bookAuthor, page, replyEmail]
+          additionalProperties:
+            type: array
+            items: { type: string }
+            minItems: 1
+            maxItems: 1
+
+    Problem:
+      type: object
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
