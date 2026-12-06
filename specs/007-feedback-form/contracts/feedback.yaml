@@ -126,8 +126,12 @@ components:
         breaks to LF.
       properties:
         kind:
-          type: string
-          enum: [idea, bookRequest, bug]
+          type: [string, 'null']
+          description: >
+            One of `idea`, `bookRequest`, `bug`. Bound as a plain string, not as the enum, so a
+            missing or unknown value is the field problem «Оберіть, про що ви пишете.» rather than
+            a binding failure (data-model.md section 4).
+          examples: [idea, bookRequest, bug]
         message:
           type: [string, 'null']
           description: >

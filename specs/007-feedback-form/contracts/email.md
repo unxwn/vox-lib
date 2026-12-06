@@ -7,12 +7,12 @@ plain part lacks.
 
 ## Envelope and headers
 
-| Header     | Value                                                                                |
-| ---------- | ------------------------------------------------------------------------------------ |
-| `From`     | `Smtp:FromName` <`Smtp:FromAddress`>, the site's own sender, as for account mail      |
-| `To`       | `Feedback:Recipient`                                                                 |
-| `Reply-To` | the visitor's reply address, only when one was given (FR-015); absent otherwise      |
-| `Subject`  | see below                                                                            |
+| Header     | Value                                                                            |
+| ---------- | -------------------------------------------------------------------------------- |
+| `From`     | `Smtp:FromName` <`Smtp:FromAddress`>, the site's own sender, as for account mail |
+| `To`       | `Feedback:Recipient`                                                             |
+| `Reply-To` | the visitor's reply address, only when one was given (FR-015); absent otherwise  |
+| `Subject`  | see below                                                                        |
 
 The visitor's address is never `From` (research R3) and never `To`, `Cc` or `Bcc` (FR-020).
 
@@ -20,13 +20,16 @@ The visitor's address is never `From` (research R3) and never `To`, `Cc` or `Bcc
 
 `{Brand.SiteName} · {kind label}{detail}`
 
-| Kind        | Kind label               | Detail                                                    |
-| ----------- | ------------------------ | --------------------------------------------------------- |
-| Idea        | «Ідея чи пропозиція»     | none                                                      |
-| BookRequest | «Хочу цю книжку»         | `: {bookTitle}`, cut to 120 characters with «…» if longer |
-| Bug         | «Повідомлення про помилку» | none                                                    |
+| Kind        | Kind label                 | Detail                                                    |
+| ----------- | -------------------------- | --------------------------------------------------------- |
+| Idea        | «Ідея чи пропозиція»       | none                                                      |
+| BookRequest | «Хочу цю книжку»           | `: {bookTitle}`, cut to 120 characters with «…» if longer |
+| Bug         | «Повідомлення про помилку» | none                                                      |
 
 Example: `AUDIO library · Хочу цю книжку: Чорна рада`.
+
+The bug label is the noun «Повідомлення про помилку», not the page's imperative «Повідомити про
+помилку»: the page asks the visitor to do something, the subject names what arrived.
 
 The title is the only visitor text in a header. It is one line by rule (contracts/ui.md section 5),
 so it cannot begin a second header; MimeKit encodes it.

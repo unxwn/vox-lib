@@ -84,7 +84,8 @@ the page in every state. All copy Ukrainian. No visual value outside `tokens.css
 machine of three states, a rules class and a schedule. Two orchestrator services and one mail
 wording class. One hosted worker. One new route, one new folder `src/feedback/`, `FormField`
 extended for a textarea, two existing components changed (footer, search results). Eight backend
-test classes (one of them unit tests), four new browser specs, one unit test file. Expected volume: a handful of messages a week.
+test classes (one of them unit tests), four new browser specs, one unit test file. Expected volume:
+a handful of messages a week.
 
 No unresolved unknowns remain. Phase 0 is recorded in [research.md](./research.md).
 
@@ -118,7 +119,12 @@ service worker is added.
 **4. HTTP.** PASS. `POST /api/feedback` creates a message in the feedback collection under `/api/`;
 no read is mapped (FR-024). The page calls it by relative path through `send()`. The response
 carries `X-Robots-Tag: noindex` through `NoStoreFilter`, and the page carries `noindex` and stays out
-of the prerender list and the sitemap, so Principle IV's rule for app routes holds.
+of the prerender list and the sitemap. The page's own document is the single-page fallback, which
+the static host serves without per-route headers, so its `noindex` is the `robots` meta, exactly as
+for the account screens (002 FR-028); an `X-Robots-Tag` header on that document belongs with the
+production host's configuration from `frontend/site-rules.ts`, which does not exist yet
+(docs/ARCHITECTURE.md, "Two rules the application cannot enforce"). Principle IV's intent holds:
+the page is never indexable, and `robots.txt` is not what protects it.
 
 **5. Tests.** PASS. Every requirement names its proof in [quickstart.md](./quickstart.md) and in the
 test list below. The absences are tested as absences: no email for junk, no stored account id, no
@@ -213,9 +219,12 @@ backend/tests/VoxLib.Api.Tests/
 ├── Feedback/FeedbackRetentionTests.cs            # 90 days
 ├── Feedback/FeedbackRulesTests.cs                # unit: rules and schedule
 └── Infrastructure/
-    ├── FeedbackApiFixture.cs                     # recipient, worker off, limit raised
-    ├── TightFeedbackLimitFixture.cs
-    └── SwitchableEmailSender.cs
+    ├── FeedbackApiFixture.cs                     # recipient, worker off, limit raised, logs captured
+    ├── TightFeedbackLimitFixture.cs              # feedback 3, account 5
+    ├── FlakyMailFeedbackFixture.cs               # SwitchableEmailSender installed
+    ├── UnconfiguredRecipientFixture.cs           # Feedback:Recipient empty
+    ├── SwitchableEmailSender.cs
+    └── CapturingLoggerProvider.cs                # what was logged, for the no-content assertions
 
 frontend/
 ├── src/feedback/draft.ts                         # new: kinds, readPrefill, check, toRequest
@@ -274,6 +283,6 @@ them, and the page follows `register.tsx`'s shape.
 
 No constitution violations. One item recorded for visibility:
 
-| Item                                     | Why it is needed                                                                                       | Simpler alternative rejected because                                                               |
-| ---------------------------------------- | ------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
+| Item                                                          | Why it is needed                                                                                                     | Simpler alternative rejected because                                                                                                       |
+| ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
 | `FeedbackDeliveryWorker`, the API's first `BackgroundService` | FR-017 promises retries for at least 24 hours, and FR-022 deletion on time; both need something that runs on a clock | retrying on the next submission or at startup ties delivery to unrelated events; a quiet week would leave a message unsent for a week (R1) |

@@ -249,7 +249,9 @@ state-changing endpoint, and a defence if a cookie attribute is ever relaxed.
   the same input, which keeps FR-006 true without refactoring 002's validation.
 - **Fields of another kind** are ignored on receipt, not refused: the page never sends them
   (FR-008), and refusing would turn a harmless client mistake into a lost message.
-- **Unknown or missing kind** is a field error on `kind`, «Оберіть, про що ви пишете.»
+- **Unknown or missing kind** is a field error on `kind`, «Оберіть, про що ви пишете.» For that to
+  be reachable, the request binds `kind` as a string and the endpoint parses it: bound as the enum,
+  an unknown name would fail JSON binding with a bare `400` before the handler ran.
 
 ## R9. Privacy and retention
 

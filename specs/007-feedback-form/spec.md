@@ -333,12 +333,12 @@ address.
 - **FR-003**: Each kind MUST show only its own fields, as follows, with every field's label stating
   whether it is optional:
 
-  | Kind                     | Fields                                                         |
-  | ------------------------ | -------------------------------------------------------------- |
-  | «Ідея чи пропозиція»     | message (required)                                             |
-  | «Хочу цю книжку»         | book title (required), author (optional), comment (optional)   |
-  | «Повідомити про помилку» | what happened (required), page where it happened (optional)    |
-  | every kind               | reply address (optional)                                       |
+  | Kind                     | Fields                                                       |
+  | ------------------------ | ------------------------------------------------------------ |
+  | «Ідея чи пропозиція»     | message (required)                                           |
+  | «Хочу цю книжку»         | book title (required), author (optional), comment (optional) |
+  | «Повідомити про помилку» | what happened (required), page where it happened (optional)  |
+  | every kind               | reply address (optional)                                     |
 
 - **FR-004**: The limits MUST be 4000 characters for a message, comment or description of what
   happened, 300 for a book title, 300 for an author, 500 for a page, and 254 for a reply address,
@@ -387,7 +387,7 @@ address.
   its reply address, and MUST remain readable from storage until its retention ends.
 - **FR-019**: When no recipient address is configured, messages MUST still be accepted and kept, no
   attempt MUST be made or counted, a warning MUST be logged, and they MUST be delivered once an
-  address is configured, if still within retention.
+  address is configured and the site has restarted to read it, if still within retention.
 - **FR-020**: The site MUST NOT send any email to a visitor's reply address. Replies are the owner's,
   from their own mailbox.
 
@@ -464,10 +464,13 @@ address.
   in under two minutes for a short message, and a screen reader user completes each of the three
   kinds without sight or a pointing device, in the manual pass on VoiceOver, TalkBack and a desktop
   screen reader.
-- **SC-002**: 100% of accepted messages are kept, and each one reaches the owner's mailbox exactly
-  once or is marked undelivered, with none lost, including messages sent while mail is broken.
+- **SC-002**: 100% of accepted messages are kept, and each one reaches the owner's mailbox or is
+  marked undelivered, with none lost, including messages sent while mail is broken. A message is
+  mailed twice only if the site fails between handing it to the mail provider and recording that it
+  did (see Edge Cases); in every other case it arrives once.
 - **SC-003**: With mail restored after an outage of up to 24 hours, every message accepted during the
-  outage reaches the owner within one retry interval of mail coming back.
+  outage reaches the owner at its next scheduled attempt, which is never more than 24 hours after
+  mail comes back.
 - **SC-004**: For every message with a reply address, replying from an ordinary mail client
   addresses the visitor, in 100% of messages checked.
 - **SC-005**: 100% of submissions with the hidden field filled are dropped with an answer
@@ -508,3 +511,8 @@ address.
   owner's mailbox is kept or deleted by the owner.
 - Only confirmed accounts can sign in (002), so the account address offered to a signed-in person
   has been confirmed.
+- **Extends a decision from 006.** 006 FR-039 gave the footer two links, to the about page and to
+  the font licence. FR-030 adds «Написати нам» and «Повідомити про помилку» to the same list; the
+  footer's layout and its line about the library are unchanged.
+- **The header is not changed.** Its three navigation links stay as 004 and 006 fixed them; the
+  feedback page is reached from the footer, which is on every page, and from search.

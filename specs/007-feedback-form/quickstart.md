@@ -84,17 +84,17 @@ shows one `Warning` for the failed attempt and nothing with the message's text o
 
 ## How each success criterion is proved
 
-| SC     | Automated proof                                                                                                    | Manual proof                    |
-| ------ | ------------------------------------------------------------------------------------------------------------------ | ------------------------------- |
-| SC-001 | `feedback.spec.ts`: each kind sent by keyboard alone, focus and announcements as contracts/ui.md section 7          | screen reader pass, each kind   |
-| SC-002 | `FeedbackDeliveryTests`: stored before the attempt, one email per message, retried, `Undelivered` after six         | mail outage above               |
-| SC-003 | `FeedbackDeliveryTests`: a message failed in the request is sent by the next due pass once the sender works         | mail outage above               |
-| SC-004 | `FeedbackSubmissionTests` (`ReplyTo` on the recorded message); `feedback-mail.spec.ts` (Mailpit's `ReplyTo`)         | reply from a real mail client   |
-| SC-005 | `FeedbackJunkTests` (hidden field), `FeedbackRateLimitTests` (11th refused, account endpoints unaffected)           |                                 |
-| SC-006 | `feedback.spec.ts` axe in every state, signed in and out; `/feedback` in `pages.ts` for contrast and target size    | screen reader pass              |
-| SC-007 | `FeedbackRetentionTests`: rows received 90 days and a minute ago are deleted by one pass, a day younger kept         |                                 |
-| SC-008 | `feedback-entry.spec.ts`: zero-result search, one activation of the offer, title filled                             |                                 |
-| SC-009 | `FeedbackSubmissionTests` (headers on every status); `feedback.spec.ts` (`robots` meta); `tests/prerender/sharing.spec.ts` (no `/feedback` in `sitemap.xml`, no emitted document) |      |
+| SC     | Automated proof                                                                                                                                                                   | Manual proof                  |
+| ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
+| SC-001 | `feedback.spec.ts`: each kind sent by keyboard alone, focus and announcements as contracts/ui.md section 7                                                                        | screen reader pass, each kind |
+| SC-002 | `FeedbackDeliveryTests`: stored before the attempt, one email per message, retried, `Undelivered` after six                                                                       | mail outage above             |
+| SC-003 | `FeedbackDeliveryTests`: a message failed in the request is sent by the next due pass once the sender works                                                                       | mail outage above             |
+| SC-004 | `FeedbackSubmissionTests` (`ReplyTo` on the recorded message); `feedback-mail.spec.ts` (Mailpit's `ReplyTo`)                                                                      | reply from a real mail client |
+| SC-005 | `FeedbackJunkTests` (hidden field), `FeedbackRateLimitTests` (11th refused, account endpoints unaffected)                                                                         |                               |
+| SC-006 | `feedback.spec.ts` axe in every state, signed in and out; `/feedback` in `pages.ts` for contrast and target size                                                                  | screen reader pass            |
+| SC-007 | `FeedbackRetentionTests`: rows received 90 days and a minute ago are deleted by one pass, a day younger kept                                                                      |                               |
+| SC-008 | `feedback-entry.spec.ts`: zero-result search, one activation of the offer, title filled                                                                                           |                               |
+| SC-009 | `FeedbackSubmissionTests` (headers on every status); `feedback.spec.ts` (`robots` meta); `tests/prerender/sharing.spec.ts` (no `/feedback` in `sitemap.xml`, no emitted document) |                               |
 
 ## Manual passes
 
