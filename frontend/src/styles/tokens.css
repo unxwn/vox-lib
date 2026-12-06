@@ -133,6 +133,11 @@
      hero-contrast.spec.ts samples the rendered pixels instead. */
   --hero-scrim: rgb(7 13 34 / 60%);
 
+  /* Behind the player settings sheet (006 ui §10): the ground at 60%, dimming
+     the expanded view while the sheet is open. Drawn by ::backdrop, which
+     carries no text and is not under the contrast lint. */
+  --sheet-backdrop: rgb(7 13 34 / 60%);
+
   /* --- Spacing scale ----------------------------------------------------- */
 
   --space-1: 0.25rem;

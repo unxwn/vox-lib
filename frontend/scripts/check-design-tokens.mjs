@@ -82,6 +82,11 @@ const CONTRAST_FLOORS = [
   ['--text', '--badge-listen', 4.5, '006 FR-008, body text on the hover tint'],
   ['--text-muted', '--badge-listen', 4.5, '006 FR-008, credits and running time on the hover tint'],
   ['--action', '--track', 3, '006, the heard share of a progress bar reading as distinct'],
+  // The skip number is 7px text inside an inline SVG, so it takes the small
+  // text floor; axe cannot measure text in an SVG, and player-layout.spec.ts
+  // checks the rendered pair against these instead.
+  ['--heading', '--surface-raised', 4.5, '006 FR-021, the skip number in the bar'],
+  ['--heading', '--surface', 4.5, '006 FR-021, the skip number in the view or on hover'],
 ]
 
 /**

@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
-import { decodePng, luminance } from './colour'
+import { decodePng, luminance, luminanceOf } from './colour'
 import { BOOK } from './pages'
 import { signIn } from './session-fixture'
 import { waitForHydration } from './support'
@@ -109,16 +109,77 @@ function tokenHeight(page: Page) {
   })
 }
 
+/**
+ * axe's contrast results for the region, and the skip numbers checked by hand.
+ *
+ * The number inside a skip arrow (006 FR-021) is SVG `<text>`, and axe never
+ * measures text inside an SVG: it counts the `<svg>` behind it as an image it
+ * cannot read ("imgNode", or "bgOverlap" with the arrow's paths over it),
+ * whatever the colours. So exactly those nodes, for exactly those reasons, are
+ * taken out of the incompletes, and replaced by a measurement: the number's
+ * painted fill against the first opaque fill behind it, at the 4.5:1 small
+ * text floor. Any other incomplete still fails, the skip numbers included if
+ * axe gives any other reason.
+ */
 async function contrastInRegion(page: Page) {
   const { violations, incomplete } = await new AxeBuilder({ page })
     .include(REGION)
     .withRules(['color-contrast'])
     .analyze()
 
+  const nodes = incomplete.flatMap((result) => result.nodes)
+  const inSvg = (node: (typeof nodes)[number]) =>
+    String(node.target.at(-1)).includes('.skip-icon__number') &&
+    node.any.some((check) => ['imgNode', 'bgOverlap'].includes(check.data?.messageKey))
+
   return {
     violations: violations.flatMap((result) => result.nodes.map((node) => node.html.slice(0, 100))),
-    incomplete: incomplete.flatMap((result) => result.nodes.map((node) => node.html.slice(0, 100))),
+    incomplete: nodes.filter((node) => !inSvg(node)).map((node) => node.html.slice(0, 100)),
+    skipNumbers: await skipNumbersBelowFloor(page),
   }
+}
+
+/** Every skip number in the region whose fill falls below 4.5:1 against what is behind it. */
+async function skipNumbersBelowFloor(page: Page): Promise<string[]> {
+  const drawn = await page.evaluate((region) => {
+    const transparent = (colour: string) =>
+      colour === 'transparent' || /^rgba\(.*,\s*0\)$/.test(colour.replace(/\s+/g, ' '))
+
+    return [...document.querySelectorAll(`${region} .skip-icon__number`)]
+      .filter((text) => text.getBoundingClientRect().width > 0)
+      .map((text) => {
+        let behind = 'none'
+
+        for (let at = text.parentElement; at !== null; at = at.parentElement) {
+          const fill = getComputedStyle(at).backgroundColor
+
+          if (!transparent(fill)) {
+            behind = fill
+            break
+          }
+        }
+
+        return {
+          name: text.closest('button')?.getAttribute('aria-label') ?? '',
+          fill: getComputedStyle(text).fill,
+          behind,
+        }
+      })
+  }, REGION)
+
+  if (drawn.length === 0) {
+    return ['no skip number was found to check']
+  }
+
+  return drawn
+    .map(({ name, fill, behind }) => {
+      const [high, low] = [luminanceOf(fill), luminanceOf(behind)].sort((a, b) => b - a)
+      return { name, fill, behind, ratio: (high + 0.05) / (low + 0.05) }
+    })
+    .filter(({ ratio }) => ratio < 4.5)
+    .map(
+      ({ name, fill, behind, ratio }) => `«${name}»: ${fill} on ${behind} is ${ratio.toFixed(2)}`,
+    )
 }
 
 test.describe('the player region', () => {
@@ -159,7 +220,11 @@ test.describe('the player region', () => {
       // Zero incompletes as well as zero violations: a translucent bar over the
       // decorated ground would turn every result here into an incomplete, and a
       // count of violations alone would stay green while checking nothing.
-      expect(await contrastInRegion(page)).toEqual({ violations: [], incomplete: [] })
+      expect(await contrastInRegion(page)).toEqual({
+        violations: [],
+        incomplete: [],
+        skipNumbers: [],
+      })
     })
 
     test(`keeps its icons and its contrast in forced colours and more contrast on ${name}`, async ({
@@ -210,7 +275,11 @@ test.describe('the player region', () => {
 
       // Contrast is proved where axe and the browser agree on the colours.
       await page.emulateMedia({ forcedColors: 'none', contrast: 'more' })
-      expect(await contrastInRegion(page)).toEqual({ violations: [], incomplete: [] })
+      expect(await contrastInRegion(page)).toEqual({
+        violations: [],
+        incomplete: [],
+        skipNumbers: [],
+      })
     })
 
     test(`fits 320 pixels without scrolling sideways on ${name}`, async ({ page }) => {

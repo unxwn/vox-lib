@@ -79,8 +79,14 @@ text joins the enforced matrix in `frontend/scripts/check-design-tokens.mjs`.
 | `--badge-soon`        | `#191f3a`      | `#1b2238`   | `rgb(175 184 220 / 12%)`, the grey of `--text-muted` | `--text-muted` 8.04 on it (4.5)                                                                                                      |
 | `--track`             | `#272e48`      | `#2a2f41`   | `rgb(255 255 255 / 14%)`                         | `--action` 3.68 against it (3)                                                                                                          |
 | `--hero-scrim`        | `rgb(7 13 34 / 60%)` | `rgb(7 13 34 / 60%)` | not flattened: a layer, not a surface   | none in the matrix (alpha allowed); hero contrast proven by `hero-contrast.spec.ts`                                                     |
+| `--sheet-backdrop`    | (US3, T039)    | `rgb(7 13 34 / 60%)` | not flattened: the player settings sheet's `::backdrop` | none (alpha allowed, carries no text) |
 | `--content-max`       | (T007)         | `1240px`    | not a colour                                     | none                                                                                                                                    |
 | `--ground-grain-lo`, `--ground-grain-hi` | widened (research R10) | set by T047 | not flattened | the existing "grain reading as texture" floor raised; "on ground" rows recomputed |
+
+US3 added two rows for existing tokens: the skip number is 7px text inside an inline SVG, so
+`--heading` is held to 4.5 on `--surface-raised` (the bar, 10.70) and on `--surface` (the expanded
+view's panel and a hovered button, 13.06). axe cannot measure text inside an SVG, so
+`player-layout.spec.ts` checks the rendered pair instead.
 
 The contracts do not quote the canvas's rgba for the two marks, so the source colours above are the
 site's own roles at the canvas's stated alpha (violet 18%, grey 12%): `--action` for the violet and

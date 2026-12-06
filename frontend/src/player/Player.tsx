@@ -1,9 +1,20 @@
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react'
 import { Link, useLocation } from 'react-router'
+import {
+  CollapseIcon,
+  ExpandIcon,
+  NextChapterIcon,
+  PauseIcon,
+  PlayIcon,
+  PreviousChapterIcon,
+  SpeedIcon,
+} from '../components/icons'
 import { PLAYBACK_RATES, rateLabel } from './playbackRate'
 import { PlayerChapterList } from './PlayerChapterList'
 import { ANNOUNCEMENTS, problemText } from './PlayerProvider'
+import { PlayerSettings } from './PlayerSettings'
 import { PositionSlider } from './PositionSlider'
+import { SkipButton } from './SkipButton'
 import { clockTime } from './timeInWords'
 import { usePlayer, useProgress } from './usePlayer'
 
@@ -21,11 +32,12 @@ import { usePlayer, useProgress } from './usePlayer'
  * its transport or speed controls, because the view has them; below `40em` the
  * bar's skip forward, clock and speed are hidden, because the view has those
  * too. Every button is an icon with its name in `aria-label`, and the names
- * are the contract's.
+ * are the contract's. Every icon is the canvas's own, from icons.tsx, at the
+ * size contracts/icons.md gives for where it sits (006 FR-020).
  */
 export function Player() {
   const player = usePlayer()
-  const { state, toggle, skipBack, skipForward, previous, next, setRate } = player
+  const { state, toggle, skipBack, skipForward, skipIntervals, previous, next, setRate } = player
   const { pathname, search } = useLocation()
   const region = useRef<HTMLElement>(null)
   const toggleButton = useRef<HTMLButtonElement>(null)
@@ -78,7 +90,12 @@ export function Player() {
   // exposed: no aria-pressed, which would make «Відтворити, натиснуто»
   // ambiguous (research R14).
   const playName = state.playing ? 'Пауза' : 'Відтворити'
-  const playIcon = state.playing ? <PauseIcon /> : <PlayIcon />
+  const playIcon = (size: number) =>
+    state.playing ? (
+      <PauseIcon size={size} className="player__icon" />
+    ) : (
+      <PlayIcon size={size} className="player__icon" />
+    )
 
   // FR-028 and FR-031: each names where it leads, and one with nowhere to go
   // says so and stays, focusable and inert, rather than vanishing.
@@ -169,30 +186,29 @@ export function Player() {
 
         {!expanded && (
           <div className="player__transport">
-            <button
-              type="button"
-              className="player__button"
-              aria-label="Назад на 10 секунд"
-              onClick={skipBack}
-            >
-              <SkipBackIcon />
-            </button>
+            <SkipButton
+              direction="back"
+              seconds={skipIntervals.back}
+              onSkip={skipBack}
+              size={24}
+              strokeWidth={2}
+            />
             <button
               type="button"
               className="player__button player__button--play"
               aria-label={playName}
               onClick={toggle}
             >
-              {playIcon}
+              {playIcon(22)}
             </button>
-            <button
-              type="button"
-              className="player__button player__wide-only"
-              aria-label="Вперед на 10 секунд"
-              onClick={skipForward}
-            >
-              <SkipForwardIcon />
-            </button>
+            <SkipButton
+              direction="forward"
+              seconds={skipIntervals.forward}
+              onSkip={skipForward}
+              size={24}
+              strokeWidth={2}
+              className="player__wide-only"
+            />
           </div>
         )}
 
@@ -206,7 +222,7 @@ export function Player() {
 
           {/*
             Its name never changes; its state is aria-expanded, and the
-            chevron turns to say the same to the eye.
+            chevron says the same to the eye: up to open, down once open.
           */}
           <button
             ref={toggleButton}
@@ -217,7 +233,11 @@ export function Player() {
             aria-controls={viewId}
             onClick={() => setExpanded((open) => !open)}
           >
-            <ChevronIcon />
+            {expanded ? (
+              <CollapseIcon size={22} className="player__icon" />
+            ) : (
+              <ExpandIcon size={22} className="player__icon" />
+            )}
           </button>
         </div>
       </div>
@@ -270,44 +290,44 @@ export function Player() {
                         name={previousName}
                         disabled={single}
                         onActivate={previous}
-                        icon={<PreviousIcon />}
+                        icon={<PreviousChapterIcon size={26} className="player__icon" />}
                       />
-                      <button
-                        type="button"
-                        className="player__button"
-                        aria-label="Назад на 10 секунд"
-                        onClick={skipBack}
-                      >
-                        <SkipBackIcon />
-                      </button>
+                      <SkipButton
+                        direction="back"
+                        seconds={skipIntervals.back}
+                        onSkip={skipBack}
+                        size={30}
+                        strokeWidth={1.8}
+                      />
                       <button
                         type="button"
                         className="player__button player__button--play"
                         aria-label={playName}
                         onClick={toggle}
                       >
-                        {playIcon}
+                        {playIcon(32)}
                       </button>
-                      <button
-                        type="button"
-                        className="player__button"
-                        aria-label="Вперед на 10 секунд"
-                        onClick={skipForward}
-                      >
-                        <SkipForwardIcon />
-                      </button>
+                      <SkipButton
+                        direction="forward"
+                        seconds={skipIntervals.forward}
+                        onSkip={skipForward}
+                        size={30}
+                        strokeWidth={1.8}
+                      />
                       <ChapterButton
                         name={nextName}
                         disabled={after === undefined}
                         onActivate={next}
-                        icon={<NextIcon />}
+                        icon={<NextChapterIcon size={26} className="player__icon" />}
                       />
                     </div>
 
-                    {/* The sleep timer and saving to a library, drawn on the
-                        canvas beside it, are later features. */}
+                    {/* The sleep timer, saving to a library and «Ще дії»,
+                        drawn on the canvas beside these, are later features
+                        and are not rendered in any form (006 FR-032). */}
                     <div className="player__actions">
                       <SpeedControl rate={state.rate} onChange={setRate} />
+                      <PlayerSettings />
                     </div>
                   </div>
                 </div>
@@ -372,7 +392,7 @@ function SpeedControl({
       <label className="visually-hidden" htmlFor={id}>
         Швидкість відтворення
       </label>
-      <GaugeIcon />
+      <SpeedIcon size={22} className="player__icon" />
       <select
         id={id}
         className="player__speed-select"
@@ -515,95 +535,5 @@ function useShortViewport(): boolean {
     subscribeToViewport,
     () => window.matchMedia(SHORT_VIEWPORT).matches,
     () => false,
-  )
-}
-
-// Icons: drawn in currentColor, so forced colours repaint them with the
-// button's text, and aria-hidden, because each button's name is its label.
-
-function Icon({ children, filled = false }: { children: React.ReactNode; filled?: boolean }) {
-  return (
-    <svg
-      className="player__icon"
-      viewBox="0 0 24 24"
-      aria-hidden="true"
-      focusable="false"
-      fill={filled ? 'currentColor' : 'none'}
-      stroke={filled ? 'none' : 'currentColor'}
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      {children}
-    </svg>
-  )
-}
-
-function PlayIcon() {
-  return (
-    <Icon filled>
-      <path d="M8 5v14l11-7z" />
-    </Icon>
-  )
-}
-
-function PauseIcon() {
-  return (
-    <Icon filled>
-      <path d="M6 5h4v14H6zm8 0h4v14h-4z" />
-    </Icon>
-  )
-}
-
-function SkipBackIcon() {
-  return (
-    <Icon>
-      <path d="M3 12a9 9 0 1 0 3-6.7" />
-      <path d="M3 4v5h5" />
-      <path d="M10 10v5M13 10h2v5h-2z" strokeWidth="1.5" />
-    </Icon>
-  )
-}
-
-function SkipForwardIcon() {
-  return (
-    <Icon>
-      <path d="M21 12a9 9 0 1 1-3-6.7" />
-      <path d="M21 4v5h-5" />
-      <path d="M10 10v5M13 10h2v5h-2z" strokeWidth="1.5" />
-    </Icon>
-  )
-}
-
-function PreviousIcon() {
-  return (
-    <Icon filled>
-      <path d="M6 5h2v14H6zM20 5v14L9 12z" />
-    </Icon>
-  )
-}
-
-function NextIcon() {
-  return (
-    <Icon filled>
-      <path d="M16 5h2v14h-2zM4 5v14l11-7z" />
-    </Icon>
-  )
-}
-
-function ChevronIcon() {
-  return (
-    <Icon>
-      <path d="M6 15l6-6 6 6" />
-    </Icon>
-  )
-}
-
-function GaugeIcon() {
-  return (
-    <Icon>
-      <path d="M4 17a8 8 0 1 1 16 0" />
-      <path d="M12 17l4-5" />
-    </Icon>
   )
 }

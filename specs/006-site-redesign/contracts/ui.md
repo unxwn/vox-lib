@@ -201,9 +201,14 @@ FR-020, FR-024, FR-025, FR-031, FR-032.
 
 - Name: «Назад на N секунд» / «Вперед на N секунд», N the chosen interval.
 - Confirmation: «−N» (U+2212) or «+N», 16 px 700 `--heading`, starting over the button and rising
-  about 12 px while fading out over 600 ms. Each press remounts it. Pointer, touch and keyboard
-  presses show it; lock-screen and headphone skips do not (nothing on screen was pressed).
-  Not rendered at all under `prefers-reduced-motion: reduce`.
+  about 12 px while fading out over 600 ms. Each press remounts it, and it is removed when its
+  animation ends; at rest it is `opacity: 0`, so it cannot stay on screen if the animation does
+  not run. Pointer, touch and keyboard presses show it; lock-screen and headphone skips do not
+  (nothing on screen was pressed). Not rendered at all under `prefers-reduced-motion: reduce`.
+- The number is SVG `<text>`, which axe never measures (it counts the `<svg>` behind it as an
+  image). `player-layout.spec.ts` takes exactly that node out of its zero-incomplete assertion
+  and measures its painted fill against the fill behind it at 4.5:1 instead; the token lint
+  holds `--heading` at 4.5 on `--surface-raised` and `--surface` (amended in US3).
 
 FR-021 to FR-023, FR-028.
 
@@ -227,8 +232,16 @@ FR-021 to FR-023, FR-028.
 - Choices: four equal columns; each label is a 44 px tall target holding a 32 px pill
   (`--border-control` outline, 13 px); the checked one is `--action` with `--on-action` text 600.
   Native radios, visually hidden but focusable, focus ring `--focus` on the pill.
-- On open, focus lands on the checked choice of «Крок перемотки назад» (`autofocus`), so the
-  first arrow key already changes it (SC-007: six keystrokes for both groups).
+- On open, focus lands on the checked choice of «Крок перемотки назад», so the first arrow key
+  already changes it (SC-007: six keystrokes for both groups). This is what `autofocus` would
+  do; it is done by focusing that radio right after `showModal()`, because React handles
+  `autoFocus` itself, before the dialog is shown, and does not write the attribute.
+- The dialog is rendered only while open, so none of its controls exists, to be counted or
+  reached, while it is shut. Escape inside it is stopped from reaching the player region, which
+  would otherwise collapse the expanded view with the same key.
+- Its `::backdrop` is `--sheet-backdrop`. The radios are unpainted (`opacity: 0`) and stretched
+  over the whole 44 px label rather than visually hidden, so each radio's own box is the target.
+  In forced colours the checked pill keeps a 3 px `Highlight` edge, since fills are dropped.
 - Choosing applies at once and is written to the device. Escape (native `cancel`) and the close
   button close it; focus returns to the settings button; `aria-expanded` follows.
 - Speed is not in the sheet.

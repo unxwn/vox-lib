@@ -14,6 +14,7 @@ import * as mediaSession from './mediaSession'
 import { DEFAULT_RATE, readPlaybackRate, writePlaybackRate } from './playbackRate'
 import { PositionSync, type Snapshot } from './positionSync'
 import { needsRecovery, RecordingAddresses, type GrantFailure } from './recordingAccess'
+import { readSkipIntervals, writeSkipIntervals, type SkipIntervals } from './skipIntervals'
 
 /** The states in data-model.md, "Player state". */
 export type PlayerStatus =
@@ -95,10 +96,20 @@ export type PlayerContextValue = {
    */
   unlock: () => void
   toggle: () => void
-  /** 10 s earlier, or to the chapter's start if less has been played. */
+  /**
+   * The chosen back interval earlier, or to the chapter's start if less has
+   * been played.
+   */
   skipBack: () => void
-  /** 10 s later, or the next chapter's start if less remains; on the last chapter, its end. */
+  /**
+   * The chosen forward interval later, or the next chapter's start if less
+   * remains; on the last chapter, its end.
+   */
   skipForward: () => void
+  /** How far the skip buttons and the lock screen's skips jump, in seconds (006 FR-029). */
+  skipIntervals: SkipIntervals
+  /** Applies a pair of intervals at once and remembers it on this device (006 FR-030). */
+  setSkipIntervals: (intervals: SkipIntervals) => void
   /** Starts the chapter before this one; on the first chapter, restarts it. */
   previous: () => void
   /** Starts the chapter after this one. Does nothing on the last. */
@@ -152,9 +163,6 @@ export function problemText(problem: PlayerProblem, chapterTitle: string): strin
 }
 
 type Loaded = { book: BookDetail; position: number }
-
-/** What the skip buttons, and the lock screen's when it names no step of its own, move by. */
-const SKIP_SECONDS = 10
 
 /**
  * The speed on the element, with the pitch kept natural (FR-018). Set as the
@@ -253,6 +261,10 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const [progress] = useState(() => new ProgressStore())
   /** The speed, mirrored from `state.rate` for the element's handlers. */
   const rate = useRef(DEFAULT_RATE)
+  // Read once on mount. While prerendering there is no storage and this is
+  // the defaults; nothing drawn from it exists before something is loaded,
+  // which only happens after hydration, so no markup can disagree with it.
+  const [skipIntervals, setSkipIntervalsState] = useState(readSkipIntervals)
 
   /** What is loaded, for event handlers that must not read stale state. */
   const loaded = useRef<Loaded | null>(null)
@@ -630,8 +642,13 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     [neighbour, seekTo, switchTo],
   )
 
-  const skipBack = useCallback(() => skip(-SKIP_SECONDS), [skip])
-  const skipForward = useCallback(() => skip(SKIP_SECONDS), [skip])
+  const skipBack = useCallback(() => skip(-skipIntervals.back), [skip, skipIntervals.back])
+  const skipForward = useCallback(() => skip(skipIntervals.forward), [skip, skipIntervals.forward])
+
+  const setSkipIntervals = useCallback((intervals: SkipIntervals) => {
+    writeSkipIntervals(intervals)
+    setSkipIntervalsState(intervals)
+  }, [])
 
   // A restart of the first chapter is a start like any other: from its
   // beginning, on a fresh address, playing.
@@ -802,14 +819,15 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
             pause()
           }
         },
-        skip,
+        skipBack,
+        skipForward,
         seek: seekTo,
         previous,
         next,
       },
       book.chapters.length,
     )
-  }, [book, next, pause, play, previous, seekTo, skip])
+  }, [book, next, pause, play, previous, seekTo, skipBack, skipForward])
 
   // The element's events, attached once. Every handler reads refs, so none of
   // them can act on a book or chapter that has since been replaced, and none
@@ -1016,6 +1034,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         toggle,
         skipBack,
         skipForward,
+        skipIntervals,
+        setSkipIntervals,
         previous,
         next,
         seek,
