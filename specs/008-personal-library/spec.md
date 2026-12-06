@@ -40,6 +40,79 @@ feature: the timer is feature 009, and «Ще дії» still has nothing to hold
 
 ### Session 2026-12-06
 
+Points the owner settled in the brief:
+
+- Q: What is in scope? → A: «Save + continue listening»: the «Зберегти» toggle, the «Моя
+  бібліотека» page with saved and started books, and a «Продовжити слухати» section on the home
+  page for signed-in people. Signed-out visitors see the landing page unchanged. (answered by the
+  owner)
+- Q: Where does the toggle appear, and what is it? → A: In the book page's hero beside the listen
+  buttons, and in the expanded player's row of actions, built as the canvas draws it: named
+  «Зберегти в мою бібліотеку», exposing a pressed state, with the bookmark icon and the visible
+  label «Зберегти». (answered by the owner)
+- Q: What does a visitor who is not signed in get from the toggle? → A: What 005's listen control
+  gives: an explanation that an account is needed, with a link to sign in. Never a disabled
+  control. (answered by the owner)
+- Q: How are started books shown? → A: From 005's listening positions, most recently listened
+  first, each with its progress, using 006's derived book progress and the book card. (answered by
+  the owner)
+
+Points settled here with a default, because nobody could be asked in this session:
+
+- Q: At what address does the library live, and where is it linked from? → A: `/library`, linked
+  as «Моя бібліотека» from the account menu behind the avatar, above «Вийти», and from the home
+  section's «Уся моя бібліотека». Not in the header's main navigation: a link that appears only
+  once the session is known would move the search field and the account slot after the page
+  settles, which 004 FR-008 forbids. (default chosen, not asked)
+- Q: Do finished books appear in the library? → A: Not in «Продовжити слухати», and nowhere else
+  unless the person saved them. No shelf of finished books: that is listening history, which 005
+  kept out of scope, and saving is how a person keeps a book they finished. (default chosen, not
+  asked)
+- Q: Which section of the library page comes first? → A: «Продовжити слухати», then «Збережені»:
+  the first is what a returning listener acts on, and it matches the home section. (default
+  chosen, not asked)
+- Q: Does pressing a book in «Продовжити слухати» resume it or open its page? → A: Both are
+  offered, as two controls: the title opens the book page, as on every card, and a «Продовжити»
+  button resumes playback in place from the saved chapter and point. The same on the library page
+  and the home page. Resuming is the point of the section; opening the page stays one tab stop
+  away. (default chosen, not asked)
+- Q: How many books does the home section show, and where on the page? → A: At most four, one row
+  of cards at desktop width, most recently listened first, after the landing page's existing
+  content so nothing moves when it arrives, followed by «Уся моя бібліотека». No section, and no
+  empty message, when nothing is in progress. (default chosen, not asked)
+- Q: Can a book without a recording be saved? → A: Yes. Waiting for a book's audio is one of the
+  main reasons to save it; its card says «Аудіо незабаром». (default chosen, not asked)
+- Q: What happens to saves and positions when a book stops being published? → A: The book
+  disappears from every list and the save is kept, as 005 keeps the position; both come back if
+  the book is published again. (default chosen, not asked)
+- Q: What happens to saved books when an account is deleted? → A: 002 built no way to delete an
+  account and this feature adds none. Saves are removed with their account, and with their book,
+  exactly as listening positions are, so a deletion added later needs no extra step. (default
+  chosen, not asked)
+- Q: When does the toggle change, and what does it show before its state is known? → A: It changes
+  at once when pressed and goes back, with a spoken reason, if the change is not stored; a stored
+  change is confirmed politely. A press made before the page knows the session or the saved state
+  waits, then saves (or explains, for a visitor), and never removes. (default chosen, not asked)
+- Q: Where exactly does the toggle go in the player? → A: Only in the expanded view, last in its row
+  of actions, after the speed and settings controls (and after 009's timer, whichever lands
+  first). Not on the compact bar, which 006 keeps to transport, time and speed. (default chosen,
+  not asked)
+- Q: Does a book that is both started and saved appear twice? → A: Yes, once in each section. Each
+  section answers its own question, and hiding a saved book because it is also in progress would
+  make «Збережені» look as if the save had been lost. (default chosen, not asked)
+- Q: Are the library's lists paged? → A: No. A person's lists cannot be longer than the catalogue,
+  which is smaller than one catalogue page; paging them joins the backlog beside the catalogue's own
+  twenty-book threshold. (default chosen, not asked)
+- Q: Can a book be removed from the library page itself? → A: Not in this feature. The toggle on
+  the book page and in the player is the one way to change a save; a remove button on each card,
+  and where focus goes when its card disappears, is a later refinement. (default chosen, not asked)
+- Q: Where does focus land after signing in from the toggle's explanation? → A: Back on the same
+  book page with focus where 005 puts it after sign-in (the listen control, or the title for a book
+  with no recording); the toggle is the next control. Nothing is saved automatically. (default
+  chosen, not asked)
+- Q: Are saves kept while offline and sent later? → A: No. A save with no connection fails at once
+  and says so; 005's offline queue stays for positions only. (default chosen, not asked)
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Save a book for later (Priority: P1)
@@ -231,7 +304,9 @@ Signed out, and signed in with nothing started, confirm the home page is unchang
   remove it again, from a toggle in the book page's hero beside the listen controls, whether or not
   the book has a recording.
 - **FR-002**: While a book is loaded in the player, the expanded player MUST offer the same toggle
-  for that book in its row of actions. The compact player bar MUST NOT carry it.
+  for that book, last in its row of actions, after the speed and player settings controls. The
+  compact player bar MUST NOT carry it. This reverses 006 FR-032 for this one element; the sleep
+  timer and «Ще дії» stay excluded.
 - **FR-003**: The toggle MUST be one native control with the bookmark icon from the canvas and the
   visible label «Зберегти». Its accessible name MUST be «Зберегти в мою бібліотеку», and its state
   MUST be exposed as pressed when the book is saved and not pressed when it is not. The visible
@@ -261,15 +336,17 @@ Signed out, and signed in with nothing started, confirm the home page is unchang
 
 **Library page (P2)**
 
-- **FR-011**: The library MUST have its own page, «Моя бібліотека», at its own address, reachable
-  by a signed-in person from the account menu in the header on every page.
+- **FR-011**: The library MUST have its own page, «Моя бібліотека», at the address `/library`,
+  reachable by a signed-in person from a «Моя бібліотека» link in the account menu in the header,
+  above «Вийти», on every page. The header's main navigation MUST NOT change with the session.
 - **FR-012**: The page MUST hold two sections, each with its own heading: «Продовжити слухати»,
-  the books the person has started and not finished; and «Збережені», the books they saved.
-  [NEEDS CLARIFICATION: which section comes first?]
+  the books the person has started and not finished, first; and «Збережені», the books they saved,
+  second.
 - **FR-013**: «Продовжити слухати» MUST list every published book with a recording in which the
   person has a saved position that is not finished, most recently listened first. Each MUST be
   shown as the book card the catalogue uses, with how much has been heard («Прослухано N%», the
   same figure the book's own page shows for the same position) and the chapter they stopped in.
+  The card's title MUST still open the book page, as on every card.
 - **FR-014**: Each book in «Продовжити слухати» MUST offer a «Продовжити» control that starts
   playback at the saved chapter and point without leaving the page, and whose accessible name
   begins with its visible text and then says the book, the chapter and the point in words. While
@@ -278,8 +355,8 @@ Signed out, and signed in with nothing started, confirm the home page is unchang
 - **FR-015**: «Збережені» MUST list every published book the person saved, most recently saved
   first, as the book card the catalogue uses, availability mark included.
 - **FR-016**: A book that is both started and saved MUST appear in both sections.
-- **FR-017**: A finished book MUST NOT appear in «Продовжити слухати». [NEEDS CLARIFICATION: do
-  finished books appear anywhere else in the library?]
+- **FR-017**: A finished book MUST NOT appear in «Продовжити слухати», and MUST appear elsewhere in
+  the library only in «Збережені», when the person saved it. There is no list of finished books.
 - **FR-018**: Each section MUST say in words when it has no books, and offer a link to the
   catalogue.
 - **FR-019**: A visitor who is not signed in MUST be told on that page that the library needs an
@@ -296,8 +373,8 @@ Signed out, and signed in with nothing started, confirm the home page is unchang
 - **FR-023**: For a signed-in person with at least one book that FR-013 would list, the home page
   MUST show a section headed «Продовжити слухати» with at most four of those books, the most
   recently listened first, each shown and acting as in FR-013 and FR-014, followed by a link
-  «Уся моя бібліотека» to the library page. [NEEDS CLARIFICATION: does pressing a book resume it or
-  open its page?]
+  «Уся моя бібліотека» to the library page. Its «Продовжити» control MUST resume playback in place,
+  on the home page, and the card's title MUST open the book page.
 - **FR-024**: A signed-in person with no such book MUST see the home page without the section and
   without anything in its place. A visitor who is not signed in MUST see the home page exactly as
   before this feature: the same content, the same document and the same tab stops.

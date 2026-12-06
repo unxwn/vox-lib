@@ -13,7 +13,7 @@
 
 ## Requirement Completeness
 
-- [ ] No [NEEDS CLARIFICATION] markers remain
+- [x] No [NEEDS CLARIFICATION] markers remain
 - [x] Requirements are testable and unambiguous
 - [x] Success criteria are measurable
 - [x] Success criteria are technology-agnostic (no implementation details)
@@ -31,9 +31,11 @@
 
 ## Notes
 
-- Three markers are left for clarify, all of them points the owner asked to have decided: the order
-  of the library's two sections (FR-012), whether finished books appear anywhere in the library
-  (FR-017), and whether pressing a book in the home section resumes it or opens its page (FR-023).
+- Specify left three markers, all points the owner asked to have decided: the order of the
+  library's two sections (FR-012), whether finished books appear anywhere in the library (FR-017),
+  and whether pressing a book in the home section resumes it or opens its page (FR-023). Clarify
+  resolved them on 2026-12-06 with defaults, recorded with twelve other defaults in the spec's
+  Clarifications section, each marked as not asked so the owner can review them.
 - The canvas markup the owner quoted (name, `aria-pressed`, bookmark path, visible label) is stated
   as behaviour in FR-003 rather than as markup; the path itself belongs to the plan's contracts.
 - Accessibility vocabulary (accessible name, pressed, disclosure, tab stop, announced) is used as
