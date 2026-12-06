@@ -18,10 +18,18 @@ import { SITE_NAME } from '../brand'
  * having: without one, reaching the first word of a book's page costs the same
  * six or seven stops on every page a visitor opens (FR-007).
  *
- * There is no disclosure control and no burger. Three destinations wrap onto a
- * second line at 320 device-independent pixels perfectly well, and a menu that
- * has to be opened before it can be read is a worse answer than a bar that is
- * one line taller (FR-006).
+ * There is no burger. Three destinations wrap onto a second line at 320
+ * device-independent pixels perfectly well, and a menu that has to be opened
+ * before it can be read is a worse answer than a bar that is one line taller
+ * (FR-006, 006 FR-041). The one thing that folds on a phone is the search
+ * field, behind «Пошук», and that is a link to the search page before it is
+ * anything else (HeaderSearch).
+ *
+ * On a phone the bar keeps this order too, so what a keyboard walks is what the
+ * eye reads: the wordmark, then the navigation, then a line holding «Пошук» and
+ * the account, with the field between them when it is shown. Moving «Пошук» and
+ * the account up beside the wordmark, as the canvas draws them, would put them
+ * before the navigation on screen and after it in the tab ring (004 FR-010).
  */
 export function SiteHeader() {
   return (
@@ -54,9 +62,15 @@ export function SiteHeader() {
         </ul>
       </nav>
 
-      <HeaderSearch />
+      {/*
+        No box of its own on a wide screen; on a phone it keeps «Пошук», the
+        field and the account together on one line, so they wrap as a group.
+      */}
+      <div className="site-header__tools">
+        <HeaderSearch />
 
-      <SessionMenu />
+        <SessionMenu />
+      </div>
     </header>
   )
 }

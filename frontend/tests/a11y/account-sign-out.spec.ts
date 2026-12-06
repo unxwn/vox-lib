@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { expectNoBlockingViolations } from './account-support'
-import { signIn } from './session-fixture'
+import { accountAvatar, pressSignOut, signIn } from './session-fixture'
 import { waitForHydration } from './support'
 
 /**
@@ -100,9 +100,17 @@ test('signs out from the page that signed in, without reloading', async ({ page 
       response.url().endsWith('/api/account/session') && response.request().method() === 'DELETE',
   )
 
-  await page.getByRole('button', { name: 'Вийти' }).click()
+  // Through the avatar's panel, which is where «Вийти» lives since 006.
+  await pressSignOut(page)
 
   expect((await signOut).status(), 'the sign-out request was accepted').toBe(204)
   await expect(page.locator('.session-menu__slot[data-session="anonymous"]')).toBeVisible()
   await expect(page.getByText('Ви вийшли з облікового запису.')).toBeAttached()
+
+  // The avatar and its panel go with the session; the single way in is back.
+  await expect(accountAvatar(page)).toHaveCount(0)
+  await expect(page.locator('.session-menu__panel')).toHaveCount(0)
+  await expect(
+    page.getByRole('navigation', { name: 'Обліковий запис' }).getByRole('link', { name: 'Увійти' }),
+  ).toBeVisible()
 })

@@ -89,9 +89,9 @@ Compact bar (variant B), in source order:
 | 0 | Progress line along the bar's top edge        | `aria-hidden="true"`: elapsed as a share of the chapter, purely visual                         |
 | 1 | Cover, 40 by 60 px box, `alt=""`             | decorative: the text beside it names the book                                                 |
 | 2 | Text                                         | book title (`lang` = book language), then chapter title, or the status line (13) in its place |
-| 3 | `<button>` skip back                         | «Назад на 10 секунд»                                                                           |
+| 3 | `<button>` skip back                         | «Назад на 10 секунд»; with another interval chosen, «Назад на {N} секунд» (006 FR-028)          |
 | 4 | `<button>` play/pause, round, icon ▶ or ⏸    | «Відтворити» when paused, «Пауза» when playing. No `aria-pressed` (research R14)              |
-| 5 | `<button>` skip forward                      | «Вперед на 10 секунд»                                                                          |
+| 5 | `<button>` skip forward                      | «Вперед на 10 секунд»; with another interval chosen, «Вперед на {N} секунд» (006 FR-028)        |
 | 6 | Visible elapsed and total, clock format      | `aria-hidden="true"`: the slider (8) says it in words                                          |
 | 7 | Speed, a native `<select>` styled as a pill with a gauge icon | label «Швидкість відтворення» (visually hidden); options «0,5×» to «3×» in steps of 0,25 |
 | 7a| `<button>` expand, chevron icon               | «Розгорнути програвач», `aria-expanded`, `aria-controls` naming the expanded view. The name stays the same; the state is `aria-expanded`; the chevron points down while expanded |
@@ -132,8 +132,8 @@ inert. One disclosure holds every secondary control and the chapter list (FR-039
 
 Behaviour:
 
-- **Skip back** moves 10 s earlier, or to the chapter's start if less has been played. **Skip
-  forward** moves 10 s later, or to the next chapter's start if less remains; on the last chapter,
+- **Skip back** moves 10 s earlier (or the interval chosen in the 006 settings sheet), or to the
+  chapter's start if less has been played. **Skip forward** moves 10 s later (or the chosen interval), or to the next chapter's start if less remains; on the last chapter,
   to the end (P2 scenarios 1, 2).
 - **Previous and next** start the target chapter from its beginning; previous on the first chapter
   restarts it (P2 scenario 3). A control with `aria-disabled="true"` does nothing and stays
@@ -192,7 +192,7 @@ second live region and says nothing on its own, so the end is announced exactly 
 | `metadata.album`      | book title                                                                         |
 | `metadata.artwork`    | the cover's prepared widths with `type: 'image/webp'` and no `sizes` (the API gives widths only, and the covers are not exactly 2:3, so any height would be a guess; amended 2026-12-05); none if no cover |
 | `play`, `pause`       | as the play/pause button                                                           |
-| `seekbackward`, `seekforward` | 10 s, as the skip buttons; `details.seekOffset` honoured when given       |
+| `seekbackward`, `seekforward` | as the skip buttons, by the intervals the listener chose (10 s by default); `details.seekOffset` ignored (amended by 006 research R7: some platforms always pass a fixed step, which would contradict the choice) |
 | `previoustrack`, `nexttrack`  | as the chapter buttons; not registered on a one-chapter book              |
 | `seekto`              | as the position control; `details.fastSeek` honoured                               |
 | `setPositionState`    | on `loadedmetadata`, `ratechange`, `seeked`, `play`, `pause`                       |

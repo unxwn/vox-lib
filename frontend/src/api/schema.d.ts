@@ -132,6 +132,7 @@ export interface components {
       chapterCount: number;
       /** Format: int32 */
       totalRunningTimeSeconds: number;
+      hasRecording: boolean;
     };
     Chapter: {
       /** Format: int32 */

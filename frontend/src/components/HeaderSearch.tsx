@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { Form, useSearchParams } from 'react-router'
+import { Form, useLocation, useSearchParams } from 'react-router'
+import { SearchIcon } from './icons'
 import { useSuggestions } from '../search/useSuggestions'
+import { useHydrated } from '../useHydrated'
 
 /** How long one example stays before the next replaces it. */
 const ROTATION_MS = 6000
@@ -8,14 +10,32 @@ const ROTATION_MS = 6000
 /** What the field says when the catalogue offers nothing to quote. */
 const NEUTRAL_PLACEHOLDER = "назва книжки або ім'я автора"
 
+const FORM_ID = 'site-search'
+
 /**
  * The site's one search field, in the banner on every page.
  *
  * A form submitting by GET, so pressing Enter runs the search with no pointing
  * device involved and the result gets an address that can be shared, bookmarked
- * and returned to with the back button (FR-014, FR-015). The submit button is
- * there for anyone who expects one; it is never the only way to search. There is
- * exactly one of these per page (FR-011).
+ * and returned to with the back button (FR-014, FR-015). There is exactly one of
+ * these per page (FR-011).
+ *
+ * **There is no submit button (006 FR-033), and that reverses 004 FR-014 on
+ * purpose.** Enter in the field was always the way a search ran; the button was
+ * a second way for anyone who expected one. The magnifier inside the field now
+ * says what the field is for, and it is drawn, not a control: it is
+ * `aria-hidden`, so a screen reader hears the label and "search field" and
+ * nothing about an icon (FR-034). A form with a single text field submits on
+ * Enter without a button, which is the HTML rule this leans on.
+ *
+ * **On phones the field folds away behind «Пошук» (006 FR-041, research R12).**
+ * That control is a link to /search, never a button only scripts can open: with
+ * no scripts it goes to the search page, the same place the field's own GET
+ * submission goes, and on that page the field is shown from the first render.
+ * With scripts the click is taken over and the field is shown in place with
+ * focus in it; Escape folds it again and gives focus back to «Пошук». The
+ * folding is CSS below 40em only, so a wide screen never sees the link, and the
+ * prerendered document is the same at every width.
  *
  * The router's `Form` rather than a bare `<form>`, and the difference matters
  * for one reason: a bare form reloads the whole document on every search, which
@@ -56,7 +76,55 @@ export function HeaderSearch() {
   const [frozenExample, setFrozenExample] = useState<string | null>(null)
   const isFrozen = frozenExample !== null
   const field = useRef<HTMLInputElement>(null)
+  const toggle = useRef<HTMLAnchorElement>(null)
   const submitted = useRef(false)
+  const hydrated = useHydrated()
+
+  /*
+    Shown from the first render on the search page, where the field carries the
+    term the page is about; elsewhere only once «Пошук» asks for it. On a wide
+    screen this changes nothing, because the stylesheet folds the field only
+    below 40em.
+  */
+  const { pathname } = useLocation()
+  const onSearchPage = pathname === '/search'
+  const [opened, setOpened] = useState(false)
+
+  // The header outlives every navigation, so the field opened on one page would
+  // otherwise stay open on every page after it. It folds when the page changes;
+  // the search page keeps it shown through `onSearchPage` instead.
+  const [openedOn, setOpenedOn] = useState(pathname)
+
+  if (openedOn !== pathname) {
+    setOpenedOn(pathname)
+    setOpened(false)
+  }
+  const revealed = onSearchPage || opened
+  const focusOnReveal = useRef(false)
+
+  useEffect(() => {
+    if (revealed && focusOnReveal.current) {
+      focusOnReveal.current = false
+      field.current?.focus()
+    }
+  }, [revealed])
+
+  /** Whether «Пошук» is on screen, which is the phone layout and nothing else. */
+  const folding = () => toggle.current !== null && toggle.current.offsetParent !== null
+
+  function fold({ returnFocus }: { returnFocus: boolean }) {
+    if (onSearchPage || !opened || !folding()) {
+      return
+    }
+
+    setOpened(false)
+
+    // Without scrolling: «Пошук» is in the banner, and the click that took
+    // focus away may have been far down the page.
+    if (returnFocus) {
+      toggle.current?.focus({ preventScroll: true })
+    }
+  }
 
   /*
     Put the visitor back in the field they just typed in.
@@ -114,54 +182,121 @@ export function HeaderSearch() {
     frozenExample ?? (example === undefined ? NEUTRAL_PLACEHOLDER : `напр. ${example.term}`)
 
   return (
-    <Form
-      className="site-search"
-      role="search"
-      aria-label="Пошук по каталогу"
-      method="get"
-      action="/search"
-      onSubmit={() => {
-        submitted.current = true
-      }}
-    >
+    <>
       {/*
-        A real <label>, and the field's accessible name comes from it rather
-        than from the placeholder — which is the substance of FR-019 and the
-        reason the example inside the field is allowed to rotate at all.
-        It is visually hidden rather than shown: the submit button beside it
-        already says "Шукати" in plain sight, so a second visible word naming
-        the same control was repeating itself and taking the field's room.
+        A link, so it works with no scripts at all (FR-041). Named by
+        aria-label because the magnifier is all it shows. aria-expanded and
+        aria-controls only once scripts run: before that it is a plain link to
+        another page, and saying it expands something would be untrue.
       */}
-      <label className="visually-hidden" htmlFor="site-search-term">
-        Пошук у каталозі
-      </label>
-      <div className="site-search__controls">
-        <input
-          ref={field}
-          id="site-search-term"
-          className="site-search__input"
-          type="search"
-          name="q"
-          // The field carries the current term, so arriving at a result page
-          // from its own address shows what was searched for rather than an
-          // empty box (FR-016).
-          defaultValue={parameters.get('q') ?? ''}
-          placeholder={placeholder}
-          // Bounded on the server too; saying so here means a visitor is
-          // stopped at the field rather than by an error page.
-          maxLength={100}
-          autoComplete="off"
-          onFocus={() => {
-            // Permanently, and via a ref as well as state so that a second
-            // focus cannot restart it through a stale closure.
-            if (!frozen.current) {
-              frozen.current = true
-              setFrozenExample(placeholder)
-            }
-          }}
-        />
-        <button type="submit">Шукати</button>
-      </div>
-    </Form>
+      <a
+        ref={toggle}
+        className="site-search-toggle"
+        href="/search"
+        aria-label="Пошук"
+        aria-expanded={hydrated ? revealed : undefined}
+        aria-controls={hydrated ? FORM_ID : undefined}
+        onClick={(event) => {
+          // A modified or non-primary click opens /search wherever the person
+          // asked for it, which is the browser's job, not this control's.
+          if (
+            event.button !== 0 ||
+            event.metaKey ||
+            event.ctrlKey ||
+            event.shiftKey ||
+            event.altKey
+          ) {
+            return
+          }
+
+          event.preventDefault()
+
+          if (revealed && !onSearchPage) {
+            setOpened(false)
+            return
+          }
+
+          if (revealed) {
+            field.current?.focus()
+            return
+          }
+
+          focusOnReveal.current = true
+          setOpened(true)
+        }}
+      >
+        <SearchIcon size={22} />
+      </a>
+      <Form
+        id={FORM_ID}
+        className="site-search"
+        data-revealed={revealed ? '' : undefined}
+        role="search"
+        aria-label="Пошук по каталогу"
+        method="get"
+        action="/search"
+        onSubmit={() => {
+          submitted.current = true
+        }}
+      >
+        {/*
+          A real <label>, and the field's accessible name comes from it rather
+          than from the placeholder, which is the substance of FR-019 and the
+          reason the example inside the field is allowed to rotate at all. It
+          is visually hidden: the magnifier inside the field says what the field
+          is for to a sighted visitor, and a second visible word would take the
+          field's room.
+        */}
+        <label className="visually-hidden" htmlFor="site-search-term">
+          Пошук у каталозі
+        </label>
+        <div className="site-search__field">
+          <SearchIcon size={18} className="site-search__icon" />
+          <input
+            ref={field}
+            id="site-search-term"
+            className="site-search__input"
+            type="search"
+            name="q"
+            // The field carries the current term, so arriving at a result page
+            // from its own address shows what was searched for rather than an
+            // empty box (FR-016).
+            defaultValue={parameters.get('q') ?? ''}
+            placeholder={placeholder}
+            // Bounded on the server too; saying so here means a visitor is
+            // stopped at the field rather than by an error page.
+            maxLength={100}
+            autoComplete="off"
+            onFocus={() => {
+              // Permanently, and via a ref as well as state so that a second
+              // focus cannot restart it through a stale closure.
+              if (!frozen.current) {
+                frozen.current = true
+                setFrozenExample(placeholder)
+              }
+            }}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') {
+                fold({ returnFocus: true })
+              }
+            }}
+            onBlur={(event) => {
+              // Leaving an empty field folds it. Focus goes back to «Пошук» only
+              // when it would otherwise land nowhere; a visitor who tabbed on to
+              // the next control stays there. Switching away from the window is
+              // not leaving the field, and neither is pressing «Пошук» itself,
+              // whose own click folds it.
+              if (
+                event.currentTarget.value === '' &&
+                document.hasFocus() &&
+                event.relatedTarget !== toggle.current
+              ) {
+                fold({ returnFocus: event.relatedTarget === null })
+              }
+            }}
+          />
+        </div>
+      </Form>
+    </>
   )
 }

@@ -1,14 +1,15 @@
 import { useEffect, useRef } from 'react'
-import { Link, useLocation, useNavigate, useNavigationType } from 'react-router'
+import { useLocation, useNavigate, useNavigationType } from 'react-router'
 import type { BookDetail } from '../api/catalogue'
 import { loadBook, type BookState } from '../catalogue/book'
+import { chaptersInWords } from '../catalogue/facts'
 import { bookMeta } from '../catalogue/meta'
 import { formatRunningTime } from '../catalogue/runningTime'
-import { AuthorLinks } from '../components/AuthorLink'
+import { useBookProgress, useSavedPosition } from '../catalogue/useSavedPosition'
+import { BookDetailsPanel } from '../components/BookDetailsPanel'
+import { BookHero } from '../components/BookHero'
 import { ChapterList } from '../components/ChapterList'
-import { CoverArt } from '../components/CoverArt'
 import { ErrorState } from '../components/ErrorState'
-import { ListenControl } from '../components/ListenControl'
 import { NotFound } from './not-found'
 import { SITE_NAME } from '../brand'
 import '../styles/catalogue.css'
@@ -44,13 +45,19 @@ export async function clientLoader({
   }
 }
 
-/** What this page is called in the trail above it. */
+/**
+ * What this page is called in the trail above it, and that a found book is
+ * drawn across the whole width: its hero reaches the edges and holds the trail
+ * itself (006 ui section 6). A book that is not found, or could not be read,
+ * sits in the ordinary column under the ordinary trail.
+ */
 export const handle = {
   crumb: (data: unknown) => {
     const state = data as BookState | undefined
 
     return state?.status === 'ok' ? state.book.title : undefined
   },
+  fullWidth: (data: unknown) => (data as BookState | undefined)?.status === 'ok',
 }
 
 /**
@@ -99,6 +106,9 @@ function Book({ book }: { book: BookDetail }) {
   const headingRef = useRef<HTMLHeadingElement>(null)
   const listenRef = useRef<HTMLButtonElement>(null)
   const fromSignIn = (location.state as { focus?: string } | null)?.focus === 'listen'
+  // Read once here for everything on the page that depends on it (research R3).
+  const saved = useSavedPosition(book)
+  const progress = useBookProgress(book, saved)
 
   // FR-019 applied to arriving at a book. Following a link from the catalogue
   // replaces the whole page without moving the keyboard, so focus would be left
@@ -124,82 +134,52 @@ function Book({ book }: { book: BookDetail }) {
   }, [navigationType, book.slug, fromSignIn])
 
   return (
-    <div className="catalogue book">
+    <div className="book">
+      <BookHero
+        book={book}
+        saved={saved}
+        progress={progress}
+        headingRef={headingRef}
+        listenRef={listenRef}
+      />
+
       {/*
-        The book's own language, declared on the content that is in it rather
-        than on the document. The interface around it stays Ukrainian, so a
-        screen reader reads the furniture in one voice and an English title in
-        another, which is what FR-018 asks for.
+        In reading order (FR-014): the description, the chapters, then the
+        details, which a wide screen draws beside the other two. The sections
+        carry no name, so they stay out of the landmark list: their headings
+        are how a screen reader moves between them.
       */}
-      <div className="book__summary">
-        <CoverArt cover={book.cover} width={192} />
-
-        <div className="book__intro">
-          <h1 ref={headingRef} tabIndex={-1} className="catalogue__heading" lang={book.language}>
-            {book.title}
-          </h1>
-
-          <p className="book__authors">
-            <span className="book__label">Автор:</span>{' '}
-            <span lang={book.language}>
-              <AuthorLinks authors={book.authors} />
-            </span>
-          </p>
-
-          <dl className="book__facts">
-            <div>
-              <dt>Розділів</dt>
-              <dd>{book.chapterCount}</dd>
-            </div>
-            <div>
-              <dt>Загальна тривалість</dt>
-              <dd>{formatRunningTime(book.totalRunningTimeSeconds)}</dd>
-            </div>
-            {/*
-              Only when there is one. No book in the catalogue records an
-              озвучувач yet, so this branch renders for nothing today and is
-              proved by a fixture rather than by the seed — which is the honest
-              state of FR-040 in this feature, and why the field is worth adding
-              now rather than pretending it is exercised.
-            */}
-            {book.narrator !== null && book.narrator !== undefined && (
-              <div>
-                <dt>Озвучує</dt>
-                <dd>{book.narrator}</dd>
-              </div>
+      <div className="book__body">
+        <div className="book__main">
+          <section className="book__about">
+            <h2 className="book__section">Про книжку</h2>
+            {book.description === null || book.description.trim() === '' ? (
+              <p className="book__description book__description--absent">
+                Опис цієї книжки ще не додано.
+              </p>
+            ) : (
+              <p className="book__description" lang={book.language}>
+                {book.description}
+              </p>
             )}
-          </dl>
+          </section>
 
-          {/*
-            Where 004 had a sentence saying an account is needed, and since
-            the design canvas, directly after the title, author and facts, so
-            the one thing a person came to do is beside the cover rather than
-            after the chapter list (contracts/player.md section 1). Whatever
-            does not depend on who is looking is prerendered: the sentence for
-            a book with no recording, and the «Слухати» disclosure, which is
-            what an unknown session shows.
-          */}
-          <ListenControl book={book} buttonRef={listenRef} />
+          <section className="book__chapters">
+            <div className="book__section-head">
+              <h2 className="book__section">Розділи</h2>
+              {book.chapterCount > 0 && (
+                <p className="book__section-note">
+                  {chaptersInWords(book.chapterCount)},{' '}
+                  {formatRunningTime(book.totalRunningTimeSeconds)}
+                </p>
+              )}
+            </div>
+            <ChapterList book={book} progress={progress} />
+          </section>
         </div>
+
+        <BookDetailsPanel book={book} />
       </div>
-
-      <h2 className="book__section">Опис</h2>
-      {book.description === null || book.description.trim() === '' ? (
-        <p className="book__description book__description--absent">
-          Опис цієї книжки ще не додано.
-        </p>
-      ) : (
-        <p className="book__description" lang={book.language}>
-          {book.description}
-        </p>
-      )}
-
-      <h2 className="book__section">Розділи</h2>
-      <ChapterList book={book} />
-
-      <p>
-        <Link to="/books">Повернутися до каталогу аудіокниг</Link>
-      </p>
     </div>
   )
 }

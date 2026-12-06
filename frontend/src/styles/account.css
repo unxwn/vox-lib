@@ -16,12 +16,15 @@
  * why the opacity is not a preference.
  */
 .account {
+  box-sizing: border-box;
   margin: var(--space-5) auto;
-  max-width: 34rem;
+  /* 34rem of form, as before, and never closer to the screen's edge than the
+     trail's inset (006): on a phone the panel used to meet both edges. */
+  max-width: min(calc(34rem + 2 * var(--space-5) + 2px), calc(100% - 2 * var(--space-4)));
   padding: var(--space-5) var(--space-5) var(--space-8);
   background-color: var(--surface);
   border: 1px solid var(--border-structural);
-  border-radius: var(--radius-lg);
+  border-radius: 1rem;
   box-shadow: var(--shadow-region);
 }
 
@@ -147,7 +150,8 @@
   color: var(--on-action);
   background-color: var(--action);
   border: 1px solid var(--action);
-  border-radius: var(--radius-sm);
+  /* A pill, as every action on the redesigned pages is (006). */
+  border-radius: calc(var(--target-min) / 2);
 }
 
 /*

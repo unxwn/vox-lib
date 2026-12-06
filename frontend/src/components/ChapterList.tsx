@@ -1,11 +1,24 @@
 import type { BookDetail } from '../api/catalogue'
 import { useSession } from '../account/useSession'
+import type { BookProgress, ChapterProgress } from '../catalogue/progress'
 import { formatRunningTime } from '../catalogue/runningTime'
 import { usePlayer } from '../player/usePlayer'
+import { ChapterPlayIcon } from './icons'
 
 type ChapterListProps = {
   /** The book, for its chapters, its language, and whether it can be listened to. */
   book: BookDetail
+  /** How much of it the person has heard, for each row's mark (006 FR-015). */
+  progress: BookProgress
+}
+
+/** A row's share heard, 0 to 100, or null for a chapter not reached. */
+function heardPercent(state: ChapterProgress | undefined): number | null {
+  if (state === undefined || state === 'none') {
+    return null
+  }
+
+  return state === 'complete' ? 100 : state.partial
 }
 
 /**
@@ -31,13 +44,24 @@ type ChapterListProps = {
  * the title along, and «Зараз грає» goes under the title rather than beside
  * it. The visible number is hidden from assistive technology, because the list
  * already gives each item its position.
+ *
+ * **Progress, in words as well as drawn** (006 ui section 7, FR-015, FR-016).
+ * A chapter heard to the end and the one the person stopped in each carry a
+ * bar, hidden from assistive technology, and the same fact as text inside the
+ * row, visually hidden: «прослухано», «прослухано 18%». The stopped chapter
+ * also says «Ви зупинилися тут» where everyone can see it, and its row is
+ * tinted. A chapter not reached carries nothing, and nor does any row when
+ * there is no progress to show.
  */
-export function ChapterList({ book }: ChapterListProps) {
+export function ChapterList({ book, progress }: ChapterListProps) {
   const { session } = useSession()
   const player = usePlayer()
   const { chapters, language } = book
   const canListen = book.hasRecording && session.state === 'signedIn'
   const loaded = player.state.book?.slug === book.slug ? player.state.chapterPosition : undefined
+  const marks =
+    progress.kind === 'started' || progress.kind === 'finished' ? progress.chapters : undefined
+  const stopped = progress.kind === 'started' ? progress.stopped : undefined
 
   if (chapters.length === 0) {
     return (
@@ -56,11 +80,13 @@ export function ChapterList({ book }: ChapterListProps) {
     >
       {chapters.map((chapter, index) => {
         const current = canListen && chapter.position === loaded
+        const heard = heardPercent(marks?.get(chapter.position))
+        const stoppedHere = chapter.position === stopped
 
         return (
           <li
             key={chapter.position}
-            className="chapters__item"
+            className={stoppedHere ? 'chapters__item chapters__item--stopped' : 'chapters__item'}
             aria-current={current ? 'true' : undefined}
           >
             {canListen && (
@@ -73,9 +99,7 @@ export function ChapterList({ book }: ChapterListProps) {
                   player.start(book, chapter.position)
                 }}
               >
-                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                  <path fill="currentColor" d="M8 5v14l11-7z" />
-                </svg>
+                <ChapterPlayIcon size={18} />
               </button>
             )}
             <span className="chapters__number" aria-hidden="true">
@@ -85,7 +109,24 @@ export function ChapterList({ book }: ChapterListProps) {
               <span className="chapters__title" lang={language}>
                 {chapter.title}
               </span>
+              {heard !== null && (
+                <span className="visually-hidden">
+                  {heard === 100 ? ', прослухано' : `, прослухано ${heard}%`}
+                </span>
+              )}
+              {/* The chapter loaded in the player says «Зараз грає» instead: it is
+                  where the player is, not where the person left off. */}
+              {stoppedHere && !current && (
+                <span className="chapters__stopped">Ви зупинилися тут</span>
+              )}
               {current && <span className="chapters__now">Зараз грає</span>}
+            </span>
+            <span className="chapters__progress" aria-hidden="true">
+              {heard !== null && (
+                <span className="chapters__progress-track">
+                  <span className="chapters__progress-fill" style={{ width: `${heard}%` }} />
+                </span>
+              )}
             </span>
             <span className="chapters__duration">
               {formatRunningTime(chapter.runningTimeSeconds)}

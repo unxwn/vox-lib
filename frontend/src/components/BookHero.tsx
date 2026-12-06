@@ -1,0 +1,113 @@
+import type { Ref } from 'react'
+import { useLocation } from 'react-router'
+import type { BookDetail } from '../api/catalogue'
+import { breadcrumbsFor } from '../catalogue/breadcrumbs'
+import { chaptersInWords, languageName } from '../catalogue/facts'
+import type { BookProgress as Progress } from '../catalogue/progress'
+import { formatRunningTime } from '../catalogue/runningTime'
+import type { SavedPosition } from '../catalogue/useSavedPosition'
+import { AuthorLinks } from './AuthorLink'
+import { BookProgress } from './BookProgress'
+import { Breadcrumbs } from './Breadcrumbs'
+import { CoverFrame } from './CoverFrame'
+import { ListenControl } from './ListenControl'
+
+type BookHeroProps = {
+  book: BookDetail
+  saved: SavedPosition
+  progress: Progress
+  /** The title, for the page to focus on arriving at the book. */
+  headingRef: Ref<HTMLHeadingElement>
+  /** The listen area's first button, for the page to focus on arriving from sign-in. */
+  listenRef: Ref<HTMLButtonElement>
+}
+
+/**
+ * The top of a book's page, across the whole width (006 ui section 6, FR-010
+ * to FR-013, FR-019): the cover over a blurred and darkened enlargement of
+ * itself, with the title, the credits, one line of facts, the listen control
+ * and the progress beside it.
+ *
+ * **The backdrop is drawn by pseudo-elements, never by an element that could
+ * overlap anything.** `.book-hero__backdrop` is exactly the hero's own box. It
+ * carries the smallest cover source as its background image, at zero size, and
+ * its ::before draws that image blurred, darkened and scaled, its ::after the
+ * solid scrim over it, all clipped by the hero (catalogue.css). An enlarged
+ * <img> was the first plan (research R4), but its unclipped box would reach the
+ * description and the chapters below, and axe, which tests overlaps against
+ * unclipped boxes, would then report every line there as unchecked.
+ *
+ * axe still cannot see through the backdrop, so text inside the hero is the one
+ * place its contrast results are incomplete by design. contrast.spec.ts excuses
+ * exactly `.book-hero` and nothing else, and hero-contrast.spec.ts proves the
+ * same text by sampling the rendered pixels over a white and a saturated cover.
+ *
+ * The trail is drawn here rather than by the page frame, because the hero's
+ * band starts at the header: the frame leaves it out on this route (root.tsx).
+ *
+ * The title and the credited names carry the book's language, so a screen
+ * reader reads them in that voice while the furniture around them, the
+ * compiler's role label included, stays Ukrainian (FR-018 of 004).
+ */
+export function BookHero({ book, saved, progress, headingRef, listenRef }: BookHeroProps) {
+  const { pathname } = useLocation()
+  const sources = book.cover?.sources ?? []
+  const smallest =
+    sources.length > 0 ? sources.reduce((a, b) => (a.width <= b.width ? a : b)) : undefined
+
+  return (
+    <section className="book-hero">
+      {/* No cover, no backdrop: the plain ground shows instead (spec edge case). */}
+      {smallest !== undefined && (
+        <div
+          className="book-hero__backdrop"
+          aria-hidden="true"
+          style={{ backgroundImage: `url(${JSON.stringify(smallest.url)})` }}
+        />
+      )}
+
+      <div className="book-hero__inner">
+        <Breadcrumbs trail={breadcrumbsFor(pathname, book.title)} />
+
+        <div className="book-hero__body">
+          <div className="book-hero__cover">
+            <CoverFrame cover={book.cover} width={280} />
+          </div>
+
+          <div className="book-hero__text">
+            {/* What the canvas labels the page with. Every book here is one, so
+                it is decoration rather than information, and is not read. */}
+            <p className="book-hero__kind" aria-hidden="true">
+              Аудіокнига
+            </p>
+
+            <h1 ref={headingRef} tabIndex={-1} className="book-hero__title" lang={book.language}>
+              {book.title}
+            </h1>
+
+            <p className="book__authors book-hero__authors">
+              <AuthorLinks authors={book.authors} lang={book.language} />
+            </p>
+
+            <p className="book-hero__facts">
+              <span>{formatRunningTime(book.totalRunningTimeSeconds)}</span>{' '}
+              <span aria-hidden="true">·</span> <span>{chaptersInWords(book.chapterCount)}</span>{' '}
+              <span aria-hidden="true">·</span> <span>{languageName(book.language)}</span>
+            </p>
+
+            {/*
+              Beside the cover, directly after the facts, so the one thing a
+              person came to do is where they are looking (005 contracts/player.md
+              section 1). Whatever does not depend on who is looking is
+              prerendered: the sentence for a book with no recording, and the
+              «Слухати» disclosure, which is what an unknown session shows.
+            */}
+            <ListenControl book={book} saved={saved} buttonRef={listenRef} />
+
+            {book.hasRecording && <BookProgress progress={progress} />}
+          </div>
+        </div>
+      </div>
+    </section>
+  )
+}

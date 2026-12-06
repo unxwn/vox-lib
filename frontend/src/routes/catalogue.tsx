@@ -65,7 +65,7 @@ export function Catalogue({ state }: { state: CatalogueState }) {
   const isLoading = navigation.state === 'loading'
 
   return (
-    <div className="catalogue">
+    <div className="catalogue catalogue--cards">
       <h1 ref={headingRef} tabIndex={-1} className="catalogue__heading">
         Каталог аудіокниг
       </h1>
@@ -88,12 +88,12 @@ function CatalogueResults({ page, isLoading }: { page: PagedBooks; isLoading: bo
   return (
     <>
       {/*
-        Both a visible summary and the polite announcement, deliberately the same
-        element. FR-014 wants the count announced whenever the displayed set
-        changes; making the announcement visible means everyone gets it, and
-        keeping it to one element means it is not read twice.
+        The announcement without the visible line (006 FR-007: no book count
+        above the grid). FR-014 of 004 still wants the position announced
+        whenever the displayed set changes, so the same text stays in a polite
+        region that only a screen reader hears.
       */}
-      <p className="catalogue__position" role="status">
+      <p className="visually-hidden" role="status">
         {page.totalCount === 0
           ? 'Наразі жодної книжки'
           : `Сторінка ${page.page} з ${page.pageCount} · книжки ${first}–${last} з ${page.totalCount}`}
@@ -104,7 +104,7 @@ function CatalogueResults({ page, isLoading }: { page: PagedBooks; isLoading: bo
       {page.items.length === 0 ? (
         <EmptyState reason="catalogue-is-empty" />
       ) : (
-        <BookList books={page.items} />
+        <BookList books={page.items} headingLevel={2} />
       )}
 
       <Pagination currentPage={page.page} pageCount={page.pageCount} />

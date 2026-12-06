@@ -130,7 +130,8 @@ public static class BookEndpoints
             [.. book.Authors.Select(ToReference)],
             ToCover(book, covers),
             book.ChapterCount,
-            (int)book.TotalRunningTime.TotalSeconds);
+            (int)book.TotalRunningTime.TotalSeconds,
+            book.HasRecording);
 
     /// <summary>
     /// The prepared widths for a book that has a cover, and null for one that

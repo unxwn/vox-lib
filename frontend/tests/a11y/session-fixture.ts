@@ -121,3 +121,47 @@ export async function signIn(page: Page): Promise<string> {
 
   return email
 }
+
+/**
+ * The avatar that stands for the signed-in account in the banner.
+ *
+ * Found by the name a screen reader hears, which begins «Обліковий запис:» and
+ * carries the whole address (006 FR-035), so a test that reaches it this way
+ * also proves the name is there.
+ */
+export function accountAvatar(page: Page) {
+  return page
+    .getByRole('navigation', { name: 'Обліковий запис' })
+    .getByRole('button', { name: /^Обліковий запис: / })
+}
+
+/** Opens the avatar's panel, unless it is open already. */
+export async function openAccountPanel(page: Page) {
+  const avatar = accountAvatar(page)
+
+  if ((await avatar.getAttribute('aria-expanded')) !== 'true') {
+    await avatar.click()
+  }
+
+  await expect(avatar).toHaveAttribute('aria-expanded', 'true')
+}
+
+/**
+ * Signs out the way a person does since 006: the avatar first, then «Вийти» in
+ * its panel. Every spec that signs out goes through here, so the next change to
+ * the banner is made in one place.
+ */
+export async function pressSignOut(page: Page) {
+  await openAccountPanel(page)
+  await page
+    .getByRole('navigation', { name: 'Обліковий запис' })
+    .getByRole('button', { name: 'Вийти' })
+    .click()
+}
+
+/** The address the banner says is signed in, read from the avatar's name. */
+export async function signedInAddress(page: Page): Promise<string> {
+  const name = (await accountAvatar(page).getAttribute('aria-label')) ?? ''
+
+  return name.replace(/^Обліковий запис: /, '')
+}

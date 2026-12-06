@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
-import { PAGES_IN_SCOPE, showWholePage, awaitSessionMenu } from './pages'
+import { BOOK, PAGES_IN_SCOPE, showWholePage, awaitSessionMenu, uncheckedContrast } from './pages'
 import { waitForHydration } from './support'
 import { tabOrder } from './account-support'
 import { decodePng, luminance, luminanceOf } from './colour'
@@ -47,9 +47,9 @@ for (const { name, path, settled } of PAGES_IN_SCOPE) {
         `SC-002 allows no critical or serious violations on ${name}`,
       ).toEqual([])
 
-      const unchecked = incomplete
-        .filter((result) => result.id === 'color-contrast')
-        .flatMap((result) => result.nodes.map((node) => node.html.slice(0, 120)))
+      // Except inside the book page's hero, which hero-contrast.spec.ts
+      // measures on the rendered pixels instead (see uncheckedContrast).
+      const unchecked = await uncheckedContrast(page, incomplete)
 
       expect(
         unchecked,
@@ -137,6 +137,138 @@ test.describe('the decorated ground', () => {
         'rows of the contrast matrix are computed against that value, so text over ' +
         'the ground may now be below its floor with no token having changed.',
     ).toBeLessThanOrEqual(hi + step)
+  })
+})
+
+/**
+ * The other half of the band: the ground has to be seen at all (006 FR-044,
+ * SC-010).
+ *
+ * Until 006 the grain sat at 1.8% opacity and the watermark a few 8-bit steps
+ * above the ground, and every check here passed while nobody could see either.
+ * The band test above cannot notice that, because a flat ground is trivially
+ * inside any band. So this samples the real page, content and all, in the
+ * gutters either side of the content column, where the decoration is meant to
+ * show, and asks how far apart the light and the dark pixels there are.
+ *
+ * The spread is the contrast ratio between the 95th and the 5th percentile of
+ * luminance, so a few stray antialiased pixels cannot carry it. Measured on the
+ * catalogue at 1440 px: 1.014 with the values before 006, 1.151 with the current
+ * ones. The floor sits between them, so the texture cannot fade back to
+ * invisible without this failing, and the band test still stops it growing.
+ */
+test.describe('the decorated ground at desktop width', () => {
+  test.use({ viewport: { width: 1440, height: 900 } })
+
+  test('is visible in the gutters beside the content column', async ({ page }) => {
+    await page.goto('/books')
+    await expect(page.locator('h1').first()).toBeVisible()
+    await page.waitForFunction(() => document.fonts.status === 'loaded')
+
+    const gutter = await page.evaluate(() => {
+      const column = document.querySelector('.page-column')?.getBoundingClientRect()
+      const banner = document.querySelector('.site-header')?.getBoundingClientRect()
+      const footer = document.querySelector('.site-footer')
+      const bottom = footer?.getBoundingClientRect().top ?? window.innerHeight
+
+      return column === undefined || banner === undefined
+        ? null
+        : {
+            left: Math.floor(column.left),
+            right: Math.ceil(column.right),
+            top: Math.ceil(banner.bottom),
+            bottom: Math.floor(Math.min(bottom, window.innerHeight)),
+          }
+    })
+
+    expect(gutter, 'the catalogue has a content column and a banner').not.toBeNull()
+
+    const pixels = decodePng(await page.screenshot({ type: 'png' }))
+    const values: number[] = []
+
+    for (let y = gutter!.top; y < gutter!.bottom; y++) {
+      for (let x = 0; x < pixels.width; x++) {
+        if (x >= gutter!.left && x < gutter!.right) {
+          continue
+        }
+
+        const at = (y * pixels.width + x) * 4
+        values.push(luminance(pixels.data[at], pixels.data[at + 1], pixels.data[at + 2]))
+      }
+    }
+
+    expect(
+      values.length,
+      'the gutters either side of the content column are wide enough to sample',
+    ).toBeGreaterThan(10000)
+
+    values.sort((a, b) => a - b)
+    const dark = values[Math.floor(values.length * 0.05)]
+    const light = values[Math.floor(values.length * 0.95)]
+    const spread = (light + 0.05) / (dark + 0.05)
+
+    expect(
+      spread,
+      `the gutter's light and dark pixels are only ${spread.toFixed(3)}:1 apart. The grain ` +
+        'and the watermark have faded below what a display shows, which is where they sat ' +
+        'before 006 (1.014:1). Raise the grain opacity or the watermark fill, not this floor.',
+    ).toBeGreaterThanOrEqual(1.08)
+  })
+
+  /*
+   * The book page draws its hero across the gutters, so its column is the body
+   * below the hero rather than .page-column. The decoration has to show beside
+   * that body as it does on every other page (FR-044a).
+   */
+  test('is visible in the gutters beside a book page body', async ({ page }) => {
+    await page.goto(`/books/${BOOK}`)
+    await expect(page.locator('h1').first()).toBeVisible()
+    await page.waitForFunction(() => document.fonts.status === 'loaded')
+    await page.locator('.book__body').evaluate((body) => body.scrollIntoView())
+
+    const gutter = await page.evaluate(() => {
+      const body = document.querySelector('.book__body')?.getBoundingClientRect()
+
+      return body === undefined
+        ? null
+        : {
+            left: Math.floor(body.left),
+            right: Math.ceil(body.right),
+            top: Math.max(0, Math.ceil(body.top)),
+            bottom: Math.floor(Math.min(body.bottom, window.innerHeight)),
+          }
+    })
+
+    expect(gutter, 'the book page has a body below its hero').not.toBeNull()
+
+    const pixels = decodePng(await page.screenshot({ type: 'png' }))
+    const values: number[] = []
+
+    for (let y = gutter!.top; y < gutter!.bottom; y++) {
+      for (let x = 0; x < pixels.width; x++) {
+        if (x >= gutter!.left && x < gutter!.right) {
+          continue
+        }
+
+        const at = (y * pixels.width + x) * 4
+        values.push(luminance(pixels.data[at], pixels.data[at + 1], pixels.data[at + 2]))
+      }
+    }
+
+    expect(values.length, 'the gutters beside the body are wide enough to sample').toBeGreaterThan(
+      10000,
+    )
+
+    values.sort((a, b) => a - b)
+    const dark = values[Math.floor(values.length * 0.05)]
+    const light = values[Math.floor(values.length * 0.95)]
+    const spread = (light + 0.05) / (dark + 0.05)
+
+    expect(
+      spread,
+      `the gutters beside the book body are only ${spread.toFixed(3)}:1 apart: the page ` +
+        'column is filled across them again, or the decoration has faded.',
+    ).toBeGreaterThanOrEqual(1.08)
   })
 })
 
@@ -295,7 +427,9 @@ test.describe('the next step looks like one', () => {
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
 
       const fills = await page.evaluate(() => {
-        const form = document.querySelector('form')
+        // The page's own form, not the banner's search, which comes first in
+        // the document and has no submit control at all since 006.
+        const form = document.querySelector('main form')
 
         if (form === null) {
           return null
@@ -321,19 +455,4 @@ test.describe('the next step looks like one', () => {
       ).not.toContain(fills!.submit)
     })
   }
-
-  test("the banner's submit control is filled unlike the field beside it", async ({ page }) => {
-    await page.goto('/books')
-
-    const fills = await page.evaluate(() => {
-      const search = document.querySelector('.site-search')
-
-      return {
-        submit: getComputedStyle(search!.querySelector('button')!).backgroundColor,
-        field: getComputedStyle(search!.querySelector('input')!).backgroundColor,
-      }
-    })
-
-    expect(fills.submit).not.toBe(fills.field)
-  })
 })

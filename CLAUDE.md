@@ -52,7 +52,9 @@ pnpm lint     # oxlint
   the command and kills it. Check that port 5080 is actually free afterwards: a
   stale `dotnet watch` answers `/health` from the previous build, so a new run
   fails to bind and every request is served by old code, which looks like the
-  new endpoints simply not existing.
+  new endpoints simply not existing. Never kill in the same command that starts a
+  new `pnpm dev`: the pattern matches that shell's own command line and kills it.
+  Kill by PID first, then start.
 - `dotnet ef` needs `dotnet tool restore` first, and it must run with
   `--project backend/src/VoxLib.Dal` and no `--startup-project`. The design
   package is a private asset there, so naming VoxLib.Api as the startup project
@@ -176,6 +178,26 @@ pnpm lint     # oxlint
   `high-contrast.spec.ts` disables `color-contrast` in that mode only, and proves the
   contrast obligation under `prefers-contrast: more`, where the two agree.
 
+- **The book hero is the one place axe may report `color-contrast` incomplete.** Its text sits over
+  a blurred cover, which axe cannot read. The allowance is `uncheckedContrast()` in
+  `frontend/tests/a11y/pages.ts`, by the `.book-hero` selector and nothing else, and
+  `hero-contrast.spec.ts` replaces the check by sampling pixels under the text over white, yellow
+  and magenta covers. Do not widen the selector; move new text out of the hero or measure it.
+
+- **axe decides what lies under text from unclipped boxes and from `z-index`, so a decorative layer
+  can turn real text incomplete (`bgOverlap`) while looking fine.** A child scaled or positioned
+  past an `overflow: hidden` parent "overlaps" whatever its unclipped box covers; that is why the
+  blurred cover fills are a `::before` inheriting an inline `background-image` set at
+  `background-size: 0 0`, since axe ignores pseudo-elements. A layer at `z-index: -1` is treated as
+  on top of everything; order decoration by DOM position and `position: relative` instead.
+
+- **axe never measures text inside an `<svg>`, and gives up on absolutely positioned panels.** SVG
+  `<text>` (the skip buttons' numbers) comes back `imgNode` or `bgOverlap`;
+  `skipNumbersBelowFloor` in `player-layout.spec.ts` measures it instead. The open avatar panel
+  overlaps the banner and the page, so its text comes back `elmPartiallyObscuring`;
+  `signed-in.spec.ts` allows that reason only and measures the panel's pairs from computed style.
+  The panel is `hidden` while closed, so nothing in it is checked then.
+
 - **The `react-router dev` server caches its `critical.css` bundle and does not invalidate
   it when a stylesheet changes.** A fresh page load keeps getting the old CSS, so a
   Playwright run reports failures for rules that are already correct on disk. Check with
@@ -190,6 +212,29 @@ just added>`, and restart the dev server rather than hunting the CSS. Touching t
   fails with `fetch failed`, and Vite keeps that error and replays it as an error overlay to the
   first browser that connects. In Playwright that looks like a broken page. Wait until
   `curl -s localhost:5080/health` answers, then warm the web server with one visit, then run.
+
+- **Vite HMR can load a second copy of a module imported by two routes** (the same path with a
+  `?t=` query). Module-level state then splits in two, and route-focus specs fail for no reason in
+  the code. Restart `pnpm dev`.
+
+- **Run a subset of Playwright specs with
+  `pnpm --filter frontend exec playwright test <files>`.** The obvious
+  `pnpm --filter frontend test:a11y -- <files>` runs the whole suite instead.
+
+- **A `<dialog>` in the top layer still inherits CSS from its DOM ancestors, and React's
+  `autoFocus` does nothing in a dialog opened by `showModal()` from an effect.** React focuses
+  before the dialog is shown. Focus the element explicitly right after `showModal()`, as
+  `PlayerSettings.tsx` does.
+
+- **The grain is held visible by a floor in `contrast.spec.ts`** ("the decorated ground at desktop
+  width": at least 1.08:1 between the 5th and 95th luminance percentile in the gutters, on the
+  catalogue and beside a book body). The tile is centred noise, dark and light specks that average
+  to `--ground`; raising the opacity of plain noise only lightens the ground, which the band in
+  `tokens.css` forbids.
+
+- **Without scripts, `/search` is an empty page,** because it is not prerendered
+  (`frontend/scripts/catalogue-paths.mjs`). The header's «Пошук» link and the search form both go
+  there. This is a known limit, not a regression.
 
 ## What this project is
 

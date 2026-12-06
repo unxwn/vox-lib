@@ -1,13 +1,20 @@
-import { useCallback, useEffect, useId, useRef, useState, type MouseEvent, type Ref } from 'react'
+import { useCallback, useId, useRef, useState, type MouseEvent, type Ref } from 'react'
 import { Link } from 'react-router'
 import type { BookDetail } from '../api/catalogue'
-import { listeningPosition, type ListeningPosition } from '../api/listening'
+import type { ListeningPosition, PositionResult } from '../api/listening'
 import { readSession, useSession } from '../account/useSession'
+import type { SavedPosition } from '../catalogue/useSavedPosition'
 import { elapsedInWords } from '../player/timeInWords'
 import { usePlayer } from '../player/usePlayer'
+import { PauseIcon, PlayIcon } from './icons'
 
 type ListenControlProps = {
   book: BookDetail
+  /**
+   * The saved position, read once by the book page for everything on it that
+   * depends on it (006 research R3), rather than by this control for itself.
+   */
+  saved: SavedPosition
   /** The area's first button, for the book page to focus on arriving from sign-in. */
   buttonRef?: Ref<HTMLButtonElement>
 }
@@ -45,10 +52,8 @@ function offerFor(book: BookDetail, position: ListeningPosition | null): Offer {
       }
 }
 
-/** The saved position's offer, or null when it cannot be read. */
-async function readOffer(book: BookDetail): Promise<Offer | null> {
-  const result = await listeningPosition(book.slug)
-
+/** A read's offer, or null when the position could not be read. */
+function offerOf(book: BookDetail, result: PositionResult): Offer | null {
   return result.ok ? offerFor(book, result.value) : null
 }
 
@@ -87,55 +92,15 @@ function assign(ref: Ref<HTMLButtonElement> | undefined, element: HTMLButtonElem
  * Nothing else here takes focus on its own, the offer appearing included
  * (P3 scenario 9); the book page does that once, on arriving from sign-in.
  */
-export function ListenControl({ book, buttonRef }: ListenControlProps) {
+export function ListenControl({ book, saved, buttonRef }: ListenControlProps) {
   const { session } = useSession()
   const player = usePlayer()
   const [open, setOpen] = useState(false)
   const explanationId = useId()
   const firstButton = useRef<HTMLButtonElement | null>(null)
-  /**
-   * The offer read for a book, kept with its slug so another book's is never
-   * shown. Null when it could not be read.
-   */
-  const [saved, setSaved] = useState<{ slug: string; offer: Offer | null } | null>(null)
-  /** The latest read, in flight or done, so a press that comes before it lands can wait for it. */
-  const reading = useRef<{ slug: string; offer: Promise<Offer | null> } | null>(null)
 
   const loadedHere = player.state.book?.slug === book.slug
   const signedIn = session.state === 'signedIn'
-
-  // Read only for somebody signed in, on a book that can be listened to and is
-  // not loaded in the player, where the player's own state applies (FR-040).
-  // Read again whenever that becomes true, so returning to the book after
-  // listening to another one offers where this one was left.
-  const reads = signedIn && book.hasRecording && !loadedHere
-
-  // An offer read before is not shown again once it may be stale: the read
-  // that follows replaces it, and «Слухати» stands in until it lands.
-  if (!reads && saved !== null) {
-    setSaved(null)
-  }
-
-  useEffect(() => {
-    if (!reads) {
-      return
-    }
-
-    let cancelled = false
-    const offer = readOffer(book)
-
-    reading.current = { slug: book.slug, offer }
-
-    void offer.then((read) => {
-      if (!cancelled) {
-        setSaved({ slug: book.slug, offer: read })
-      }
-    })
-
-    return () => {
-      cancelled = true
-    }
-  }, [reads, book])
 
   const setFirstButton = useCallback(
     (element: HTMLButtonElement | null) => {
@@ -148,12 +113,13 @@ export function ListenControl({ book, buttonRef }: ListenControlProps) {
   // FR-007: no control at all, for anyone. Not a disabled one either, which
   // would invite a listener to hunt for a way to enable it.
   if (!book.hasRecording) {
-    return <p className="listen listen--absent">Аудіо для цієї книжки ще немає.</p>
+    return <p className="listen listen--absent">Аудіо для цієї книжки незабаром.</p>
   }
 
   // Until it has been read, when it cannot be, and for anybody not signed in,
-  // the offer is a start.
-  const offer = (signedIn && saved?.slug === book.slug ? saved.offer : null) ?? START
+  // the offer is a start. The page reads only when that is worth doing, so a
+  // position here is always this book's and never a stale one.
+  const offer = signedIn && saved.status === 'ready' ? offerFor(book, saved.position) : START
 
   // An unknown session is treated as anonymous until it resolves (scenario 7).
   // A finished book loaded in the player is offered from the beginning, which
@@ -202,7 +168,7 @@ export function ListenControl({ book, buttonRef }: ListenControlProps) {
     // person had got to.
     if (signedIn) {
       player.unlock()
-      act(await (reading.current?.slug === book.slug ? reading.current.offer : readOffer(book)))
+      act(offerOf(book, await saved.read()))
       return
     }
 
@@ -215,7 +181,7 @@ export function ListenControl({ book, buttonRef }: ListenControlProps) {
       player.unlock()
 
       if ((await readSession()).state === 'signedIn') {
-        act(await readOffer(book))
+        act(offerOf(book, await saved.read()))
         return
       }
     }
@@ -252,12 +218,11 @@ export function ListenControl({ book, buttonRef }: ListenControlProps) {
         onClick={() => void activate()}
       >
         {/* Decorative: the text beside it says what it does. */}
-        <svg className="listen__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-          <path
-            fill="currentColor"
-            d={text === 'Пауза' ? 'M6 5h4v14H6zm8 0h4v14h-4z' : 'M8 5v14l11-7z'}
-          />
-        </svg>
+        {text === 'Пауза' ? (
+          <PauseIcon size={20} className="listen__icon" />
+        ) : (
+          <PlayIcon size={20} className="listen__icon" />
+        )}
         {text}
       </button>
 
