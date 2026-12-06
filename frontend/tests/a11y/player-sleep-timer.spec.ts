@@ -241,6 +241,53 @@ async function expectHeldAt(page: Page, title: string, said: () => Promise<strin
   expect(await said()).toEqual([STOPPED])
 }
 
+const OFF = 'Таймер сну вимкнено.'
+
+function volume(page: Page): Promise<number> {
+  return page.evaluate(() => document.querySelector('audio')!.volume)
+}
+
+/**
+ * A 15 minute timer under the frozen clock, run until `secondsLeft` remain, in
+ * steps of at most a minute. The caller has started playback and installed the
+ * clock before navigating.
+ */
+async function runUntilLeft(page: Page, secondsLeft: number) {
+  await runFor(page, 15 * 60_000 - secondsLeft * 1000)
+}
+
+/** Records the handlers the page registers with the Media Session, before it loads. */
+async function recordMediaSessionHandlers(page: Page) {
+  await page.addInitScript(() => {
+    const recorded = window as unknown as {
+      __handlers: Record<string, MediaSessionActionHandler | null>
+    }
+    const session = navigator.mediaSession
+    const setActionHandler = session.setActionHandler.bind(session)
+
+    recorded.__handlers = {}
+    session.setActionHandler = (action, handler) => {
+      recorded.__handlers[action] = handler
+      setActionHandler(action, handler)
+    }
+  })
+}
+
+/** Invokes a Media Session action's handler as the platform would. */
+async function act(page: Page, action: MediaSessionAction) {
+  await page.evaluate((given) => {
+    const handler = (
+      window as unknown as { __handlers: Record<string, MediaSessionActionHandler | null> }
+    ).__handlers[given]
+
+    if (typeof handler !== 'function') {
+      throw new Error(`No handler is registered for ${given}.`)
+    }
+
+    handler({ action: given })
+  }, action)
+}
+
 function isSave(request: Request): boolean {
   return POSITION.test(request.url()) && request.method() === 'PUT'
 }
@@ -759,6 +806,211 @@ test.describe('the sleep timer, signed in', () => {
     await expect(pill(page)).toHaveAccessibleName('Таймер сну: вимкнено')
     await page.waitForTimeout(1000)
     expect(await said()).toEqual([FINISHED])
+  })
+
+  test('fades the volume out over the last ten seconds of a time, and puts it back (SC-005)', async ({
+    page,
+  }) => {
+    await page.clock.install()
+    await playUnderFrozenClock(page)
+    const said = await recordAnnouncements(page)
+
+    await choose(page, '15 хвилин')
+    await runUntilLeft(page, 11)
+    expect(await volume(page)).toBe(1)
+
+    await page.clock.runFor(1000)
+    expect(await volume(page)).toBeCloseTo(1, 1)
+
+    // The square curve: 0.56, 0.25 and 0.06 at 7.5, 5 and 2.5 seconds.
+    for (const [step, gain] of [
+      [2500, 0.5625],
+      [2500, 0.25],
+      [2500, 0.0625],
+    ] as const) {
+      await page.clock.runFor(step)
+      expect(await volume(page)).toBeCloseTo(gain, 1)
+    }
+
+    await page.clock.runFor(2500)
+    await expect.poll(async () => (await audio(page)).paused).toBe(true)
+    expect(await volume(page)).toBe(1)
+    expect(await said()).toEqual([STOPPED])
+
+    // The next play is at full volume, with the timer gone.
+    await player(page).getByRole('button', { name: 'Відтворити' }).first().click()
+    await expectPlaying(page)
+    expect(await volume(page)).toBe(1)
+  })
+
+  test('fades the same with reduced motion asked for (FR-020)', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.clock.install()
+    await playUnderFrozenClock(page)
+
+    await choose(page, '15 хвилин')
+    await runUntilLeft(page, 5)
+    expect(await volume(page)).toBeCloseTo(0.25, 1)
+  })
+
+  test('fades the last seconds of a chapter under «До кінця розділу», and restores the volume at the stop', async ({
+    page,
+  }) => {
+    await startChapter(page, 'Вступ')
+    await expand(page)
+    await choose(page, 'До кінця розділу')
+    const said = await recordAnnouncements(page)
+
+    await playNearTheEnd(page, 8)
+    await expect.poll(() => volume(page), { timeout: 8000 }).toBeLessThan(1)
+    await expectHeldAt(page, 'Частина 1, розділ 1', said)
+    expect(await volume(page)).toBe(1)
+  })
+
+  test("cancels the timer and restores the volume on the person's action during the fade (FR-022)", async ({
+    page,
+  }) => {
+    await page.clock.install()
+    await playUnderFrozenClock(page)
+    const expanded = await view(page)
+    const said = await recordAnnouncements(page)
+
+    await choose(page, '15 хвилин')
+    await runUntilLeft(page, 5)
+    expect(await volume(page)).toBeLessThan(0.5)
+    const before = await audio(page)
+
+    await expanded.getByRole('button', { name: /^Назад на \d+ секунд/ }).click()
+
+    expect(await volume(page)).toBe(1)
+    await expect(pill(page)).toHaveAccessibleName('Таймер сну: вимкнено')
+    await expectFace(page, 'Таймер')
+    expect((await audio(page)).currentTime).toBeLessThan(before.currentTime)
+    await runFor(page, 60_000)
+    expect((await audio(page)).paused).toBe(false)
+    expect(await volume(page)).toBe(1)
+    expect(await said()).toEqual([OFF])
+  })
+
+  test('cancels it the same from the lock screen, and only during the fade (FR-013, FR-022)', async ({
+    page,
+  }) => {
+    await recordMediaSessionHandlers(page)
+    await page.clock.install()
+    await playUnderFrozenClock(page)
+    const said = await recordAnnouncements(page)
+
+    await choose(page, '15 хвилин')
+    await runUntilLeft(page, 14 * 60)
+
+    // Outside the fade a skip, a pause and a play leave the timer and the volume alone.
+    await act(page, 'seekbackward')
+    await act(page, 'pause')
+    await expect.poll(async () => (await audio(page)).paused).toBe(true)
+    await act(page, 'play')
+    await expectPlaying(page)
+    await expect(pill(page)).toHaveAccessibleName(/^Таймер сну: ще 1[34] хвилин/)
+    expect(await volume(page)).toBe(1)
+    expect(await said()).toEqual([])
+  })
+
+  test("cancels it from the lock screen's skip during the fade (FR-022)", async ({ page }) => {
+    await recordMediaSessionHandlers(page)
+    await page.clock.install()
+    await playUnderFrozenClock(page)
+    const said = await recordAnnouncements(page)
+
+    await choose(page, '15 хвилин')
+    await runUntilLeft(page, 5)
+    expect(await volume(page)).toBeLessThan(0.5)
+
+    await act(page, 'seekforward')
+
+    expect(await volume(page)).toBe(1)
+    await expect(pill(page)).toHaveAccessibleName('Таймер сну: вимкнено')
+    expect(await said()).toEqual([OFF])
+  })
+
+  test('choosing another time during the fade restores the volume and says nothing', async ({
+    page,
+  }) => {
+    await page.clock.install()
+    await playUnderFrozenClock(page)
+    const said = await recordAnnouncements(page)
+
+    await choose(page, '15 хвилин')
+    await runUntilLeft(page, 5)
+    expect(await volume(page)).toBeLessThan(0.5)
+
+    await choose(page, '30 хвилин')
+
+    expect(await volume(page)).toBe(1)
+    await expectFace(page, 'Таймер 30:00')
+    expect(await said()).toEqual([])
+  })
+
+  test('a pause the page did not ask for ends the fade and keeps the timer (FR-013)', async ({
+    page,
+  }) => {
+    await page.clock.install()
+    await playUnderFrozenClock(page)
+    const said = await recordAnnouncements(page)
+
+    await choose(page, '15 хвилин')
+    await runUntilLeft(page, 5)
+    expect(await volume(page)).toBeLessThan(0.5)
+
+    await page.evaluate(() => document.querySelector('audio')!.pause())
+
+    await expect.poll(() => volume(page)).toBe(1)
+    await expect(pill(page)).toHaveAccessibleName('Таймер сну: менше хвилини')
+    await runFor(page, 60_000)
+    await expectFace(page, 'Таймер 0:05')
+    expect(await said()).toEqual([])
+  })
+
+  test('the same under «До кінця розділу»', async ({ page }) => {
+    await startChapter(page, 'Вступ')
+    await expand(page)
+    await choose(page, 'До кінця розділу')
+    const said = await recordAnnouncements(page)
+
+    await playNearTheEnd(page, 8)
+    await expect.poll(() => volume(page), { timeout: 8000 }).toBeLessThan(1)
+
+    await page.evaluate(() => document.querySelector('audio')!.pause())
+
+    await expect.poll(() => volume(page)).toBe(1)
+    await expect(pill(page)).toHaveAccessibleName('Таймер сну: до кінця розділу')
+    expect(await said()).toEqual([])
+  })
+
+  test('stops at the same moment when the platform will not change the volume (FR-023)', async ({
+    page,
+  }) => {
+    const errors: Error[] = []
+
+    page.on('pageerror', (error) => errors.push(error))
+    await page.addInitScript(() => {
+      Object.defineProperty(HTMLMediaElement.prototype, 'volume', {
+        configurable: true,
+        get: () => 1,
+        set: () => {},
+      })
+    })
+    await page.clock.install()
+    await playUnderFrozenClock(page)
+
+    await choose(page, '15 хвилин')
+    await runUntilLeft(page, 3)
+    expect(await volume(page)).toBe(1)
+    expect((await audio(page)).paused).toBe(false)
+
+    await page.clock.runFor(3000)
+
+    await expect.poll(async () => (await audio(page)).paused).toBe(true)
+    await expect(pill(page)).toHaveAccessibleName('Таймер сну: вимкнено')
+    expect(errors).toEqual([])
   })
 
   test('writes nothing to storage and is off after a reload (FR-014)', async ({ page }) => {

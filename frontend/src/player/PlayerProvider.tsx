@@ -19,8 +19,10 @@ import {
   arm,
   chapterRemainingMs,
   due,
+  fadeGain,
   fading,
   hold,
+  remaining,
   run,
   running,
   TICK_MS,
@@ -213,6 +215,7 @@ export const ANNOUNCEMENTS = {
   networkLost: 'Зв’язок втрачено. Відтворення зупинено.',
   signedOut: 'Сеанс завершився. Увійдіть, щоб слухати далі.',
   sleepTimerStopped: 'Таймер сну зупинив відтворення.',
+  sleepTimerOff: 'Таймер сну вимкнено.',
 } as const
 
 export function problemText(problem: PlayerProblem, chapterTitle: string): string {
@@ -311,7 +314,13 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const [addresses] = useState(() => new RecordingAddresses())
   const [progress] = useState(() => new ProgressStore())
   const [sleep] = useState(() => new SleepTimerStore())
-  /** The interval that exists only while a timer of minutes is running (research R2). */
+  /**
+   * The volume the element had when a fade began, while one is on, and whether
+   * the element refused to take a lower one for this stop (research R5).
+   */
+  const fade = useRef<{ before: number } | null>(null)
+  const fadeRefused = useRef(false)
+  /** The interval that exists only while the timer has something to count or watch (research R2). */
   const sleepInterval = useRef<number | undefined>(undefined)
   /** The latest `checkSleep`, so the interval never calls a stale one. */
   const sleepCheck = useRef<() => void>(() => {})
@@ -512,18 +521,66 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     )
   }, [])
 
-  /** True while the volume should be falling: the last seconds before a stop. */
-  const fadingNow = useCallback((timer: SleepTimer, now: number) => {
+  const audioPlaying = useCallback(() => {
     const audio = audioRef.current
-    const playing = audio !== null && !audio.paused && !audio.ended
 
-    return fading(timer, now, playing ? chapterRemainingMs(audio) : null)
+    return audio !== null && !audio.paused && !audio.ended
+  }, [])
+
+  /** True while the volume should be falling: the last seconds before a stop. */
+  const fadingNow = useCallback(
+    (timer: SleepTimer, now: number) => {
+      const audio = audioRef.current
+
+      return fading(timer, now, audioPlaying() ? chapterRemainingMs(audio!) : null)
+    },
+    [audioPlaying],
+  )
+
+  /** Puts the volume back and forgets the fade, however it ended (FR-021). */
+  const restoreVolume = useCallback(() => {
+    if (audioRef.current !== null && fade.current !== null) {
+      audioRef.current.volume = fade.current.before
+    }
+
+    fade.current = null
+    fadeRefused.current = false
+  }, [])
+
+  /**
+   * One step of the fade: the volume the element had when it began, times the
+   * curve at the time left. Read back after every write, because iOS accepts
+   * the write and ignores it; then the fade is dropped for this stop and the
+   * stop itself comes at the same moment (FR-023). The site sets the volume
+   * nowhere else.
+   */
+  const stepFade = useCallback((timer: SleepTimer, now: number) => {
+    const audio = audioRef.current
+
+    if (audio === null || fadeRefused.current) {
+      return
+    }
+
+    const left = timer.kind === 'minutes' ? remaining(timer, now) : chapterRemainingMs(audio)
+    const before = fade.current?.before ?? audio.volume
+    const gain = before * fadeGain(left)
+
+    audio.volume = gain
+
+    if (Math.abs(audio.volume - gain) > 0.01) {
+      audio.volume = before
+      fade.current = null
+      fadeRefused.current = true
+      return
+    }
+
+    fade.current = { before }
   }, [])
 
   /**
    * Replaces the timer and keeps the interval in step with it: one exists
-   * only while a timer of minutes is running, so a held or absent timer costs
-   * nothing.
+   * only while a timer of minutes is running or the chapter choice has audio
+   * to fade, so a held or absent timer costs nothing.
    */
   const applySleep = useCallback(
     (next: SleepTimer) => {
@@ -531,14 +588,14 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
       sleep.set(next, now, fadingNow(next, now))
 
-      if (running(next)) {
+      if (running(next) || (next.kind === 'chapter' && audioPlaying())) {
         sleepInterval.current ??= window.setInterval(() => sleepCheck.current(), TICK_MS)
       } else {
         window.clearInterval(sleepInterval.current)
         sleepInterval.current = undefined
       }
     },
-    [fadingNow, sleep],
+    [audioPlaying, fadingNow, sleep],
   )
 
   /**
@@ -554,12 +611,21 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     if (due(sleep.timer, now)) {
       applySleep(TIMER_OFF)
       pause()
+      restoreVolume()
       announce(ANNOUNCEMENTS.sleepTimerStopped)
       return
     }
 
-    sleep.refresh(now, fadingNow(sleep.timer, now))
-  }, [announce, applySleep, fadingNow, pause, sleep])
+    const isFading = fadingNow(sleep.timer, now)
+
+    if (isFading) {
+      stepFade(sleep.timer, now)
+    } else if (fade.current !== null) {
+      restoreVolume()
+    }
+
+    sleep.refresh(now, isFading)
+  }, [announce, applySleep, fadingNow, pause, restoreVolume, sleep, stepFade])
 
   useEffect(() => {
     sleepCheck.current = checkSleep
@@ -584,9 +650,10 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         !audio.ended &&
         audio.readyState >= audio.HAVE_FUTURE_DATA
 
+      restoreVolume()
       applySleep(arm(choice, playing, performance.now()))
     },
-    [applySleep],
+    [applySleep, restoreVolume],
   )
 
   /**
@@ -742,8 +809,6 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     [addresses, load, progress],
   )
 
-  const seek = useCallback((seconds: number) => seekTo(seconds), [seekTo])
-
   /** The chapter `offset` places from the loaded one, if the book has it. */
   const neighbour = useCallback((offset: number): Loaded | null => {
     const current = loaded.current
@@ -863,6 +928,88 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     [switchTo],
   )
 
+  /**
+   * A person's action during the fade ends the timer: the volume comes back at
+   * once and «Таймер сну вимкнено.» is said, so someone who reaches for the
+   * player in the last ten seconds is not left with a timer they just
+   * overrode (FR-022). Outside the fade it does nothing (FR-013).
+   */
+  const interrupt = useCallback(() => {
+    if (!fadingNow(sleep.timer, performance.now())) {
+      return
+    }
+
+    applySleep(TIMER_OFF)
+    restoreVolume()
+    announce(ANNOUNCEMENTS.sleepTimerOff)
+  }, [announce, applySleep, fadingNow, restoreVolume, sleep])
+
+  // Every action a person can take on the player, as the page, the lock screen
+  // and headphones reach it. The timer's own stop, the end of a chapter,
+  // recovery and saving call the internal functions above, so the timer never
+  // interrupts itself (research R6).
+  const actToggle = useCallback(() => {
+    interrupt()
+    toggle()
+  }, [interrupt, toggle])
+
+  const actSkipBack = useCallback(() => {
+    interrupt()
+    skipBack()
+  }, [interrupt, skipBack])
+
+  const actSkipForward = useCallback(() => {
+    interrupt()
+    skipForward()
+  }, [interrupt, skipForward])
+
+  const actPrevious = useCallback(() => {
+    interrupt()
+    previous()
+  }, [interrupt, previous])
+
+  const actNext = useCallback(() => {
+    interrupt()
+    next()
+  }, [interrupt, next])
+
+  const actSeek = useCallback(
+    (seconds: number, fast?: boolean) => {
+      interrupt()
+      seekTo(seconds, fast)
+    },
+    [interrupt, seekTo],
+  )
+
+  const actSetRate = useCallback(
+    (value: number) => {
+      interrupt()
+      setRate(value)
+    },
+    [interrupt, setRate],
+  )
+
+  const actPause = useCallback(() => {
+    interrupt()
+    pause()
+  }, [interrupt, pause])
+
+  const actStart = useCallback(
+    (target: BookDetail, chapterPosition: number) => {
+      interrupt()
+      start(target, chapterPosition)
+    },
+    [interrupt, start],
+  )
+
+  const actResume = useCallback(
+    (target: BookDetail, chapterPosition: number, offsetSeconds: number) => {
+      interrupt()
+      resume(target, chapterPosition, offsetSeconds)
+    },
+    [interrupt, resume],
+  )
+
   const pauseAndSave = useCallback(async () => {
     if (loaded.current !== null) {
       pause()
@@ -886,6 +1033,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     addresses.reset()
     sync.forget()
     applySleep(TIMER_OFF)
+    restoreVolume()
 
     if (audio !== null) {
       audio.pause()
@@ -900,7 +1048,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     window.clearTimeout(repeatTimer.current)
     spoken.current = ''
     setAnnouncement('')
-  }, [addresses, applySleep, progress, sync])
+  }, [addresses, applySleep, progress, restoreVolume, sync])
 
   // Saving runs only for somebody signed in (P3 scenario 8), and signing in,
   // on page load or on this page, sends what was left queued.
@@ -961,18 +1109,18 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         },
         pause: () => {
           if (wantsToPlay.current) {
-            pause()
+            actPause()
           }
         },
-        skipBack,
-        skipForward,
-        seek: seekTo,
-        previous,
-        next,
+        skipBack: actSkipBack,
+        skipForward: actSkipForward,
+        seek: actSeek,
+        previous: actPrevious,
+        next: actNext,
       },
       book.chapters.length,
     )
-  }, [book, next, pause, play, previous, seekTo, skipBack, skipForward])
+  }, [actNext, actPause, actPrevious, actSeek, actSkipBack, actSkipForward, book, play])
 
   // The element's events, attached once. Every handler reads refs, so none of
   // them can act on a book or chapter that has since been replaced, and none
@@ -1008,7 +1156,12 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     // `performance.now()`, which is monotonic, so a throttled page that wakes
     // late stops at once and a changed device clock changes nothing.
     const onSleepRun = () => applySleep(run(sleep.timer, performance.now()))
-    const onSleepHold = () => applySleep(hold(sleep.timer, performance.now()))
+    const onSleepHold = () => {
+      applySleep(hold(sleep.timer, performance.now()))
+      // Whatever stopped the sound, the next sound is at full volume; a fade
+      // that is still due begins again from the curve.
+      restoreVolume()
+    }
 
     const onPlay = () => {
       if (loaded.current !== null && !switching.current) {
@@ -1213,6 +1366,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     checkSleep,
     load,
     progress,
+    restoreVolume,
     sleep,
     stopWith,
     switchTo,
@@ -1223,18 +1377,18 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     <PlayerContext
       value={{
         state,
-        start,
-        resume,
+        start: actStart,
+        resume: actResume,
         unlock,
-        toggle,
-        skipBack,
-        skipForward,
+        toggle: actToggle,
+        skipBack: actSkipBack,
+        skipForward: actSkipForward,
         skipIntervals,
         setSkipIntervals,
-        previous,
-        next,
-        seek,
-        setRate,
+        previous: actPrevious,
+        next: actNext,
+        seek: actSeek,
+        setRate: actSetRate,
         progress,
         sleepTimer: sleep,
         setSleepTimer,

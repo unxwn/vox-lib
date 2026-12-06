@@ -177,6 +177,7 @@ nothing else (FR-030, P2 scenario 11):
 | network lost while playing                         | «Зв’язок втрачено. Відтворення зупинено.»                               |
 | session ended                                      | «Сеанс завершився. Увійдіть, щоб слухати далі.»                         |
 | a sleep timer stops playback (amended by 009, 2026-12-06) | «Таймер сну зупинив відтворення.»                                |
+| a person's action ends the sleep timer during its fade (amended by 009, 2026-12-06) | «Таймер сну вимкнено.»                         |
 
 Starting playback, pausing, seeking and changing speed are not announced: the control the person
 operated already says its new state. Elapsed time is never announced.
