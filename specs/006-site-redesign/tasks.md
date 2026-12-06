@@ -192,8 +192,8 @@ gone under increased contrast.
 - [X] T050 [P] Apply the new frame, tokens and breadcrumbs styling to the pages the canvas does not draw (landing, authors index, author page heading, search, about, account screens, not found) in `frontend/src/styles/*.css` only, without layout changes (FR-043); `addresses.spec.ts`, `landing.spec.ts`, the account specs and `typography.spec.ts` pass
 - [X] T051 [P] Record in `CLAUDE.md` (then `pnpm exec prettier --write CLAUDE.md`) the gotchas this feature found that are not already there, at minimum the hero's axe allowance and its replacement spec, and the grain visibility floor
 - [X] T052 [P] Update `docs/ARCHITECTURE.md` where it describes the catalogue list shape or the player's fixed skip interval
-- [ ] T053 Run the full CI parity set from [quickstart.md](./quickstart.md) ("Whole suite and CI parity"), with an API restart before the full `test:a11y` run, and fix anything red
-- [ ] T054 Walk [quickstart.md](./quickstart.md) top to bottom by hand at 1440 and 390 px, with the keyboard only for Stories 1, 3 and 4, and compare every screen with its canvas artboard (SC-001); mark any deviation in the pull request
+- [X] T053 Run the full CI parity set from [quickstart.md](./quickstart.md) ("Whole suite and CI parity"), with an API restart before the full `test:a11y` run, and fix anything red
+- [X] T054 Walk [quickstart.md](./quickstart.md) top to bottom by hand at 1440 and 390 px, with the keyboard only for Stories 1, 3 and 4, and compare every screen with its canvas artboard (SC-001); mark any deviation in the pull request
 
 ---
 
