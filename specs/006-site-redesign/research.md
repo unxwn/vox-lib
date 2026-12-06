@@ -1,0 +1,240 @@
+# Research: Site Redesign
+
+Phase 0 of [plan.md](plan.md). Each entry is a decision the plan rests on, with the reason and
+what was rejected. The design source is the canvas named in [spec.md](spec.md); the parts of it an
+implementer needs are copied into [contracts/](contracts/) so no step depends on opening it.
+
+## R1. Whether a book has a recording, in the lists
+
+**Decision**: `BookSummary` gains `hasRecording: boolean`, filled from the existing
+`Book.HasRecording` rule in `BookEndpoints.ToSummary`, which the catalogue, search and author
+responses already share. No query change: every list query already includes `Chapters`.
+
+**Rationale**: The card's availability mark (FR-006) has to be prerendered with the catalogue page
+and be correct for anonymous visitors, so it cannot be a second request per card. The rule already
+exists on the entity (constitution VII) and the detail response already exposes the same word
+publicly; `NoRecordingExposureTests` already treats `hasRecording` as allowed vocabulary.
+
+**Alternatives considered**: a separate `/api/books/availability` lookup (one more request and a
+flash of unmarked cards); deriving it on the client from `chapterCount` (wrong: a book with chapters
+but no recordings would be marked listenable).
+
+## R2. Book progress is derived, not stored
+
+**Decision**: A pure function `bookProgress(book, position)` in `frontend/src/catalogue/progress.ts`
+computes the share heard and the per-chapter state from the 005 `ListeningPosition` (chapter
+position, offset, finished) and the chapter running times already in `BookDetail`. While the book is
+loaded in the player, the same function is fed the player's chapter and elapsed time instead
+(FR-017). Rounding: `0 < share < 1` maps to `max(1, min(99, round(share * 100)))`; `finished` is 100;
+no position is "not started". A position naming a chapter the book does not have yields "unknown",
+which renders nothing (spec edge case).
+
+**Rationale**: 005 stores exactly one position per person and book. Every figure the spec asks for
+is a function of it; storing more would be listening history, which is out of scope. A pure function
+gets node unit tests (`tests/unit/`) for every rounding and edge case, cheaply.
+
+**Alternatives considered**: a server-computed percentage on the position response (the server would
+need the chapter list and the client already has it; two places to keep the rounding rule).
+
+## R3. One read of the saved position per book page
+
+**Decision**: Lift the position read out of `ListenControl` into a hook,
+`useSavedPosition(book)` in `frontend/src/catalogue/useSavedPosition.ts`, used once by the book
+route and passed to `ListenControl`, the hero progress and `ChapterList`. It keeps ListenControl's
+current rules: read only when signed in, the book has a recording and it is not loaded in the
+player; re-read when that becomes true again; never show another book's answer.
+
+**Rationale**: Three consumers of one answer must agree (spec scenario 2.8) and must not triple the
+request. The progress area reserves its height while the read is pending (spec edge case on
+loading), the same discipline as the session slot.
+
+**Alternatives considered**: each component fetching its own (three requests, three moments of
+disagreement).
+
+## R4. Hero text over a blurred cover, and the axe gotcha
+
+**Decision**: The hero backdrop is an `<img>` of the smallest cover source, `aria-hidden`, under
+`filter: blur(3rem) brightness(35%) saturate(130%)` (the existing `--player-backdrop` token), with a
+solid-colour darkening layer above it, not a gradient. The darkening layer is a plain element whose
+`background-color` is a new token, `--hero-scrim: rgb(7 13 34 / 60%)` (the ground at 60%), so
+nothing in the hero stack is a `background-image`. Contrast is then guaranteed by
+arithmetic, not by the cover: `brightness(35%)` caps every channel at 89 of 255, the 60% ground
+layer brings the brightest possible pixel to about rgb(40, 43, 56), and `--text-muted` on that
+measures above 6:1, `--heading` above 11:1.
+
+axe still cannot see through an `<img>` and reports hero text as incomplete. `contrast.spec.ts`
+keeps its zero-incomplete assertion for every node outside `.book-hero`, and hero nodes are proven
+instead by a new spec, `hero-contrast.spec.ts`, which renders the hero over a pure white cover
+fixture and a pure saturated one, samples the rendered pixels under each text box, and asserts the
+WCAG ratio against the text colour. The allowance is by that one selector; any other incomplete
+still fails.
+
+**Rationale**: The canvas puts the title over the backdrop; an opaque panel behind the hero text
+would lose the design. The CLAUDE.md rule is "find the translucent region rather than relaxing it":
+this does not relax the check, it replaces axe's "cannot tell" with a measurement that is stricter
+(it uses the worst cover, not the current one). The arithmetic bound means no real cover can fail.
+
+**Alternatives considered**: an opaque text panel (loses the canvas); a gradient overlay as on the
+canvas (`linear-gradient` is a `background-image`, which also makes every node on the page above it
+incomplete); excluding the hero from axe entirely (drops the other rules for it too).
+
+## R5. The cover frame on cards
+
+**Decision**: A `CoverFrame` component: a fixed 2:3 box (`aspect-ratio: 2 / 3`, width from the
+grid), holding a blurred, darkened copy of the cover (`aria-hidden`, `object-fit: cover`) and the
+cover itself (`object-fit: contain`, `alt=""` since the title link names the card). No cover: the
+existing placeholder fills the frame. The blur copy uses the smallest source; the sharp image keeps
+`srcset`. Nothing textual sits over the frame, so axe is unaffected.
+
+**Rationale**: FR-003 asks for the whole cover visible with no empty band. `contain` over a blurred
+`cover` copy is the canvas's own technique (`.vx-frame` in its stylesheet).
+
+## R6. The whole card as one link
+
+**Decision**: The title is the only link; its `::after` is stretched over the card
+(`position: absolute; inset: 0`) on a `position: relative` card. Focus is shown on the card with
+`:focus-within` (outline in `--focus`), and the link's own outline is suppressed only by
+`outline-color: transparent`, never `outline: none`, which `check-design-tokens.mjs` rejects.
+Hover lift is `translate` inside `@media (prefers-reduced-motion: no-preference)` only.
+
+**Rationale**: One tab stop and the title as the name (FR-004), plain-text authors (FR-005). Wrapping
+the whole card in `<a>` would make the accessible name the whole card's text.
+
+## R7. Skip intervals on the device
+
+**Decision**: `frontend/src/player/skipIntervals.ts`, shaped exactly like `playbackRate.ts`:
+`localStorage["voxlib.skipIntervals"]` holding `{"back":N,"forward":N}`, each validated against
+`[5, 10, 15, 30]`, default 10 and 10, every access in `try`. `PlayerProvider` holds the pair in state,
+exposes `skipIntervals` and `setSkipIntervals`, and `skipBack`/`skipForward` read it. `mediaSession.ts`
+takes the intervals from the handlers rather than its own `SKIP_SECONDS`, and **ignores
+`details.seekOffset`**, so the lock screen and headphones jump by the chosen interval (FR-029).
+
+**Rationale**: Same storage discipline as the speed (FR-030), one source for the page and the
+operating system.
+
+**Alternatives considered**: honouring the platform's `seekOffset` (some platforms pass their own
+fixed value, which would contradict the listener's choice).
+
+## R8. The settings sheet
+
+**Decision**: A native `<dialog>` opened with `showModal()` from the «Налаштування програвача»
+button in the expanded view, styled as a bottom sheet (fixed to the bottom of the viewport, full
+width on phones, capped at the expanded view's content width on wide screens). Two `<fieldset>`s of
+four native radios each, legends «Крок перемотки назад» and «Крок перемотки вперед», labels «5 с»
+to «30 с». `change` applies immediately. Escape is the dialog's native `cancel`; the close button
+calls `close()`; on `close` focus returns to the settings button. The settings button carries
+`aria-haspopup="dialog"` and `aria-expanded`.
+
+**Rationale**: `showModal` gives the focus containment and Escape that FR-027 asks for without
+hand-written trapping, and it renders in the top layer above the expanded view's own inert
+handling. Native radios give arrow-key selection within a group and announce "1 of 4".
+
+**Alternatives considered**: a custom `role="dialog"` with a focus trap (more code to get wrong);
+segmented buttons with `aria-pressed` (not a single-choice group to a screen reader).
+
+## R9. Skip buttons and their rising confirmation
+
+**Decision**: One `SkipIcon` component draws the canvas style A arrow (paths in
+[contracts/icons.md](contracts/icons.md)) and the number as SVG `<text>` with a class that sets
+`font-family: var(--font-text)` and `font-weight: 600`. Inline SVG reaches the page's webfonts (the
+CLAUDE.md gotcha is about SVG referenced as an image). The confirmation is a sibling `<span
+aria-hidden="true">` keyed on a press counter, so each press remounts it and restarts the CSS
+animation (rise about 0.75rem and fade over 600 ms, per the canvas frames at 0, 300, 600 ms). Under
+`prefers-reduced-motion: reduce` it is not rendered at all: the component reads the media query and
+renders nothing, rather than relying on CSS to hide a moving element.
+
+**Rationale**: FR-021 to FR-023. Keyed remount is the simplest restart that does not stack.
+
+## R10. Making the grain and the watermark visible
+
+**Decision**: Visibility is a matter of three values and one structural change.
+
+- The grain band widens: `--ground-grain-lo` and `--ground-grain-hi` move apart so the
+  `check-design-tokens.mjs` floor "the grain reading as texture" (currently a ratio of 1.35 between
+  them) is raised to a visible texture, about 1.6 to 1.8, tuned on screen and recorded with its
+  measured value. The grain tile's `opacity` rises from 0.018 to the value that fills that band.
+  `contrast.spec.ts` keeps sampling the rendered ground against the band.
+- The watermark fill moves from just under `--ground-grain-hi` to a value that reads as a name on a
+  close look, still well below `--text-muted`, and stays smaller than every heading (003 FR-003).
+- The "on ground, worst case" contrast rows are recomputed against the new `-hi`; `--text` on even a
+  much lighter ground keeps above 10:1, so they remain far from their floors.
+- Structural: running text moves onto opaque regions (FR-044a). The page's content column becomes a
+  region filled with `--ground` (opaque, so axe stops there), the header and footer fill with a new
+  `--surface-chrome` (the canvas's `#0b1330`), and the decoration shows in the gutters beside the
+  column, between regions, and under the expanded player's and hero's own backdrops not at all.
+
+The tuning target is SC-010: visible in a 100% screenshot to someone not told it is there. The
+implementing task takes a screenshot of the catalogue at 1440 px and 390 px before and after, and
+keeps them in the pull request.
+
+**Rationale**: Today the grain is 1.8% opaque inside a band 1.35:1 wide, which is below what a
+display shows. The owner wants it seen; 003's contrast obligations are unaffected because text no
+longer sits on the ground.
+
+**Alternatives considered**: drawing the decoration over regions at low alpha (puts texture behind
+text, against 003 FR-004, and makes every region translucent, which is the axe trap).
+
+## R11. Colours the canvas uses that the site does not have
+
+**Decision**: Add opaque tokens, each added to the lint's contrast matrix where it carries text:
+
+| Token              | Value     | Canvas use                                      |
+| ------------------ | --------- | ----------------------------------------------- |
+| `--surface-chrome` | `#0b1330` | header and footer fill                          |
+| `--surface-sunk`   | `#0d1534` | search field, chapter panels, sheet choices     |
+| `--badge-listen`   | `#221f4a` | «Можна слухати» fill (canvas violet 18% over ground, flattened) |
+| `--badge-listen-text` | `#cbb8ff` | «Можна слухати» text and «Ви зупинилися тут» |
+| `--badge-soon`     | `#191f3a` | «Аудіо незабаром» fill (canvas grey 12% over ground, flattened) |
+| `--track`          | `#272e48` | empty part of progress bars (white 14% flattened) |
+
+The canvas's translucent fills are flattened over `--ground` so no surface token carries alpha (the
+lint forbids it, for the axe reason). Exact values are recomputed at implementation from the canvas
+rgba values and recorded with their measured ratios.
+
+## R12. Header search without a button, and on phones
+
+**Decision**: `HeaderSearch` keeps its form, label, rotating placeholder, suggestions and focus
+behaviour; the submit button goes and a decorative magnifier sits inside the field (FR-033, FR-034).
+At phone widths (the breakpoint where the header wraps, `max-width: 40em`) the field collapses behind
+a «Пошук» control. That control is an `<a href="/search">`: without scripts it goes to the search
+page, where the field starts revealed (FR-041); with scripts a click is intercepted, the field is
+revealed in place and focused, and Escape or blur on an empty field collapses it and returns focus.
+The collapsed state is CSS at that breakpoint only, so wide screens and prerendered documents never
+change.
+
+**Rationale**: 004 requires search to work with no scripts; a button that only scripts can open
+would break that on phones.
+
+## R13. The account avatar
+
+**Decision**: `SessionMenu` keeps its `<nav aria-label="Обліковий запис">` landmark and its
+loading-state rules. Signed in, it renders a disclosure: a `<button>` showing the first character of
+the address, uppercased, with `aria-label="Обліковий запис: <address>"`, `aria-expanded`, and
+`aria-controls` pointing at a panel holding the address as text and the existing «Вийти» button.
+Escape and an outside click close it and return focus to the avatar. It is the disclosure pattern,
+not an ARIA `menu`: two items do not justify roving focus, and a `menu` role would make screen
+readers expect arrow keys.
+
+**Rationale**: FR-035 to FR-038 and the 004 shared-device guarantee via the name.
+
+## R14. Icons
+
+**Decision**: One module, `frontend/src/components/icons.tsx`, holding every icon the canvas draws,
+with the exact path data from [contracts/icons.md](contracts/icons.md), all `aria-hidden`,
+`focusable="false"`, drawn in `currentColor` so forced colours repaint them. `Player.tsx`'s private
+icon functions are replaced by imports from it. Speed stays a native `<select>` (FR-024) with the
+canvas gauge icon beside it.
+
+## R15. The book page layout and the `meta` gotcha
+
+**Decision**: The book route keeps its loader, clientLoader and `meta({ loaderData })` signature
+unchanged; only the component tree changes. New components: `BookHero`, `BookProgress`,
+`BookDetailsPanel`; `ChapterList` gains per-chapter progress and «Ви зупинилися тут»; the facts
+line replaces the `<dl class="book__facts">`, which moves into the details panel. «Аудіокнига» is a
+decorative label in the hero per the canvas.
+
+## R16. Development server caching
+
+**Decision**: The quickstart restarts `pnpm dev` after stylesheet changes and checks
+`/@react-router/critical.css` for a new rule before any Playwright run, per CLAUDE.md, and waits for
+`/health` before warming the web server.
