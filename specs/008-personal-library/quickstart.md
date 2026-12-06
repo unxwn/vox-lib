@@ -131,7 +131,9 @@ pnpm --filter frontend exec playwright test library.spec.ts signed-in.spec.ts co
   «Продовжити слухати».
 - Signed in with nothing started: no section.
 - Signed in with books in progress: after the «Про проєкт» link, «Продовжити слухати» with up to
-  four cards, newest first, and «Уся моя бібліотека». Nothing above it moved.
+  four cards, newest first, and «Уся моя бібліотека». Nothing above it moved. The development
+  catalogue has one recorded book, so the cap of four is proved by `ListeningPositionListTests`
+  and by `home-continue.spec.ts` asserting the request asks for `limit=4`.
 - «Продовжити» resumes in place, within 30 seconds of the saved point.
 
 ```bash

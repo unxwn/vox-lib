@@ -234,7 +234,8 @@ frontend/
 │   ├── savedIntent.ts                                # pure: latest intent wins
 │   ├── SaveToggle.tsx                                # toggle, disclosure, status
 │   ├── ContinueCard.tsx                              # BookCard + progress + «Продовжити»
-│   └── ContinueListening.tsx                         # the list of ContinueCards, home and library
+│   ├── ContinueListening.tsx                         # the list of ContinueCards, home and library
+│   └── HomeContinue.tsx                              # the home page section, or nothing
 ├── src/components/icons.tsx                          # + BookmarkIcon
 ├── src/components/BookCard.tsx                       # + children slot below the meta line
 ├── src/components/BookHero.tsx                       # + SaveToggle beside ListenControl
@@ -242,7 +243,7 @@ frontend/
 ├── src/components/ListenControl.tsx                  # nameWithBook exported for reuse
 ├── src/player/Player.tsx                             # + SaveToggle in the row of actions
 ├── src/routes/library.tsx                            # new
-├── src/routes/landing.tsx                            # + ContinueListening, limit 4
+├── src/routes/landing.tsx                            # + HomeContinue at the end
 ├── src/routes.ts                                     # + library
 ├── src/catalogue/breadcrumbs.ts                      # + library: «Моя бібліотека»
 ├── src/root.tsx                                      # SavedBooksProvider

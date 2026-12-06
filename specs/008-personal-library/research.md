@@ -377,8 +377,11 @@ created twice under a new id.
   - `library.spec.ts`: avatar link; signed out; empty; with started, finished and saved books;
     order; progress figure equal to the book page's; «Продовжити» resumes at the saved point;
     the loaded book's card follows the player; sign-out clears; axe and contrast in each state.
-  - `home-continue.spec.ts`: no section signed out (tab stops counted against a baseline) or with
-    nothing started; four of six; link to the library; resume from the home page; nothing moves.
+  - `home-continue.spec.ts`: no section signed out (the tab stops in `main` are the landing
+    page's own) or with nothing started; the read asks for `limit=4`; link to the library; resume
+    from the home page; nothing moves. Seeding more recorded books to show four of six would change
+    the catalogue's first page under `catalogue.spec.ts` running in parallel, so the cap itself is
+    proved by the endpoint test.
   - `prerender.spec.ts`: no `library` document; the landing document has no «Продовжити слухати».
 - **Manual**: the VoiceOver and TalkBack passes for this feature's three stories join the deferred
   passes in `docs/BACKLOG.md` (SC-005).
