@@ -1,0 +1,50 @@
+# Backlog
+
+Work that is agreed but deliberately not done yet. Feature specs keep their own open tasks in
+`specs/*/tasks.md`; this file is the one place that lists them together, with what has no spec yet.
+Strike an item out (or delete it) in the same pull request that finishes it.
+
+## Deferred to the end: manual screen reader passes
+
+Agreed 2026-12-06: done once, on real devices, after the planned features are in, rather than per
+feature. VoiceOver on iOS and TalkBack on Android, each journey recorded in that feature's
+`manual-verification.md`.
+
+| Feature              | Open tasks                                                                                   |
+| -------------------- | -------------------------------------------------------------------------------------------- |
+| 001 browse catalogue | T037, T051, T062                                                                             |
+| 002 user accounts    | T052, T063, T079, T092, T099                                                                 |
+| 003 visual identity  | T025                                                                                         |
+| 005 audio playback   | T082 (the passes T078 wrote down)                                                            |
+| 006 site redesign    | no task yet: cards, book hero and progress, player settings sheet, avatar menu, phone search |
+
+## Technical debt and checks
+
+- **004 T113, T114**: the missing browser specs `covers.spec.ts` and `session-chrome.spec.ts`.
+- **004 T115**: `HttpAccountSession.cs` references `VoxLib.Dal` outside the composition root
+  (Constitution II).
+- **004 T116**: restore `loader` on `catalogue-page.tsx` once the catalogue passes 20 books.
+- **001 T064**: CI check that `frontend/src/api/schema.d.ts` matches the API (CI never runs
+  `gen:api-types`).
+- **001 T065, T066**: prerender output assertion; catalogue load time on a slow connection.
+- **001 T063**: README prerequisites.
+- **Quickstart walks and container rebuild checks**: 001 T067 to T069, 002 T104, T106.
+- **Flaky test**: `header-search.spec.ts` "confirming an address can run a search by keyboard
+  alone" races the confirm page moving focus to its heading. Wait for the confirm result before
+  focusing the field.
+- **Dead CSS**: `.search__controls`, `.search__input`, `.search__form` in `catalogue.css`.
+- **Search without scripts**: `/search` is not prerendered, so with JavaScript off a search lands
+  on an empty page.
+
+## Product: next features
+
+- **007 feedback form**: idea, "I want this book", bug report; own backend, email to the owner,
+  anti-spam.
+- **Personal library**: save a book, a "continue listening" list (005 kept the offer to continue on
+  the book page only).
+- **Sleep timer**: drawn on the design canvas, left out of 006.
+- **Narrator data**: the details panel already shows «Озвучує» once a book records one.
+- **Catalogue sorting, filters, layout and page size choice**: per the canvas comment, together.
+- **Final brand name**: switch `SITE_NAME` in `frontend/src/brand.ts` and `Brand.cs`.
+- **Later**: speed and skip intervals synced across devices, offline downloads (V2), HLS (V2),
+  recommendations (V4); see `docs/ARCHITECTURE.md` section 6.
