@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Form, useLocation, useSearchParams } from 'react-router'
 import { SearchIcon } from './icons'
 import { useSuggestions } from '../search/useSuggestions'
+import { useHydrated } from '../useHydrated'
 
 /** How long one example stays before the next replaces it. */
 const ROTATION_MS = 6000
@@ -10,19 +11,6 @@ const ROTATION_MS = 6000
 const NEUTRAL_PLACEHOLDER = "назва книжки або ім'я автора"
 
 const FORM_ID = 'site-search'
-
-function noSubscription() {
-  return () => {}
-}
-
-/** False in the prerendered document and during hydration, true after. */
-function useHydrated(): boolean {
-  return useSyncExternalStore(
-    noSubscription,
-    () => true,
-    () => false,
-  )
-}
 
 /**
  * The site's one search field, in the banner on every page.

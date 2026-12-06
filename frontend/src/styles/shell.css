@@ -278,10 +278,9 @@
  * Signed in: the first letter of the address in a circle (006 ui section 3).
  * 44px rather than the canvas's 40, because it is a target and 44 is the floor
  * every target on the site keeps. The fill is opaque, which also lets axe
- * measure the letter. Two classes, to outrank `.session-menu button` in
- * base.css, which sizes the slot's buttons as plain rectangles.
+ * measure the letter.
  */
-.session-menu .session-menu__avatar {
+.session-menu__avatar {
   font: inherit;
   font-weight: 600;
   display: inline-flex;

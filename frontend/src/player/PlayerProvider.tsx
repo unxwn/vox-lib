@@ -4,12 +4,12 @@ import {
   useEffect,
   useRef,
   useState,
-  useSyncExternalStore,
   type ReactNode,
   type RefObject,
 } from 'react'
 import type { BookDetail } from '../api/catalogue'
 import { useSession } from '../account/useSession'
+import { useHydrated } from '../useHydrated'
 import * as mediaSession from './mediaSession'
 import { DEFAULT_RATE, readPlaybackRate, writePlaybackRate } from './playbackRate'
 import { PositionSync, type Snapshot } from './positionSync'
@@ -174,8 +174,6 @@ function applyRate(audio: HTMLAudioElement, rate: number): void {
   audio.preservesPitch = true
 }
 
-const noSubscription = () => () => {}
-
 type SnapshotSource = {
   loaded: RefObject<Loaded | null>
   lastKnownTime: RefObject<number>
@@ -201,19 +199,6 @@ function snapshotReader(source: SnapshotSource): () => Snapshot | null {
           playing: source.wantsToPlay.current,
         }
   }
-}
-
-/**
- * False while the prerendered document is being hydrated and true after, so
- * the audio element exists only in the browser and never in a prerendered
- * document.
- */
-function useHydrated(): boolean {
-  return useSyncExternalStore(
-    noSubscription,
-    () => true,
-    () => false,
-  )
 }
 
 function titleOf(loaded: Loaded): string {
