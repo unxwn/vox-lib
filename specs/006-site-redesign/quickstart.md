@@ -23,7 +23,8 @@ restart `pnpm dev` if not (CLAUDE.md, critical.css caching):
 curl -s "http://localhost:5173/@react-router/critical.css?pathname=/" | grep -c "book-card"
 ```
 
-Kill dev servers with a self-excluding pattern and confirm the port is free:
+Kill dev servers with a self-excluding pattern and confirm the port is free. Never in the same
+command that starts a new `pnpm dev`: the pattern would match that shell and kill it.
 
 ```bash
 pkill -f 'Vox[L]ib'; pkill -f 'react-[r]outer dev'; ss -ltn | grep -E ':5080|:5173' || echo free
@@ -34,7 +35,7 @@ pkill -f 'Vox[L]ib'; pkill -f 'react-[r]outer dev'; ss -ltn | grep -E ':5080|:51
 ```bash
 curl -s 'localhost:5080/api/books?page=1' | jq '.items[] | {slug, hasRecording}'
 # stratehiia-i-taktyka-liderstva true, every other book false
-curl -s 'localhost:5080/api/books/search?q=Стратегія' | jq '.items[0].hasRecording'   # true
+curl -s -G localhost:5080/api/books --data-urlencode 'q=Стратегія' | jq '.items[0].hasRecording'  # true
 curl -s localhost:5080/api/authors/dzhoko-villink | jq '.books[0].hasRecording'      # true
 dotnet test backend/VoxLib.slnx --filter "FullyQualifiedName~RecordingAvailability"
 ```
@@ -66,24 +67,26 @@ Open http://localhost:5173/books at 1440 px and at 390 px.
 - No filter chips, no count, no pagination (one page). Paging is proved by `paging-fixture.ts`.
 
 ```bash
-pnpm --filter frontend test:a11y -- catalogue.spec.ts search.spec.ts authors.spec.ts
+pnpm --filter frontend exec playwright test catalogue.spec.ts search.spec.ts authors.spec.ts
 ```
 
 ## Story 2: book hero and progress (SC-004, SC-005)
 
 Sign in, play «Стратегія і тактика лідерства» into chapter 2 for a minute, pause, reload its page.
 
-- Hero over a blurred backdrop; «Продовжити: Частина 1, розділ 1, …» and «Слухати з початку».
+- Hero over a blurred backdrop, full width; its content, the body below it and the catalogue's
+  heading all start on one line (116 px from the left at 1440).
+- «Продовжити: Частина 1, розділ 1, …» and «Слухати з початку».
 - «Прослухано N%», where N matches (27:40 + elapsed) ÷ 12:17:34 within one point.
 - Chapter 1 complete, chapter 2 partial with «Ви зупинилися тут», chapters 3 to 8 empty.
 - Play: the bar and chapter mark move with the player. Sign out: no progress at all.
 
 ```bash
-pnpm --filter frontend test:a11y -- book.spec.ts book-progress.spec.ts hero-contrast.spec.ts
+pnpm --filter frontend exec playwright test book.spec.ts book-progress.spec.ts hero-contrast.spec.ts
 ```
 
-`hero-contrast.spec.ts` renders the hero over a white and a saturated cover fixture and samples
-pixels under every text box (research R4).
+`hero-contrast.spec.ts` renders the hero over a white, a saturated yellow and a saturated magenta
+cover at 1440 and 390 px and samples the pixels under every text box (research R4).
 
 ## Story 3: skip intervals (SC-006, SC-007, SC-009)
 
@@ -97,32 +100,35 @@ In the expanded player: «Налаштування програвача» → ch
   checked «назад» choice), Right (15), Tab, Right, Right (30), Escape: six (SC-007).
 
 ```bash
-pnpm --filter frontend test:a11y -- player-settings.spec.ts player-controls.spec.ts player-media-session.spec.ts
+pnpm --filter frontend exec playwright test player-settings.spec.ts player-controls.spec.ts player-media-session.spec.ts
 ```
 
 ## Story 4: header, avatar, footer
 
 - Header search: magnifier inside, no button; Enter searches. At 390 px, «Пошук» reveals the field
-  with focus; Escape hides it and returns focus. With JavaScript disabled, «Пошук» opens /search.
+  with focus; Escape hides it and returns focus. With JavaScript disabled, «Пошук» opens /search,
+  which is then an empty shell because it is not prerendered (a known limit, ui section 2).
 - Avatar: initial shown; screen reader name includes the address; Enter opens the panel with the
   address and «Вийти»; Escape returns focus to the avatar.
 
 ```bash
-pnpm --filter frontend test:a11y -- shell.spec.ts header-search.spec.ts account-sign-out.spec.ts signed-in.spec.ts
+pnpm --filter frontend exec playwright test shell.spec.ts header-search.spec.ts account-sign-out.spec.ts signed-in.spec.ts
 ```
 
 ## Story 5: the decorated ground (SC-010)
 
 Screenshot http://localhost:5173/books at 1440 px: grain and «AUDIO library» are visible in the
-gutters beside the content column and absent behind the cards. Emulate `prefers-contrast: more`:
-plain ground.
+gutters beside the content column and absent behind the cards. On a book page they show in the
+gutters beside the body below the hero; the hero itself covers them. Emulate
+`prefers-contrast: more`: plain ground.
 
 ```bash
-pnpm --filter frontend test:a11y -- contrast.spec.ts high-contrast.spec.ts
+pnpm --filter frontend exec playwright test contrast.spec.ts high-contrast.spec.ts
 ```
 
-`contrast.spec.ts` samples the ground against the widened band and asserts zero colour-contrast
-incompletes outside `.book-hero`.
+`contrast.spec.ts` samples the ground against the widened band, holds the gutters' spread at or
+above 1.08:1 on the catalogue and beside a book body, and asserts zero colour-contrast incompletes
+outside `.book-hero`.
 
 ## Whole suite and CI parity
 
