@@ -458,8 +458,10 @@ Signed out, and signed in with nothing started, confirm the home page is unchang
   the person can repeat.
 - **«Продовжити слухати» reads 005's positions as they are.** One position per book means a person
   who skipped around sees the simplification 006 already accepted for progress.
-- **The library is read when its page opens.** It does not reorder itself while open, apart from the
-  book loaded in the player, whose card follows the player.
+- **The library is read when its page opens.** While open it neither reorders nor gains or loses
+  books, apart from the book loaded in the player, whose card follows the player. Saving or removing
+  a book from the player while the library page is open shows in «Збережені» the next time the
+  page is opened; the toggles themselves always agree at once (FR-006).
 - **Account removal has no screen.** 002 built none and this feature adds none; FR-028 makes sure
   the data goes with the account when a way to remove one arrives.
 - **Personal pages are never prerendered**, as 002 decided for the account screens: whether a
