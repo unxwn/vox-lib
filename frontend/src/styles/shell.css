@@ -254,7 +254,8 @@
 
 /*
  * Signed out: one outlined link. Outlined rather than filled, because filled
- * means "this submits a form" on this site and this is a link.
+ * means "this submits a form" on this site and this is a link. A pill, as
+ * every action on the redesigned pages is (006), and «Вийти» with it.
  */
 .session-menu__slot > a,
 .session-menu__panel button {
@@ -269,7 +270,7 @@
   color: var(--text);
   background-color: var(--surface-raised);
   border: 1px solid var(--border-control);
-  border-radius: var(--radius-sm);
+  border-radius: calc(var(--target-min) / 2);
   text-decoration: none;
   white-space: nowrap;
 }
@@ -460,6 +461,9 @@
 .breadcrumbs__item [aria-current='page'] {
   display: inline-flex;
   align-items: center;
+  /* The padding inside the 44px rather than added to it, so a trail that
+     wraps puts one target's height between its lines and no more. */
+  box-sizing: border-box;
   min-height: var(--target-min);
   padding-block: var(--space-2);
 }

@@ -996,12 +996,16 @@
   }
 }
 
-/* A phone: the bar goes under the title, and the duration keeps its column. */
+/*
+ * A phone: the title takes the whole width beside the number, and the bar and
+ * the duration share the line under it. A duration column beside the title
+ * left the title too narrow for «Частина 1, розділ 2» on one line.
+ */
 @media (max-width: 39.99em) {
   .chapters__item {
     grid-template-columns: 1.5rem minmax(0, 1fr) auto;
     grid-template-areas:
-      'number name duration'
+      'number name name'
       'number progress duration';
     padding-inline: var(--space-2);
   }
@@ -1009,7 +1013,7 @@
   .chapters__list--listen .chapters__item {
     grid-template-columns: var(--target-min) 1.5rem minmax(0, 1fr) auto;
     grid-template-areas:
-      'play number name duration'
+      'play number name name'
       'play number progress duration';
   }
 }
