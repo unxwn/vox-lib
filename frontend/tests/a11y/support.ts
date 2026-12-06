@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test'
+import { expect, type Locator, type Page } from '@playwright/test'
 
 /**
  * Waits until the router has taken over the document.
@@ -20,4 +20,15 @@ export async function waitForHydration(page: Page) {
 
     return router?.state?.initialized === true
   })
+}
+
+/**
+ * Checks a button in a book page's listening area: it shows `text`, and its
+ * accessible name is that text word for word, then the book's title in «», so
+ * it begins with what is seen and says which book it acts on
+ * (contracts/player.md section 1, WCAG 2.5.3).
+ */
+export async function expectListenName(button: Locator, text: string, bookTitle: string) {
+  await expect(button).toHaveText(text)
+  await expect(button).toHaveAccessibleName(`${text} «${bookTitle}»`)
 }

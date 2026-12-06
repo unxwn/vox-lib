@@ -1,3 +1,5 @@
+using VoxLib.Model.Common;
+
 namespace VoxLib.Platform.Email;
 
 /// <summary>
@@ -25,5 +27,9 @@ public sealed class SmtpOptions
 
     public string FromAddress { get; set; } = string.Empty;
 
-    public string FromName { get; set; } = string.Empty;
+    /// <summary>
+    /// The sender's display name. The site's name unless a deployment has a
+    /// reason to say otherwise, which is why it is not repeated in configuration.
+    /// </summary>
+    public string FromName { get; set; } = Brand.SiteName;
 }

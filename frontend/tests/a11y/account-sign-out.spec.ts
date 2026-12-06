@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { expectNoBlockingViolations } from './account-support'
+import { signIn } from './session-fixture'
 import { waitForHydration } from './support'
 
 /**
@@ -82,4 +83,26 @@ test.describe('the account menu', () => {
 
     expect(reached, 'the account controls are reached before the content').toContain('Увійти')
   })
+})
+
+/**
+ * Research R8. The antiforgery token is bound to the identity it was issued to,
+ * so a page that signed in still holds the token it was given while anonymous.
+ * Signing out from that same page, with no reload in between, is the request
+ * that proves the token was replaced.
+ */
+test('signs out from the page that signed in, without reloading', async ({ page }) => {
+  // The fixture signs in through the form and stays on the page it lands on.
+  await signIn(page)
+
+  const signOut = page.waitForResponse(
+    (response) =>
+      response.url().endsWith('/api/account/session') && response.request().method() === 'DELETE',
+  )
+
+  await page.getByRole('button', { name: 'Вийти' }).click()
+
+  expect((await signOut).status(), 'the sign-out request was accepted').toBe(204)
+  await expect(page.locator('.session-menu__slot[data-session="anonymous"]')).toBeVisible()
+  await expect(page.getByText('Ви вийшли з облікового запису.')).toBeAttached()
 })

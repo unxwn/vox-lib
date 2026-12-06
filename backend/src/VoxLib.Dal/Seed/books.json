@@ -16,8 +16,51 @@
     "chapters": [
       {
         "position": 1,
-        "title": "Повний запис",
-        "runningTimeSeconds": 38400
+        "title": "Вступ",
+        "runningTimeSeconds": 1660,
+        "recordingKey": "recordings/b7cbd101-91db-49c4-b615-27f102a094fd.mp3"
+      },
+      {
+        "position": 2,
+        "title": "Частина 1, розділ 1",
+        "runningTimeSeconds": 11096,
+        "recordingKey": "recordings/d005197e-a4a5-4d16-ac2d-cee6888b82e9.mp3"
+      },
+      {
+        "position": 3,
+        "title": "Частина 1, розділ 2",
+        "runningTimeSeconds": 6355,
+        "recordingKey": "recordings/de70b46a-da7b-4a5e-9ae0-039b90f2b7e2.mp3"
+      },
+      {
+        "position": 4,
+        "title": "Частина 1, розділ 3",
+        "runningTimeSeconds": 3661,
+        "recordingKey": "recordings/8be66d33-fb5d-4882-a15e-0b68f503fefd.mp3"
+      },
+      {
+        "position": 5,
+        "title": "Частина 2, розділ 1",
+        "runningTimeSeconds": 3715,
+        "recordingKey": "recordings/783e92a6-67a6-473e-9f0d-9a61a5fdd80b.mp3"
+      },
+      {
+        "position": 6,
+        "title": "Частина 2, розділ 2",
+        "runningTimeSeconds": 3954,
+        "recordingKey": "recordings/13d2ae32-d058-4777-b854-43ab3fb86b57.mp3"
+      },
+      {
+        "position": 7,
+        "title": "Частина 2, розділ 3",
+        "runningTimeSeconds": 7056,
+        "recordingKey": "recordings/74925d66-3507-4ba1-af87-f05509813469.mp3"
+      },
+      {
+        "position": 8,
+        "title": "Частина 2, розділ 4",
+        "runningTimeSeconds": 6757,
+        "recordingKey": "recordings/37a8f39e-5d1d-45a2-bcfa-6e485b9f8cbe.mp3"
       }
     ]
   },

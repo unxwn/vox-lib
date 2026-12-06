@@ -1,8 +1,12 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { StatusRegion } from './StatusRegion'
-import { sendAccountRequest } from '../api/account'
+import { signOut as endSession } from '../api/account'
 import { useSession } from '../account/useSession'
+import { usePlayer } from '../player/usePlayer'
+
+/** How long signing out waits for the position to be saved (contracts/player.md section 6). */
+const SAVE_BEFORE_SIGN_OUT_MS = 2_000
 
 /**
  * The banner's account slot: who is signed in, on every page.
@@ -33,10 +37,31 @@ import { useSession } from '../account/useSession'
  */
 export function SessionMenu() {
   const { session, refresh } = useSession()
+  const { state, pauseAndSave, toggle, clear } = usePlayer()
   const [signedOut, setSignedOut] = useState(false)
 
   async function signOut() {
-    await sendAccountRequest('/api/account/session', 'DELETE')
+    const wasPlaying = state.playing
+
+    // The position is saved while the session still lets it be, but a slow
+    // network never holds the person on a device they want to leave.
+    await Promise.race([
+      pauseAndSave(),
+      new Promise<void>((resolve) => window.setTimeout(resolve, SAVE_BEFORE_SIGN_OUT_MS)),
+    ])
+
+    const ended = await endSession()
+
+    // Playback stops and the player region goes with the session, so a shared
+    // device is not left playing somebody else's book, and nothing of theirs
+    // stays queued to be sent later. Only when the session did go: a failed
+    // request leaves the person signed in, and listening if they were.
+    if (ended.ok) {
+      clear()
+    } else if (wasPlaying) {
+      toggle()
+    }
+
     await refresh()
     setSignedOut(true)
   }

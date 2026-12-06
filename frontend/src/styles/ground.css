@@ -31,7 +31,7 @@
    *
    * Two things go wrong without this, and the second is the one people notice.
    * Select All and copy picks up the watermark, so pasting a page yields
-   * "ZALIZNA biblioteka" dozens of times interleaved with the real text. And
+   * the site's name dozens of times interleaved with the real text. And
    * because the mark is live inline SVG inside a <pattern>, selecting it makes
    * Chromium re-rasterise the whole tile — which reads on screen as every
    * letter on the page flickering for a moment, as though the typeface had

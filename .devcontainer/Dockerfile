@@ -26,6 +26,13 @@ RUN mkdir -p /home/vscode/.claude \
                            /commandhistory \
  && chmod 700 /home/vscode/.claude /home/vscode/.config/gh
 
+# ffmpeg and espeak-ng generate the development stand-in recordings offline
+# (backend/src/VoxLib.Dal/Seed/generate-recordings.sh). Installed here rather
+# than in post-create.sh so a container create needs no network to make them.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends ffmpeg espeak-ng \
+ && rm -rf /var/lib/apt/lists/*
+
 # The .NET base image forces polling file watchers, a safe default for bind
 # mounts from Windows/macOS where inotify events do not propagate. This
 # workspace lives on an ext4 Docker volume where inotify works natively, so

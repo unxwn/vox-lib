@@ -49,6 +49,10 @@ public abstract class ApiFixture : IAsyncLifetime
         _factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
         {
             builder.UseSetting(DatabaseConnection.EnvironmentVariable, ConnectionString);
+
+            // Every fixture would otherwise upload the development recordings,
+            // 170 MB, wherever storage happens to be reachable.
+            builder.UseSetting("Audio:SeedDirectory", string.Empty);
             ConfigureHost(builder);
         });
 

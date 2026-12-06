@@ -1,4 +1,5 @@
 import { Link } from 'react-router'
+import { SITE_NAME } from '../brand'
 
 /**
  * The contentinfo landmark, on every page.
@@ -16,7 +17,7 @@ export function SiteFooter() {
         One sentence, and only what is true. What was here claimed who runs the
         library and what it costs, neither of which is mine to assert.
       */}
-      <p className="site-footer__about">vox-lib — бібліотека українських аудіокниг.</p>
+      <p className="site-footer__about">{SITE_NAME} — бібліотека українських аудіокниг.</p>
       <nav className="site-footer__links" aria-label="Додаткові посилання">
         <ul>
           <li>

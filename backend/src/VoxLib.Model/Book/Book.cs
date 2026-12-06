@@ -1,3 +1,5 @@
+using VoxLib.Model.Account;
+
 namespace VoxLib.Model.Book;
 
 /// <summary>
@@ -70,6 +72,22 @@ public sealed class Book
     public bool IsListed => PublicationState == PublicationState.Published;
 
     public int ChapterCount => Chapters.Count;
+
+    /// <summary>
+    /// Whether the book can be listened to at all: at least one chapter, and
+    /// every chapter recorded. All or nothing by decision (research R6), so a
+    /// partly recorded book reads as not available yet and the player never meets
+    /// a chapter it cannot play.
+    /// </summary>
+    public bool HasRecording =>
+        Chapters.Count > 0 && Chapters.All(static chapter => chapter.RecordingKey is not null);
+
+    /// <summary>
+    /// The access rule for audio, and the only place it is written. When
+    /// beneficiary verification arrives, it changes here and nowhere else.
+    /// </summary>
+    public bool IsAudioAudibleBy(Listener listener) =>
+        IsListed && HasRecording && listener.IsSignedIn;
 
     /// <summary>Zero when the book has no chapters yet, rather than undefined.</summary>
     public TimeSpan TotalRunningTime =>

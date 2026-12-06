@@ -20,6 +20,8 @@ export type AccountFailure =
   | { ok: false; reason: 'tooManyAttempts'; detail: string }
   /** The link has been used or has expired. */
   | { ok: false; reason: 'linkExpired'; detail: string }
+  /** The address names nothing the API has: a book no longer listed, for example. */
+  | { ok: false; reason: 'notFound' }
   /** The API could not be reached or did not answer properly. */
   | { ok: false; reason: 'unavailable' }
 
@@ -45,35 +47,51 @@ function readTokenCookie(): string | undefined {
 }
 
 /**
+ * The problem title the API gives when the antiforgery check refuses a request
+ * (`AccountProblems.AntiforgeryFailed()`). The title rather than the status,
+ * because a 400 is also what a rejected form field produces.
+ */
+const ANTIFORGERY_FAILED_TITLE = 'Запит відхилено'
+
+/**
+ * Asks the API for a token belonging to whoever this browser's session names,
+ * and returns it. The token is bound to an identity, so one issued while the
+ * visitor was anonymous is refused once they have signed in, and the other way
+ * round (research R8). The cookie is replaced by the response, so the page never
+ * holds the token in memory.
+ */
+export async function renewAntiforgeryToken(): Promise<string | undefined> {
+  try {
+    await fetch('/api/account/antiforgery-token', { credentials: 'same-origin' })
+  } catch {
+    // Unreachable API: the write that follows fails on its own and says so.
+  }
+
+  return readTokenCookie()
+}
+
+/**
  * Fetches the token if this browser does not have one yet. Called before every
  * state-changing request rather than once at startup, because the cookie can be
  * absent for reasons the page cannot see: a private window, cleared site data,
  * or simply a first visit that began on a prerendered catalogue page.
  */
 async function antiforgeryToken(): Promise<string | undefined> {
-  const existing = readTokenCookie()
-
-  if (existing !== undefined) {
-    return existing
-  }
-
-  await fetch('/api/account/antiforgery-token', { credentials: 'same-origin' })
-
-  return readTokenCookie()
+  return readTokenCookie() ?? (await renewAntiforgeryToken())
 }
 
-async function send<T>(
+async function attempt(
   path: string,
-  method: 'POST' | 'DELETE',
-  body?: unknown,
-): Promise<AccountResult<T>> {
+  method: 'POST' | 'PUT' | 'DELETE',
+  body: unknown,
+  keepalive: boolean,
+): Promise<Response | undefined> {
   const token = await antiforgeryToken()
 
-  let response: Response
-
   try {
-    response = await fetch(path, {
+    return await fetch(path, {
       method,
+      keepalive,
       credentials: 'same-origin',
       headers: {
         Accept: 'application/json',
@@ -83,10 +101,68 @@ async function send<T>(
       body: body === undefined ? undefined : JSON.stringify(body),
     })
   } catch {
-    return { ok: false, reason: 'unavailable' }
+    return undefined
+  }
+}
+
+async function isAntiforgeryFailure(response: Response): Promise<boolean> {
+  if (response.status !== 400) {
+    return false
   }
 
-  return interpret<T>(response)
+  try {
+    return ((await response.clone().json()) as ProblemBody).title === ANTIFORGERY_FAILED_TITLE
+  } catch {
+    return false
+  }
+}
+
+/**
+ * One state-changing request, with the antiforgery header. A refusal by the
+ * antiforgery check is retried once with a fresh token: a cookie left over from
+ * another identity looks valid until the API says otherwise.
+ *
+ * `keepalive` lets the request outlive the page, for a save made as it closes.
+ */
+export async function send<T>(
+  path: string,
+  method: 'POST' | 'PUT' | 'DELETE',
+  body?: unknown,
+  { keepalive = false }: { keepalive?: boolean } = {},
+): Promise<AccountResult<T>> {
+  let response = await attempt(path, method, body, keepalive)
+
+  if (response !== undefined && (await isAntiforgeryFailure(response))) {
+    await renewAntiforgeryToken()
+    response = await attempt(path, method, body, keepalive)
+  }
+
+  return response === undefined ? { ok: false, reason: 'unavailable' } : interpret<T>(response)
+}
+
+/**
+ * Signs in, and replaces the antiforgery token with one for the person now
+ * signed in before resolving, so the next write from this page is accepted.
+ */
+export async function signIn(email: string, password: string): Promise<AccountResult<unknown>> {
+  const result = await send('/api/account/session', 'POST', { email, password })
+
+  if (result.ok) {
+    await renewAntiforgeryToken()
+  }
+
+  return result
+}
+
+/** Signs out, and replaces the token with an anonymous one before resolving. */
+export async function signOut(): Promise<AccountResult<void>> {
+  const result = await send<void>('/api/account/session', 'DELETE')
+
+  if (result.ok) {
+    await renewAntiforgeryToken()
+  }
+
+  return result
 }
 
 async function interpret<T>(response: Response): Promise<AccountResult<T>> {
@@ -121,6 +197,8 @@ async function interpret<T>(response: Response): Promise<AccountResult<T>> {
       return { ok: false, reason: 'notRecognised', detail }
     case 403:
       return { ok: false, reason: 'notConfirmed', detail }
+    case 404:
+      return { ok: false, reason: 'notFound' }
     case 410:
       return { ok: false, reason: 'linkExpired', detail }
     case 429:

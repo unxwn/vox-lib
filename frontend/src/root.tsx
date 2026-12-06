@@ -13,6 +13,8 @@ import { Breadcrumbs } from './components/Breadcrumbs'
 import { Ground } from './components/Ground'
 import { SiteFooter } from './components/SiteFooter'
 import { SiteHeader } from './components/SiteHeader'
+import { Player } from './player/Player'
+import { PlayerProvider } from './player/PlayerProvider'
 
 // tokens.css first: base.css reads every value it sets from it. Imported here
 // rather than per route so that every page, and every prerendered document,
@@ -21,6 +23,7 @@ import './styles/tokens.css'
 import './styles/base.css'
 import './styles/ground.css'
 import './styles/shell.css'
+import './styles/player.css'
 
 /**
  * The document every page is served inside. The language is declared here, on
@@ -85,21 +88,35 @@ export default function Root() {
 
   return (
     <SessionProvider>
-      <SiteHeader />
-
       {/*
-        tabIndex={-1} is what makes the skip link work rather than merely exist.
-        A fragment link moves focus only to a target that can take it; without
-        this the browser scrolls to the content and leaves the keyboard back in
-        the banner, which looks correct to a sighted visitor and does nothing at
-        all for the person the link is for.
+        Above the routes, so moving between pages never unmounts the one audio
+        element and never interrupts what is playing (FR-003).
       */}
-      <main id="main" tabIndex={-1}>
-        <Breadcrumbs trail={breadcrumbsFor(pathname, title)} />
-        <Outlet />
-      </main>
+      <PlayerProvider>
+        <SiteHeader />
 
-      <SiteFooter />
+        {/*
+          tabIndex={-1} is what makes the skip link work rather than merely exist.
+          A fragment link moves focus only to a target that can take it; without
+          this the browser scrolls to the content and leaves the keyboard back in
+          the banner, which looks correct to a sighted visitor and does nothing at
+          all for the person the link is for.
+        */}
+        <main id="main" tabIndex={-1}>
+          <Breadcrumbs trail={breadcrumbsFor(pathname, title)} />
+          <Outlet />
+        </main>
+
+        {/*
+          After main, so the keyboard reaches the page's content first and the
+          skip link keeps working as it did; before the footer, so the footer
+          stays last in the landmarks and the tab order, and so the bar sits
+          above it when a short viewport puts it in flow (research R13).
+        */}
+        <Player />
+
+        <SiteFooter />
+      </PlayerProvider>
     </SessionProvider>
   )
 }

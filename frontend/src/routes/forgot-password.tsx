@@ -4,11 +4,12 @@ import { FormField } from '../components/FormField'
 import { StatusRegion } from '../components/StatusRegion'
 import { sendAccountRequest } from '../api/account'
 import { useFocusOnChange } from '../account/useFocusOnChange'
+import { SITE_NAME } from '../brand'
 import '../styles/account.css'
 
 export function meta() {
   return [
-    { title: 'Відновлення доступу · vox-lib' },
+    { title: `Відновлення доступу · ${SITE_NAME}` },
     { name: 'robots', content: 'noindex, nofollow' },
   ]
 }

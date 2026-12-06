@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { Link, useNavigate, useNavigationType } from 'react-router'
+import { Link, useLocation, useNavigate, useNavigationType } from 'react-router'
 import type { BookDetail } from '../api/catalogue'
 import { loadBook, type BookState } from '../catalogue/book'
 import { bookMeta } from '../catalogue/meta'
@@ -8,7 +8,9 @@ import { AuthorLinks } from '../components/AuthorLink'
 import { ChapterList } from '../components/ChapterList'
 import { CoverArt } from '../components/CoverArt'
 import { ErrorState } from '../components/ErrorState'
+import { ListenControl } from '../components/ListenControl'
 import { NotFound } from './not-found'
+import { SITE_NAME } from '../brand'
 import '../styles/catalogue.css'
 
 export async function loader({ params }: { params: { slug?: string } }) {
@@ -60,7 +62,7 @@ export const handle = {
  */
 export function meta({ loaderData: data }: { loaderData?: BookState }) {
   if (data?.status !== 'ok') {
-    return [{ title: 'Книжку не знайдено · vox-lib' }]
+    return [{ title: `Книжку не знайдено · ${SITE_NAME}` }]
   }
 
   // The largest prepared width, where there is one: a preview card wants the
@@ -93,7 +95,10 @@ export default function BookRoute({ loaderData }: { loaderData: BookState }) {
 
 function Book({ book }: { book: BookDetail }) {
   const navigationType = useNavigationType()
+  const location = useLocation()
   const headingRef = useRef<HTMLHeadingElement>(null)
+  const listenRef = useRef<HTMLButtonElement>(null)
+  const fromSignIn = (location.state as { focus?: string } | null)?.focus === 'listen'
 
   // FR-019 applied to arriving at a book. Following a link from the catalogue
   // replaces the whole page without moving the keyboard, so focus would be left
@@ -104,11 +109,19 @@ function Book({ book }: { book: BookDetail }) {
   // and a back or forward step both arrive as POP, and on those nothing has
   // moved yet: taking focus there would be its own defect, and would fight the
   // browser over restoring the previous position.
+  //
+  // Arriving from sign-in, which was entered from this page's listening area,
+  // focus returns to that area instead (FR-009). A book with no recording has
+  // no button there, and the heading takes it as usual.
   useEffect(() => {
-    if (navigationType === 'PUSH') {
-      headingRef.current?.focus()
+    if (navigationType !== 'PUSH') {
+      return
     }
-  }, [navigationType, book.slug])
+
+    const target = fromSignIn ? (listenRef.current ?? headingRef.current) : headingRef.current
+
+    target?.focus()
+  }, [navigationType, book.slug, fromSignIn])
 
   return (
     <div className="catalogue book">
@@ -118,43 +131,56 @@ function Book({ book }: { book: BookDetail }) {
         screen reader reads the furniture in one voice and an English title in
         another, which is what FR-018 asks for.
       */}
-      <h1 ref={headingRef} tabIndex={-1} className="catalogue__heading" lang={book.language}>
-        {book.title}
-      </h1>
-
-      <p className="book__authors">
-        <span className="book__label">Автор:</span>{' '}
-        <span lang={book.language}>
-          <AuthorLinks authors={book.authors} />
-        </span>
-      </p>
-
       <div className="book__summary">
         <CoverArt cover={book.cover} width={192} />
 
-        <dl className="book__facts">
-          <div>
-            <dt>Розділів</dt>
-            <dd>{book.chapterCount}</dd>
-          </div>
-          <div>
-            <dt>Загальна тривалість</dt>
-            <dd>{formatRunningTime(book.totalRunningTimeSeconds)}</dd>
-          </div>
-          {/*
-            Only when there is one. No book in the catalogue records an
-            озвучувач yet, so this branch renders for nothing today and is
-            proved by a fixture rather than by the seed — which is the honest
-            state of FR-040 in this feature, and why the field is worth adding
-            now rather than pretending it is exercised.
-          */}
-          {book.narrator !== null && book.narrator !== undefined && (
+        <div className="book__intro">
+          <h1 ref={headingRef} tabIndex={-1} className="catalogue__heading" lang={book.language}>
+            {book.title}
+          </h1>
+
+          <p className="book__authors">
+            <span className="book__label">Автор:</span>{' '}
+            <span lang={book.language}>
+              <AuthorLinks authors={book.authors} />
+            </span>
+          </p>
+
+          <dl className="book__facts">
             <div>
-              <dt>Озвучує</dt>
-              <dd>{book.narrator}</dd>
+              <dt>Розділів</dt>
+              <dd>{book.chapterCount}</dd>
             </div>
-          )}
-        </dl>
+            <div>
+              <dt>Загальна тривалість</dt>
+              <dd>{formatRunningTime(book.totalRunningTimeSeconds)}</dd>
+            </div>
+            {/*
+              Only when there is one. No book in the catalogue records an
+              озвучувач yet, so this branch renders for nothing today and is
+              proved by a fixture rather than by the seed — which is the honest
+              state of FR-040 in this feature, and why the field is worth adding
+              now rather than pretending it is exercised.
+            */}
+            {book.narrator !== null && book.narrator !== undefined && (
+              <div>
+                <dt>Озвучує</dt>
+                <dd>{book.narrator}</dd>
+              </div>
+            )}
+          </dl>
+
+          {/*
+            Where 004 had a sentence saying an account is needed, and since
+            the design canvas, directly after the title, author and facts, so
+            the one thing a person came to do is beside the cover rather than
+            after the chapter list (contracts/player.md section 1). Whatever
+            does not depend on who is looking is prerendered: the sentence for
+            a book with no recording, and the «Слухати» disclosure, which is
+            what an unknown session shows.
+          */}
+          <ListenControl book={book} buttonRef={listenRef} />
+        </div>
       </div>
 
       <h2 className="book__section">Опис</h2>
@@ -169,23 +195,7 @@ function Book({ book }: { book: BookDetail }) {
       )}
 
       <h2 className="book__section">Розділи</h2>
-      <ChapterList chapters={book.chapters} language={book.language} />
-
-      {/*
-        FR-055, and deliberately a sentence with a link rather than a control.
-        There is no play button here, disabled or otherwise: a disabled control
-        still appears in a screen reader's list of controls and invites a
-        listener to hunt for a way to enable it, when the honest answer is that
-        playback does not exist yet.
-
-        What it gained is the link. Naming what the visitor lacks without
-        offering the way to get it is a dead end, and registration is one step
-        away.
-      */}
-      <p className="book__listening">
-        Щоб слухати цю книжку, потрібен обліковий запис.{' '}
-        <Link to="/register">Створити обліковий запис</Link>.
-      </p>
+      <ChapterList book={book} />
 
       <p>
         <Link to="/books">Повернутися до каталогу аудіокниг</Link>

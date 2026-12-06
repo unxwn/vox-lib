@@ -9,7 +9,7 @@ import {
   WITHOUT_CHAPTERS,
   WITHOUT_DESCRIPTION,
 } from './sparse-books-fixture'
-import { waitForHydration } from './support'
+import { expectListenName, waitForHydration } from './support'
 
 /**
  * One book's page. The journey this covers, catalogue to chapter list, is the
@@ -94,14 +94,13 @@ test.describe('one book', () => {
     const chapters = page.getByRole('list').filter({ has: page.locator('.chapters__item') })
 
     await expect(chapters).toBeVisible()
-    // One chapter today: FR-065 seeds each real book with the structure that is
-    // known, which is a single chapter carrying its whole running time. The real
-    // chapters arrive with the audio and replace it.
-    await expect(chapters.getByRole('listitem')).toHaveCount(1)
+    // Eight: the real chapters arrived with the audio (FR-038) and replaced the
+    // single chapter FR-065 seeded in their place.
+    await expect(chapters.getByRole('listitem')).toHaveCount(8)
 
     // The count the page states and the number of items it renders are the same
     // fact, so a reader is never told four and shown three.
-    await expect(page.getByText('Розділів').locator('..')).toContainText('1')
+    await expect(page.getByText('Розділів').locator('..')).toContainText('8')
   })
 
   test('a book with no chapters says so instead of leaving an empty list', async ({ page }) => {
@@ -131,28 +130,47 @@ test.describe('one book', () => {
     await expect(page.getByRole('heading', { level: 1 })).toBeFocused()
   })
 
-  test('states that listening needs an account, and offers no playback control', async ({
-    page,
-  }) => {
+  test('offers a visitor «Слухати» as a disclosure, and plays nothing', async ({ page }) => {
     await page.goto(BOOK)
+    await waitForHydration(page)
 
     const main = page.getByRole('main')
+    const listen = main.getByRole('button', { name: 'Слухати' })
+    await expectListenName(listen, 'Слухати', 'Стратегія і тактика лідерства')
 
-    await expect(main.getByText('Щоб слухати цю книжку, потрібен обліковий запис.')).toBeVisible()
-
-    // FR-055: the message carries the way to get one. Naming what the visitor
-    // lacks without offering it is a dead end, and registration is one step
-    // away.
+    // Where 004 said an account was needed: the same control a signed-in
+    // person finds, which explains itself when activated (FR-008).
+    await expect(listen).toHaveAttribute('aria-expanded', 'false')
+    await listen.click()
+    await expect(listen).toHaveAttribute('aria-expanded', 'true')
+    await expect(
+      main.getByText('Щоб слухати, увійдіть або створіть обліковий запис.'),
+    ).toBeVisible()
     await expect(main.getByRole('link', { name: 'Створити обліковий запис' })).toHaveAttribute(
       'href',
       '/register',
     )
 
-    // FR-010. Not a disabled play button either: a disabled control still
-    // appears in a screen reader's list of controls and invites a listener to
-    // hunt for a way to enable it. Scoped to main, because the banner carries
-    // the search form's submit button on every page.
-    await expect(page.locator('audio, video')).toHaveCount(0)
+    // Nothing to listen to and nothing playing: no player, no slider, and no
+    // address on the one audio element.
+    await expect(page.getByRole('region', { name: 'Програвач' })).toHaveCount(0)
+    await expect(main.getByRole('slider')).toHaveCount(0)
+    expect(
+      await page.evaluate(() => document.querySelector('audio')?.getAttribute('src') ?? null),
+    ).toBeNull()
+  })
+
+  test('a book with no recording says so, and offers no control at all', async ({ page }) => {
+    await page.goto(`/books/${COMPILED_BOOK}`)
+    await waitForHydration(page)
+
+    const main = page.getByRole('main')
+
+    // FR-007. Not a disabled button either: a disabled control still appears
+    // in a screen reader's list of controls and invites a listener to hunt for
+    // a way to enable it. Scoped to main, because the banner carries the
+    // search form's submit button on every page.
+    await expect(main.getByText('Аудіо для цієї книжки ще немає.')).toBeVisible()
     await expect(main.getByRole('button')).toHaveCount(0)
     await expect(main.getByRole('slider')).toHaveCount(0)
   })

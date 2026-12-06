@@ -1,5 +1,6 @@
 import { Link } from 'react-router'
 import { aboutMeta } from '../catalogue/meta'
+import { SITE_NAME } from '../brand'
 import '../styles/catalogue.css'
 
 export function meta() {
@@ -25,9 +26,9 @@ export default function AboutRoute() {
       <section className="about__section">
         <h2>Що це</h2>
         <p className="about__example">
-          <span className="about__example-mark">До прикладу:</span> vox-lib — бібліотека українських
-          аудіокниг. Ми збираємо записи, які можна слухати вільно, і робимо їх доступними з
-          будь-якого пристрою.
+          <span className="about__example-mark">До прикладу:</span> {SITE_NAME} — бібліотека
+          українських аудіокниг. Ми збираємо записи, які можна слухати вільно, і робимо їх
+          доступними з будь-якого пристрою.
         </p>
       </section>
 

@@ -1,23 +1,27 @@
 <!--
 Sync Impact Report
 ==================
-Version change: unversioned template → 1.0.0 (initial ratification)
-Modified principles: none (initial ratification; all seven principles are new)
-Added sections:
-  - Core Principles: I. Accessibility Is the Product; II. The Dependency Rule;
-    III. The API Never Proxies Audio; IV. Access Model; V. Resource-Shaped HTTP;
-    VI. Behaviour over Mocks; VII. Earn Every Abstraction
-  - Platform & Product Decisions
-  - Governance (scope split with CLAUDE.md, delivery, amendments, versioning,
-    Constitution Check gates)
+Version change: 1.0.0 → 1.1.0 (2026-12-05)
+Why MINOR: the rationale of a product decision and of one access rule changed
+materially; no principle was removed or redefined.
+Modified principles:
+  - IV. Access Model: beneficiary verification no longer waits on an NGO. Registration
+    stays open; a future eligibility rule would still be an access rule in `.Model`.
+    Title unchanged.
+Modified sections:
+  - Platform & Product Decisions: the PWA decision no longer rests on the Marrakesh VIP
+    Treaty or a future NGO. It stands on its product reasons: no app store review or
+    moderation, installs to the home screen, hosting moves without user updates.
+Added sections: none
 Removed sections: none
+Principle I (Accessibility Is the Product) and every other principle: unchanged.
 Templates reviewed (not modified by this command):
-  - .specify/templates/plan-template.md: its Constitution Check reads the gates listed
-    under Governance at plan time; no edit required
-  - .specify/templates/spec-template.md: no edit required
-  - .specify/templates/tasks-template.md: no edit required
+  - .specify/templates/plan-template.md, spec-template.md, tasks-template.md: they do not
+    mention the treaty or an NGO; no edit required
 Sources of truth: CLAUDE.md, docs/ARCHITECTURE.md, .github/workflows/ci.yml
-Follow-up TODOs: none
+Follow-up: docs/ARCHITECTURE.md was brought in line the same day, keeping a dated
+history note of the treaty in sections 1 and 8. specs/002-user-accounts/spec.md keeps
+its mention as written, as feature specs are a historical record.
 -->
 
 # vox-lib Constitution
@@ -82,9 +86,8 @@ short-lived signed URL, and the expiry is what makes the gate real.
 
 - App routes carry `X-Robots-Tag: noindex`. `robots.txt` is advisory and is never the
   protection; authentication and URL expiry are.
-- Registration is open. Beneficiary verification is deferred by decision until there is
-  an NGO to verify against. When it arrives it is an access rule in `.Model`, not a new
-  subsystem.
+- Registration is open, and any signed-in account may listen. If an eligibility rule is
+  ever needed, it is an access rule in `.Model`, not a new subsystem.
 
 Rationale: the catalogue must be findable by the people it exists for, while a
 long-lived audio URL is shareable and turns the gate into decoration.
@@ -128,10 +131,9 @@ written as an `if` inside a service is the one the next caller forgets.
 
 ## Platform & Product Decisions
 
-- **Progressive Web App, not native apps.** The app handles copyrighted audiobooks ahead
-  of a formal NGO under the Marrakesh VIP Treaty, so app store publication risks
-  takedowns and account bans. A PWA is independent of store moderation, installs to the
-  home screen, and can move hosting without users updating anything.
+- **Progressive Web App, not native apps.** A PWA ships without app store review or
+  moderation, installs to the home screen, and can move hosting without users updating
+  anything, from one codebase for every platform.
 - **Stack.** ASP.NET Core minimal APIs on .NET 10 in `backend/`; React 19 with Vite and
   TypeScript in `frontend/`; pnpm; PostgreSQL per the MVP roadmap; Cloudflare R2 for
   audio, chosen for zero egress fees rather than for takedown resistance.
@@ -172,4 +174,4 @@ is justified in the Complexity Tracking table.
 6. Abstractions: is each deferred item from Principle VII that the plan adopts justified
    in Complexity Tracking?
 
-**Version**: 1.0.0 | **Ratified**: 2026-09-08 | **Last Amended**: 2026-09-08
+**Version**: 1.1.0 | **Ratified**: 2026-09-08 | **Last Amended**: 2026-12-05

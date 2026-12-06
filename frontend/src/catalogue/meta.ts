@@ -1,3 +1,5 @@
+import { SITE_NAME } from '../brand'
+
 /**
  * The origin absolute addresses are built against.
  *
@@ -39,7 +41,7 @@ function sharing({
     { property: 'og:description', content: description },
     { property: 'og:url', content: `${SITE_ORIGIN}${path}` },
     { property: 'og:type', content: type },
-    { property: 'og:site_name', content: 'vox-lib' },
+    { property: 'og:site_name', content: SITE_NAME },
     { name: 'twitter:card', content: image === undefined ? 'summary' : 'summary_large_image' },
     ...(image === undefined ? [] : [{ property: 'og:image', content: image }]),
   ]
@@ -56,7 +58,9 @@ function sharing({
  */
 export function catalogueMeta(page: number) {
   const title =
-    page <= 1 ? 'Каталог аудіокниг · vox-lib' : `Каталог аудіокниг, сторінка ${page} · vox-lib`
+    page <= 1
+      ? `Каталог аудіокниг · ${SITE_NAME}`
+      : `Каталог аудіокниг, сторінка ${page} · ${SITE_NAME}`
   const description = 'Каталог українських аудіокниг: назви, автори та структура розділів.'
 
   return [{ title }, { name: 'description', content: description }]
@@ -81,7 +85,7 @@ export function bookMeta(
       : description.slice(0, 160)
 
   return [
-    { title: `${title} · vox-lib` },
+    { title: `${title} · ${SITE_NAME}` },
     { name: 'description', content: summary },
     ...(slug === undefined
       ? []
@@ -99,10 +103,10 @@ export function bookMeta(
 
 /** One author's page. */
 export function authorMeta(name: string, slug: string, bookCount: number) {
-  const description = `Аудіокниги, у яких бере участь ${name}, у каталозі vox-lib. Книжок: ${bookCount}.`
+  const description = `Аудіокниги, у яких бере участь ${name}, у каталозі ${SITE_NAME}. Книжок: ${bookCount}.`
 
   return [
-    { title: `${name} · vox-lib` },
+    { title: `${name} · ${SITE_NAME}` },
     { name: 'description', content: description },
     ...sharing({ title: name, description, path: `/authors/${slug}`, type: 'profile' }),
   ]
@@ -110,7 +114,7 @@ export function authorMeta(name: string, slug: string, bookCount: number) {
 
 /** The front door's title and description. */
 export function landingMeta() {
-  const title = 'vox-lib — українські аудіокниги'
+  const title = `${SITE_NAME} — українські аудіокниги`
   const description = 'Бібліотека українських аудіокниг для тих, кому зручніше слухати.'
 
   return [
@@ -123,15 +127,15 @@ export function landingMeta() {
 /** The about page's title and description. */
 export function aboutMeta() {
   return [
-    { title: 'Про проєкт · vox-lib' },
+    { title: `Про проєкт · ${SITE_NAME}` },
     {
       name: 'description',
-      content: 'Що таке vox-lib і для кого ця бібліотека.',
+      content: `Що таке ${SITE_NAME} і для кого ця бібліотека.`,
     },
   ]
 }
 
 /** The title for a page that could not be found. */
 export function notFoundMeta() {
-  return [{ title: 'Сторінку не знайдено · vox-lib' }, { name: 'robots', content: 'noindex' }]
+  return [{ title: `Сторінку не знайдено · ${SITE_NAME}` }, { name: 'robots', content: 'noindex' }]
 }

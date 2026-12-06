@@ -1,0 +1,471 @@
+import AxeBuilder from '@axe-core/playwright'
+import { expect, test, type Page } from '@playwright/test'
+import { decodePng, luminance } from './colour'
+import { BOOK } from './pages'
+import { signIn } from './session-fixture'
+import { waitForHydration } from './support'
+
+/**
+ * FR-033 with the player on screen. No other spec sees the region, because it
+ * exists only once something has been played, so every layout obligation the
+ * rest of the suite proves for a page is proved here again for the bar: target
+ * size, contrast that axe can actually compute, forced colours, 320px, short
+ * viewports, the scroll padding that keeps focused content out from under it,
+ * the body padding that lets the footer scroll clear of it, and its one fixed
+ * height (contracts/player.md section 2, research R13).
+ *
+ * The expanded view is checked the same way (T056a): target size, contrast,
+ * forced colours and 320px with it open, and on its own terms, covering the
+ * viewport above the bar and scrolling inside itself, or in flow with nothing
+ * inert when the viewport is short.
+ */
+
+const STATE = 'test-results/player-layout-state.json'
+const MINIMUM = 44
+const INTERACTIVE = 'a[href], button, input, select, textarea, [tabindex]:not([tabindex="-1"])'
+const REGION = 'section[aria-label="Програвач"]'
+
+/** The book page, where playback starts, and one other page the player follows to. */
+const PAGES = [
+  { name: "the book's page", path: `/books/${BOOK}` },
+  { name: 'the catalogue', path: '/books' },
+] as const
+
+/**
+ * Each page with the bar alone, then with the expanded view open over it: the
+ * view brings controls, text and a blurred backdrop the bar does not have, so
+ * every check that applies to both runs on both.
+ */
+const STATES = PAGES.flatMap(({ name, path }) => [
+  { name, path, expanded: false },
+  { name: `${name}, with the view expanded`, path, expanded: true },
+])
+
+async function startPlayback(page: Page, path: string, expanded = false) {
+  await page.goto(`/books/${BOOK}`)
+  await waitForHydration(page)
+  await expect(page.locator('.session-menu__slot[data-session="signedIn"]')).toBeVisible()
+
+  await page.getByRole('main').locator('.listen__button').click()
+  await expect(page.locator(REGION)).toBeVisible()
+  await expect
+    .poll(() => page.evaluate(() => document.querySelector('audio')?.paused), { timeout: 10_000 })
+    .toBe(false)
+
+  if (path !== `/books/${BOOK}`) {
+    await page.evaluate(
+      (to) =>
+        (
+          window as unknown as { __reactRouterDataRouter: { navigate: (to: string) => void } }
+        ).__reactRouterDataRouter.navigate(to),
+      path,
+    )
+    await expect(page).toHaveURL(new RegExp(`${path}$`))
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+  }
+
+  await expect(page.locator(REGION)).toBeVisible()
+
+  if (expanded) {
+    await expand(page)
+  }
+}
+
+/** Opens the expanded view from the bar's toggle. */
+async function expand(page: Page) {
+  const toggle = page.locator(REGION).getByRole('button', { name: 'Розгорнути програвач' })
+
+  await toggle.click()
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  await expect(page.locator(`${REGION} .player__view`)).toBeVisible()
+}
+
+/** Where the footer and the bar are once the page is scrolled to its very end. */
+async function atTheEnd(page: Page) {
+  return page.evaluate((region) => {
+    window.scrollTo(0, document.documentElement.scrollHeight)
+
+    const footer = document.querySelector('.site-footer')!.getBoundingClientRect()
+    const bar = document.querySelector(region)?.getBoundingClientRect()
+
+    return {
+      footerTop: footer.top,
+      footerBottom: footer.bottom,
+      barTop: bar?.top ?? window.innerHeight,
+      viewport: window.innerHeight,
+    }
+  }, REGION)
+}
+
+/** The `--player-bar` token in pixels, resolved by the browser. */
+function tokenHeight(page: Page) {
+  return page.evaluate(() => {
+    const probe = document.createElement('div')
+    probe.style.height = 'var(--player-bar)'
+    document.body.append(probe)
+    const height = probe.getBoundingClientRect().height
+    probe.remove()
+    return height
+  })
+}
+
+async function contrastInRegion(page: Page) {
+  const { violations, incomplete } = await new AxeBuilder({ page })
+    .include(REGION)
+    .withRules(['color-contrast'])
+    .analyze()
+
+  return {
+    violations: violations.flatMap((result) => result.nodes.map((node) => node.html.slice(0, 100))),
+    incomplete: incomplete.flatMap((result) => result.nodes.map((node) => node.html.slice(0, 100))),
+  }
+}
+
+test.describe('the player region', () => {
+  test.describe.configure({ mode: 'serial' })
+
+  test.beforeAll(async ({ browser }) => {
+    const context = await browser.newContext({ storageState: undefined })
+    await signIn(await context.newPage())
+    await context.storageState({ path: STATE })
+    await context.close()
+  })
+
+  test.use({ storageState: STATE })
+
+  for (const { name, path, expanded } of STATES) {
+    test(`gives every control a 44 by 44 target on ${name}`, async ({ page }) => {
+      await startPlayback(page, path, expanded)
+
+      const small = await page.evaluate(
+        ({ region, selector, minimum }) =>
+          [...document.querySelector(region)!.querySelectorAll(selector)]
+            .map((element) => ({ element, box: element.getBoundingClientRect() }))
+            .filter(({ box }) => box.width < minimum || box.height < minimum)
+            .map(
+              ({ element, box }) =>
+                `${element.tagName.toLowerCase()} "${element.getAttribute('aria-label') ?? element.textContent}" ` +
+                `is ${Math.round(box.width)}x${Math.round(box.height)}`,
+            ),
+        { region: REGION, selector: INTERACTIVE, minimum: MINIMUM },
+      )
+
+      expect(small).toEqual([])
+    })
+
+    test(`has contrast axe can measure, and passes it, on ${name}`, async ({ page }) => {
+      await startPlayback(page, path, expanded)
+
+      // Zero incompletes as well as zero violations: a translucent bar over the
+      // decorated ground would turn every result here into an incomplete, and a
+      // count of violations alone would stay green while checking nothing.
+      expect(await contrastInRegion(page)).toEqual({ violations: [], incomplete: [] })
+    })
+
+    test(`keeps its icons and its contrast in forced colours and more contrast on ${name}`, async ({
+      page,
+    }) => {
+      await startPlayback(page, path, expanded)
+
+      // Forced colours: axe's contrast rule is meaningless here (CLAUDE.md), so
+      // it is off, and what is checked is that each icon is still drawn.
+      await page.emulateMedia({ forcedColors: 'active' })
+
+      const { violations } = await new AxeBuilder({ page })
+        .include(REGION)
+        .disableRules(['color-contrast'])
+        .analyze()
+      expect(
+        violations
+          .filter((violation) => violation.impact === 'critical' || violation.impact === 'serious')
+          .map((violation) => violation.id),
+      ).toEqual([])
+
+      const buttons = page.locator(`${REGION} button`)
+      const count = await buttons.count()
+      expect(count).toBeGreaterThan(0)
+
+      for (let index = 0; index < count; index++) {
+        const button = buttons.nth(index)
+        const icon = button.locator('svg')
+
+        if ((await icon.count()) === 0) {
+          continue
+        }
+
+        const pixels = decodePng(await icon.screenshot())
+        const lums = new Set<number>()
+
+        for (let at = 0; at < pixels.data.length; at += 4) {
+          lums.add(
+            Math.round(luminance(pixels.data[at], pixels.data[at + 1], pixels.data[at + 2]) * 100),
+          )
+        }
+
+        expect(
+          lums.size,
+          `the icon in «${await button.getAttribute('aria-label')}» is painted under forced colours`,
+        ).toBeGreaterThan(1)
+      }
+
+      // Contrast is proved where axe and the browser agree on the colours.
+      await page.emulateMedia({ forcedColors: 'none', contrast: 'more' })
+      expect(await contrastInRegion(page)).toEqual({ violations: [], incomplete: [] })
+    })
+
+    test(`fits 320 pixels without scrolling sideways on ${name}`, async ({ page }) => {
+      await page.setViewportSize({ width: 320, height: 640 })
+      await startPlayback(page, path, expanded)
+
+      const overflow = await page.evaluate(() => ({
+        scrollWidth: document.documentElement.scrollWidth,
+        viewport: window.innerWidth,
+      }))
+
+      expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.viewport)
+
+      // The view scrolls inside itself, so it could hide its own sideways
+      // overflow from the document: it must wrap instead.
+      if (expanded) {
+        const scroller = await page
+          .locator(`${REGION} .player__scroller`)
+          .evaluate((element) => ({ scrollWidth: element.scrollWidth, width: element.clientWidth }))
+
+        expect(scroller.scrollWidth).toBeLessThanOrEqual(scroller.width)
+      }
+    })
+  }
+
+  for (const { name, path } of PAGES) {
+    test(`opens the view in flow, with nothing inert, at a viewport shorter than 30em on ${name}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 1024, height: 400 })
+      await startPlayback(page, path, true)
+
+      const layout = await page.evaluate((region) => {
+        const view = document.querySelector(`${region} .player__view`)!
+
+        return {
+          region: getComputedStyle(document.querySelector(region)!).position,
+          view: getComputedStyle(view).position,
+          viewTop: view.getBoundingClientRect().top + window.scrollY,
+          barBottom:
+            document.querySelector(`${region} .player__bar`)!.getBoundingClientRect().bottom +
+            window.scrollY,
+          mainBottom:
+            document.getElementById('main')!.getBoundingClientRect().bottom + window.scrollY,
+          inert: [...document.querySelectorAll<HTMLElement>('[inert]')].map(
+            (element) => element.tagName,
+          ),
+        }
+      }, REGION)
+
+      expect(layout.region).toBe('static')
+      expect(layout.view).not.toBe('fixed')
+      expect(layout.view).not.toBe('absolute')
+      // After the bar, which is after main: it covers nothing.
+      expect(layout.viewTop).toBeGreaterThanOrEqual(layout.barBottom - 1)
+      expect(layout.viewTop).toBeGreaterThanOrEqual(layout.mainBottom)
+      expect(layout.inert).toEqual([])
+      expect(await page.evaluate(() => getComputedStyle(document.body).paddingBottom)).toBe('0px')
+    })
+
+    test(`covers the viewport above the bar and scrolls inside itself at 375 by 667 on ${name}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 375, height: 667 })
+      await startPlayback(page, path, true)
+
+      const box = await page.evaluate((region) => {
+        const view = document.querySelector(`${region} .player__view`)!.getBoundingClientRect()
+        const bar = document.querySelector(`${region} .player__bar`)!.getBoundingClientRect()
+        const scroller = document.querySelector(`${region} .player__scroller`)!
+
+        return {
+          top: view.top,
+          bottom: view.bottom,
+          barTop: bar.top,
+          overflowY: getComputedStyle(scroller).overflowY,
+          scrollHeight: scroller.scrollHeight,
+          clientHeight: scroller.clientHeight,
+        }
+      }, REGION)
+
+      // From the top of the viewport down to the bar, which stays below it.
+      expect(Math.abs(box.top)).toBeLessThanOrEqual(1)
+      expect(Math.abs(box.bottom - box.barTop)).toBeLessThanOrEqual(1)
+      expect(box.overflowY).toBe('auto')
+      // A phone's height does not hold the controls and eight chapters, so the
+      // view has somewhere to scroll to.
+      expect(box.scrollHeight).toBeGreaterThan(box.clientHeight)
+
+      // The wheel over the view moves the view and leaves the page where it is.
+      const pageBefore = await page.evaluate(() => window.scrollY)
+      await page.mouse.move(187, 200)
+      await page.mouse.wheel(0, 4000)
+
+      await expect
+        .poll(() =>
+          page.locator(`${REGION} .player__scroller`).evaluate((element) => element.scrollTop),
+        )
+        .toBeGreaterThan(0)
+      expect(await page.evaluate(() => window.scrollY)).toBe(pageBefore)
+
+      // And its last chapter can be scrolled into sight above the bar.
+      const last = page.locator(`${REGION} .player__chapter-list button`).last()
+      await last.scrollIntoViewIfNeeded()
+      const lastBox = await last.boundingBox()
+      expect(lastBox!.y + lastBox!.height).toBeLessThanOrEqual(box.barTop + 1)
+    })
+
+    test(`keeps only cover, titles, skip back, play/pause and the toggle in the bar at 375 pixels on ${name}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 375, height: 667 })
+      await startPlayback(page, path)
+
+      const shown = await page.evaluate((region) => {
+        const bar = document.querySelector(`${region} .player__bar`)!
+        const visible = (element: Element) => element.checkVisibility()
+
+        return {
+          controls: [...bar.querySelectorAll('a[href], button, input, select, textarea')]
+            .filter(visible)
+            .map((element) => element.getAttribute('aria-label') ?? element.textContent),
+          cover: [...bar.querySelectorAll('.player__cover')].filter(visible).length,
+          titles: [...bar.querySelectorAll('.player__book, .player__chapter')]
+            .filter(visible)
+            .map((element) => element.textContent),
+          clock: [...bar.querySelectorAll('.player__clock')].filter(visible).length,
+        }
+      }, REGION)
+
+      expect(shown).toEqual({
+        controls: ['Назад на 10 секунд', 'Пауза', 'Розгорнути програвач'],
+        cover: 1,
+        titles: ['Стратегія і тактика лідерства', 'Вступ'],
+        clock: 0,
+      })
+    })
+
+    test(`stops pinning at a viewport shorter than 30em on ${name}`, async ({ page }) => {
+      await page.setViewportSize({ width: 1024, height: 400 })
+      await startPlayback(page, path)
+
+      expect(
+        await page.locator(REGION).evaluate((region) => getComputedStyle(region).position),
+      ).toBe('static')
+
+      // In flow it covers nothing, so it reserves no room either.
+      expect(await page.evaluate(() => getComputedStyle(document.body).paddingBottom)).toBe('0px')
+    })
+
+    test(`shows the whole footer above the bar at the end of the page on ${name}`, async ({
+      page,
+    }) => {
+      await startPlayback(page, path)
+
+      expect(
+        await page.locator(REGION).evaluate((region) => getComputedStyle(region).position),
+      ).toBe('fixed')
+
+      // A pixel's allowance for subpixel layout; anything more is the bar
+      // covering the footer.
+      const end = await atTheEnd(page)
+      expect(end.footerTop).toBeGreaterThanOrEqual(0)
+      expect(end.footerBottom).toBeLessThanOrEqual(end.barTop + 1)
+    })
+
+    test(`keeps one bar height whatever the cover's proportions on ${name}`, async ({ page }) => {
+      await startPlayback(page, path)
+
+      const expected = await tokenHeight(page)
+      const measure = () =>
+        page.locator(`${REGION} .player__bar`).evaluate((bar) => {
+          const cover = bar.querySelector('.player__cover')!.getBoundingClientRect()
+          return {
+            bar: bar.getBoundingClientRect().height,
+            cover: { width: cover.width, height: cover.height },
+          }
+        })
+
+      // The real cover, which is portrait.
+      const portrait = await measure()
+      expect(portrait.bar).toBeCloseTo(expected, 1)
+
+      // A landscape one in its place, three times wider than it is tall.
+      await page
+        .locator(`${REGION} img.player__cover`)
+        .evaluate(async (image: HTMLImageElement) => {
+          image.removeAttribute('srcset')
+          image.src =
+            'data:image/svg+xml,' +
+            encodeURIComponent(
+              '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="100"><rect width="300" height="100" fill="gray"/></svg>',
+            )
+          await image.decode()
+        })
+      expect(
+        await page
+          .locator(`${REGION} img.player__cover`)
+          .evaluate((image: HTMLImageElement) => image.naturalWidth / image.naturalHeight),
+      ).toBeGreaterThan(2)
+
+      expect(await measure()).toEqual(portrait)
+    })
+
+    test(`never covers what has focus while pinned on ${name}`, async ({ page }) => {
+      await page.setViewportSize({ width: 1024, height: 600 })
+      await startPlayback(page, path)
+
+      expect(
+        await page.locator(REGION).evaluate((region) => getComputedStyle(region).position),
+      ).toBe('fixed')
+
+      // The last thing in main a keyboard can reach, scrolled so that it is
+      // inside the viewport but under the bar. Off screen entirely, Chromium
+      // centres it on focus and the padding is never tested; here only the
+      // scroll padding makes focusing it bring it out (WCAG 2.4.11).
+      const covered = await page.evaluate((region) => {
+        const bar = document.querySelector(region)!
+        const focusable = [
+          ...document
+            .getElementById('main')!
+            .querySelectorAll<HTMLElement>(
+              'a[href], button, input, select, textarea, [tabindex]:not([tabindex="-1"])',
+            ),
+        ].filter((element) => element.getClientRects().length > 0)
+        const last = focusable[focusable.length - 1]
+
+        const underTheBar = window.innerHeight - bar.getBoundingClientRect().height / 2
+        window.scrollBy(0, last.getBoundingClientRect().top - underTheBar)
+        last.focus()
+
+        return {
+          bottom: last.getBoundingClientRect().bottom,
+          barTop: bar.getBoundingClientRect().top,
+        }
+      }, REGION)
+
+      expect(covered.bottom).toBeLessThanOrEqual(covered.barTop)
+    })
+
+    test(`reserves no room and leaves no gap with no player on ${name}`, async ({ page }) => {
+      await page.goto(path)
+      await waitForHydration(page)
+      await expect(page.locator('.session-menu__slot[data-session="signedIn"]')).toBeVisible()
+      await expect(page.locator(REGION)).toHaveCount(0)
+
+      expect(
+        await page.evaluate(() => ({
+          body: getComputedStyle(document.body).paddingBottom,
+          root: getComputedStyle(document.documentElement).paddingBottom,
+        })),
+      ).toEqual({ body: '0px', root: '0px' })
+
+      const end = await atTheEnd(page)
+      expect(Math.abs(end.footerBottom - end.viewport)).toBeLessThanOrEqual(1)
+    })
+  }
+})

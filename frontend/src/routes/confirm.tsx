@@ -3,11 +3,12 @@ import { Link, useSearchParams } from 'react-router'
 import { StatusRegion } from '../components/StatusRegion'
 import { sendAccountRequest } from '../api/account'
 import { useFocusOnChange } from '../account/useFocusOnChange'
+import { SITE_NAME } from '../brand'
 import '../styles/account.css'
 
 export function meta() {
   return [
-    { title: 'Підтвердження адреси · vox-lib' },
+    { title: `Підтвердження адреси · ${SITE_NAME}` },
     { name: 'robots', content: 'noindex, nofollow' },
   ]
 }

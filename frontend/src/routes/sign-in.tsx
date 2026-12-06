@@ -1,13 +1,14 @@
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import { FormField } from '../components/FormField'
 import { StatusRegion } from '../components/StatusRegion'
-import { sendAccountRequest } from '../api/account'
+import { sendAccountRequest, signIn } from '../api/account'
 import { useSession } from '../account/useSession'
+import { SITE_NAME } from '../brand'
 import '../styles/account.css'
 
 export function meta() {
-  return [{ title: 'Вхід · vox-lib' }, { name: 'robots', content: 'noindex, nofollow' }]
+  return [{ title: `Вхід · ${SITE_NAME}` }, { name: 'robots', content: 'noindex, nofollow' }]
 }
 
 type Failure =
@@ -17,8 +18,24 @@ type Failure =
   /** The browser accepted the sign-in and then discarded the session. */
   | { kind: 'sessionNotKept' }
 
+/**
+ * Where to go after signing in: `returnTo` when it is a path on this site, and
+ * the front page otherwise. One leading slash, not two, and no backslash, which
+ * is the whole defence against sending the person to another site (research
+ * R17).
+ */
+function returnPath(returnTo: string | null): string {
+  return returnTo !== null &&
+    returnTo.startsWith('/') &&
+    !returnTo.startsWith('//') &&
+    !returnTo.includes('\\')
+    ? returnTo
+    : '/'
+}
+
 export default function SignInRoute() {
   const navigate = useNavigate()
+  const [parameters] = useSearchParams()
   const { refresh } = useSession()
 
   const [email, setEmail] = useState('')
@@ -36,7 +53,7 @@ export default function SignInRoute() {
     setFailure(undefined)
     setResent(false)
 
-    const result = await sendAccountRequest('/api/account/session', 'POST', { email, password })
+    const result = await signIn(email, password)
 
     if (result.ok) {
       // FR-019. The API said yes and set the cookie; if reading the session back
@@ -58,7 +75,9 @@ export default function SignInRoute() {
         return
       }
 
-      await navigate('/')
+      // Back where the person came from, with focus on the listening area
+      // there (FR-009). Signing in never starts playback (FR-006).
+      await navigate(returnPath(parameters.get('returnTo')), { state: { focus: 'listen' } })
       return
     }
 

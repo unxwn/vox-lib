@@ -5,10 +5,14 @@ import { StatusRegion } from '../components/StatusRegion'
 import { sendAccountRequest } from '../api/account'
 import { describePolicy, usePasswordPolicy } from '../account/usePasswordPolicy'
 import { useFocusOnChange } from '../account/useFocusOnChange'
+import { SITE_NAME } from '../brand'
 import '../styles/account.css'
 
 export function meta() {
-  return [{ title: 'Новий пароль · vox-lib' }, { name: 'robots', content: 'noindex, nofollow' }]
+  return [
+    { title: `Новий пароль · ${SITE_NAME}` },
+    { name: 'robots', content: 'noindex, nofollow' },
+  ]
 }
 
 type Phase = 'editing' | 'submitting' | 'done' | 'expired'

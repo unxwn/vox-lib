@@ -1,5 +1,6 @@
 import { Link } from 'react-router'
 import { landingMeta } from '../catalogue/meta'
+import { SITE_NAME } from '../brand'
 import '../styles/catalogue.css'
 
 export function meta() {
@@ -24,7 +25,7 @@ export default function LandingRoute() {
       <h1 className="catalogue__heading">Аудіокниги українською</h1>
 
       <p className="landing__lead">
-        vox-lib — бібліотека українських аудіокниг для тих, кому зручніше слухати, ніж читати.
+        {SITE_NAME} — бібліотека українських аудіокниг для тих, кому зручніше слухати, ніж читати.
       </p>
 
       <p className="about__example">

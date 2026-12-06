@@ -28,6 +28,10 @@ export interface paths {
     /** A small random sample of things worth searching for */
     get: operations["ListSearchSuggestions"];
   };
+  "/api/books/{slug}/chapters/{position}/recording": {
+    /** Issue a short-lived address for one chapter's recording */
+    get: operations["GetRecordingAccess"];
+  };
   "/api/weatherforecast": {
     get: operations["GetWeatherForecast"];
   };
@@ -66,6 +70,12 @@ export interface paths {
     post: operations["SignIn"];
     /** Sign out */
     delete: operations["SignOut"];
+  };
+  "/api/account/listening-positions/{bookSlug}": {
+    /** Read the caller's listening position in one book */
+    get: operations["GetListeningPosition"];
+    /** Report the caller's listening position in one book */
+    put: operations["PutListeningPosition"];
   };
 }
 
@@ -111,6 +121,7 @@ export interface components {
       /** Format: int32 */
       totalRunningTimeSeconds: number;
       chapters: components["schemas"]["Chapter"][];
+      hasRecording: boolean;
     };
     BookSummary: {
       slug: string;
@@ -156,6 +167,24 @@ export interface components {
         [key: string]: string[];
       };
     };
+    ListeningPosition: {
+      /** Format: int32 */
+      chapterPosition: number;
+      /** Format: int32 */
+      offsetSeconds: number;
+      finished: boolean;
+      /** Format: date-time */
+      updatedAt: string;
+    };
+    ListeningPositionRequest: {
+      /** Format: int32 */
+      chapterPosition: null | number;
+      /** Format: int32 */
+      offsetSeconds: null | number;
+      finished: null | boolean;
+      /** Format: date-time */
+      updatedAt: null | string;
+    };
     PagedBooks: {
       items: components["schemas"]["BookSummary"][];
       /** Format: int32 */
@@ -188,6 +217,11 @@ export interface components {
       status?: null | number;
       detail?: null | string;
       instance?: null | string;
+    };
+    RecordingAccess: {
+      url: string;
+      /** Format: int32 */
+      expiresInSeconds: number;
     };
     RegistrationRequest: {
       email: null | string;
@@ -338,6 +372,39 @@ export interface operations {
       200: {
         content: {
           "application/json": components["schemas"]["SearchSuggestions"];
+        };
+      };
+    };
+  };
+  /** Issue a short-lived address for one chapter's recording */
+  GetRecordingAccess: {
+    parameters: {
+      path: {
+        slug: string;
+        position: number;
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["RecordingAccess"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        content: never;
+      };
+      /** @description Not Found */
+      404: {
+        content: {
+          "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        content: {
+          "application/problem+json": components["schemas"]["ProblemDetails"];
         };
       };
     };
@@ -543,6 +610,67 @@ export interface operations {
       /** @description No Content */
       204: {
         content: never;
+      };
+    };
+  };
+  /** Read the caller's listening position in one book */
+  GetListeningPosition: {
+    parameters: {
+      path: {
+        bookSlug: string;
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["ListeningPosition"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        content: never;
+      };
+      /** @description Not Found */
+      404: {
+        content: {
+          "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+    };
+  };
+  /** Report the caller's listening position in one book */
+  PutListeningPosition: {
+    parameters: {
+      path: {
+        bookSlug: string;
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ListeningPositionRequest"];
+      };
+    };
+    responses: {
+      /** @description No Content */
+      204: {
+        content: never;
+      };
+      /** @description Bad Request */
+      400: {
+        content: {
+          "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        content: never;
+      };
+      /** @description Not Found */
+      404: {
+        content: {
+          "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
       };
     };
   };

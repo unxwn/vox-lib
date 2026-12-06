@@ -4,21 +4,22 @@ This document outlines the foundational architecture for an audiobook applicatio
 
 ## 1. Platform Strategy: Why PWA over Native?
 
-Because the application will handle copyrighted audiobooks (prior to establishing a formal NGO to leverage the Marrakesh VIP Treaty), publishing native apps on the App Store or Google Play carries a critical risk of immediate DMCA takedowns and developer account bans.
+A PWA ships without app store review or moderation, installs to the home screen like a native app, and serves every platform from one codebase.
 
 - **Decision:** Develop a Progressive Web App (PWA).
 - **Advantages:** Complete independence from app store moderation. Users can add the site to their home screens, where it behaves like a native application. If domain blocking occurs, the backend and frontend can be migrated to bulletproof hosting without requiring users to download app updates.
+- **History:** this decision was first argued from the Marrakesh VIP Treaty: the app would handle copyrighted audiobooks ahead of a formal NGO that could rely on the treaty, so store publication risked takedowns and account bans. On 2026-12-05 the owner dropped the treaty as a basis for the project (constitution v1.1.0), because it is hard to use and follow in practice; the PWA decision stands on the product reasons above. Kept here in case the treaty is revisited.
 
 ## 2. Technology Stack (For Discussion)
 
 A monolithic architecture is unviable because audio playback must remain uninterrupted during UI navigation (requiring a Single Page Application approach).
 
-| Component           | Proposed Technology             | Status                                                                                                                                                 |
-| :------------------ | :------------------------------ | :----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Backend**         | ASP.NET Core Web API            | **Decided.** PostgreSQL is the system of record, created with Ukrainian collation. Migration tooling (Liquibase vs. EF Core Code-First) is still open. |
-| **Frontend**        | React (Vite)                    | **Decided.** Vite SPA with `vite-plugin-pwa`. Next.js was rejected; see the rendering note below.                                                      |
-| **Audio Player**    | Native `<audio>` or `howler.js` | Still open. `howler.js` provides better cross-browser compatibility for background audio, but native `<audio>` with pure JS might be lighter.          |
-| **Package Manager** | pnpm                            | **Decided.** Chosen for disk efficiency and strict dependency resolution.                                                                              |
+| Component           | Proposed Technology  | Status                                                                                                                                                 |
+| :------------------ | :------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Backend**         | ASP.NET Core Web API | **Decided.** PostgreSQL is the system of record, created with Ukrainian collation. Migration tooling (Liquibase vs. EF Core Code-First) is still open. |
+| **Frontend**        | React (Vite)         | **Decided.** Vite SPA with `vite-plugin-pwa`. Next.js was rejected; see the rendering note below.                                                      |
+| **Audio Player**    | Native `<audio>`     | **Decided.** One native element with custom accessible controls and `navigator.mediaSession`; no `howler.js`. See the decision below.                  |
+| **Package Manager** | pnpm                 | **Decided.** Chosen for disk efficiency and strict dependency resolution.                                                                              |
 
 **Decision: Vite, with catalogue pages generated at publish time.** The public catalogue has
 to be indexable by search engines, so a catalogue or book page must arrive as a complete
@@ -30,6 +31,17 @@ alongside the .NET API, which a catalogue of this size does not justify. The cos
 choice is that publishing a book has to trigger a regeneration of the pages it appears on,
 so a new book becomes visible after that regeneration rather than instantly. Search result
 pages depend on what the visitor typed and are deliberately not indexable.
+
+**Decision: the native `<audio>` element, not howler.js** (`005-audio-playback`, research R1).
+howler.js has two modes and neither earns its place. Its Web Audio mode decodes the whole file
+into memory before anything plays: the longest chapter in the development catalogue runs
+3:04:56, which at the usual 48 kHz is about 2.1 GB of PCM, and a seek near its end would wait
+for the entire download. Its HTML5 mode wraps the same `HTMLAudioElement` this project would use
+anyway; what it adds (sprites, fades, a pool of elements) does nothing for one long spoken
+track, the pool works against keeping the one element a gesture unlocked on iOS, and it does
+not manage `navigator.mediaSession`, so that code is ours regardless. The native element gives
+Range streaming, `playbackRate` with `preservesPitch`, background playback and lock screen
+control directly. One element is created per page load, above the routes, and is never replaced.
 
 ## 3. Accessibility (a11y): Core Priority
 
@@ -159,12 +171,17 @@ designed as a feature rather than inherited from cache behaviour.
 
 ### Offline playback position
 
-Position updates written while offline must not be lost. Queue them in IndexedDB
-and flush on reconnect via the Background Sync API, with a fallback flush on next
-app start where Background Sync is unavailable (notably Safari, which matters given
-the VoiceOver audience). Server side, resolve with last write wins on a client
+Position updates written while offline must not be lost. Queue them in
+`localStorage`, at most one per account and book, and flush on the `online` event
+and on the next app start. Server side, resolve with last write wins on a client
 `updatedAt` timestamp: one user on two devices is the normal case, not a genuine
 conflict needing merge.
+
+This replaces the IndexedDB and Background Sync approach first proposed here
+(`005-audio-playback`, research R8). The queue has to be written inside `pagehide`,
+where only a synchronous store is sure to finish; Background Sync needs a service
+worker, which the site does not have, and Safari does not implement it, which
+matters given the VoiceOver audience. The payload is a few hundred bytes.
 
 ## 8. Access Model
 
@@ -178,11 +195,14 @@ be able to find it.
 short-lived signed URL. The URL expiry is what makes the gate real; a long-lived URL
 is shareable and turns the gate into decoration.
 
-**Registration is open.** Anyone may sign up. Beneficiary verification under the
-Marrakesh VIP Treaty is deliberately not implemented yet, because there is no NGO to
-verify against. This is a known and accepted exposure, revisited when the NGO exists.
-At that point verification becomes an access rule in `VoxLib.Model` rather than a new
-subsystem.
+**Registration is open.** Anyone may sign up, and any signed-in account may listen. If
+an eligibility rule is ever needed, it becomes an access rule in `VoxLib.Model` rather
+than a new subsystem.
+
+History: until 2026-12-05 this section deferred beneficiary verification under the
+Marrakesh VIP Treaty until there was an NGO to verify against. The treaty was dropped
+as a basis for the project then (constitution v1.1.0); if it is revisited, verification
+is the eligibility rule described above.
 
 App routes carry `X-Robots-Tag: noindex`. Note that `robots.txt` is advisory and is
 never the protection: authentication and URL expiry are.
@@ -241,7 +261,7 @@ VoxLib.Model/Storage/ICoverStorage.cs
 VoxLib.Platform/Storage/CoverStorageOptions.cs
 VoxLib.Platform/Storage/S3CoverStorage.cs
 VoxLib.Model/Storage/IAudioStorage.cs
-VoxLib.Platform/Storage/R2AudioStorage.cs
+VoxLib.Platform/Storage/S3AudioStorage.cs
 ```
 
 Authors are a resource in their own right rather than a filter over books, so
@@ -278,8 +298,8 @@ endpoint, a background job, an admin tool) can simply forget it. That is the who
 practical argument for a rich model, and it is the reason `.Model` holds behaviour and
 not only interfaces.
 
-Today that rule is one line, because registration is open. It grows teeth when
-Marrakesh verification arrives, and the point of putting it here now is that its
+Today that rule is one line, because registration is open. It grows teeth if an
+eligibility rule ever arrives, and the point of putting it here now is that its
 growth is then a change to one method rather than an audit of every call site.
 
 **Deliberately not doing yet:** aggregate roots, domain events, specifications, CQRS,
