@@ -14,7 +14,7 @@
  */
 
 /** The three forms of one unit: after 1 (and 21, 31, ...), after 2 to 4, and after the rest. */
-type Forms = readonly [one: string, few: string, many: string]
+export type Forms = readonly [one: string, few: string, many: string]
 
 const NOMINATIVE = {
   hours: ['година', 'години', 'годин'],
@@ -36,7 +36,7 @@ const GENITIVE = {
 type Case = typeof NOMINATIVE | typeof GENITIVE
 
 /** Which of the three forms a count takes: 11 to 14 are always the third. */
-function formFor(count: number, forms: Forms): string {
+export function formFor(count: number, forms: Forms): string {
   const lastTwo = count % 100
   const last = count % 10
 

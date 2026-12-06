@@ -82,6 +82,15 @@ test.describe('one book', () => {
         expect(level - levels[index - 1], 'no heading level is skipped').toBeLessThanOrEqual(1)
       }
     })
+
+    // The title in the hero, then the sections below it in reading order
+    // (006 FR-014): the description, the chapters, the details.
+    await expect(page.locator('.book-hero').getByRole('heading', { level: 1 })).toHaveCount(1)
+    await expect(page.getByRole('main').getByRole('heading', { level: 2 })).toHaveText([
+      'Про книжку',
+      'Розділи',
+      'Деталі',
+    ])
   })
 
   test('announces the chapters as a list with its count', async ({ page }) => {
@@ -99,8 +108,10 @@ test.describe('one book', () => {
     await expect(chapters.getByRole('listitem')).toHaveCount(8)
 
     // The count the page states and the number of items it renders are the same
-    // fact, so a reader is never told four and shown three.
-    await expect(page.getByText('Розділів').locator('..')).toContainText('8')
+    // fact, so a reader is never told four and shown three: in the details
+    // panel, and in the hero's facts line.
+    await expect(page.getByText('Розділів', { exact: true }).locator('..')).toContainText('8')
+    await expect(page.locator('.book-hero__facts')).toContainText('8 розділів')
   })
 
   test('a book with no chapters says so instead of leaving an empty list', async ({ page }) => {

@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
-import { AUTHOR, BOOK, showWholePage } from './pages'
+import { AUTHOR, BOOK, showWholePage, uncheckedContrast } from './pages'
 import { signIn } from './session-fixture'
 import { waitForHydration } from './support'
 
@@ -83,11 +83,11 @@ test.describe('while signed in', () => {
         region above the decorated ground is not fully opaque — and incomplete
         is neither critical nor serious, so the assertion above would stay green
         while checking nothing. The signed-in banner is new chrome and is
-        exactly the sort of thing that arrives translucent.
+        exactly the sort of thing that arrives translucent. The book page's hero
+        is the one allowance, proved instead by hero-contrast.spec.ts (see
+        uncheckedContrast).
       */
-      const unchecked = incomplete
-        .filter((result) => result.id === 'color-contrast')
-        .flatMap((result) => result.nodes.map((node) => node.html.slice(0, 120)))
+      const unchecked = await uncheckedContrast(page, incomplete)
 
       expect(unchecked, `axe could not compute contrast on ${name} while signed in`).toEqual([])
     })

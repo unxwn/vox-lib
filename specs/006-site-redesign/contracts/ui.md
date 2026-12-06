@@ -114,8 +114,10 @@ FR-007.
 
 ```text
 ┌ section.book-hero (full width, border-bottom) ───────────────────────────────┐
-│ img.book-hero__backdrop  (aria-hidden, blur + brightness 35 %, inset -60px)  │
-│ div.book-hero__scrim     (--hero-scrim, solid colour, no gradient)           │
+│ div.book-hero__backdrop  (aria-hidden, the hero's own box; smallest cover    │
+│   as background-image at size 0 0)                                           │
+│   ::before  the image, cover, scale 1.2, --player-backdrop filter            │
+│   ::after   the scrim, --hero-scrim, solid colour, no gradient               │
 │ ┌ inner, max 1240 px, padding 32 / 48 ──────────────────────────────────────┐ │
 │ │ breadcrumbs                                                               │ │
 │ │ ┌ cover 280 px, 2:3 ┐  «Аудіокнига» label                                 │ │
@@ -128,17 +130,29 @@ FR-007.
 └──────────────────────────────────────────────────────────────────────────────┘
 ```
 
-- Grid `280px minmax(0, 1fr)`, gap 48 px, aligned to the bottom; below `40em` the cover (200 px)
-  stacks above the text.
-- No cover: the placeholder in the frame, and no backdrop image (the scrim over `--ground`).
+- Nothing in the hero's stack extends outside the hero's box: the hero clips (`overflow: hidden`),
+  the enlarged image is a pseudo-element, and the backdrop is ordered under the content by tree
+  order with no z-index (research R4 says why each matters to axe). Under
+  `prefers-contrast: more` and `forced-colors: active` the backdrop is not rendered.
+- The trail is the hero's first line. The route's handle says `fullWidth` (a function of the loader
+  data, true only for a found book), and the page frame then leaves out its own trail and its width
+  limit, so the trail is drawn once.
+- Grid `280px minmax(0, 1fr)`, gap 48 px, **aligned to the top** (the canvas aligns to the bottom:
+  bottom-aligned, the saved position arriving and wrapping «Слухати з початку» onto a second line
+  moved the title and the first listen button up the page, which the loading edge case forbids);
+  below `40em` the cover (200 px) stacks above the text.
+- No cover: the placeholder in the frame, and no backdrop at all (the plain ground).
 - Facts line: `--text-muted`, 15 px, items separated by `·` marked `aria-hidden`. The language is
   the language's Ukrainian name.
-- Listen buttons: primary 56 px tall, radius 28 px, `--action` fill; secondary outlined. All 005
+- Listen buttons: primary 56 px tall, radius 28 px, `--action` fill; secondary the same size,
+  outlined in `--border-control` on an opaque `--surface-chrome` fill so axe can measure it. All 005
   ListenControl states unchanged in behaviour.
 - `BookProgress`: a 4 px track (`--track`) with an `--action` fill, max 520 px wide, `aria-hidden`,
   and beside it the text «Прослухано N%» in `--text-muted` 14 px, which is what a screen reader
   reads. Reserved height while the saved position is being read; absent for signed-out visitors and
-  for a book not started.
+  for a book not started. The slot is reserved on every book with a recording, whoever is looking,
+  so nothing moves when the answer arrives.
+- «Аудіокнига» is a decorative label, `aria-hidden`.
 - The `h1` keeps `lang={book.language}` and `tabIndex={-1}` focus handling from today.
 
 FR-010 to FR-013, FR-019.
@@ -154,8 +168,13 @@ details panel after the chapters.
   stopped chapter's row on a `--badge-listen` tint. Progress cell: 4 px bar, `aria-hidden`; the
   row also carries visually hidden text «прослухано» (complete) or «прослухано N%» (stopped
   chapter), and the stopped chapter shows visible «Ви зупинилися тут» in `--badge-listen-text`
-  13 px under the title. The 005 «Зараз грає» mark for the loaded chapter stays.
-- «Деталі»: `aside` on `--surface`, `--border-structural` border, radius 16 px, padding 24 px; `h2`
+  13 px under the title. The 005 «Зараз грає» mark for the loaded chapter stays, and takes the
+  place of «Ви зупинилися тут» on that row: while the book is loaded, the progress follows the
+  player (FR-017), so the stopped chapter is the playing one. Phone: the bar moves under the title,
+  the duration keeps its column.
+- The two sections carry no accessible name, so they add no landmarks; their `h2`s are how a screen
+  reader moves between them.
+- «Деталі»: `aside` named by its `h2` (`aria-labelledby`) on `--surface`, `--border-structural` border, radius 16 px, padding 24 px; `h2`
   18 px; a `dl` of Автор (links), Тривалість, Розділів, Мова, and Озвучує only when present.
 
 FR-014 to FR-018.

@@ -73,7 +73,8 @@ _GATE: passes before Phase 0. Re-checked after Phase 1 below._
 
 Unchanged after Phase 1. Two points examined:
 
-- The hero's text sits over an `<img>`, which axe reports as incomplete. This is not a relaxation:
+- The hero's text sits over a blurred cover drawn as a background image (by pseudo-elements, as
+  built; research R4), which axe reports as incomplete. This is not a relaxation:
   research R4 bounds the backdrop's brightness by construction and replaces axe's "cannot tell"
   with a pixel-sampling spec over the worst possible covers, and `contrast.spec.ts` keeps zero
   incompletes everywhere else. Recorded in Complexity Tracking for visibility, though it is not a

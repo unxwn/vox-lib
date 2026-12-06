@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
-import { PAGES_IN_SCOPE, showWholePage, awaitSessionMenu } from './pages'
+import { PAGES_IN_SCOPE, showWholePage, awaitSessionMenu, uncheckedContrast } from './pages'
 import { waitForHydration } from './support'
 import { tabOrder } from './account-support'
 import { decodePng, luminance, luminanceOf } from './colour'
@@ -47,9 +47,9 @@ for (const { name, path, settled } of PAGES_IN_SCOPE) {
         `SC-002 allows no critical or serious violations on ${name}`,
       ).toEqual([])
 
-      const unchecked = incomplete
-        .filter((result) => result.id === 'color-contrast')
-        .flatMap((result) => result.nodes.map((node) => node.html.slice(0, 120)))
+      // Except inside the book page's hero, which hero-contrast.spec.ts
+      // measures on the rendered pixels instead (see uncheckedContrast).
+      const unchecked = await uncheckedContrast(page, incomplete)
 
       expect(
         unchecked,

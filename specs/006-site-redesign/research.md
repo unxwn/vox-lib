@@ -44,6 +44,15 @@ route and passed to `ListenControl`, the hero progress and `ChapterList`. It kee
 current rules: read only when signed in, the book has a recording and it is not loaded in the
 player; re-read when that becomes true again; never show another book's answer.
 
+As built, the hook returns `{ status: 'idle' | 'loading' | 'ready' | 'failed', position, read }`.
+`failed` is kept apart from `ready` with no position, because ListenControl treats them differently
+(an unreadable position plays from the start without reporting; nothing saved is a plain start), and
+`read()` hands back the read in flight, so a press before the answer lands waits for it as 005
+required. A second hook in the same file, `useBookProgress(book, saved)`, feeds `bookProgress` from
+the saved position or, while the book is loaded, from the player (FR-017). It subscribes to the
+player's elapsed time through a selector that returns a constant for any other book, so the page
+does not re-render once a second while another book plays.
+
 **Rationale**: Three consumers of one answer must agree (spec scenario 2.8) and must not triple the
 request. The progress area reserves its height while the read is pending (spec edge case on
 loading), the same discipline as the session slot.
@@ -53,30 +62,57 @@ disagreement).
 
 ## R4. Hero text over a blurred cover, and the axe gotcha
 
-**Decision**: The hero backdrop is an `<img>` of the smallest cover source, `aria-hidden`, under
-`filter: blur(3rem) brightness(35%) saturate(130%)` (the existing `--player-backdrop` token), with a
-solid-colour darkening layer above it, not a gradient. The darkening layer is a plain element whose
-`background-color` is a new token, `--hero-scrim: rgb(7 13 34 / 60%)` (the ground at 60%), so
-nothing in the hero stack is a `background-image`. Contrast is then guaranteed by
-arithmetic, not by the cover: `brightness(35%)` caps every channel at 89 of 255, the 60% ground
-layer brings the brightest possible pixel to about rgb(40, 43, 56), and `--text-muted` on that
-measures above 6:1, `--heading` above 11:1.
+**Decision (as built)**: The backdrop is not an `<img>`. `.book-hero__backdrop` is an
+`aria-hidden` element exactly the hero's own size (`position: absolute; inset: 0`), carrying the
+smallest cover source as an inline `background-image` at `background-size: 0 0`. Its `::before`
+inherits that image and draws it `cover`, scaled 1.2, under `filter: var(--player-backdrop)`
+(`blur(3rem) brightness(35%) saturate(130%)`); its `::after` is the scrim, a solid
+`background-color: var(--hero-scrim)` (`rgb(7 13 34 / 60%)`), never a gradient. The hero clips both
+(`overflow: hidden`) and fills itself with `--ground`. The content (`.book-hero__inner`) is
+positioned and comes after the backdrop in the tree, so it paints on top by tree order; neither has
+a z-index. Without a cover there is no backdrop element and the plain ground shows. Under
+`prefers-contrast: more` and `forced-colors: active` the backdrop is `display: none`, like the rest
+of the decoration, so the text sits on the ground and axe measures it again.
 
-axe still cannot see through an `<img>` and reports hero text as incomplete. `contrast.spec.ts`
-keeps its zero-incomplete assertion for every node outside `.book-hero`, and hero nodes are proven
-instead by a new spec, `hero-contrast.spec.ts`, which renders the hero over a pure white cover
-fixture and a pure saturated one, samples the rendered pixels under each text box, and asserts the
-WCAG ratio against the text colour. The allowance is by that one selector; any other incomplete
-still fails.
+Contrast is still bounded by construction: `brightness(35%)` caps every channel at 89 of 255,
+`saturate(130%)` can lift one channel to about 110, and the 60% ground layer brings the brightest
+possible pixel to about rgb(48, 43, 56); `--text-muted` on that is above 6:1, `--heading` above 11:1.
+
+Why not the planned `<img>` at `inset: -60px`: axe clips boxes by overflow when it builds its grid,
+but its point test uses unclipped element boxes, so an enlarged element inside the hero would
+"overlap" the description and the chapter list below it and turn every line there into a
+`color-contrast` incomplete (the same `bgOverlap` trap US1 hit with the cover frame). Pseudo-elements
+are not in that test, and the backdrop element's own box is the hero's. Two further traps found
+while building it:
+
+- **No negative z-index on the backdrop.** With `z-index: -1` inside an isolated hero the browser
+  painted it correctly, but axe ordered it above the hero's content and reported even the opaque
+  listen buttons as overlapped and unchecked. Ordering by tree position fixes both.
+- **The secondary listen button has an opaque fill** (`--surface-chrome`, outlined in
+  `--border-control`). Transparent, its text would sit on the backdrop and be unmeasurable, and
+  `listening-position.spec.ts` asserts both listen buttons are measured.
+
+axe reports the hero's own text (trail, label, title, credits, facts, progress, the visitor's
+explanation) as incomplete because of the background image, which is the honest answer.
+`contrast.spec.ts` keeps its zero-incomplete assertion for every node outside `.book-hero` and
+excuses only nodes inside it. `hero-contrast.spec.ts` proves those nodes instead: it serves a pure
+white, a saturated yellow and a saturated magenta image in place of the cover, at 1440 and 390 px,
+reads every text line box in the hero with its computed colour, makes all hero text transparent,
+screenshots, and asserts the lowest WCAG ratio against every pixel under each box is at least 4.5
+(3 for large text). It also asserts that a text-free patch of the hero is lighter than the ground,
+so it cannot pass by measuring a backdrop that never drew. Weakening the tokens (no brightness,
+10% scrim) makes it fail on every line, which was checked once by hand.
 
 **Rationale**: The canvas puts the title over the backdrop; an opaque panel behind the hero text
 would lose the design. The CLAUDE.md rule is "find the translucent region rather than relaxing it":
 this does not relax the check, it replaces axe's "cannot tell" with a measurement that is stricter
-(it uses the worst cover, not the current one). The arithmetic bound means no real cover can fail.
+(it uses the worst covers, not the current one).
 
-**Alternatives considered**: an opaque text panel (loses the canvas); a gradient overlay as on the
-canvas (`linear-gradient` is a `background-image`, which also makes every node on the page above it
-incomplete); excluding the hero from axe entirely (drops the other rules for it too).
+**Alternatives considered**: an `<img>` backdrop (bgOverlap on everything below, see above); an
+opaque text panel (loses the canvas); a gradient overlay as on the canvas (`linear-gradient` is a
+`background-image`); a backdrop drawn only by the hero's own pseudo-elements through a custom
+property (axe would then see no image at all and "pass" hero text against the ground it is not on);
+excluding the hero from axe entirely (drops the other rules for it too).
 
 ## R5. The cover frame on cards
 

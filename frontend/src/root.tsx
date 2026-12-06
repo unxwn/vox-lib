@@ -88,13 +88,17 @@ export default function Root() {
 
   /*
     A route that draws across the gutters (the book page's hero) says so through
-    its handle, `{ fullWidth: true }`, and the column drops its width limit for
-    it. A route cannot put a class on an element its parent renders, so the
-    handle is how the choice reaches here.
+    its handle, `fullWidth`, a function of its data like `crumb`, because only a
+    found book has a hero. The column drops its width limit for it, and the
+    trail is left to the route, which draws it inside the band it starts with.
+    A route cannot put a class on an element its parent renders, so the handle
+    is how the choice reaches here.
   */
-  const fullWidth = matches.some(
-    (match) => (match.handle as { fullWidth?: boolean } | undefined)?.fullWidth === true,
-  )
+  const fullWidth = matches.some((match) => {
+    const handle = match.handle as { fullWidth?: (data: unknown) => boolean } | undefined
+
+    return handle?.fullWidth?.(match.loaderData) === true
+  })
 
   return (
     <SessionProvider>
@@ -120,7 +124,7 @@ export default function Root() {
             section 1).
           */}
           <div className={fullWidth ? 'page-column page-column--full' : 'page-column'}>
-            <Breadcrumbs trail={breadcrumbsFor(pathname, title)} />
+            {!fullWidth && <Breadcrumbs trail={breadcrumbsFor(pathname, title)} />}
             <Outlet />
           </div>
         </main>

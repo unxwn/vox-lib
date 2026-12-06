@@ -81,8 +81,10 @@ test.describe("one author's page", () => {
     await page.goto(`/books/${COMPILED_BOOK}`)
     await waitForHydration(page)
 
+    // The credit under the title. The details panel names the same person
+    // again (006 FR-018), further down.
     await page
-      .getByRole('main')
+      .locator('.book-hero')
       .getByRole('link', { name: /Дмитро Савченко/ })
       .click()
 
@@ -96,13 +98,19 @@ test.describe("one author's page", () => {
     // (004 FR-033, FR-066).
     await page.goto(`/books/${COMPILED_BOOK}`)
 
-    const credit = page.locator('main .author-link').filter({ hasText: 'Дмитро Савченко' })
+    // Under the title and again in the details panel (006 FR-018): both links,
+    // both naming the role.
+    const credits = page.locator('main .author-link').filter({ hasText: 'Дмитро Савченко' })
 
-    await expect(credit.getByRole('link', { name: 'Дмитро Савченко' })).toHaveAttribute(
-      'href',
-      `/authors/${COMPILER}`,
-    )
-    await expect(credit).toContainText('(упорядник)')
+    await expect(credits).toHaveCount(2)
+
+    for (const credit of await credits.all()) {
+      await expect(credit.getByRole('link', { name: 'Дмитро Савченко' })).toHaveAttribute(
+        'href',
+        `/authors/${COMPILER}`,
+      )
+      await expect(credit).toContainText('(упорядник)')
+    }
   })
 
   test('lists the books they are credited on, and nothing else', async ({ page }) => {

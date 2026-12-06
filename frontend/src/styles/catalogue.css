@@ -250,28 +250,6 @@
 }
 
 /*
- * The width is fixed and the height follows the image (FR-067).
- *
- * It used to be a fixed 3.5x5rem box with object-fit: cover, which crops. The
- * four covers the catalogue holds run from 0.640 to 0.753 wide against tall, so
- * a single 2:3 box would slice about 11% off the tallest one — and cropping a
- * cover cuts the title off a design that was laid out to the edge.
- *
- * This costs no layout, because outside a .cover-frame a cover only appears as
- * a fixed-width item in the .book__summary flex row. The grid of book cards,
- * where uneven heights would show as ragged rows, puts every cover in a frame.
- *
- * 8rem is 128px at the default root size, which is the width FR-049 asks for in
- * the listing; the browser picks 160 for it at 1x and 320 at 2x.
- */
-.cover-art {
-  flex: 0 0 auto;
-  width: 8rem;
-  height: auto;
-  border-radius: var(--radius-sm);
-}
-
-/*
  * A book with no cover. This used to be black at 4 and 6 percent alpha, which
  * was a faint grey tint on white and is nothing at all on navy: on this ground
  * it would have been an empty hole exactly where a cover should be.
@@ -458,89 +436,341 @@
   color: var(--text-muted);
 }
 
-/*
- * One book's page. The same rules apply as to the list: nothing is given a fixed
- * height that would cut a wrapped line off, and nothing that carries text is
- * hidden from assistive technology to make the layout tidier.
- */
-
-.book__authors {
-  margin: 0 0 var(--space-5);
-  color: var(--text-muted);
-}
-
-.book__label {
-  font-weight: 600;
-  color: var(--text);
-}
+/* --- One book's page (006, contracts/ui.md sections 6 and 7) ------------- */
 
 /*
- * The cover with the title, author, facts and the listening area beside it,
- * as on the «Сторінка книжки» canvas artboard. The text column wraps under the
- * cover when the two no longer fit side by side.
+ * The hero: the whole width, the cover over a blurred and darkened copy of
+ * itself, and the title, credits, facts, listen control and progress beside it.
+ *
+ * Nothing in the hero's stack reaches outside the hero's own box, and that is
+ * load-bearing. axe decides which elements lie under a line of text from their
+ * unclipped boxes, so anything that only looks clipped here (an enlarged <img>,
+ * say) would sit, as far as axe is concerned, under the description and the
+ * chapters too, and every line there would come back unchecked (bgOverlap).
+ * The enlarged, blurred image is a pseudo-element instead, which axe does not
+ * test, scaled inside a backdrop element that is exactly the hero's size.
+ *
+ * The hero's own fill is the ground, opaque, so a book without a cover, or a
+ * visitor who asked for more contrast, gets the plain ground under the text.
  */
-.book__summary {
-  display: flex;
-  gap: var(--space-5);
-  align-items: flex-start;
-  flex-wrap: wrap;
+.book-hero {
+  position: relative;
+  overflow: hidden;
+  background-color: var(--ground);
+  border-bottom: 1px solid var(--border-structural);
+}
+
+/* The backdrop's box, the hero's own. Its background image is the smallest
+   cover source, drawn by ::before rather than here; ::after is the scrim.
+
+   Under the content by tree order, never by a negative z-index: positioned
+   with no z-index, as .book-hero__inner after it is, the later one paints on
+   top. axe orders the two the same way the browser does then. Given
+   z-index: -1, it put the backdrop above everything in the hero and reported
+   even the opaque listen buttons as overlapped and unchecked. */
+.book-hero__backdrop {
+  position: absolute;
+  inset: 0;
+  background-size: 0 0;
+  background-repeat: no-repeat;
+}
+
+/* Scaled past the hero's edges, because a blur fades towards transparent at
+   the edge of what it blurs and would leave a pale rim. --player-backdrop caps
+   how bright any pixel can get, and the solid scrim above it lowers that cap
+   again (research R4); hero-contrast.spec.ts measures the result. */
+.book-hero__backdrop::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: inherit;
+  background-position: center;
+  background-size: cover;
+  filter: var(--player-backdrop);
+  transform: scale(1.2);
+}
+
+/* A solid colour, never a gradient: a gradient is a background-image, and one
+   on the page would leave every contrast result near it unchecked. */
+.book-hero__backdrop::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-color: var(--hero-scrim);
+}
+
+/* Decoration, and dropped with the rest of it when a visitor asks for more
+   contrast or the system supplies its own colours (003 FR-010): the text then
+   sits on the plain ground, where axe can measure it again. */
+@media (prefers-contrast: more), (forced-colors: active) {
+  .book-hero__backdrop {
+    display: none;
+  }
+}
+
+.book-hero__inner {
+  position: relative;
+  box-sizing: border-box;
+  max-width: var(--content-max);
+  margin: 0 auto;
+  padding: var(--space-4) 3rem var(--space-6);
+}
+
+/* The trail is the hero's first line here, set on the same inset as the rest. */
+.book-hero .breadcrumbs {
+  padding: 0;
   margin-bottom: var(--space-5);
 }
 
-.book__intro {
-  display: flex;
-  flex: 1 1 18rem;
-  flex-direction: column;
-  gap: var(--space-4);
-  min-width: 0;
-}
-
-.book__intro .catalogue__heading,
-.book__intro .book__authors {
-  margin: 0;
-}
-
 /*
- * Larger here than in the list: this is the book's own page, and 12rem is the
- * 192px FR-049 asks for at a 1280 viewport. The height still follows the image.
+ * Aligned to the top, where the canvas aligns the text to the bottom of the
+ * cover. Bottom-aligned, anything that grows the text column grows it upwards:
+ * the saved position arriving turns «Слухати» into «Продовжити: …» beside
+ * «Слухати з початку», which wraps, and the title and the very button the
+ * person is reaching for would jump up the page (spec edge case on loading).
+ * From the top, growth only ever goes downwards, below the first button.
  */
-.book__summary .cover-art {
-  width: 12rem;
+.book-hero__body {
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr);
+  gap: 3rem;
+  align-items: start;
 }
 
-.book__facts {
-  display: grid;
-  gap: var(--space-2) var(--space-5);
-  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
-  margin: 0;
+.book-hero__text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
   min-width: 0;
 }
 
-.book__facts dt {
+.book-hero__kind {
+  margin: 0;
+  font-size: var(--text-xs);
   font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
   color: var(--text-muted);
 }
 
-.book__facts dd {
+.book-hero__title {
   margin: 0;
+  font-family: var(--font-display);
+  font-size: 3.25rem;
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--heading);
+  overflow-wrap: anywhere;
+}
+
+.book__authors {
+  margin: 0;
+  font-size: 1.125rem;
+  color: var(--text-muted);
+}
+
+/*
+ * The credits are links standing alone, not inside a sentence, so each is a
+ * full target (WCAG 2.5.8): the hero's and the details panel's alike.
+ */
+.book__authors a,
+.book-details dd a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-min);
+}
+
+/* One line of facts; the separators are aria-hidden in the markup. */
+.book-hero__facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-2);
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+
+.book-hero .listen {
+  margin-top: var(--space-3);
+}
+
+/*
+ * «Прослухано N%» and its bar. The slot keeps its height when it is empty, so
+ * the text above it does not move when the position arrives.
+ */
+.book-progress {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  align-self: stretch;
+  min-height: 1.5rem;
+}
+
+.book-progress__track {
+  display: block;
+  flex: 0 1 520px;
+  height: 4px;
+  overflow: hidden;
+  background-color: var(--track);
+  border-radius: 2px;
+}
+
+.book-progress__fill,
+.chapters__progress-fill {
+  display: block;
+  height: 100%;
+  background-color: var(--action);
+  border-radius: inherit;
+}
+
+.book-progress__text {
+  flex: none;
+  font-size: 0.875rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+/*
+ * Below the hero: the description and the chapters, with the details beside
+ * them on a wide screen and after them on a phone (FR-014).
+ */
+.book__body {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 3.5rem;
+  align-items: start;
+  max-width: var(--content-max);
+  margin: 0 auto;
+  padding: 3rem 3rem var(--space-12);
+}
+
+.book__main {
+  display: flex;
+  flex-direction: column;
+  gap: 3rem;
+  min-width: 0;
 }
 
 .book__section {
-  margin: var(--space-6) 0 var(--space-3);
-  font-size: var(--text-lg);
+  margin: 0 0 var(--space-4);
+  font-family: var(--font-display);
+  font-size: 1.5rem;
   line-height: 1.3;
+}
+
+.book__section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-4);
+  margin-bottom: var(--space-4);
+}
+
+.book__section-head .book__section {
+  margin: 0;
+}
+
+.book__section-note {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--text-muted);
 }
 
 .book__description {
   margin: 0;
   max-width: var(--measure-prose);
+  font-size: 1.0625rem;
+  line-height: 1.65;
   overflow-wrap: anywhere;
+}
+
+.book__description--absent {
+  color: var(--text-muted);
+}
+
+/* «Деталі»: a panel on the region fill, which is in the contrast matrix. */
+.book-details {
+  padding: var(--space-5);
+  background-color: var(--surface);
+  border: 1px solid var(--border-structural);
+  border-radius: 1rem;
+}
+
+.book-details__heading {
+  margin: 0 0 var(--space-4);
+  font-family: var(--font-display);
+  font-size: 1.125rem;
+}
+
+.book-details__list {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.book-details__list > div {
+  display: grid;
+  grid-template-columns: 7rem minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: baseline;
+}
+
+.book-details__list dt {
+  color: var(--text-muted);
+}
+
+.book-details__list dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (forced-colors: active) {
+  .book-progress__track,
+  .chapters__progress-track {
+    border: 1px solid CanvasText;
+  }
+
+  .book-progress__fill,
+  .chapters__progress-fill {
+    forced-color-adjust: none;
+    background-color: Highlight;
+  }
+}
+
+/* A phone: the cover above the text, one column below the hero (ui section 6). */
+@media (max-width: 39.99em) {
+  .book-hero__inner {
+    padding: var(--space-3) var(--space-4) var(--space-6);
+  }
+
+  .book-hero__body {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-5);
+  }
+
+  .book-hero__cover {
+    width: 200px;
+  }
+
+  .book-hero__title {
+    font-size: 2rem;
+  }
+
+  .book__body {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 3rem;
+    padding: var(--space-6) var(--space-4) var(--space-8);
+  }
 }
 
 /*
  * The listening area: the main control, and for a visitor the explanation it
- * discloses. The first button is the page's primary action, large and in the
- * action colour; «Слухати з початку», when there is one (User Story 3), sits
+ * discloses. The first button is the page's primary action, a 56 pixel pill in
+ * the action colour (006 ui section 6); «Слухати з початку», when there is one (User Story 3), sits
  * beside it as the secondary one, and the explanation goes on its own line.
  */
 .listen {
@@ -561,12 +791,12 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  min-height: var(--player-play);
-  padding: var(--space-2) var(--space-5);
+  min-height: 3.5rem;
+  padding: var(--space-2) 1.75rem;
   font: inherit;
   font-size: var(--text-base);
   font-weight: 600;
-  border-radius: var(--player-play);
+  border-radius: 1.75rem;
   cursor: pointer;
 }
 
@@ -576,9 +806,13 @@
   border: 1px solid var(--action);
 }
 
+/* Outlined, on an opaque fill rather than none. Transparent, its text would
+   sit on the hero's backdrop, which axe cannot measure; on the chrome's fill,
+   which is barely lighter than the scrimmed backdrop around it, it still reads
+   as an outline and its contrast is in the token matrix. */
 .listen__secondary {
   color: var(--heading);
-  background-color: transparent;
+  background-color: var(--surface-chrome);
   border: 1px solid var(--border-control);
 }
 
@@ -613,14 +847,15 @@
 }
 
 /*
- * An even table: start button, number, title, duration, each in a column of
- * its own, so the durations line up at the right whatever the titles' lengths
- * and a long title wraps inside its column instead of pushing the others.
+ * An even table (ui section 7): start button, number, title, progress and
+ * duration, each in a column of its own, so the bars and the durations line up
+ * whatever the titles' lengths and a long title wraps inside its column
+ * instead of pushing the others. The progress column is there in every row,
+ * empty for a chapter not reached, so nothing moves when progress appears.
  */
 .chapters__list {
   display: grid;
   gap: var(--space-1);
-  max-width: var(--measure-prose);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -628,22 +863,52 @@
 
 .chapters__item {
   display: grid;
-  grid-template-columns: var(--space-5) minmax(0, 1fr) auto;
-  gap: var(--space-3);
+  grid-template-columns: 40px minmax(0, 1fr) 160px 96px;
+  grid-template-areas: 'number name progress duration';
+  gap: var(--space-1) var(--space-3);
   align-items: center;
   min-width: 0;
   min-height: var(--target-min);
-  padding: var(--space-1) var(--space-2);
+  padding: var(--space-2) var(--space-3);
   border: 1px solid transparent;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
 }
 
 .chapters__list--listen .chapters__item {
-  grid-template-columns: var(--target-min) var(--space-5) minmax(0, 1fr) auto;
+  grid-template-columns: 52px 40px minmax(0, 1fr) 160px 96px;
+  grid-template-areas: 'play number name progress duration';
+}
+
+.chapters__play {
+  grid-area: play;
+}
+
+.chapters__number {
+  grid-area: number;
+}
+
+.chapters__name {
+  grid-area: name;
+}
+
+.chapters__progress {
+  grid-area: progress;
+}
+
+.chapters__duration {
+  grid-area: duration;
+}
+
+/* Where the person stopped: tinted, and «Ви зупинилися тут» in words under
+   the title, so it is never told by the tint alone. Text on this tint is in
+   the token matrix (--heading, --text, --text-muted, --badge-listen-text). */
+.chapters__item--stopped {
+  background-color: var(--badge-listen);
 }
 
 /* The chapter loaded in the player: a raised row edged in the action colour,
-   and «Зараз грає» under its title, so it is never told by colour alone. */
+   and «Зараз грає» under its title, so it is never told by colour alone.
+   After the rule above, so the playing chapter looks like the playing one. */
 .chapters__item[aria-current='true'] {
   background-color: var(--surface-raised);
   border-color: var(--action);
@@ -661,11 +926,6 @@
   border: 1px solid var(--border-control);
   border-radius: 50%;
   cursor: pointer;
-}
-
-.chapters__play svg {
-  width: var(--space-5);
-  height: var(--space-5);
 }
 
 .chapters__number,
@@ -689,10 +949,24 @@
   overflow-wrap: anywhere;
 }
 
+.chapters__stopped {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--badge-listen-text);
+}
+
 .chapters__now {
   color: var(--heading);
   font-size: var(--text-sm);
   font-weight: 600;
+}
+
+.chapters__progress-track {
+  display: block;
+  height: 4px;
+  overflow: hidden;
+  background-color: var(--track);
+  border-radius: 2px;
 }
 
 @media (forced-colors: active) {
@@ -700,8 +974,30 @@
     border-color: Highlight;
   }
 
+  .chapters__item--stopped {
+    border-color: CanvasText;
+  }
+
   .chapters__play svg {
     forced-color-adjust: auto;
+  }
+}
+
+/* A phone: the bar goes under the title, and the duration keeps its column. */
+@media (max-width: 39.99em) {
+  .chapters__item {
+    grid-template-columns: 1.5rem minmax(0, 1fr) auto;
+    grid-template-areas:
+      'number name duration'
+      'number progress duration';
+    padding-inline: var(--space-2);
+  }
+
+  .chapters__list--listen .chapters__item {
+    grid-template-columns: var(--target-min) 1.5rem minmax(0, 1fr) auto;
+    grid-template-areas:
+      'play number name duration'
+      'play number progress duration';
   }
 }
 
