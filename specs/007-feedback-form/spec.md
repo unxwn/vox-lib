@@ -21,6 +21,84 @@ account forms have it, what is stored and for how long (the reply address is per
 exclusion from search indexes, and how the owner reads messages (email for now, no administrative
 screen unless justified)."
 
+## Clarifications
+
+### Session 2026-12-06
+
+The first three points were answered by the owner on 2026-12-06. Nobody was available to answer
+questions in the clarify run, so every other point was settled with a default and is marked as
+such for the owner to review.
+
+- Q: How does a message reach the owner, and what happens when mail fails? → A: Every message is
+  stored and also emailed to one recipient address taken from configuration; in development the
+  email goes to the local development mailbox. A mail failure must not lose the message: the
+  stored copy stands, the email is retried, and a message that cannot be delivered is flagged.
+  (answered by the owner)
+- Q: Who may send, and is a reply address required? → A: Anyone, signed in or not. A reply
+  address is optional; a signed-in person is offered their account address. (answered by the
+  owner)
+- Q: How is automated junk kept out? → A: A hidden field that automated senders fill in, plus a
+  rate limit. (answered by the owner)
+- Q: How is a signed-in person offered their account address? → A: It is filled into the reply
+  field, with a hint saying it is their account address and can be changed or cleared; nothing
+  about the account is stored with the message, only the address the person leaves there
+  (FR-009, FR-021). A separate opt-in choice was rejected: it adds a control and a decision to a
+  short form, and the owner already holds the account address, so filling it in discloses
+  nothing new. (default chosen, not asked)
+- Q: How long are messages kept? → A: 90 days from receipt, delivered or not, then deleted with
+  the reply address (FR-022). Long enough to read an undelivered message from storage and to
+  answer a reply thread; short enough that a reply address is not held as a mailing list.
+  (default chosen, not asked)
+- Q: What is the rate limit, and does it share the account screens' limit? → A: A separate limit
+  of 10 messages per network address per hour (FR-027). Shared with the account limit (100
+  requests per 15 minutes), one would starve the other: a person locked out of signing in could
+  not report it, and a junk sender could spend a classroom's sign-in budget. Ten an hour lets a
+  shared school or library connection send several real messages and caps one address's junk at
+  240 a day, which the hidden field mostly stops anyway. (default chosen, not asked)
+- Q: What is the page's address and heading, and is it in the header? → A: `/feedback`, headed
+  «Напишіть нам». It is not added to the header navigation, whose three links 004 and 006 fixed,
+  and it carries no breadcrumb trail, as the account screens carry none: it is a task, not a place
+  in the catalogue. (default chosen, not asked)
+- Q: Where is the form linked from? → A: The footer of every page («Написати нам», and
+  «Повідомити про помилку» naming the current page), and a search with no results («Не знайшли
+  потрібну книжку? Попросіть її додати», with the term as the title) (FR-030, FR-031). Not the
+  header, the book page or the not-found page in this feature. (default chosen, not asked)
+- Q: In a book request, which of title and author is optional? → A: The title is required and the
+  author is optional; a free comment is optional too. A request with neither title nor author
+  tells the owner nothing, and many people remember a title but not its author.
+  (default chosen, not asked)
+- Q: What are the field limits? → A: Message, comment or description 4000 characters; title 300;
+  author 300; page 500; reply address 254 (FR-004). 300 characters holds any real title or
+  name, the address limit matches the account forms, and 4000 characters is several minutes of
+  speech, ample for a bug report. Over-long text is refused, never cut off,
+  because a screen reader user would not notice a silent cut. (default chosen, not asked)
+- Q: Which kind is chosen when the page opens? → A: «Ідея чи пропозиція», unless the link that
+  opened the page names a kind (FR-002, FR-032). An empty choice would add a refusal to the most
+  common path. (default chosen, not asked)
+- Q: What happens to a submission that fills the hidden field? → A: It gets the same answer as an
+  accepted message and is neither kept nor emailed; the log records only that one was dropped
+  (FR-026). Telling it apart would teach the sender to leave the field empty.
+  (default chosen, not asked)
+- Q: How often is a failed email retried, and when is it flagged? → A: Once at once, then after 5
+  minutes, 30 minutes, 2 hours, 6 hours and 24 hours, about 32 hours in all; after the sixth
+  failed attempt the message is marked undelivered and an error is logged (FR-017, FR-018). Mail
+  is what failed, so the flag is the log and the stored state rather than another email.
+  (default chosen, not asked)
+- Q: How does the owner read messages? → A: In their mailbox only; no administrative screen in
+  this feature (Assumptions). Undelivered messages are read from storage with the query the
+  quickstart gives. (default chosen, not asked)
+- Q: Does the visitor get an email confirming their message? → A: No (FR-020). The confirmation on
+  the page is the acknowledgement; mailing an address any anonymous visitor can type would make
+  the site a relay for mail to strangers. (default chosen, not asked)
+- Q: Where does focus go? → A: To the page heading on arrival by a link; to the first failing field
+  when a submission is refused; to the confirmation heading on success; nowhere on a failure not
+  tied to a field, which is announced instead (FR-033, FR-035, FR-036). Choosing a kind never
+  moves focus. (default chosen, not asked)
+- Q: What does the confirmation say? → A: The heading «Дякуємо! Повідомлення надіслано», then
+  either the reply address it may be answered at or that without an address no reply is
+  possible, then «Написати ще одне повідомлення» and «Повернутися до каталогу» (FR-011). It never
+  promises a reply or that a requested book will be added. (default chosen, not asked)
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Send a message and know it arrived (Priority: P1)
@@ -275,9 +353,9 @@ address.
 - **FR-008**: Fields that do not belong to the chosen kind MUST be neither shown nor sent. Changing
   the kind MUST keep what was typed in the fields the kinds share, and in any field the visitor
   returns to before sending.
-- **FR-009**: For a signed-in person the reply address MUST be offered [NEEDS CLARIFICATION:
-  should the account address be filled into the reply field, or offered as a separate choice the
-  person has to take?], and MUST NOT be overwritten once the person has typed in or cleared the
+- **FR-009**: For a signed-in person the reply field MUST be filled with their account address,
+  with a hint saying it is their account address and may be changed or cleared, and MUST NOT be
+  overwritten once the person has typed in or cleared the
   field.
 - **FR-010**: While a message is being sent, the send control MUST NOT send it again; one message
   typed MUST become at most one message kept.
@@ -318,8 +396,8 @@ address.
 - **FR-021**: A kept message MUST consist of its kind, the fields of that kind, the reply address if
   one was given, when it was received, and the state of its email. It MUST NOT record the sender's
   account, network address or browser.
-- **FR-022**: Every kept message MUST be deleted, reply address included, [NEEDS CLARIFICATION: how
-  long after it is received?], whether or not its email was delivered.
+- **FR-022**: Every kept message MUST be deleted, reply address included, 90 days after it was
+  received, whether or not its email was delivered.
 - **FR-023**: Before sending, the page MUST state how long messages are kept and that the reply
   address is used only to reply.
 - **FR-024**: Nothing a visitor sends MUST ever be shown to anyone else on the site or included in
@@ -333,8 +411,7 @@ address.
   never hear from a screen reader in any mode, and which tells anyone who reaches it to leave it
   empty. A submission with that field filled MUST receive the same answer as an accepted message
   and MUST be neither kept nor emailed; only the fact that one was dropped MUST be logged.
-- **FR-027**: Each network address MUST be limited to [NEEDS CLARIFICATION: how many messages per
-  how long?]. A refused submission MUST be told in Ukrainian how many minutes until it can send
+- **FR-027**: Each network address MUST be limited to 10 messages per hour. A refused submission MUST be told in Ukrainian how many minutes until it can send
   again. This limit and the account screens' limit MUST be counted separately, so that reaching
   one never refuses the other.
 - **FR-028**: Sending MUST NOT require solving any visual, audio or text puzzle.

@@ -13,7 +13,7 @@
 
 ## Requirement Completeness
 
-- [ ] No [NEEDS CLARIFICATION] markers remain
+- [x] No [NEEDS CLARIFICATION] markers remain
 - [x] Requirements are testable and unambiguous
 - [x] Success criteria are measurable
 - [x] Success criteria are technology-agnostic (no implementation details)
@@ -31,9 +31,10 @@
 
 ## Notes
 
-- Three markers remain for clarify: FR-009 (how a signed-in person is offered their account
-  address), FR-022 (how long messages are kept) and FR-027 (the per-address limit). Each changes
-  what a person is told on the page or what the owner can rely on, so none is settled silently.
+- The three markers left by specify, FR-009 (how a signed-in person is offered their account
+  address), FR-022 (how long messages are kept) and FR-027 (the per-address limit), were resolved
+  in clarify on 2026-12-06 with defaults, recorded with the other defaults in the spec's
+  Clarifications for the owner to review.
 - The three owner decisions of 2026-12-06 (store and email to a configured recipient, anyone may
   send with an optional reply address, a hidden field plus a rate limit) are stated as
   requirements: FR-013, FR-014, FR-017 to FR-019; FR-001, FR-009; FR-026, FR-027.
