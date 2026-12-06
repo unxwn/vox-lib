@@ -13,7 +13,7 @@
     "lint:cs": "dotnet format backend/VoxLib.slnx --verify-no-changes"
   },
   "devDependencies": {
-    "concurrently": "^10.0.7",
+    "concurrently": "^10.1.0",
     "prettier": "^3.10.1"
   },
   "packageManager": "pnpm@11.25.0"
