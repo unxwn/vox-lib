@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
-import { PAGES_IN_SCOPE, showWholePage, awaitSessionMenu, uncheckedContrast } from './pages'
+import { BOOK, PAGES_IN_SCOPE, showWholePage, awaitSessionMenu, uncheckedContrast } from './pages'
 import { waitForHydration } from './support'
 import { tabOrder } from './account-support'
 import { decodePng, luminance, luminanceOf } from './colour'
@@ -212,6 +212,62 @@ test.describe('the decorated ground at desktop width', () => {
       `the gutter's light and dark pixels are only ${spread.toFixed(3)}:1 apart. The grain ` +
         'and the watermark have faded below what a display shows, which is where they sat ' +
         'before 006 (1.014:1). Raise the grain opacity or the watermark fill, not this floor.',
+    ).toBeGreaterThanOrEqual(1.08)
+  })
+
+  /*
+   * The book page draws its hero across the gutters, so its column is the body
+   * below the hero rather than .page-column. The decoration has to show beside
+   * that body as it does on every other page (FR-044a).
+   */
+  test('is visible in the gutters beside a book page body', async ({ page }) => {
+    await page.goto(`/books/${BOOK}`)
+    await expect(page.locator('h1').first()).toBeVisible()
+    await page.waitForFunction(() => document.fonts.status === 'loaded')
+    await page.locator('.book__body').evaluate((body) => body.scrollIntoView())
+
+    const gutter = await page.evaluate(() => {
+      const body = document.querySelector('.book__body')?.getBoundingClientRect()
+
+      return body === undefined
+        ? null
+        : {
+            left: Math.floor(body.left),
+            right: Math.ceil(body.right),
+            top: Math.max(0, Math.ceil(body.top)),
+            bottom: Math.floor(Math.min(body.bottom, window.innerHeight)),
+          }
+    })
+
+    expect(gutter, 'the book page has a body below its hero').not.toBeNull()
+
+    const pixels = decodePng(await page.screenshot({ type: 'png' }))
+    const values: number[] = []
+
+    for (let y = gutter!.top; y < gutter!.bottom; y++) {
+      for (let x = 0; x < pixels.width; x++) {
+        if (x >= gutter!.left && x < gutter!.right) {
+          continue
+        }
+
+        const at = (y * pixels.width + x) * 4
+        values.push(luminance(pixels.data[at], pixels.data[at + 1], pixels.data[at + 2]))
+      }
+    }
+
+    expect(values.length, 'the gutters beside the body are wide enough to sample').toBeGreaterThan(
+      10000,
+    )
+
+    values.sort((a, b) => a - b)
+    const dark = values[Math.floor(values.length * 0.05)]
+    const light = values[Math.floor(values.length * 0.95)]
+    const spread = (light + 0.05) / (dark + 0.05)
+
+    expect(
+      spread,
+      `the gutters beside the book body are only ${spread.toFixed(3)}:1 apart: the page ` +
+        'column is filled across them again, or the decoration has faded.',
     ).toBeGreaterThanOrEqual(1.08)
   })
 })

@@ -23,7 +23,12 @@ Every section ends with the requirement ids it satisfies, so tasks and tests can
 
 - The main column is a region in the 003 sense: opaque `--ground` fill, so axe stops there and no
   running text sits on the decoration (FR-044a). The book hero is full width and covers the gutters
-  with its own backdrop (section 4).
+  with its own backdrop and opaque `--ground` fill (section 6). Below it the page column is left
+  unfilled on that page only, and the book body is the column instead: max `--content-max`, opaque
+  `--ground`, with the decoration visible in the gutters beside it as on every other page
+  (section 7, `contrast.spec.ts` «is visible in the gutters beside a book page body»).
+- One inset for every page: the trail, the card pages' headings, the hero's content and the book
+  body all start `--space-4` inside the 1240 px column (116 px from the left at 1440).
 - Gaps between regions (above and below the main column's content, between footer and bar) show
   the decoration.
 - Decoration unchanged in kind: `aria-hidden`, `user-select: none`, motionless, removed under
@@ -142,7 +147,7 @@ FR-007.
 │   as background-image at size 0 0)                                           │
 │   ::before  the image, cover, scale 1.2, --player-backdrop filter            │
 │   ::after   the scrim, --hero-scrim, solid colour, no gradient               │
-│ ┌ inner, max 1240 px, padding 32 / 48 ──────────────────────────────────────┐ │
+│ ┌ inner, max 1240 px, padding 16 (the trail's inset, section 1) ────────────┐ │
 │ │ breadcrumbs                                                               │ │
 │ │ ┌ cover 280 px, 2:3 ┐  «Аудіокнига» label                                 │ │
 │ │ │                   │  h1 title, Fixel Display 700, 52 px (32 on phone)  │ │
@@ -184,7 +189,10 @@ FR-010 to FR-013, FR-019.
 ## 7. Below the hero
 
 Two columns at desktop, `minmax(0, 1fr) 320px`, gap 56 px, max 1240 px; one column on phones with the
-details panel after the chapters.
+details panel after the chapters. The body is this page's content column: an opaque `--ground`
+region, inline padding `--space-4` like the hero above it, with the decoration visible in the
+gutters beside it and in the gap above the footer (section 1, FR-044a). _Changed in polish:_ it was
+first drawn edge to edge on a filled page column, which hid the decoration on the whole page.
 
 - «Про книжку»: `h2` Fixel Display 24 px; description 17 px, line-height 1.65, max `--measure-prose`.
 - «Розділи»: `h2` and, right-aligned, «8 розділів, 12 год 18 хв» in `--text-muted`. Rows: grid

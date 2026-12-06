@@ -513,7 +513,9 @@
   box-sizing: border-box;
   max-width: var(--content-max);
   margin: 0 auto;
-  padding: var(--space-4) 3rem var(--space-6);
+  /* The trail's inset, so the hero, the body below it and the card pages all
+     start on one line. */
+  padding: var(--space-4) var(--space-4) var(--space-6);
 }
 
 /* The trail is the hero's first line here, set on the same inset as the rest. */
@@ -634,6 +636,11 @@
 /*
  * Below the hero: the description and the chapters, with the details beside
  * them on a wide screen and after them on a phone (FR-014).
+ *
+ * The body is the page's content column here, so it carries the column's
+ * opaque fill itself: the page column is left unfilled on this page so the
+ * decoration shows in the gutters beside the body (FR-044a), and axe walking
+ * down from any line of text stops at this fill.
  */
 .book__body {
   box-sizing: border-box;
@@ -643,7 +650,8 @@
   align-items: start;
   max-width: var(--content-max);
   margin: 0 auto;
-  padding: 3rem 3rem var(--space-12);
+  padding: 3rem var(--space-4) var(--space-12);
+  background-color: var(--ground);
 }
 
 .book__main {

@@ -422,13 +422,16 @@
 }
 
 /*
- * A route that draws its own backdrop across the gutters (the book hero). Still
- * filled, so whatever the route puts below its backdrop is on an opaque region
- * as well; only the width limit and the gap under the header go.
+ * A route that draws its own band across the gutters (the book hero). The width
+ * limit and the gap under the header go, and so does the fill: the route fills
+ * its own regions instead (the hero full width, the body in the column's
+ * width), so the decoration shows in the gutters beside the body as it does on
+ * every other page (FR-044a).
  */
 .page-column--full {
   max-width: none;
   margin-block-start: 0;
+  background-color: transparent;
 }
 
 /* --- The trail ----------------------------------------------------------- */
