@@ -32,16 +32,33 @@ const PAGES = [
 ] as const
 
 /**
+ * What the sleep timer shows in the expanded view (009): `menu` has its menu
+ * open, and `longest` has the pill wearing its longest face, «Таймер: до кінця
+ * розділу», which is the widest the row ever gets.
+ */
+type TimerState = 'menu' | 'longest'
+
+/**
  * Each page with the bar alone, then with the expanded view open over it: the
  * view brings controls, text and a blurred backdrop the bar does not have, so
- * every check that applies to both runs on both.
+ * every check that applies to both runs on both. The expanded view is also
+ * checked with the timer menu open and with the timer's longest face, because
+ * the pill and its menu are controls like any other in it.
  */
-const STATES = PAGES.flatMap(({ name, path }) => [
-  { name, path, expanded: false },
-  { name: `${name}, with the view expanded`, path, expanded: true },
-])
+const STATES: { name: string; path: string; expanded: boolean; timer?: TimerState }[] =
+  PAGES.flatMap(({ name, path }) => [
+    { name, path, expanded: false },
+    { name: `${name}, with the view expanded`, path, expanded: true },
+    { name: `${name}, with the timer menu open`, path, expanded: true, timer: 'menu' },
+    {
+      name: `${name}, with the timer showing its longest face`,
+      path,
+      expanded: true,
+      timer: 'longest',
+    },
+  ])
 
-async function startPlayback(page: Page, path: string, expanded = false) {
+async function startPlayback(page: Page, path: string, expanded = false, timer?: TimerState) {
   await page.goto(`/books/${BOOK}`)
   await waitForHydration(page)
   await expect(page.locator('.session-menu__slot[data-session="signedIn"]')).toBeVisible()
@@ -68,6 +85,24 @@ async function startPlayback(page: Page, path: string, expanded = false) {
 
   if (expanded) {
     await expand(page)
+  }
+
+  if (timer !== undefined) {
+    await page
+      .locator(REGION)
+      .getByRole('button', { name: /^Таймер сну: / })
+      .click()
+    await expect(page.locator(REGION).getByRole('menu', { name: 'Таймер сну' })).toBeVisible()
+
+    if (timer === 'longest') {
+      await page
+        .locator(REGION)
+        .getByRole('menuitemradio', { name: 'До кінця розділу', exact: true })
+        .click()
+      await expect(
+        page.locator(REGION).getByRole('button', { name: 'Таймер сну: до кінця розділу' }),
+      ).toBeVisible()
+    }
   }
 }
 
@@ -120,21 +155,60 @@ function tokenHeight(page: Page) {
  * painted fill against the first opaque fill behind it, at the 4.5:1 small
  * text floor. Any other incomplete still fails, the skip numbers included if
  * axe gives any other reason.
+ *
+ * With the timer menu open, text the menu covers is reported as "bgOverlap"
+ * (and the separator left in a covered line as "shortTextContent"): it is
+ * partly hidden behind an opaque panel, which axe cannot see through.
+ * Those nodes, and only those the menu's box actually covers, are taken out
+ * when `menuOpen` is set; the closed states measure the same text, and every
+ * item in the menu is still measured, with no exemption of its own.
  */
-async function contrastInRegion(page: Page) {
+async function contrastInRegion(page: Page, menuOpen = false) {
   const { violations, incomplete } = await new AxeBuilder({ page })
     .include(REGION)
     .withRules(['color-contrast'])
     .analyze()
 
   const nodes = incomplete.flatMap((result) => result.nodes)
+  const coveredByMenu = menuOpen
+    ? await page.evaluate(
+        (targets) => {
+          const menu = document.querySelector('.sleep-timer__menu')?.getBoundingClientRect()
+
+          return targets.map((target) => {
+            const box = document.querySelector(target)?.getBoundingClientRect()
+
+            return (
+              menu !== undefined &&
+              box !== undefined &&
+              box.left < menu.right &&
+              box.right > menu.left &&
+              box.top < menu.bottom &&
+              box.bottom > menu.top
+            )
+          })
+        },
+        nodes.map((node) => String(node.target[0])),
+      )
+    : nodes.map(() => false)
   const inSvg = (node: (typeof nodes)[number]) =>
     String(node.target.at(-1)).includes('.skip-icon__number') &&
     node.any.some((check) => ['imgNode', 'bgOverlap'].includes(check.data?.messageKey))
 
   return {
     violations: violations.flatMap((result) => result.nodes.map((node) => node.html.slice(0, 100))),
-    incomplete: nodes.filter((node) => !inSvg(node)).map((node) => node.html.slice(0, 100)),
+    incomplete: nodes
+      .filter(
+        (node, index) =>
+          !inSvg(node) &&
+          !(
+            coveredByMenu[index] &&
+            node.any.some((check) =>
+              ['bgOverlap', 'shortTextContent'].includes(check.data?.messageKey),
+            )
+          ),
+      )
+      .map((node) => node.html.slice(0, 100)),
     skipNumbers: await skipNumbersBelowFloor(page),
   }
 }
@@ -194,9 +268,9 @@ test.describe('the player region', () => {
 
   test.use({ storageState: STATE })
 
-  for (const { name, path, expanded } of STATES) {
+  for (const { name, path, expanded, timer } of STATES) {
     test(`gives every control a 44 by 44 target on ${name}`, async ({ page }) => {
-      await startPlayback(page, path, expanded)
+      await startPlayback(page, path, expanded, timer)
 
       const small = await page.evaluate(
         ({ region, selector, minimum }) =>
@@ -215,12 +289,12 @@ test.describe('the player region', () => {
     })
 
     test(`has contrast axe can measure, and passes it, on ${name}`, async ({ page }) => {
-      await startPlayback(page, path, expanded)
+      await startPlayback(page, path, expanded, timer)
 
       // Zero incompletes as well as zero violations: a translucent bar over the
       // decorated ground would turn every result here into an incomplete, and a
       // count of violations alone would stay green while checking nothing.
-      expect(await contrastInRegion(page)).toEqual({
+      expect(await contrastInRegion(page, timer === 'menu')).toEqual({
         violations: [],
         incomplete: [],
         skipNumbers: [],
@@ -230,7 +304,7 @@ test.describe('the player region', () => {
     test(`keeps its icons and its contrast in forced colours and more contrast on ${name}`, async ({
       page,
     }) => {
-      await startPlayback(page, path, expanded)
+      await startPlayback(page, path, expanded, timer)
 
       // Forced colours: axe's contrast rule is meaningless here (CLAUDE.md), so
       // it is off, and what is checked is that each icon is still drawn.
@@ -275,7 +349,7 @@ test.describe('the player region', () => {
 
       // Contrast is proved where axe and the browser agree on the colours.
       await page.emulateMedia({ forcedColors: 'none', contrast: 'more' })
-      expect(await contrastInRegion(page)).toEqual({
+      expect(await contrastInRegion(page, timer === 'menu')).toEqual({
         violations: [],
         incomplete: [],
         skipNumbers: [],
@@ -284,7 +358,7 @@ test.describe('the player region', () => {
 
     test(`fits 320 pixels without scrolling sideways on ${name}`, async ({ page }) => {
       await page.setViewportSize({ width: 320, height: 640 })
-      await startPlayback(page, path, expanded)
+      await startPlayback(page, path, expanded, timer)
 
       const overflow = await page.evaluate(() => ({
         scrollWidth: document.documentElement.scrollWidth,

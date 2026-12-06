@@ -216,7 +216,7 @@ FR-014 to FR-018.
 Layout as 005 built it; the canvas variant B is what it already is. Changes: every icon from
 icons.md; skip buttons are `SkipButton` (section 9); the bar's speed pill keeps the native select.
 The expanded view's controls row gains the settings button immediately after the speed pill. No
-timer, save or «Ще дії» anywhere.
+save or «Ще дії» anywhere; the sleep timer is 009's (amended by 009, 2026-12-06).
 
 FR-020, FR-024, FR-025, FR-031, FR-032.
 

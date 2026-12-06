@@ -17,6 +17,7 @@ feature. VoiceOver on iOS and TalkBack on Android, each journey recorded in that
 | 003 visual identity  | T025                                                                                         |
 | 005 audio playback   | T082 (the passes T078 wrote down)                                                            |
 | 006 site redesign    | no task yet: cards, book hero and progress, player settings sheet, avatar menu, phone search |
+| 009 sleep timer      | `specs/009-sleep-timer/manual-verification.md`: locked screen, then screen readers           |
 
 ## Technical debt and checks
 
@@ -42,7 +43,7 @@ feature. VoiceOver on iOS and TalkBack on Android, each journey recorded in that
   anti-spam.
 - **Personal library**: save a book, a "continue listening" list (005 kept the offer to continue on
   the book page only).
-- **Sleep timer**: drawn on the design canvas, left out of 006.
+- ~~**Sleep timer**: drawn on the design canvas, left out of 006.~~ Done in 009.
 - **Narrator data**: the details panel already shows «Озвучує» once a book records one.
 - **Catalogue sorting, filters, layout and page size choice**: per the canvas comment, together.
 - **Final brand name**: switch `SITE_NAME` in `frontend/src/brand.ts` and `Brand.cs`.

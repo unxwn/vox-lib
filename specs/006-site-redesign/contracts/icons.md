@@ -61,4 +61,5 @@ as an image). The value is the chosen interval: 5, 10, 15 or 30.
 ## Not drawn in this feature
 
 The canvas also draws a moon (sleep timer), a bookmark (save to library), three dots («Ще дії»)
-and a hamburger («Меню»). FR-032 and FR-041 exclude all four.
+and a hamburger («Меню»). FR-032 and FR-041 exclude all four. The moon is drawn by 009 (amended by
+009, 2026-12-06).

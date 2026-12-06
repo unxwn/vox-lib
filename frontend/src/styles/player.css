@@ -328,10 +328,11 @@
   pointer-events: none;
 }
 
-.player__speed-select {
+/* The pill look the speed select and the sleep timer share, so the two cannot
+   drift. */
+.player__pill {
   appearance: none;
   min-height: var(--target-min);
-  padding: var(--space-2) var(--space-4) var(--space-2) var(--space-8);
   font: inherit;
   font-size: var(--text-sm);
   font-weight: 600;
@@ -341,6 +342,10 @@
   border: 1px solid var(--border-control);
   border-radius: var(--target-min);
   cursor: pointer;
+}
+
+.player__speed-select {
+  padding: var(--space-2) var(--space-4) var(--space-2) var(--space-8);
 }
 
 /* --- The expanded view --------------------------------------------------- */
@@ -517,6 +522,107 @@
   flex-wrap: wrap;
   justify-content: center;
   gap: var(--space-2);
+}
+
+/* --- The sleep timer ------------------------------------------------------ */
+
+/*
+ * The pill and its menu share one box, which is the menu's anchor. The menu is
+ * opaque, so axe can measure every item, and is drawn in the page's own flow
+ * rather than the top layer: it opens above the pill, or below it where the
+ * view's scroller would clip it (research R9). Nothing here moves or fades, under
+ * any motion preference.
+ */
+.sleep-timer {
+  position: relative;
+  display: inline-flex;
+}
+
+.sleep-timer__button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4) var(--space-2) var(--space-3);
+}
+
+/* The value after the label comes from data-value, not from text: see
+   SleepTimerControl. It has to keep its leading space. */
+.sleep-timer__face::after {
+  content: attr(data-value);
+  white-space: pre;
+}
+
+.sleep-timer__menu {
+  position: absolute;
+  inset-inline-end: 0;
+  bottom: calc(100% + var(--space-2));
+  z-index: 1;
+  box-sizing: border-box;
+  min-width: 12rem;
+  max-width: calc(100vw - 2 * var(--space-4));
+  margin: 0;
+  padding: var(--space-1);
+  list-style: none;
+  text-align: start;
+  background-color: var(--surface);
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-region);
+}
+
+.sleep-timer__menu--below {
+  top: calc(100% + var(--space-2));
+  bottom: auto;
+}
+
+.sleep-timer__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--target-min);
+  padding: var(--space-2) var(--space-3);
+  font: inherit;
+  font-size: var(--text-base);
+  color: var(--text);
+  text-align: start;
+  white-space: nowrap;
+  background-color: transparent;
+  border: 0;
+  border-radius: var(--radius-lg);
+  cursor: pointer;
+}
+
+.sleep-timer__item[aria-checked='true'] {
+  font-weight: 600;
+  color: var(--heading);
+}
+
+.sleep-timer__item:hover,
+.sleep-timer__item:focus-visible {
+  background-color: var(--surface-raised);
+}
+
+/* A fixed slot, so the labels stay aligned whether or not the mark is drawn. */
+.sleep-timer__check {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+@media (forced-colors: active) {
+  /* Fills are dropped here, so the mark and the focus ring tell the state. */
+  .sleep-timer__item:focus-visible {
+    outline: var(--focus-width) solid Highlight;
+  }
+
+  .sleep-timer__check {
+    forced-color-adjust: auto;
+  }
 }
 
 /* --- The chapter list in the view ---------------------------------------- */
