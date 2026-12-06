@@ -44,6 +44,13 @@ export function SessionMenu() {
   const avatar = useRef<HTMLButtonElement>(null)
   const panelId = useId()
 
+  // The session can end without «Вийти»: it expires, or a refresh finds it was
+  // ended in another tab. The panel goes with it, so it does not come back
+  // open after the next sign-in, and the listeners below detach.
+  if (open && session.state !== 'signedIn') {
+    setOpen(false)
+  }
+
   /*
     Escape and a click elsewhere, listened for on the document only while the
     panel is open.
@@ -54,6 +61,10 @@ export function SessionMenu() {
     body or on main, and the next Tab would start from wherever that is. The
     check waits a turn, because the browser moves focus for a press after the
     pointerdown that reports it.
+
+    Only when focus was in the menu before the click: focus that was already
+    somewhere else is not the menu's to move. And without scrolling, because
+    the avatar is in the banner and the click may be far down the page.
   */
   useEffect(() => {
     if (!open) {
@@ -72,7 +83,13 @@ export function SessionMenu() {
         return
       }
 
+      const hadFocus = container.current?.contains(document.activeElement) ?? false
+
       setOpen(false)
+
+      if (!hadFocus) {
+        return
+      }
 
       // Not cancelled when the panel closes, which is the very next thing to
       // happen; once the avatar is gone the ref is empty and this does nothing.
@@ -80,7 +97,7 @@ export function SessionMenu() {
         const active = document.activeElement
 
         if (active === null || active === document.body || active.matches('[tabindex="-1"]')) {
-          avatar.current?.focus()
+          avatar.current?.focus({ preventScroll: true })
         }
       })
     }

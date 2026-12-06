@@ -45,9 +45,9 @@ type BookHeroProps = {
  * The trail is drawn here rather than by the page frame, because the hero's
  * band starts at the header: the frame leaves it out on this route (root.tsx).
  *
- * The title and the credits carry the book's language, so a screen reader
- * reads them in that voice while the furniture around them stays Ukrainian
- * (FR-018 of 004).
+ * The title and the credited names carry the book's language, so a screen
+ * reader reads them in that voice while the furniture around them, the
+ * compiler's role label included, stays Ukrainian (FR-018 of 004).
  */
 export function BookHero({ book, saved, progress, headingRef, listenRef }: BookHeroProps) {
   const { pathname } = useLocation()
@@ -86,9 +86,7 @@ export function BookHero({ book, saved, progress, headingRef, listenRef }: BookH
             </h1>
 
             <p className="book__authors book-hero__authors">
-              <span lang={book.language}>
-                <AuthorLinks authors={book.authors} />
-              </span>
+              <AuthorLinks authors={book.authors} lang={book.language} />
             </p>
 
             <p className="book-hero__facts">

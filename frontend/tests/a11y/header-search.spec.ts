@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { PAGES_IN_SCOPE, SEARCH_TERM } from './pages'
+import { BOOK, PAGES_IN_SCOPE, SEARCH_TERM } from './pages'
 import { waitForHydration } from './support'
 
 /** The result count, told apart from the loading region that shares its role. */
@@ -282,6 +282,61 @@ test.describe('on a phone', () => {
     await expect(field(page)).toBeVisible()
     await expect(field(page)).toHaveValue(SEARCH_TERM)
     await expect(field(page)).toBeFocused()
+  })
+
+  test('the field folds again once a result is opened', async ({ page }) => {
+    await page.goto('/books')
+    await waitForHydration(page)
+
+    await toggle(page).click()
+    await page.keyboard.type(SEARCH_TERM)
+    await page.keyboard.press('Enter')
+    await expect(results(page)).toBeVisible()
+
+    // The header outlives the navigation, so what was opened on one page must
+    // not follow the visitor onto every page after it.
+    await page.locator('main .book-card__title a').first().click()
+    await expect(page).toHaveURL(/\/books\/[^/]+$/)
+
+    await expect(field(page)).toBeHidden()
+    await expect(toggle(page)).toBeVisible()
+    await expect(toggle(page)).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  test('leaving the empty field for plain text does not scroll the page', async ({ page }) => {
+    await page.goto(`/books/${BOOK}`)
+    await waitForHydration(page)
+
+    await toggle(page).click()
+    await expect(field(page)).toBeFocused()
+
+    // Scrolled away with the field still focused, then a click on text outside
+    // anything focusable: focus goes back to «Пошук» without the page moving.
+    const footer = page.getByRole('contentinfo').locator('p').first()
+    await footer.evaluate((element) => element.scrollIntoView({ block: 'center' }))
+    const before = await page.evaluate(() => window.scrollY)
+    expect(before, 'the page is scrolled down to begin with').toBeGreaterThan(100)
+
+    await footer.click()
+
+    await expect(field(page)).toBeHidden()
+    await expect(toggle(page)).toBeFocused()
+    expect(await page.evaluate(() => window.scrollY), 'the page did not jump').toBe(before)
+  })
+
+  test('«Пошук» leaves a modified click to the browser', async ({ page }) => {
+    await page.goto('/books')
+    await waitForHydration(page)
+
+    // Ctrl-click, Shift-click and the like open /search somewhere else, which
+    // is the browser's business, so the field is not revealed in place.
+    const opened = page.context().waitForEvent('page')
+    await toggle(page).click({ modifiers: ['ControlOrMeta'] })
+    await (await opened).close()
+
+    await expect(field(page)).toBeHidden()
+    await expect(toggle(page)).toHaveAttribute('aria-expanded', 'false')
+    await expect(page).toHaveURL(/\/books$/)
   })
 
   test('the search page shows the field from the first render', async ({ page }) => {

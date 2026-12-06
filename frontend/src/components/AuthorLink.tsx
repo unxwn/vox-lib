@@ -15,10 +15,12 @@ import type { AuthorReference } from '../api/catalogue'
  * book on the site; leaving a compiler unlabelled, on the other hand, states
  * something untrue about who wrote it (FR-066).
  */
-export function AuthorLink({ author }: { author: AuthorReference }) {
+export function AuthorLink({ author, lang }: { author: AuthorReference; lang?: string }) {
   return (
     <span className="author-link">
-      <Link to={`/authors/${author.slug}`}>{author.name}</Link>
+      <Link to={`/authors/${author.slug}`} lang={lang}>
+        {author.name}
+      </Link>
       <CreditRole author={author} />
     </span>
   )
@@ -59,12 +61,23 @@ function joinCredits(
   ))
 }
 
-/** Several credits, each a link to the person. */
-export function AuthorLinks({ authors }: { authors: readonly AuthorReference[] }) {
+/**
+ * Several credits, each a link to the person.
+ *
+ * `lang` is the book's language, and it goes on the names only: the role label
+ * and the separators are the site's own words and stay Ukrainian.
+ */
+export function AuthorLinks({
+  authors,
+  lang,
+}: {
+  authors: readonly AuthorReference[]
+  lang?: string
+}) {
   return (
     <>
       {joinCredits(authors, (author) => (
-        <AuthorLink author={author} />
+        <AuthorLink author={author} lang={lang} />
       ))}
     </>
   )

@@ -86,8 +86,19 @@ export function HeaderSearch() {
     screen this changes nothing, because the stylesheet folds the field only
     below 40em.
   */
-  const onSearchPage = useLocation().pathname === '/search'
+  const { pathname } = useLocation()
+  const onSearchPage = pathname === '/search'
   const [opened, setOpened] = useState(false)
+
+  // The header outlives every navigation, so the field opened on one page would
+  // otherwise stay open on every page after it. It folds when the page changes;
+  // the search page keeps it shown through `onSearchPage` instead.
+  const [openedOn, setOpenedOn] = useState(pathname)
+
+  if (openedOn !== pathname) {
+    setOpenedOn(pathname)
+    setOpened(false)
+  }
   const revealed = onSearchPage || opened
   const focusOnReveal = useRef(false)
 
@@ -108,8 +119,10 @@ export function HeaderSearch() {
 
     setOpened(false)
 
+    // Without scrolling: «Пошук» is in the banner, and the click that took
+    // focus away may have been far down the page.
     if (returnFocus) {
-      toggle.current?.focus()
+      toggle.current?.focus({ preventScroll: true })
     }
   }
 
@@ -184,6 +197,18 @@ export function HeaderSearch() {
         aria-expanded={hydrated ? revealed : undefined}
         aria-controls={hydrated ? FORM_ID : undefined}
         onClick={(event) => {
+          // A modified or non-primary click opens /search wherever the person
+          // asked for it, which is the browser's job, not this control's.
+          if (
+            event.button !== 0 ||
+            event.metaKey ||
+            event.ctrlKey ||
+            event.shiftKey ||
+            event.altKey
+          ) {
+            return
+          }
+
           event.preventDefault()
 
           if (revealed && !onSearchPage) {

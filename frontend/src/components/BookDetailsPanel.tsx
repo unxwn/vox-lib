@@ -27,8 +27,8 @@ export function BookDetailsPanel({ book }: { book: BookDetail }) {
       <dl className="book-details__list">
         <div>
           <dt>Автор</dt>
-          <dd lang={book.language}>
-            <AuthorLinks authors={book.authors} />
+          <dd>
+            <AuthorLinks authors={book.authors} lang={book.language} />
           </dd>
         </div>
         <div>

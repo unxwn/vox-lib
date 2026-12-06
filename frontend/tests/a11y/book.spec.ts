@@ -197,6 +197,19 @@ test.describe('one book', () => {
     // pronunciation.
     await expect(page.locator('html')).toHaveAttribute('lang', 'uk')
     await expect(page.getByRole('heading', { level: 1 })).toHaveAttribute('lang', 'en')
+
+    // The credited names are the book's words, but a credit's role label,
+    // «(упорядник)», is the site's: so the language goes on each name, and the
+    // credit around it, where the label sits, stays Ukrainian.
+    const credits = page.getByRole('main').locator('.author-link')
+    await expect(credits.first()).toBeVisible()
+
+    for (const credit of await credits.all()) {
+      await expect(credit.getByRole('link')).toHaveAttribute('lang', 'en')
+      expect(
+        await credit.evaluate((element) => element.closest('[lang]')?.getAttribute('lang')),
+      ).toBe('uk')
+    }
   })
 
   test('an unknown book says what could not be found and offers a way back', async ({ page }) => {

@@ -213,6 +213,31 @@ test.describe('while signed in', () => {
     await expect(avatar).toBeFocused()
   })
 
+  test('a click on plain text further down the page leaves the page where it is', async ({
+    page,
+  }) => {
+    await page.goto(`/books/${BOOK}`)
+    await waitForHydration(page)
+
+    const avatar = accountAvatar(page)
+    await avatar.click()
+    await expect(avatar).toHaveAttribute('aria-expanded', 'true')
+
+    // Read further down with the panel still open, then click the description:
+    // plain text, so focus would land on main, and giving it back to the
+    // avatar must not drag the page back up to the banner.
+    const description = page.locator('.book__description')
+    await description.evaluate((element) => element.scrollIntoView({ block: 'center' }))
+    const before = await page.evaluate(() => window.scrollY)
+    expect(before, 'the page is scrolled down to begin with').toBeGreaterThan(100)
+
+    await description.click()
+
+    await expect(avatar).toHaveAttribute('aria-expanded', 'false')
+    await expect(avatar).toBeFocused()
+    expect(await page.evaluate(() => window.scrollY), 'the page did not jump').toBe(before)
+  })
+
   test('tabbing out of the panel closes it', async ({ page }) => {
     await page.goto('/books')
     await waitForHydration(page)
