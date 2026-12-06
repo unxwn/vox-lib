@@ -54,6 +54,9 @@ export const PAGES_IN_SCOPE: readonly PageInScope[] = [
   { name: 'the author index', path: '/authors', settled: 'h1' },
   { name: "one author's page", path: `/authors/${AUTHOR}`, settled: 'h1' },
   { name: 'about', path: '/about', settled: 'h1' },
+  // Signed out: the explanation and the way in. The states with books are
+  // walked by library.spec.ts, which has accounts to be signed in as.
+  { name: 'the library, signed out', path: '/library', settled: 'h1' },
   {
     name: 'search, with results',
     path: `/search?q=${encodeURIComponent(SEARCH_TERM)}`,

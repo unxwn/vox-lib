@@ -18,7 +18,14 @@ import { expect, test } from '@playwright/test'
  */
 const build = 'build/client'
 
-const accountRoutes = ['register', 'confirm', 'sign-in', 'forgot-password', 'reset-password']
+const accountRoutes = [
+  'register',
+  'confirm',
+  'sign-in',
+  'forgot-password',
+  'reset-password',
+  'library',
+]
 
 test.describe('what the build emits', () => {
   test.skip(

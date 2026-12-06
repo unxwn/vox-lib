@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { Link } from 'react-router'
+import { Link, NavLink, useLocation } from 'react-router'
 import { StatusRegion } from './StatusRegion'
 import { signOut as endSession } from '../api/account'
 import { useSession } from '../account/useSession'
@@ -43,11 +43,21 @@ export function SessionMenu() {
   const container = useRef<HTMLElement>(null)
   const avatar = useRef<HTMLButtonElement>(null)
   const panelId = useId()
+  const { pathname } = useLocation()
+  const [seenPath, setSeenPath] = useState(pathname)
 
   // The session can end without «Вийти»: it expires, or a refresh finds it was
   // ended in another tab. The panel goes with it, so it does not come back
   // open after the next sign-in, and the listeners below detach.
   if (open && session.state !== 'signedIn') {
+    setOpen(false)
+  }
+
+  // Following a link in the panel, or a step back or forward, changes the
+  // address and the panel goes with it: left open it would sit over the page
+  // the person just arrived at.
+  if (seenPath !== pathname) {
+    setSeenPath(pathname)
     setOpen(false)
   }
 
@@ -188,6 +198,27 @@ export function SessionMenu() {
             */}
             <div id={panelId} className="session-menu__panel" hidden={!open}>
               <p className="session-menu__who">{session.email}</p>
+              {/*
+                A link to the person's own books. Pressing it on the page it
+                names changes no address, so the panel is closed by the press
+                itself and focus goes back to the avatar rather than into the
+                hidden panel.
+              */}
+              <p>
+                <NavLink
+                  to="/library"
+                  className="session-menu__link"
+                  onClick={() => {
+                    setOpen(false)
+
+                    if (pathname === '/library') {
+                      avatar.current?.focus()
+                    }
+                  }}
+                >
+                  Моя бібліотека
+                </NavLink>
+              </p>
               {/*
                 A button in a form, never a link. No request that changes state
                 may use a method a browser will follow from a link: a prefetching

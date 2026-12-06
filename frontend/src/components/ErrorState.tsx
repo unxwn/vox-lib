@@ -1,5 +1,7 @@
 type ErrorStateProps = {
   onRetry?: () => void
+  /** What could not be loaded, as a sentence; the catalogue's unless a page says otherwise. */
+  title?: string
 }
 
 /**
@@ -10,10 +12,13 @@ type ErrorStateProps = {
  * get it, so this interrupts. It says what failed and what to do about it, and
  * the retry is a real button so it can be reached by keyboard like anything else.
  */
-export function ErrorState({ onRetry }: ErrorStateProps) {
+export function ErrorState({
+  onRetry,
+  title = 'Не вдалося завантажити каталог.',
+}: ErrorStateProps) {
   return (
     <div className="state state--error" role="alert">
-      <p>Не вдалося завантажити каталог.</p>
+      <p>{title}</p>
       <p>Схоже, немає зв'язку із сервером. Перевірте з'єднання та спробуйте ще раз.</p>
       {onRetry !== undefined && (
         <button type="button" onClick={onRetry}>

@@ -31,6 +31,9 @@ export default [
   route('sign-in', 'routes/sign-in.tsx'),
   route('forgot-password', 'routes/forgot-password.tsx'),
   route('reset-password', 'routes/reset-password.tsx'),
+  // The personal library (008) is the same kind of page: one person's own
+  // books, not prerendered, served by the single-page fallback.
+  route('library', 'routes/library.tsx'),
   // Anything else. A real route rather than an error boundary, so an address
   // that matches nothing still renders a page that says so and offers a way
   // back, per FR-011.

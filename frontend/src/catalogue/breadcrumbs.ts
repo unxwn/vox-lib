@@ -76,8 +76,13 @@ export function breadcrumbsFor(pathname: string, title?: string): readonly Crumb
  * "Головна › Вхід" above a form invites the reader to climb out of a task they
  * came to finish, and says nothing they did not already know. The screens carry
  * their own way back, which is the right shape for a task.
+ *
+ * **The library is present.** It is not a task: it is a place a person returns
+ * to and leaves again, as they do the catalogue, so it has a trail and the way
+ * up it offers (008 ui section 8).
  */
 const TOP_LEVEL: Record<string, string> = {
   search: 'Пошук',
   about: 'Про проєкт',
+  library: 'Моя бібліотека',
 }

@@ -186,7 +186,10 @@ test.describe('while signed in', () => {
     await page.keyboard.press('Space')
     await expect(avatar).toHaveAttribute('aria-expanded', 'true')
 
-    // «Вийти» is the next stop, so the way out is one Tab from the avatar.
+    // «Моя бібліотека» is the next stop (008), and «Вийти» the one after it, so
+    // the way out is two Tabs from the avatar.
+    await page.keyboard.press('Tab')
+    await expect(page.getByRole('link', { name: 'Моя бібліотека' })).toBeFocused()
     await page.keyboard.press('Tab')
     await expect(page.getByRole('button', { name: 'Вийти' })).toBeFocused()
 
@@ -299,13 +302,15 @@ test.describe('while signed in', () => {
         return 'none'
       }
 
-      return [panel.querySelector('.session-menu__who'), panel.querySelector('button')].map(
-        (element) => ({
-          text: element?.textContent?.trim() ?? '',
-          colour: element === null ? '' : getComputedStyle(element).color,
-          fill: opaqueFill(element),
-        }),
-      )
+      return [
+        panel.querySelector('.session-menu__who'),
+        panel.querySelector('.session-menu__link'),
+        panel.querySelector('button'),
+      ].map((element) => ({
+        text: element?.textContent?.trim() ?? '',
+        colour: element === null ? '' : getComputedStyle(element).color,
+        fill: opaqueFill(element),
+      }))
     })
 
     for (const { text, colour, fill } of pairs) {
@@ -316,6 +321,57 @@ test.describe('while signed in', () => {
 
       expect(ratio, `«${text}»: ${colour} on ${fill}`).toBeGreaterThanOrEqual(4.5)
     }
+  })
+
+  test('the main navigation is the same three links as when signed out (FR-011)', async ({
+    page,
+  }) => {
+    await page.goto('/books')
+    await expect(page.locator('.session-menu__slot[data-session="signedIn"]')).toBeVisible()
+
+    const links = page.getByRole('navigation', { name: 'Основна навігація' }).getByRole('link')
+
+    await expect(links).toHaveText(['Каталог', 'Автори', 'Про проєкт'])
+  })
+
+  test('the panel offers «Моя бібліотека» between the address and «Вийти», and closes on following it', async ({
+    page,
+  }) => {
+    await page.goto('/books')
+    await waitForHydration(page)
+
+    const avatar = accountAvatar(page)
+    const panel = page.locator('.session-menu__panel')
+
+    await avatar.click()
+
+    // In reading order: the address, the link, then the way out.
+    await expect(panel.locator('.session-menu__who, .session-menu__link, button')).toHaveText([
+      email,
+      'Моя бібліотека',
+      'Вийти',
+    ])
+
+    const link = panel.getByRole('link', { name: 'Моя бібліотека' })
+
+    await expect(link).toHaveAttribute('href', '/library')
+    await expect(link).not.toHaveAttribute('aria-current', 'page')
+    expect((await link.boundingBox())!.height, 'a 44 px target').toBeGreaterThanOrEqual(44)
+
+    await link.click()
+
+    await expect(page).toHaveURL(/\/library$/)
+    await expect(avatar).toHaveAttribute('aria-expanded', 'false')
+    await expect(panel).toBeHidden()
+
+    await avatar.click()
+    await expect(link).toHaveAttribute('aria-current', 'page')
+
+    // Pressing it where it already points closes the panel and keeps focus
+    // somewhere that exists.
+    await link.click()
+    await expect(avatar).toHaveAttribute('aria-expanded', 'false')
+    await expect(avatar).toBeFocused()
   })
 
   test('the account controls are still the last stop in the banner', async ({ page }) => {
