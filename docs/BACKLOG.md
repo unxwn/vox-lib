@@ -17,6 +17,7 @@ feature. VoiceOver on iOS and TalkBack on Android, each journey recorded in that
 | 003 visual identity  | T025                                                                                         |
 | 005 audio playback   | T082 (the passes T078 wrote down)                                                            |
 | 006 site redesign    | no task yet: cards, book hero and progress, player settings sheet, avatar menu, phone search |
+| 008 personal library | `specs/008-personal-library/quickstart.md` "Manual pass": the save toggle, the library, home |
 | 009 sleep timer      | `specs/009-sleep-timer/manual-verification.md`: locked screen, then screen readers           |
 
 ## Technical debt and checks
@@ -41,8 +42,15 @@ feature. VoiceOver on iOS and TalkBack on Android, each journey recorded in that
 
 - **007 feedback form**: idea, "I want this book", bug report; own backend, email to the owner,
   anti-spam.
-- **Personal library**: save a book, a "continue listening" list (005 kept the offer to continue on
-  the book page only).
+- ~~**Personal library**: save a book, a "continue listening" list (005 kept the offer to continue on
+  the book page only).~~ Done in 008.
+- **Library paging**: when a person's lists can exceed one page, page them as the catalogue is (008
+  spec clarification).
+- **Remove a book from the library page itself** (008 out of scope): today it is done on the book's
+  own page.
+- **`X-Robots-Tag: noindex` for app routes**: the static host sends it for `/library` and the account
+  screens, configured from `frontend/site-rules.ts` with the redirects (Constitution IV; 008 plan).
+  Until then only the meta tag keeps them out of an index.
 - ~~**Sleep timer**: drawn on the design canvas, left out of 006.~~ Done in 009.
 - **Narrator data**: the details panel already shows «Озвучує» once a book records one.
 - **Catalogue sorting, filters, layout and page size choice**: per the canvas comment, together.
