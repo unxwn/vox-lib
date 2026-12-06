@@ -56,9 +56,26 @@ the row closes up.
 
 ## Clarifications
 
-Three decisions are deliberately left open for `/speckit-clarify`, two of them at the requester's
-explicit instruction. They are marked in place: FR-044 (watermark), FR-046 (brand name) and FR-041
-(the phone header).
+### Session 2026-12-06
+
+- Q: Does the decorated ground from 003 (the repeated wordmark watermark and the grain) stay, given
+  the canvas draws a plain ground? → A: Both stay, and this feature makes them actually visible.
+  Today the grain sits at an opacity nobody can see and the watermark is held so close to the
+  ground colour that it barely registers; the owner intended both and has never seen either. They
+  remain decorative, unannounced and outside every contrast calculation that matters, and still
+  give way entirely under increased contrast and forced colours. The watermark text is the site
+  name, «AUDIO library».
+- Q: Does the final brand name replace «AUDIO library» in this feature? → A: No. «AUDIO library»
+  stays everywhere the name is read, including the watermark.
+- Q: On phone widths, does the header hide the navigation behind a «Меню» button as the canvas
+  shows, or keep 004's visible bar? → A: The three navigation links stay visible, as 004 requires;
+  only the search field collapses behind a magnifier button that reveals it. No hidden menu.
+- Q: The canvas sets catalogue cards and book page text straight on the ground, while 003 FR-004
+  puts running text on regions that subdue the decoration. Which holds now that the decoration
+  becomes visible? → A: 003 holds (default chosen, not asked). The page's content column is a
+  region that subdues the grain and the watermark behind its text, styled so it reads as the
+  canvas's ground; the decoration shows clearly around and between regions, and behind the hero
+  it is covered by the blurred backdrop.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -221,6 +238,36 @@ footer content.
    slot offers the single way in it offers today, and no avatar.
 6. **Given** any page, **When** the footer renders, **Then** it holds one line saying what the
    library is, a link to the about page and a link to the font licence.
+7. **Given** a phone-width screen, **When** the header renders, **Then** the library name and
+   the three navigation links are visible, and search is a «Пошук» button; **When** it is
+   activated, **Then** the field appears with focus in it, and Escape hides it again and returns
+   focus to the button.
+
+---
+
+### User Story 5 - See the library's texture behind the pages (Priority: P5)
+
+A sighted visitor notices that the deep blue ground is not flat: a fine grain runs across it, and
+on a closer look the name «AUDIO library» repeats diagonally across it as a watermark. Neither
+ever gets between them and what they are reading, and a screen reader user never hears about
+either.
+
+**Why this priority**: The decoration exists in code since 003 but cannot be seen. It is identity,
+not function, so it comes last, but it should finally be real.
+
+**Independent Test**: Open the catalogue and a book page at 100% zoom on an ordinary screen, and
+confirm the grain and the watermark are visible in the margins around the content, absent behind
+running text, absent under increased contrast, and that the contrast checks still pass.
+
+**Acceptance Scenarios**:
+
+1. **Given** a desktop-width page, **When** a sighted reviewer looks at the ground beside the
+   content column, **Then** they see the grain without being told it is there, and can read
+   «AUDIO library» in the watermark on a closer look.
+2. **Given** any block of running text, **When** it renders, **Then** neither the grain nor the
+   watermark is perceptible directly behind it.
+3. **Given** increased contrast or forced colours, **When** any page renders, **Then** the
+   ground is plain, with no grain and no watermark.
 
 ---
 
@@ -381,11 +428,11 @@ footer content.
 - **FR-040**: The header MUST keep the library name as a link home and the main navigation
   (Каталог, Автори, Про проєкт), with the current section marked visually and to assistive
   technology.
-- **FR-041**: On phone widths the header MUST follow [NEEDS CLARIFICATION: the phone artboard
-  shows the name, a search icon button and a «Меню» button that hides the navigation, while 004
-  ruled out a hidden menu in favour of a bar that wraps at 320 px. Adopt the canvas, keep 004's
-  wrapping bar with the new styling, or a mix such as the search field behind an icon but the
-  navigation visible?]
+- **FR-041**: On phone widths the header MUST keep the library name and the three navigation
+  links visible, wrapping at 320 px as 004 requires, with no hidden menu. The search field MUST
+  collapse behind a magnifier button named «Пошук», which reveals the field and moves focus into
+  it; Escape or leaving the empty field collapses it again and returns focus to the button. On the
+  search page, where the field carries the current term, it MUST start revealed.
 
 **Site-wide**
 
@@ -393,15 +440,22 @@ footer content.
 - **FR-043**: Pages the canvas does not draw (landing, authors index, author page, search, about,
   account screens, not found) MUST take the new header, footer, colours, type and, where they list
   books, the new card, without other layout changes.
-- **FR-044**: The ground behind every page MUST [NEEDS CLARIFICATION: keep the repeated diagonal
-  wordmark watermark and the grain from 003, or drop them for the plain ground the canvas shows?
-  Dropping them reverses 003's FR-002 and FR-003.]
+- **FR-044**: The ground behind every page MUST keep 003's grain and repeated diagonal wordmark,
+  reading «AUDIO library», and MUST make both plainly visible to a sighted visitor at normal
+  zoom wherever the ground shows: the grain as a fine, even texture, the wordmark legible as a
+  name on close look while still reading as texture (003 FR-003). Both MUST stay hidden from
+  assistive technology, out of selection, motionless, and absent under increased contrast and
+  forced colours (003 FR-008, FR-009).
+- **FR-044a**: Running text MUST sit on regions that subdue the decoration behind it (003
+  FR-004), styled so the page still matches the canvas; the decoration shows around and between
+  them. Every contrast obligation of 003 FR-006 MUST hold against the lightest point the newly
+  visible decoration produces, not against the flat ground colour.
 - **FR-045**: Every screen this feature changes MUST keep the accessibility the site already has:
   no new contrast, keyboard or screen reader failures in the existing automated checks, in forced
   colours, or under increased contrast.
-- **FR-046**: The library's name as a person reads it MUST [NEEDS CLARIFICATION: stay «AUDIO
-  library» in this feature, or change to the final brand name in this feature, and if so, which
-  name? The canvas shows «vox-lib», which is the project's identifier rather than a brand.]
+- **FR-046**: The library's name as a person reads it MUST stay «AUDIO library» in this feature,
+  wherever it appears: header, footer, document titles, shared links, messages and the
+  watermark. Where the canvas shows «vox-lib», the site shows «AUDIO library».
 
 ### Key Entities
 
@@ -442,11 +496,14 @@ footer content.
   text over the lightest cover in the catalogue.
 - **SC-009**: Under reduced motion, pressing a skip button and hovering a card produce no movement
   on screen.
+- **SC-010**: In a screenshot at 100% zoom, the grain and the watermark are visible to a reviewer
+  who has not been told about them, while the contrast checks of SC-008 still pass against the
+  lightest point the decoration produces.
 
 ## Assumptions
 
 - The canvas is the visual authority for the screens it draws. Where it conflicts with an earlier
-  feature's rule, this document says so explicitly (FR-005, FR-033, FR-035, FR-041, FR-044);
+  feature's rule, this document says so explicitly (FR-005, FR-033, FR-035, FR-044a);
   everything else 003, 004 and 005 require continues to hold.
 - 004 chose a named account landmark showing the address over "an avatar in a corner", so that a
   person on a shared device can tell who is signed in. The avatar keeps that guarantee by carrying

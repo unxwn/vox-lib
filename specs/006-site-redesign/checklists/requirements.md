@@ -13,7 +13,7 @@
 
 ## Requirement Completeness
 
-- [ ] No [NEEDS CLARIFICATION] markers remain
+- [x] No [NEEDS CLARIFICATION] markers remain
 - [x] Requirements are testable and unambiguous
 - [x] Success criteria are measurable
 - [x] Success criteria are technology-agnostic (no implementation details)
@@ -31,10 +31,9 @@
 
 ## Notes
 
-- Three markers remain on purpose and go to `/speckit-clarify`, not to this step: FR-044 (keep or
-  drop the 003 watermark and grain) and FR-046 (brand name), both deferred to clarify by the
-  requester; and FR-041 (phone header: the canvas's hidden «Меню» against 004's wrapping bar),
-  found while reading the canvas against 004.
+- The three markers left by specify (FR-041 phone header, FR-044 decorated ground, FR-046 brand
+  name) were resolved in clarify on 2026-12-06; a fourth decision, FR-044a (text regions over the
+  now visible decoration), was taken as a default and recorded there.
 - Reversals of earlier features are stated in place rather than left implicit: FR-005 (plain-text
   authors on cards, against 004 FR-033), FR-033 (no search submit button), FR-035 (avatar over a
   named address), FR-044 if the watermark goes (003 FR-002, FR-003).
