@@ -42,8 +42,9 @@ Persistence, table `saved_books` (`VoxLib.Dal/Library/SavedBookDao.cs`):
 | `book_id`    | `uuid`        | PK part; FK `books(id)` `ON DELETE CASCADE`       |
 | `saved_at`   | `timestamptz` | not null                                          |
 
-Primary key `(account_id, book_id)`: at most one save per person per book. No other index
-(research R1).
+Primary key `(account_id, book_id)`: at most one save per person per book. The one other index is
+the foreign key's own on `book_id`, which EF creates and which serves the cascade when a book is
+deleted; every read filters by account, so the key's leading column serves them (research R1).
 
 Store interface, `VoxLib.Model/Library/ISavedBookStore.cs`:
 

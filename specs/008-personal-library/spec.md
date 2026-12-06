@@ -94,8 +94,8 @@ Points settled here with a default, because nobody could be asked in this sessio
   change is confirmed politely. A press made before the page knows the session or the saved state
   waits, then saves (or explains, for a visitor), and never removes. (default chosen, not asked)
 - Q: Where exactly does the toggle go in the player? → A: Only in the expanded view, last in its row
-  of actions, after the speed and settings controls (and after 009's timer, whichever lands
-  first). Not on the compact bar, which 006 keeps to transport, time and speed. (default chosen,
+  of actions, after the speed, settings and timer controls (009's timer has
+  landed). Not on the compact bar, which 006 keeps to transport, time and speed. (default chosen,
   not asked)
 - Q: Does a book that is both started and saved appear twice? → A: Yes, once in each section. Each
   section answers its own question, and hiding a saved book because it is also in progress would
@@ -467,9 +467,9 @@ Signed out, and signed in with nothing started, confirm the home page is unchang
   the data goes with the account when a way to remove one arrives.
 - **Personal pages are never prerendered**, as 002 decided for the account screens: whether a
   person is signed in is learned after the page loads.
-- 007 (feedback form) and 009 (sleep timer) are planned on parallel branches. 009 adds the timer to
-  the same row of the expanded player; the two controls sit side by side and neither depends on the
-  other.
+- 009 (sleep timer) has merged: its timer is in the same row of the expanded player, and
+  «Зберегти» goes after it, reusing the row's `.player__pill` look. 007 (feedback form) is on a
+  parallel branch and shares nothing with this feature but the migration order.
 
 ## Out of Scope
 

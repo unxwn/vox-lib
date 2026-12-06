@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import type { BookSummary } from '../api/catalogue'
 import { bookHref } from '../catalogue/book'
@@ -10,6 +11,14 @@ type BookCardProps = {
   book: BookSummary
   /** h2 under a page's h1; h3 where the page already has h2 sections above the list. */
   headingLevel: 2 | 3
+  /** Extra class for a variant of the card, such as a book in progress. */
+  className?: string
+  /**
+   * Rendered last inside the card. Anything interactive placed here must sit
+   * above the title link's stretched `::after` (`position: relative; z-index:
+   * 1`), or a click on it opens the book instead (008 ui section 4).
+   */
+  children?: ReactNode
 }
 
 /**
@@ -34,11 +43,11 @@ const COVER_WIDTH = 270
  * The title carries no `lang`: a summary does not say what language the book
  * is in, and guessing would be worse than inheriting the page's.
  */
-export function BookCard({ book, headingLevel }: BookCardProps) {
+export function BookCard({ book, headingLevel, className, children }: BookCardProps) {
   const Heading = headingLevel === 2 ? 'h2' : 'h3'
 
   return (
-    <li className="book-card">
+    <li className={className === undefined ? 'book-card' : `book-card ${className}`}>
       <CoverFrame cover={book.cover} width={COVER_WIDTH} />
       <Heading className="book-card__title">
         <Link to={bookHref(book.slug)}>{book.title}</Link>
@@ -57,6 +66,7 @@ export function BookCard({ book, headingLevel }: BookCardProps) {
           <span className="mark mark--soon">Аудіо незабаром</span>
         )}
       </p>
+      {children}
     </li>
   )
 }

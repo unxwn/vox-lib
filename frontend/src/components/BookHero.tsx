@@ -10,6 +10,7 @@ import { AuthorLinks } from './AuthorLink'
 import { BookProgress } from './BookProgress'
 import { Breadcrumbs } from './Breadcrumbs'
 import { CoverFrame } from './CoverFrame'
+import { SaveToggle } from '../library/SaveToggle'
 import { ListenControl } from './ListenControl'
 
 type BookHeroProps = {
@@ -102,7 +103,13 @@ export function BookHero({ book, saved, progress, headingRef, listenRef }: BookH
               prerendered: the sentence for a book with no recording, and the
               «Слухати» disclosure, which is what an unknown session shows.
             */}
-            <ListenControl book={book} saved={saved} buttonRef={listenRef} />
+            <div className="book-hero__actions">
+              <ListenControl book={book} saved={saved} buttonRef={listenRef} />
+
+              {/* On every book, with a recording or not: a book whose audio
+                  is coming can be kept and found when it arrives (008 FR-001). */}
+              <SaveToggle slug={book.slug} variant="hero" />
+            </div>
 
             {book.hasRecording && <BookProgress progress={progress} />}
           </div>

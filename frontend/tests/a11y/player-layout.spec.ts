@@ -375,6 +375,20 @@ test.describe('the player region', () => {
           .evaluate((element) => ({ scrollWidth: element.scrollWidth, width: element.clientWidth }))
 
         expect(scroller.scrollWidth).toBeLessThanOrEqual(scroller.width)
+
+        // The row of actions wraps rather than overflows, and «Зберегти»
+        // keeps a full target on whichever line it lands (008 ui section 2).
+        const save = await page
+          .locator(`${REGION} .player__actions .save__button`)
+          .evaluate((element) => {
+            const box = element.getBoundingClientRect()
+
+            return { height: box.height, left: box.left, right: box.right }
+          })
+
+        expect(save.height).toBeGreaterThanOrEqual(MINIMUM)
+        expect(save.left).toBeGreaterThanOrEqual(0)
+        expect(save.right).toBeLessThanOrEqual(await page.evaluate(() => window.innerWidth))
       }
     })
   }

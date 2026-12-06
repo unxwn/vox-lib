@@ -469,7 +469,7 @@ test.describe('playing a chapter, signed in', () => {
     expect(await said()).toEqual(['Книжку завершено.', 'Розділ: Вступ'])
   })
 
-  test('a book with no recording says so and offers no control', async ({ page }) => {
+  test('a book with no recording says so and offers no way to listen', async ({ page }) => {
     await page.goto(`/books/${COMPILED_BOOK}`)
     await waitForHydration(page)
     await expect(page.locator('.session-menu__slot[data-session="signedIn"]')).toBeVisible()
@@ -477,7 +477,10 @@ test.describe('playing a chapter, signed in', () => {
     const main = page.getByRole('main')
 
     await expect(main.getByText('Аудіо для цієї книжки незабаром.')).toBeVisible()
-    await expect(main.getByRole('button')).toHaveCount(0)
+    // The one control left is 008's «Зберегти», which a book whose audio is
+    // coming can have; nothing in it plays.
+    await expect(main.getByRole('button')).toHaveCount(1)
+    await expect(main.getByRole('button')).toHaveAccessibleName('Зберегти в мою бібліотеку')
   })
 
   test('has no critical or serious violations with the player present', async ({ page }) => {

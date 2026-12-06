@@ -257,3 +257,16 @@ export function PlaySmallIcon(props: IconProps) {
  * name the contract gives it, rather than a second copy that could drift.
  */
 export const ChapterPlayIcon = PlayIcon
+
+/**
+ * The «Зберегти» toggle's bookmark (008 ui section 1). Outline when the book is
+ * not saved, filled when it is: the state is drawn by shape, with `currentColor`
+ * on the path, so it survives forced colours where a colour alone would not.
+ */
+export function BookmarkIcon({ filled = false, ...props }: StrokeIconProps & { filled?: boolean }) {
+  return (
+    <StrokeIcon {...props}>
+      <path d="M6 4h12v17l-6-4-6 4z" fill={filled ? 'currentColor' : undefined} />
+    </StrokeIcon>
+  )
+}

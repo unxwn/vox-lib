@@ -63,7 +63,7 @@ function offerOf(book: BookDetail, result: PositionResult): Offer | null {
  * control user say what they see (WCAG 2.5.3); the book is what tells a screen
  * reader user, who may meet the button out of context, what it will play.
  */
-function nameWithBook(text: string, book: BookDetail): string {
+export function nameWithBook(text: string, book: BookDetail): string {
   return `${text} «${book.title}»`
 }
 

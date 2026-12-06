@@ -339,10 +339,10 @@ Feature 007 (feedback form) also adds a migration on a parallel branch, and both
    `DROP TABLE saved_books; DELETE FROM "__EFMigrationsHistory" WHERE "MigrationId" LIKE '%_SavedBooks';`
    (or 007's equivalent) before restarting the API, which migrates at startup.
 
-Feature 009 (sleep timer) adds its control to the same `.player__actions` row in `Player.tsx`, and
-both features edit the FR-032 assertion in `player-controls.spec.ts` that lists the canvas controls
-that must not exist. The second to merge keeps both controls (timer before «Зберегти», spec
-clarification) and removes both names from that list.
+Feature 009 (sleep timer) has merged: its timer is in the same `.player__actions` row in
+`Player.tsx`, and `player-controls.spec.ts` no longer lists the timer among the controls that must
+not exist. This feature adds «Зберегти» after the timer (spec clarification) and removes the two
+names it owns from that list.
 
 **Rationale**: An EF snapshot is generated, not merged; resolving its conflict by hand produces a
 model that matches neither migration. Regenerating is mechanical and is what the tool expects. The

@@ -10,6 +10,7 @@ import {
   SpeedIcon,
 } from '../components/icons'
 import { PLAYBACK_RATES, rateLabel } from './playbackRate'
+import { SaveToggle } from '../library/SaveToggle'
 import { PlayerChapterList } from './PlayerChapterList'
 import { ANNOUNCEMENTS, problemText } from './PlayerProvider'
 import { PlayerSettings } from './PlayerSettings'
@@ -323,14 +324,14 @@ export function Player() {
                       />
                     </div>
 
-                    {/* Saving to a library and «Ще дії», drawn on the canvas
-                        beside these, are still later features and are not
-                        rendered in any form (006 FR-032); the sleep timer is
-                        009's. */}
+                    {/* «Ще дії», drawn on the canvas beside these, is still a
+                        later feature and is not rendered in any form (006
+                        FR-032). Saving to the library is 008's and goes last. */}
                     <div className="player__actions">
                       <SpeedControl rate={state.rate} onChange={setRate} />
                       <PlayerSettings />
                       <SleepTimerControl />
+                      <SaveToggle slug={book.slug} variant="player" />
                     </div>
                   </div>
                 </div>

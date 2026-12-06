@@ -76,8 +76,8 @@ without one it follows the «Аудіо для цієї книжки незаб�
 session-unknown state.
 
 **In the expanded player** (006 ui section 8): the last control in `.player__actions`, after
-`SpeedControl` and `PlayerSettings` (and after 009's timer when present). A 44 px tall pill: icon
-22 px, label 15 px, `--border-control` outline, padding 0 by 14 px; pressed as in the hero. The row
+`SpeedControl`, `PlayerSettings` and 009's `SleepTimerControl`. A 44 px tall pill, a `.player__pill`
+like its neighbours (006 and 009 share that class): icon 22 px, label 15 px, `--border-control` outline, padding 0 by 14 px; pressed as in the hero. The row
 already wraps (`flex-wrap: wrap`); at 320 px the toggle may take a second line, centred. Not on the
 player bar. It acts on `state.book`, the book loaded in the player.
 

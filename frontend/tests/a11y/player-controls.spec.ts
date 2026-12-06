@@ -273,11 +273,23 @@ test.describe('the player controls, signed in', () => {
       'dialog',
     )
 
-    // The canvas draws saving to a library, «Ще дії» and «Меню» for later
-    // features; none of them exists in any form, disabled included (006
-    // FR-032). The sleep timer is 009's (FR-029) and is named above and
-    // checked in player-sleep-timer.spec.ts.
-    for (const later of [/збере/i, /бібліотек/i, /ще дії/i, /меню/i]) {
+    // Saving to the library (008): the last control of the row of actions,
+    // after the settings, and not in the bar.
+    const actions = expanded.locator('.player__actions')
+    await expect(button(actions, 'Зберегти в мою бібліотеку')).toHaveCount(1)
+    await expect(actions.getByRole('button').last()).toHaveAccessibleName(
+      'Зберегти в мою бібліотеку',
+    )
+    await expect(actions.getByRole('button', { name: 'Налаштування програвача' })).toHaveCount(1)
+    await expect(
+      region.locator('.player__bar').getByRole('button', { name: /збере/i }),
+    ).toHaveCount(0)
+
+    // The canvas draws «Ще дії» and «Меню» for later features; neither exists
+    // in any form, disabled included (006 FR-032). The sleep timer is 009's
+    // (FR-029) and is named above and checked in player-sleep-timer.spec.ts;
+    // saving to the library is 008's and is checked below.
+    for (const later of [/ще дії/i, /меню/i]) {
       await expect(region.getByRole('button', { name: later })).toHaveCount(0)
       await expect(region.getByRole('link', { name: later })).toHaveCount(0)
       await expect(region.getByRole('menuitem', { name: later })).toHaveCount(0)
