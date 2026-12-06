@@ -1,7 +1,8 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
+import { luminanceOf } from './colour'
 import { AUTHOR, BOOK, showWholePage, uncheckedContrast } from './pages'
-import { signIn } from './session-fixture'
+import { accountAvatar, signIn } from './session-fixture'
 import { waitForHydration } from './support'
 
 /**
@@ -10,8 +11,9 @@ import { waitForHydration } from './support'
  * Every browser assertion this suite makes has walked the anonymous variant:
  * axe, contrast, target size and focus have all only ever seen a page where the
  * account slot resolved to a single "Увійти" link. Signed in, that slot holds an
- * address and a form, and it appears on every page — so it is chrome the whole
- * site carries and none of it has been measured (SC-021).
+ * avatar and a panel with the address and a form, and it appears on every page,
+ * so it is chrome the whole site carries and none of it had been measured
+ * (SC-021).
  *
  * Serial, and one session for the file: registering, waiting for a message,
  * confirming and signing in is slow, and doing it per test would spend most of
@@ -136,17 +138,159 @@ test.describe('while signed in', () => {
 
   test('the banner says who is signed in, and offers a way out', async ({ page }) => {
     await page.goto('/books')
+    await waitForHydration(page)
 
     const slot = page.locator('.session-menu__slot[data-session="signedIn"]')
     await expect(slot).toBeVisible()
 
-    // The address is clipped visually so it cannot resize the reserved box, but
-    // it is whole in the accessibility tree, which is what a screen reader reads.
-    await expect(slot.locator('.session-menu__who')).toHaveText(email)
-    await expect(slot.getByRole('button', { name: 'Вийти' })).toBeVisible()
+    // 006 FR-035. One letter on screen; the whole address in the name, so a
+    // person on a shared device hears who is signed in without opening anything.
+    const avatar = accountAvatar(page)
+    await expect(avatar).toHaveText(email.charAt(0).toUpperCase())
+    await expect(avatar).toHaveAccessibleName(`Обліковий запис: ${email}`)
+
+    // A disclosure, not a menu: it says whether it is open and what it opens.
+    await expect(avatar).toHaveAttribute('aria-expanded', 'false')
+    const panel = page.locator(`[id="${await avatar.getAttribute('aria-controls')}"]`)
+    await expect(panel).toHaveCount(1)
+    await expect(panel).toBeHidden()
+
+    await avatar.click()
+
+    await expect(avatar).toHaveAttribute('aria-expanded', 'true')
+    await expect(panel).toBeVisible()
+    await expect(panel).toContainText(email)
+    await expect(panel.getByRole('button', { name: 'Вийти' })).toBeVisible()
+
+    await avatar.click()
+
+    await expect(avatar).toHaveAttribute('aria-expanded', 'false')
+    await expect(panel).toBeHidden()
 
     // And no way in, because they are already in.
     await expect(slot.getByRole('link', { name: 'Увійти' })).toHaveCount(0)
+  })
+
+  test('the panel opens from the keyboard, and Escape gives focus back', async ({ page }) => {
+    await page.goto('/books')
+    await waitForHydration(page)
+
+    const avatar = accountAvatar(page)
+    await avatar.focus()
+
+    // FR-036: Enter and Space both open it, as on any button.
+    await page.keyboard.press('Enter')
+    await expect(avatar).toHaveAttribute('aria-expanded', 'true')
+    await page.keyboard.press('Space')
+    await expect(avatar).toHaveAttribute('aria-expanded', 'false')
+    await page.keyboard.press('Space')
+    await expect(avatar).toHaveAttribute('aria-expanded', 'true')
+
+    // «Вийти» is the next stop, so the way out is one Tab from the avatar.
+    await page.keyboard.press('Tab')
+    await expect(page.getByRole('button', { name: 'Вийти' })).toBeFocused()
+
+    await page.keyboard.press('Escape')
+
+    await expect(avatar).toHaveAttribute('aria-expanded', 'false')
+    await expect(page.getByRole('button', { name: 'Вийти' })).toBeHidden()
+    await expect(avatar).toBeFocused()
+  })
+
+  test('a click elsewhere closes the panel and gives focus back', async ({ page }) => {
+    await page.goto('/books')
+    await waitForHydration(page)
+
+    const avatar = accountAvatar(page)
+    await avatar.click()
+    await expect(avatar).toHaveAttribute('aria-expanded', 'true')
+
+    // Plain text, not a control: nothing the person chose takes the focus.
+    await page.getByRole('heading', { level: 1 }).click()
+
+    await expect(avatar).toHaveAttribute('aria-expanded', 'false')
+    await expect(page.getByRole('button', { name: 'Вийти' })).toBeHidden()
+    await expect(avatar).toBeFocused()
+  })
+
+  test('tabbing out of the panel closes it', async ({ page }) => {
+    await page.goto('/books')
+    await waitForHydration(page)
+
+    const avatar = accountAvatar(page)
+    await avatar.click()
+    await page.getByRole('button', { name: 'Вийти' }).focus()
+
+    // Left open, it would cover whatever focus moved to next.
+    await page.keyboard.press('Tab')
+
+    await expect(avatar).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  test('the open panel is measured like the rest of the banner', async ({ page }) => {
+    await page.goto('/books')
+    await waitForHydration(page)
+    await accountAvatar(page).click()
+    await expect(page.locator('.session-menu__panel')).toBeVisible()
+
+    // Only the panel: open, it lies over the top of the page.
+    const { violations, incomplete } = await new AxeBuilder({ page })
+      .include('.session-menu__panel')
+      .analyze()
+
+    expect(
+      violations
+        .filter((violation) => violation.impact === 'critical' || violation.impact === 'serious')
+        .map((violation) => `${violation.id}: ${violation.help}`),
+    ).toEqual([])
+
+    /*
+      axe cannot finish the contrast of text in a panel that drops out of the
+      banner. It samples the elements under the text at several points, and
+      under the panel those are the banner at some and the page column or the
+      ground at others, so it stops with "partially overlaps other elements"
+      whatever the panel's own fill. That is the one reason allowed here, and
+      only because the pairs are then measured below instead, so nothing in the
+      panel goes unchecked.
+    */
+    const otherReasons = incomplete
+      .filter((result) => result.id === 'color-contrast')
+      .flatMap((result) => result.nodes)
+      .filter(
+        (node) => !node.any.some((check) => check.data?.messageKey === 'elmPartiallyObscuring'),
+      )
+      .map((node) => node.html.slice(0, 120))
+
+    expect(otherReasons, 'axe left panel contrast unchecked for another reason').toEqual([])
+
+    const pairs = await page.locator('.session-menu__panel').evaluate((panel) => {
+      const opaqueFill = (element: Element | null): string => {
+        for (let at = element; at !== null; at = at.parentElement) {
+          const fill = getComputedStyle(at).backgroundColor
+          if (/^rgb\(/.test(fill)) {
+            return fill
+          }
+        }
+        return 'none'
+      }
+
+      return [panel.querySelector('.session-menu__who'), panel.querySelector('button')].map(
+        (element) => ({
+          text: element?.textContent?.trim() ?? '',
+          colour: element === null ? '' : getComputedStyle(element).color,
+          fill: opaqueFill(element),
+        }),
+      )
+    })
+
+    for (const { text, colour, fill } of pairs) {
+      expect(fill, `«${text}» sits on an opaque fill`).toMatch(/^rgb\(/)
+
+      const [high, low] = [luminanceOf(colour), luminanceOf(fill)].sort((a, b) => b - a)
+      const ratio = (high + 0.05) / (low + 0.05)
+
+      expect(ratio, `«${text}»: ${colour} on ${fill}`).toBeGreaterThanOrEqual(4.5)
+    }
   })
 
   test('the account controls are still the last stop in the banner', async ({ page }) => {
@@ -154,8 +298,9 @@ test.describe('while signed in', () => {
     await expect(page.locator('.session-menu__slot[data-session="signedIn"]')).toBeVisible()
     await waitForHydration(page)
 
-    // FR-008 in the state it was never checked in: signing out is reachable
-    // before the content begins, so nobody has to traverse a page to leave.
+    // FR-008 in the state it was never checked in: the way to sign out is
+    // reached before the content begins, so nobody has to traverse a page to
+    // leave. Since 006 that way starts at the avatar, the banner's last stop.
     await page.evaluate(() => document.body.focus())
 
     const reached: string[] = []
@@ -171,9 +316,17 @@ test.describe('while signed in', () => {
         break
       }
 
-      reached.push(await page.evaluate(() => document.activeElement?.textContent?.trim() ?? ''))
+      reached.push(
+        await page.evaluate(() => {
+          const active = document.activeElement
+
+          return active?.getAttribute('aria-label') ?? active?.textContent?.trim() ?? ''
+        }),
+      )
     }
 
-    expect(reached, 'signing out is reached before the content').toContain('Вийти')
+    expect(reached.at(-1), 'the avatar is the last stop before the content').toBe(
+      `Обліковий запис: ${email}`,
+    )
   })
 })

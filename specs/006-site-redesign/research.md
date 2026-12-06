@@ -241,6 +241,12 @@ change.
 **Rationale**: 004 requires search to work with no scripts; a button that only scripts can open
 would break that on phones.
 
+**As built (US4)**: `/search` is not prerendered (results depend on the query string, and the
+prerender list also feeds the sitemap), so with no scripts the search page renders an empty shell
+whether it is reached by «Пошук» or by the field's own GET submission. The link still degrades to
+the same destination as the form, which is all it can promise; a scriptless search page would need
+`/search` prerendered, which is outside this feature.
+
 ## R13. The account avatar
 
 **Decision**: `SessionMenu` keeps its `<nav aria-label="Обліковий запис">` landmark and its

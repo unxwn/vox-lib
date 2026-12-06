@@ -72,6 +72,8 @@ const CONTRAST_FLOORS = [
   ['--heading', '--surface-chrome', 4.5, '006 FR-044a, the wordmark and current nav item'],
   ['--link', '--surface-chrome', 4.5, '006 FR-044a, a link in the header and footer'],
   ['--focus', '--surface-chrome', 3, 'FR-011, the focus indicator in the chrome'],
+  ['--action', '--surface-chrome', 3, '006 FR-040, the bar under the current nav link'],
+  ['--border-control', '--surface-chrome', 3, 'FR-007, the search field and avatar edges'],
   ['--text', '--surface-sunk', 4.5, '006, body text in a field or an inset panel'],
   ['--text-muted', '--surface-sunk', 4.5, '006, a placeholder or secondary text inset'],
   ['--border-control', '--surface-sunk', 3, 'FR-007, a field boundary on its own fill'],

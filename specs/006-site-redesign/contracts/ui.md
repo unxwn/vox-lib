@@ -44,25 +44,49 @@ Search field: 44 px tall, radius 22 px, `--surface-sunk` fill, `--border-control
 placeholder. A visible-to-screen-readers label stays. No submit button. Enter submits by GET to
 `/search` as today.
 
-Phone (below `40em`): the row wraps. First line: wordmark, then the «Пошук» control (44 px square,
-magnifier 22) and the account slot at the end. Second line: the three nav links, wrapping as 004
-requires. The search field is hidden until revealed; revealed, it takes a full line under the first.
+Phone (below `40em`): the row wraps, in source order, so the lines read in the order a keyboard
+walks them (004 FR-010; no `order`, no grid placement). The wordmark first; then the three nav
+links, wrapping as 004 requires; then a line holding the «Пошук» control (44 px square, magnifier
+22) and the account slot at its end, kept together by a `.site-header__tools` wrapper that has no
+box on wide screens (`display: contents`). Where a line has room for the next group, the next group
+joins it (at 390 px that is three lines; from about 600 px the whole bar is one). The search field
+is hidden until revealed; revealed, it opens on that last line between «Пошук» and the account.
+
+_Changed in implementation (US4):_ the canvas puts «Пошук» and the account on the wordmark's line
+and the nav on a second line. That puts two controls before the navigation on screen and after it
+in the tab ring, which 004 FR-010 and the header's existing no-`order` rule forbid, and the reserved
+account slot (FR-038) is too wide for «Пошук» and the account to share the nav's line at 390 px.
+Moving them up is a CSS-only change if the owner prefers the canvas over the reading order.
+
 The «Пошук» control is `<a href="/search" aria-label="Пошук">`; with scripts, activating it reveals
-the field and focuses it and sets `aria-expanded="true"` on it; Escape in the field, or the field
-losing focus while empty, hides it and returns focus to the control. On `/search` the field is
-revealed from the first render.
+the field and focuses it and sets `aria-expanded="true"` on it (`aria-expanded` and
+`aria-controls` appear only once scripts run, because before that it is a plain link); Escape in
+the field, or the field losing focus while empty, hides it. Escape returns focus to the control;
+losing focus returns it only when focus would otherwise land nowhere, so Tab moves on normally. On
+`/search` the field is revealed from the first render.
+
+_Without scripts:_ «Пошук» goes to `/search`, the same place the field's GET submission goes.
+`/search` is deliberately not prerendered (`scripts/catalogue-paths.mjs`), so with no scripts that
+page renders an empty shell however it is reached; the field being open there is verified with
+scripts.
 
 FR-033, FR-034, FR-040, FR-041.
 
 ## 3. Account slot
 
-Signed in: a 40 px round button (`--surface-raised` fill, `--border-control` border, `--heading`
-text, 600 weight) showing the first character of the address uppercased.
+Signed in: a 44 px round button (`--surface-raised` fill, `--border-control` border, `--heading`
+text, 600 weight) showing the first character of the address uppercased. _Changed in
+implementation (US4):_ 44 rather than the canvas's 40, because 44 is the target floor every
+control on the site keeps.
 `aria-label="Обліковий запис: listener1@example.org"`, `aria-expanded`, `aria-controls` → the panel.
 Activated, a panel opens below it aligned right: `--surface` fill, `--border-control` border, radius
 `--radius-lg`, `--shadow-region`, holding the address as text and the «Вийти» button (unchanged
 behaviour and status messages). Closes on Escape, outside click, or after «Вийти»; Escape and outside
-click return focus to the avatar.
+click return focus to the avatar, except that a click on another control leaves focus on that
+control. Tabbing out of the panel also closes it, so it never covers the control focus moved to.
+`hidden` while closed. axe cannot finish contrast for text in the open panel (it overlaps both the
+banner and the page below, so its samples disagree: `elmPartiallyObscuring`), so
+`signed-in.spec.ts` measures the panel's text pairs from computed style instead.
 
 Signed out: unchanged single «Увійти» link. Loading: unchanged reserved empty slot. The
 `<nav aria-label="Обліковий запис">` landmark is present in all three.
@@ -250,8 +274,9 @@ FR-025 to FR-030.
 
 ## 11. Footer
 
-Full width, `--surface-chrome`, top border `--border-structural`, padding 36 by 32 px, 14 px
-`--text-muted`, two ends with `space-between`, wrapping: «AUDIO library, бібліотека українських
+Full width, `--surface-chrome`, top border `--border-structural`, padding 36 by 32 px (32 by 16
+below `40em`), `--text-sm` (15 px; the scale has no 14 px step) `--text-muted`, two ends with
+`space-between`, wrapping: «AUDIO library, бібліотека українських
 аудіокниг» and a `nav` with «Про проєкт» and «Ліцензія шрифту Fixel» (the OFL file). Links in
 `--text-muted`, underlined.
 

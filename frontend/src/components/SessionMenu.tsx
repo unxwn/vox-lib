@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { StatusRegion } from './StatusRegion'
 import { signOut as endSession } from '../api/account'
@@ -39,6 +39,60 @@ export function SessionMenu() {
   const { session, refresh } = useSession()
   const { state, pauseAndSave, toggle, clear } = usePlayer()
   const [signedOut, setSignedOut] = useState(false)
+  const [open, setOpen] = useState(false)
+  const container = useRef<HTMLElement>(null)
+  const avatar = useRef<HTMLButtonElement>(null)
+  const panelId = useId()
+
+  /*
+    Escape and a click elsewhere, listened for on the document only while the
+    panel is open.
+
+    A click elsewhere gives focus back to the avatar unless the click put it
+    somewhere of the person's choosing: pressing a link or a field elsewhere
+    must land there, but a click on plain text would otherwise drop focus on the
+    body or on main, and the next Tab would start from wherever that is. The
+    check waits a turn, because the browser moves focus for a press after the
+    pointerdown that reports it.
+  */
+  useEffect(() => {
+    if (!open) {
+      return
+    }
+
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        setOpen(false)
+        avatar.current?.focus()
+      }
+    }
+
+    function onPointerDown(event: PointerEvent) {
+      if (container.current?.contains(event.target as Node)) {
+        return
+      }
+
+      setOpen(false)
+
+      // Not cancelled when the panel closes, which is the very next thing to
+      // happen; once the avatar is gone the ref is empty and this does nothing.
+      window.setTimeout(() => {
+        const active = document.activeElement
+
+        if (active === null || active === document.body || active.matches('[tabindex="-1"]')) {
+          avatar.current?.focus()
+        }
+      })
+    }
+
+    document.addEventListener('keydown', onKeyDown)
+    document.addEventListener('pointerdown', onPointerDown)
+
+    return () => {
+      document.removeEventListener('keydown', onKeyDown)
+      document.removeEventListener('pointerdown', onPointerDown)
+    }
+  }, [open])
 
   async function signOut() {
     const wasPlaying = state.playing
@@ -64,10 +118,31 @@ export function SessionMenu() {
 
     await refresh()
     setSignedOut(true)
+
+    // Closes after «Вийти» either way. Signed out, the avatar has gone with the
+    // session; still signed in, focus goes back to it rather than to the body.
+    setOpen(false)
+
+    if (!ended.ok) {
+      avatar.current?.focus()
+    }
   }
 
   return (
-    <nav className="session-menu" aria-label="Обліковий запис">
+    <nav
+      ref={container}
+      className="session-menu"
+      aria-label="Обліковий запис"
+      onBlur={(event) => {
+        // Tabbing out of the panel closes it. A blur towards nothing is a click
+        // on plain text, which the document listener above deals with.
+        const next = event.relatedTarget
+
+        if (open && next !== null && !event.currentTarget.contains(next)) {
+          setOpen(false)
+        }
+      }}
+    >
       {/*
         The landmark is present from the first render, before the session is
         known. Rendering nothing until it arrives and then adding a navigation
@@ -78,27 +153,39 @@ export function SessionMenu() {
       <div className="session-menu__slot" data-session={session.state}>
         {session.state === 'loading' ? null : session.state === 'signedIn' ? (
           <>
-            {/*
-              The address is bounded by the stylesheet so a long one cannot
-              resize the reserved box. It stays whole in the accessibility tree,
-              so what a screen reader reads is unchanged.
-            */}
-            <span className="session-menu__who" title={session.email}>
-              {session.email}
-            </span>
-            {/*
-              A button in a form, never a link. No request that changes state may
-              use a method a browser will follow from a link: a prefetching client
-              or an accelerator would sign the person out without being asked.
-            */}
-            <form
-              onSubmit={(event) => {
-                event.preventDefault()
-                void signOut()
-              }}
+            <button
+              ref={avatar}
+              type="button"
+              className="session-menu__avatar"
+              aria-label={`Обліковий запис: ${session.email}`}
+              aria-expanded={open}
+              aria-controls={panelId}
+              onClick={() => setOpen((current) => !current)}
             >
-              <button type="submit">Вийти</button>
-            </form>
+              {session.email.charAt(0).toLocaleUpperCase('uk')}
+            </button>
+            {/*
+              In the document whenever somebody is signed in, so aria-controls
+              always points at something; `hidden` while closed, so nothing in
+              it is on screen, in the tab ring or under an axe run.
+            */}
+            <div id={panelId} className="session-menu__panel" hidden={!open}>
+              <p className="session-menu__who">{session.email}</p>
+              {/*
+                A button in a form, never a link. No request that changes state
+                may use a method a browser will follow from a link: a prefetching
+                client or an accelerator would sign the person out without being
+                asked.
+              */}
+              <form
+                onSubmit={(event) => {
+                  event.preventDefault()
+                  void signOut()
+                }}
+              >
+                <button type="submit">Вийти</button>
+              </form>
+            </div>
           </>
         ) : (
           <Link to="/sign-in">Увійти</Link>

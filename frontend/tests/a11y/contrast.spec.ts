@@ -295,7 +295,9 @@ test.describe('the next step looks like one', () => {
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
 
       const fills = await page.evaluate(() => {
-        const form = document.querySelector('form')
+        // The page's own form, not the banner's search, which comes first in
+        // the document and has no submit control at all since 006.
+        const form = document.querySelector('main form')
 
         if (form === null) {
           return null
@@ -321,19 +323,4 @@ test.describe('the next step looks like one', () => {
       ).not.toContain(fills!.submit)
     })
   }
-
-  test("the banner's submit control is filled unlike the field beside it", async ({ page }) => {
-    await page.goto('/books')
-
-    const fills = await page.evaluate(() => {
-      const search = document.querySelector('.site-search')
-
-      return {
-        submit: getComputedStyle(search!.querySelector('button')!).backgroundColor,
-        field: getComputedStyle(search!.querySelector('input')!).backgroundColor,
-      }
-    })
-
-    expect(fills.submit).not.toBe(fills.field)
-  })
 })

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { BOOK } from './pages'
-import { signIn } from './session-fixture'
+import { pressSignOut, signIn } from './session-fixture'
 import { clearSingleChapterBook, seedSingleChapterBook } from './single-chapter-fixture'
 import { expectListenName, waitForHydration } from './support'
 
@@ -443,7 +443,7 @@ test.describe('the lock screen and media keys, signed in', () => {
     await startChapter(page, 'Вступ')
     expect(Object.values(await registered(page)).every(Boolean)).toBe(true)
 
-    await page.getByRole('button', { name: 'Вийти' }).click()
+    await pressSignOut(page)
     await expect(page.locator('.session-menu__slot[data-session="anonymous"]')).toBeVisible()
     await expect(player(page)).toHaveCount(0)
 

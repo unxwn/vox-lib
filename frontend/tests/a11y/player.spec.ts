@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 import { goodPassword } from './account-support'
 import { BOOK, COMPILED_BOOK } from './pages'
-import { signIn } from './session-fixture'
+import { pressSignOut, signIn } from './session-fixture'
 import {
   clearSingleChapterBook,
   seedSingleChapterBook,
@@ -574,7 +574,7 @@ test.describe('playing a chapter, signed in', () => {
       (response) => SESSION.test(response.url()) && response.request().method() === 'GET',
     )
 
-    await page.getByRole('button', { name: 'Вийти' }).click()
+    await pressSignOut(page)
     await reread
 
     await expect(page.locator('.session-menu__slot[data-session="signedIn"]')).toBeVisible()
@@ -590,7 +590,7 @@ test.describe('playing a chapter, signed in', () => {
     await listenButton(page).click()
     await expectPlaying(page)
 
-    await page.getByRole('button', { name: 'Вийти' }).click()
+    await pressSignOut(page)
 
     await expect(page.locator('.session-menu__slot[data-session="anonymous"]')).toBeVisible()
     await expect(player(page)).toHaveCount(0)

@@ -69,7 +69,7 @@ test.describe('search', () => {
    *
    * The label is visually hidden rather than shown. What that costs is nothing
    * a screen reader can detect; what it buys is the field's width back, on a
-   * bar where the submit button beside it already says "Шукати" in plain sight.
+   * bar where the magnifier inside the field already says what it is for.
    */
   test('the field is named by a real label, never by the example in it', async ({ page }) => {
     await page.goto('/search')

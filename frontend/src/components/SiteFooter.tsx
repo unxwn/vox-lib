@@ -15,9 +15,10 @@ export function SiteFooter() {
     <footer className="site-footer">
       {/*
         One sentence, and only what is true. What was here claimed who runs the
-        library and what it costs, neither of which is mine to assert.
+        library and what it costs, neither of which is mine to assert. Worded as
+        the canvas words it (006 FR-039).
       */}
-      <p className="site-footer__about">{SITE_NAME} — бібліотека українських аудіокниг.</p>
+      <p className="site-footer__about">{SITE_NAME}, бібліотека українських аудіокниг</p>
       <nav className="site-footer__links" aria-label="Додаткові посилання">
         <ul>
           <li>
@@ -29,7 +30,7 @@ export function SiteFooter() {
               copies, not a route, and asking the router to navigate to it would
               land on the not-found page.
             */}
-            <a href="/fonts/OFL.txt">Ліцензія шрифту Fixel (SIL OFL)</a>
+            <a href="/fonts/OFL.txt">Ліцензія шрифту Fixel</a>
           </li>
         </ul>
       </nav>
