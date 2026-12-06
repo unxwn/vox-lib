@@ -58,6 +58,25 @@ feature. VoiceOver on iOS and TalkBack on Android, each journey recorded in that
 - **Dead CSS**: `.search__controls`, `.search__input`, `.search__form` in `catalogue.css`.
 - **Search without scripts**: `/search` is not prerendered, so with JavaScript off a search lands
   on an empty page.
+- **Separate the browser test database from the development one**: fixture books that specs seed
+  (`paging-fixture.ts`, `sparse-books-fixture.ts`) leak into parallel specs and into the
+  development catalogue; once 010 is implemented, a development API restart while they exist also
+  withdraws them.
+- **From 010 production deployment**, deliberately left: a hash-based content security policy in
+  place of `'unsafe-inline'` scripts; `404` rather than the not-found page with `200` for catalogue
+  addresses the build did not emit; rate limiting IPv6 visitors by prefix rather than by whole
+  address; protecting the data protection key ring with a certificate; shipping logs beyond the
+  platform's 7 days; removing the template `/api/weatherforecast` endpoint, which is public in
+  production.
+
+## Operations
+
+- **Terraform or another infrastructure-as-code tool** for the Fly.io app, the Neon project, the R2
+  buckets and tokens, and the Cloudflare DNS, which 010 sets up by hand from `docs/DEPLOYMENT.md`.
+- **Staging environment** on a subdomain, once there is a custom domain. It needs its own image,
+  because the build bakes the site origin and cover addresses into the pages (010 research R3).
+- **Edge caching of audio**, if latency ever matters: R2 behind a custom domain with a token check
+  at the edge, since presigned addresses work only on the S3 endpoint and are not cacheable.
 
 ## Product: next features
 
@@ -96,5 +115,10 @@ feature. VoiceOver on iOS and TalkBack on Android, each journey recorded in that
   `contrast.spec.ts` to the regions under text, and revise 014's clarification 5 and R7. Preview code is commit `daa2157` on
   the branch `feature/worn-ground-preview`; nothing is built until the reworked variant is approved.
 - **Final brand name**: switch `SITE_NAME` in `frontend/src/brand.ts` and `Brand.cs`.
+- **Administration panel**: add and edit books and chapters, and upload their audio, instead of
+  editing `books.json` and running the upload tool (010).
+- **Player: desktop volume control.** A volume slider on desktop only: iOS ignores the volume a page
+  sets, so on phones the hardware buttons stay the control.
+- **Player: larger skip back and forward buttons.**
 - **Later**: speed and skip intervals synced across devices, offline downloads (V2), HLS (V2),
   recommendations (V4); see `docs/ARCHITECTURE.md` section 6.
