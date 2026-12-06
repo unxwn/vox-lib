@@ -102,7 +102,7 @@ specs/009-sleep-timer/
 ├── contracts/
 │   └── ui.md                  # pill, menu, keyboard, icons, announcements, amendments
 ├── checklists/requirements.md
-├── manual-verification.md     # written in Polish (T026), filled in at the end-of-roadmap passes
+├── manual-verification.md     # written by T026, filled in at the end-of-roadmap passes
 └── tasks.md                   # /speckit-tasks
 ```
 

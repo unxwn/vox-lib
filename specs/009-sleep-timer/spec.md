@@ -274,8 +274,8 @@ the fade press any control: confirm the loudness returns at once, the timer is o
 - **FR-006**: Choosing an item MUST apply it at once, close the list and return focus to the
   control. Choosing a time MUST start the countdown from the full time, also when that time was
   already chosen; choosing «Вимкнено» MUST switch the timer off.
-- **FR-007**: The list MUST be operable by keyboard alone: it opens with Enter, Space or the down
-  arrow on the control, with focus on the chosen item; the up and down arrows move between items,
+- **FR-007**: The list MUST be operable by keyboard alone: it opens with Enter, Space or either
+  arrow key on the control, with focus on the chosen item; the up and down arrows move between items,
   wrapping at the ends; Home and End reach the first and last; Enter and Space choose; Escape
   closes it and returns focus to the control without changing the choice; Tab closes it and moves
   on. A pointer press outside it closes it.
@@ -294,9 +294,10 @@ the fade press any control: confirm the loudness returns at once, the timer is o
   starting another book, and through navigation between pages of the site in the same tab.
 - **FR-012**: When the book finishes while a timer is set, the book MUST finish as 005 says, and the
   timer MUST switch off without an announcement of its own.
-- **FR-013**: Apart from FR-022, no action on the page, the lock screen, the system media controls
-  or headphones MUST reset, extend or switch off a timer; only a choice in the timer list does.
-  Pausing holds a timer of minutes (FR-009) and does not cancel it.
+- **FR-013**: Apart from signing out (FR-015) and actions during the fade (FR-022), no action on
+  the page, the lock screen, the system media controls or headphones MUST reset, extend or switch
+  off a timer; only a choice in the timer list does. Pausing holds a timer of minutes (FR-009) and
+  does not cancel it.
 - **FR-014**: The timer MUST start switched off on every visit, MUST NOT be remembered on the
   device or the account, and MUST NOT survive a reload or carry over to another tab.
 - **FR-015**: Signing out on this device MUST switch the timer off along with clearing the player.
