@@ -8,6 +8,8 @@ type CoverArtProps = {
    * listing's width; the book page passes its own.
    */
   width?: number
+  /** Added to the image's own class, for a container that lays it out. */
+  className?: string
 }
 
 /**
@@ -34,7 +36,7 @@ type CoverArtProps = {
  * image icon SC-015 forbids, and storage being unreachable must degrade to the
  * same designed state a book with no cover already has.
  */
-export function CoverArt({ cover, width = 128 }: CoverArtProps) {
+export function CoverArt({ cover, width = 128, className }: CoverArtProps) {
   const sources = cover?.sources ?? []
 
   if (sources.length === 0) {
@@ -47,7 +49,7 @@ export function CoverArt({ cover, width = 128 }: CoverArtProps) {
 
   return (
     <img
-      className="cover-art"
+      className={className ? `cover-art ${className}` : 'cover-art'}
       src={largest.url}
       srcSet={sources.map((source) => `${source.url} ${source.width}w`).join(', ')}
       sizes={`${width}px`}

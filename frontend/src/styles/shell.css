@@ -71,7 +71,7 @@
   padding: var(--space-2) var(--space-4);
 
   /* Opaque. See the note at the top of this file. */
-  background-color: var(--surface);
+  background-color: var(--surface-chrome);
   border-bottom: 1px solid var(--border-structural);
 }
 
@@ -320,6 +320,32 @@
   flex: 1 0 auto;
 }
 
+/*
+ * The content column (006). Filled with the ground's own flat colour, which
+ * looks like nothing on screen and is the point: it is opaque, so the grain and
+ * the watermark show only in the gutters beside it and in the gaps above and
+ * below it, and axe, walking down from any text inside, stops here instead of
+ * reaching the decorated ground and reporting the result as incomplete.
+ *
+ * Below --content-max there are no gutters, and the decoration shows only in
+ * those gaps.
+ */
+.page-column {
+  max-width: var(--content-max);
+  margin: var(--space-5) auto;
+  background-color: var(--ground);
+}
+
+/*
+ * A route that draws its own backdrop across the gutters (the book hero). Still
+ * filled, so whatever the route puts below its backdrop is on an opaque region
+ * as well; only the width limit and the gap under the header go.
+ */
+.page-column--full {
+  max-width: none;
+  margin-block-start: 0;
+}
+
 /* --- The trail ----------------------------------------------------------- */
 
 .breadcrumbs {
@@ -388,7 +414,7 @@
   padding: var(--space-6) var(--space-4);
 
   /* Opaque, for the reason at the top of this file. */
-  background-color: var(--surface);
+  background-color: var(--surface-chrome);
   border-top: 1px solid var(--border-structural);
 }
 

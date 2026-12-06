@@ -70,13 +70,19 @@ Opaque values flattened from the canvas's translucent fills over `--ground`; the
 are computed and recorded, with measured ratios, by the token task, and every pair that carries
 text joins the enforced matrix in `frontend/scripts/check-design-tokens.mjs`.
 
-| Token                 | Starting value | Pairs added to the matrix (floor)                                                   |
-| --------------------- | -------------- | ----------------------------------------------------------------------------------- |
-| `--surface-chrome`    | `#0b1330`      | `--text`, `--text-muted`, `--heading`, `--link` on it (4.5); `--focus` on it (3)    |
-| `--surface-sunk`      | `#0d1534`      | `--text`, `--text-muted` on it (4.5); `--border-control` against it (3)             |
-| `--badge-listen`      | `#221f4a`      | `--badge-listen-text` on it (4.5)                                                   |
-| `--badge-listen-text` | `#cbb8ff`      | on `--ground` (4.5), on `--badge-listen` (4.5)                                      |
-| `--badge-soon`        | `#191f3a`      | `--text-muted` on it (4.5)                                                          |
-| `--track`             | `#272e48`      | `--action` against it (3), the filled part of a progress bar reading as distinct   |
-| `--hero-scrim`        | `rgb(7 13 34 / 60%)` | not a surface (alpha allowed); hero contrast proven by `hero-contrast.spec.ts`  |
-| `--ground-grain-lo`, `--ground-grain-hi` | widened (research R10) | the existing "grain reading as texture" floor raised; "on ground" rows recomputed |
+| Token                 | Starting value | Final value | Flattened from (over `--ground` `#070d22`)       | Pairs in the matrix, measured (floor)                                                                                                   |
+| --------------------- | -------------- | ----------- | ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `--surface-chrome`    | `#0b1330`      | `#0b1330`   | opaque on the canvas                             | `--text` 14.94, `--text-muted` 9.31, `--heading` 16.46, `--link` 10.46 on it (4.5); `--focus` 11.87 on it (3)                            |
+| `--surface-sunk`      | `#0d1534`      | `#0d1534`   | opaque on the canvas                             | `--text` 14.64, `--text-muted` 9.13 on it (4.5); `--border-control` 5.01 against it (3)                                                  |
+| `--badge-listen`      | `#221f4a`      | `#201f47`   | `rgb(147 112 240 / 18%)`, the violet of `--action` | `--badge-listen-text` 8.78 on it (4.5)                                                                                                 |
+| `--badge-listen-text` | `#cbb8ff`      | `#cbb8ff`   | opaque on the canvas                             | on `--ground` 10.86 (4.5), on `--badge-listen` 8.78 (4.5)                                                                               |
+| `--badge-soon`        | `#191f3a`      | `#1b2238`   | `rgb(175 184 220 / 12%)`, the grey of `--text-muted` | `--text-muted` 8.04 on it (4.5)                                                                                                      |
+| `--track`             | `#272e48`      | `#2a2f41`   | `rgb(255 255 255 / 14%)`                         | `--action` 3.68 against it (3)                                                                                                          |
+| `--hero-scrim`        | `rgb(7 13 34 / 60%)` | `rgb(7 13 34 / 60%)` | not flattened: a layer, not a surface   | none in the matrix (alpha allowed); hero contrast proven by `hero-contrast.spec.ts`                                                     |
+| `--content-max`       | (T007)         | `1240px`    | not a colour                                     | none                                                                                                                                    |
+| `--ground-grain-lo`, `--ground-grain-hi` | widened (research R10) | set by T047 | not flattened | the existing "grain reading as texture" floor raised; "on ground" rows recomputed |
+
+The contracts do not quote the canvas's rgba for the two marks, so the source colours above are the
+site's own roles at the canvas's stated alpha (violet 18%, grey 12%): `--action` for the violet and
+`--text-muted` for the grey. The starting values imply sources very close to both. Measured ratios
+are WCAG 2.x, recomputed by `check-design-tokens.mjs` on every `pnpm lint`.

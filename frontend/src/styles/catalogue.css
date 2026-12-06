@@ -168,6 +168,49 @@
 }
 
 /*
+ * The cover frame (006, research R5): a fixed 2:3 box whatever the cover's own
+ * proportions, so every card in a row is the same size (SC-003), with the whole
+ * cover visible inside it (FR-003). The cover is contained, not cropped, and
+ * whatever band that leaves is filled by a blurred copy of the same cover
+ * rather than by empty space. Width comes from whatever holds the frame.
+ */
+.cover-frame {
+  position: relative;
+  aspect-ratio: 2 / 3;
+  overflow: hidden;
+  background-color: var(--surface-sunk);
+  border-radius: var(--radius-cover);
+  box-shadow: var(--shadow-region);
+}
+
+/* Scaled past the frame's edges, because a blur fades towards transparent at
+   the edge of what it blurs and would draw a pale rim inside the frame. */
+.cover-frame__fill {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: var(--cover-fill);
+  transform: scale(1.15);
+}
+
+/* The sharp cover, and the placeholder that replaces it when there is no
+   cover or the image fails: both fill the frame exactly. */
+.cover-frame > .cover-art {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+}
+
+.cover-frame__image {
+  object-fit: contain;
+}
+
+/*
  * Loading, empty and error. Each one is the only thing on the page when it
  * shows, so it is given a region of its own rather than being left as a line of
  * text stranded in the middle of a card.

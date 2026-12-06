@@ -86,6 +86,16 @@ export default function Root() {
     return handle?.crumb?.(match.loaderData) ?? found
   }, undefined)
 
+  /*
+    A route that draws across the gutters (the book page's hero) says so through
+    its handle, `{ fullWidth: true }`, and the column drops its width limit for
+    it. A route cannot put a class on an element its parent renders, so the
+    handle is how the choice reaches here.
+  */
+  const fullWidth = matches.some(
+    (match) => (match.handle as { fullWidth?: boolean } | undefined)?.fullWidth === true,
+  )
+
   return (
     <SessionProvider>
       {/*
@@ -103,8 +113,16 @@ export default function Root() {
           all for the person the link is for.
         */}
         <main id="main" tabIndex={-1}>
-          <Breadcrumbs trail={breadcrumbsFor(pathname, title)} />
-          <Outlet />
+          {/*
+            The content column: an opaque region filled with the ground, so the
+            decoration shows beside it and between it and the header and footer,
+            and never behind a line of text (006 FR-044a, contracts/ui.md
+            section 1).
+          */}
+          <div className={fullWidth ? 'page-column page-column--full' : 'page-column'}>
+            <Breadcrumbs trail={breadcrumbsFor(pathname, title)} />
+            <Outlet />
+          </div>
         </main>
 
         {/*

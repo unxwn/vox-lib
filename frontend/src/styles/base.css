@@ -243,3 +243,16 @@ a {
 .status--alert {
   color: var(--danger);
 }
+
+/* --- Icons --------------------------------------------------------------- */
+
+/*
+ * The number inside a skip arrow (components/icons.tsx). Set here rather than
+ * in player.css because it is a property of the icon wherever it is drawn. The
+ * face and weight are the canvas's (contracts/icons.md); the size is the
+ * icon's own font-size attribute, so it scales with the drawing.
+ */
+.skip-icon__number {
+  font-family: var(--font-text);
+  font-weight: 600;
+}

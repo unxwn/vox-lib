@@ -37,6 +37,15 @@
   --surface: #1a2654;
   --surface-raised: #25336c;
 
+  /* The header and footer fill (006). Opaque for the same reason as the two
+     above, and only just lighter than the ground: the chrome reads as a band
+     the decoration does not reach, not as a panel. The canvas's own value. */
+  --surface-chrome: #0b1330;
+
+  /* Inset rather than raised (006): the search field, the chapter panels and
+     the choices in the player's settings sheet. The canvas's own value. */
+  --surface-sunk: #0d1534;
+
   /* Text. --text is deliberately off pure white: reversed text on a dark ground
      blooms, which is painful rather than merely untidy for a reader with
      astigmatism. */
@@ -97,6 +106,33 @@
   --border-structural: #2b3768;
   --border-control: #7684c6;
 
+  /* The availability marks on a book card (006). The canvas draws both fills
+     translucent; they are flattened over --ground here so that no fill under
+     text carries alpha, for the axe reason given at the regions above.
+
+     «Можна слухати»: rgb(147 112 240 / 18%), the violet of --action, over
+     --ground. Its text is the lighter violet below, which also marks
+     «Ви зупинилися тут» on the book page. */
+  --badge-listen: #201f47;
+  --badge-listen-text: #cbb8ff;
+
+  /* «Аудіо незабаром»: rgb(175 184 220 / 12%), the grey of --text-muted, over
+     --ground. Its text is --text-muted, so the mark that offers nothing yet is
+     the quieter of the two. */
+  --badge-soon: #1b2238;
+
+  /* The empty part of a progress bar: rgb(255 255 255 / 14%) over --ground.
+     The filled part is --action, held above 3:1 against this so the heard
+     share reads as distinct from the rest. */
+  --track: #2a2f41;
+
+  /* Laid over the blurred cover behind the book page's hero: the ground at
+     60%, which with --player-backdrop bounds how bright any pixel behind the
+     hero's text can get (006 research R4). Not a surface and not under the
+     contrast lint, because nothing here can measure text over an image;
+     hero-contrast.spec.ts samples the rendered pixels instead. */
+  --hero-scrim: rgb(7 13 34 / 60%);
+
   /* --- Spacing scale ----------------------------------------------------- */
 
   --space-1: 0.25rem;
@@ -126,6 +162,9 @@
   --radius-md: 0.5rem;
   --radius-lg: 0.75rem;
 
+  /* A cover's frame on a card and in the book hero (006, ui section 4). */
+  --radius-cover: 0.625rem;
+
   /* Elevation on a dark ground comes from a deeper shadow than it would on
      white, because there is less room below the surface to darken into. */
   --shadow-region: 0 1px 2px rgb(2 5 15 / 50%), 0 8px 24px rgb(2 5 15 / 35%);
@@ -148,6 +187,10 @@
    * than repeated at each of the three places that hold prose.
    */
   --measure-prose: 45rem;
+
+  /* The widest the page's content column gets (006). Beyond it the gutters
+     either side are ground, which is where the decoration shows. */
+  --content-max: 1240px;
 
   /* The cover in the player's bar: 40px wide at the default root size, in a
      2:3 box (60px tall) the image fills whatever its own proportions. */
@@ -174,6 +217,11 @@
      so it reads as a tint of the ground. Never under text without an opaque
      panel between (player.css). */
   --player-backdrop: blur(3rem) brightness(35%) saturate(130%);
+
+  /* The cover's own copy filling the rest of its 2:3 frame (006, research
+     R5): blurred and darkened enough to read as the cover's colour rather
+     than as a second picture of it. Nothing textual sits over it. */
+  --cover-fill: blur(22px) brightness(55%) saturate(120%);
 
   /* --- Thresholds -------------------------------------------------------- */
 

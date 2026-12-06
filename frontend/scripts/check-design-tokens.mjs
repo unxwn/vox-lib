@@ -63,6 +63,22 @@ const CONTRAST_FLOORS = [
   ['--on-action', '--action', 4.5, 'FR-053, the label on the primary action'],
   ['--surface', '--ground', 1.3, 'FR-004, a region reading as delineated from the ground'],
   ['--surface-raised', '--surface', 1.15, 'FR-004, a nested region reading as distinct'],
+
+  // 006: the header and footer, the inset fields and panels, the card marks
+  // and the progress track. Recorded with measured ratios in
+  // specs/006-site-redesign/data-model.md, section 4.
+  ['--text', '--surface-chrome', 4.5, '006 FR-044a, body text in the header and footer'],
+  ['--text-muted', '--surface-chrome', 4.5, '006 FR-044a, secondary text in the chrome'],
+  ['--heading', '--surface-chrome', 4.5, '006 FR-044a, the wordmark and current nav item'],
+  ['--link', '--surface-chrome', 4.5, '006 FR-044a, a link in the header and footer'],
+  ['--focus', '--surface-chrome', 3, 'FR-011, the focus indicator in the chrome'],
+  ['--text', '--surface-sunk', 4.5, '006, body text in a field or an inset panel'],
+  ['--text-muted', '--surface-sunk', 4.5, '006, a placeholder or secondary text inset'],
+  ['--border-control', '--surface-sunk', 3, 'FR-007, a field boundary on its own fill'],
+  ['--badge-listen-text', '--badge-listen', 4.5, '006 FR-006, the «Можна слухати» mark'],
+  ['--badge-listen-text', '--ground', 4.5, '006, «Ви зупинилися тут» in the content column'],
+  ['--text-muted', '--badge-soon', 4.5, '006 FR-006, the «Аудіо незабаром» mark'],
+  ['--action', '--track', 3, '006, the heard share of a progress bar reading as distinct'],
 ]
 
 /**
