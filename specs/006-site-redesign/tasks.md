@@ -189,7 +189,7 @@ gone under increased contrast.
 
 ## Phase 8: Polish & Cross-Cutting Concerns
 
-- [ ] T050 [P] Apply the new frame, tokens and breadcrumbs styling to the pages the canvas does not draw (landing, authors index, author page heading, search, about, account screens, not found) in `frontend/src/styles/*.css` only, without layout changes (FR-043); `addresses.spec.ts`, `landing.spec.ts`, the account specs and `typography.spec.ts` pass
+- [X] T050 [P] Apply the new frame, tokens and breadcrumbs styling to the pages the canvas does not draw (landing, authors index, author page heading, search, about, account screens, not found) in `frontend/src/styles/*.css` only, without layout changes (FR-043); `addresses.spec.ts`, `landing.spec.ts`, the account specs and `typography.spec.ts` pass
 - [ ] T051 [P] Record in `CLAUDE.md` (then `pnpm exec prettier --write CLAUDE.md`) the gotchas this feature found that are not already there, at minimum the hero's axe allowance and its replacement spec, and the grain visibility floor
 - [ ] T052 [P] Update `docs/ARCHITECTURE.md` where it describes the catalogue list shape or the player's fixed skip interval
 - [ ] T053 Run the full CI parity set from [quickstart.md](./quickstart.md) ("Whole suite and CI parity"), with an API restart before the full `test:a11y` run, and fix anything red

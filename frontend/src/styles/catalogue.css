@@ -21,14 +21,19 @@
  * the first opaque element and treats a background-image as a stop it cannot
  * read, so a translucent region here would turn every contrast result on the
  * page from pass to incomplete without failing anything.
+ *
+ * Inside the 006 content column it starts on the trail's inset rather than in
+ * the middle, so its edge lines up under the breadcrumbs as the card pages'
+ * headings do, and on a phone it keeps that inset instead of meeting the edge
+ * of the screen. The radius is the «Деталі» panel's.
  */
 .catalogue {
-  margin: var(--space-5) auto;
+  margin: var(--space-5) var(--space-4);
   max-width: 60rem;
   padding: var(--space-5) var(--space-5) var(--space-8);
   background-color: var(--surface);
   border: 1px solid var(--border-structural);
-  border-radius: var(--radius-lg);
+  border-radius: 1rem;
   box-shadow: var(--shadow-region);
 }
 
@@ -1077,7 +1082,7 @@
   color: var(--text);
   background-color: var(--surface);
   border: 1px solid var(--border-control);
-  border-radius: var(--radius-sm);
+  border-radius: calc(var(--target-min) / 2);
 }
 
 /*
@@ -1209,7 +1214,8 @@
   font-weight: 600;
   color: var(--on-action);
   background-color: var(--action);
-  border-radius: var(--radius-sm);
+  /* A pill, as every action on the redesigned pages is. */
+  border-radius: calc(var(--target-min) / 2);
   text-decoration: none;
 }
 
