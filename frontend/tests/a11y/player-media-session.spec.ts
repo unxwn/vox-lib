@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { BOOK } from './pages'
 import { signIn } from './session-fixture'
 import { clearSingleChapterBook, seedSingleChapterBook } from './single-chapter-fixture'
-import { waitForHydration } from './support'
+import { expectListenName, waitForHydration } from './support'
 
 /**
  * User Story 2 from the lock screen, the system media controls and headphone
@@ -19,6 +19,8 @@ import { waitForHydration } from './support'
 
 const STATE = 'test-results/player-media-session-state.json'
 const BOOK_PATH = `/books/${BOOK}`
+/** BOOK's title, which every listening button's name ends with. */
+const TITLE = 'Стратегія і тактика лідерства'
 
 const ACTIONS = [
   'play',
@@ -232,7 +234,7 @@ test.describe('the lock screen and media keys, signed in', () => {
     await act(page, { action: 'pause' })
     await expect.poll(async () => (await audio(page)).paused).toBe(true)
     await expect(player(page).getByRole('button', { name: 'Відтворити' })).toBeVisible()
-    await expect(listenButton(page)).toHaveAccessibleName('Відтворити')
+    await expectListenName(listenButton(page), 'Відтворити', TITLE)
     expect(await page.evaluate(() => navigator.mediaSession.playbackState)).toBe('paused')
 
     const pausedAt = (await audio(page)).currentTime
@@ -241,9 +243,40 @@ test.describe('the lock screen and media keys, signed in', () => {
     await act(page, { action: 'play' })
     await expectPlaying(page)
     await expect(player(page).getByRole('button', { name: 'Пауза' })).toBeVisible()
-    await expect(listenButton(page)).toHaveAccessibleName('Пауза')
+    await expectListenName(listenButton(page), 'Пауза', TITLE)
     expect(await page.evaluate(() => navigator.mediaSession.playbackState)).toBe('playing')
     expect((await audio(page)).currentTime).toBeLessThan(pausedAt + 2)
+  })
+
+  test('play on a finished book starts its first chapter from the beginning', async ({ page }) => {
+    await startChapter(page, 'Частина 2, розділ 4')
+    await expect
+      .poll(async () => (await audio(page)).duration, { timeout: 10_000 })
+      .toBeGreaterThan(0)
+    await page.evaluate(() => {
+      const element = document.querySelector('audio')!
+      element.currentTime = element.duration - 2
+    })
+    await expect(announcements(page)).toHaveText('Книжку завершено.', { timeout: 15_000 })
+    await expect.poll(async () => (await audio(page)).paused).toBe(true)
+
+    const starts = await chapterStarts(page)
+    const save = page.waitForRequest(
+      (request) => request.method() === 'PUT' && request.url().includes('/listening-positions/'),
+    )
+    await act(page, { action: 'play' })
+
+    // A start like any other, saved at once as the first chapter, unfinished.
+    expect((await save).postDataJSON()).toMatchObject({
+      chapterPosition: 1,
+      offsetSeconds: 0,
+      finished: false,
+    })
+    await expectNewChapterPlaying(page, starts)
+    expect((await audio(page)).currentTime).toBeLessThan(5)
+    await expect(player(page)).toContainText('Вступ')
+    await expect(player(page).getByText('Книжку завершено.')).toHaveCount(0)
+    expect(await page.evaluate(() => navigator.mediaSession.metadata?.title)).toBe('Вступ')
   })
 
   test('seek backward and forward move 10 seconds, or the offset the platform gives', async ({

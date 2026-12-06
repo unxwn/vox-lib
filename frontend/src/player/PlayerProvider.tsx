@@ -444,14 +444,6 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     )
   }, [])
 
-  const toggle = useCallback(() => {
-    if (wantsToPlay.current) {
-      pause()
-    } else {
-      playOn()
-    }
-  }, [pause, playOn])
-
   /**
    * Takes the chapter being left off the element: it stops, its address and
    * position go, and its events are ignored until the next address is applied.
@@ -522,6 +514,30 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     },
     [addresses, announce, detach, load, progress, sync],
   )
+
+  /**
+   * Every play action: the bar, the expanded view, the book page and the lock
+   * screen. On a finished book it starts the first chapter from its beginning
+   * rather than replaying the end of the last one, and that start is saved at
+   * once, so the book is unfinished from that moment (FR-026).
+   */
+  const play = useCallback(() => {
+    const current = loaded.current
+
+    if (current !== null && finished.current) {
+      switchTo({ book: current.book, position: current.book.chapters[0].position }, false)
+    } else {
+      playOn()
+    }
+  }, [playOn, switchTo])
+
+  const toggle = useCallback(() => {
+    if (wantsToPlay.current) {
+      pause()
+    } else {
+      play()
+    }
+  }, [pause, play])
 
   /**
    * Moves within the loaded chapter. When the address has lapsed, or the
@@ -778,7 +794,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       {
         play: () => {
           if (!wantsToPlay.current) {
-            playOn()
+            play()
           }
         },
         pause: () => {
@@ -793,7 +809,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       },
       book.chapters.length,
     )
-  }, [book, next, pause, playOn, previous, seekTo, skip])
+  }, [book, next, pause, play, previous, seekTo, skip])
 
   // The element's events, attached once. Every handler reads refs, so none of
   // them can act on a book or chapter that has since been replaced, and none

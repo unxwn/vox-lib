@@ -441,7 +441,7 @@ test.describe('the player controls, signed in', () => {
 
     await expect(announcements(page)).toHaveText('Книжку завершено.', { timeout: 10_000 })
     await expect.poll(async () => (await audio(page)).paused).toBe(true)
-    await expect(player(page)).toContainText('Частина 2, розділ 4')
+    await expect(player(page)).toContainText('Книжку завершено.')
   })
 
   test('previous restarts the first chapter; next and previous start theirs, announced', async ({

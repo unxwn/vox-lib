@@ -248,6 +248,20 @@
   font-size: var(--text-sm);
 }
 
+/* The book has ended: a state, not a problem, so the status line's place and
+   wrapping, in the body text colour rather than the danger one. Smaller in the
+   compact bar, where the text column at 320px is narrower than «завершено.»
+   at the chapter line's size, and the word would be cut rather than wrapped. */
+.player__status--finished {
+  color: var(--text);
+}
+
+@media (max-width: 39.99em) {
+  .player__status--finished {
+    font-size: var(--text-xs);
+  }
+}
+
 /* Beside the text rather than inside it, so clamping the text can never hide
    the way back in, and it keeps a full-size target. */
 .player__sign-in {

@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, useSyncExternalStore, type Keyboard
 import { Link, useLocation } from 'react-router'
 import { PLAYBACK_RATES, rateLabel } from './playbackRate'
 import { PlayerChapterList } from './PlayerChapterList'
-import { problemText } from './PlayerProvider'
+import { ANNOUNCEMENTS, problemText } from './PlayerProvider'
 import { PositionSlider } from './PositionSlider'
 import { clockTime } from './timeInWords'
 import { usePlayer, useProgress } from './usePlayer'
@@ -140,9 +140,16 @@ export function Player() {
             {book.title}
           </p>
           {state.problem === null ? (
-            <p className="player__chapter" lang={book.language}>
-              {chapterTitle}
-            </p>
+            state.status === 'finished' ? (
+              // Seen as well as heard, until something plays again. Not live:
+              // the announcement region outside this section already said it,
+              // and a second region would say it twice.
+              <p className="player__status player__status--finished">{ANNOUNCEMENTS.finished}</p>
+            ) : (
+              <p className="player__chapter" lang={book.language}>
+                {chapterTitle}
+              </p>
+            )
           ) : (
             // In place of the chapter line, so an error never makes the bar
             // taller. Not live: the announcement region outside this section

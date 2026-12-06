@@ -21,16 +21,25 @@ who is looking.
 | signed in, saved position, not finished       | Button «Продовжити: {chapter title}, {elapsed in words}», then button «Слухати з початку» (FR-025).                                   |
 | signed in, finished                           | Button «Слухати знову з початку» (FR-026).                                                                                            |
 | this book is loaded in the player             | Button «Відтворити» or «Пауза», acting on the player (FR-040). No offer to continue.                                                  |
+| this book is loaded in the player, finished   | Button «Слухати знову з початку», acting on the player, which starts the book from the beginning (FR-026, section 2; amended 2026-12-06). |
 
 Rules:
 
+- **Every button here names the book** (amended 2026-12-06). Its accessible name, in
+  `aria-label`, is its visible text word for word, then the book's title in «»: «Слухати
+  «{book title}»», «Продовжити: {chapter title}, {elapsed in words} «{book title}»», «Слухати з
+  початку «{book title}»», «Пауза «{book title}»» and so on. The name begins with what is seen,
+  so a voice control user can say it (WCAG 2.5.3), and is built from the same string as the
+  visible text, so the two cannot drift apart. The table above gives the visible text. The
+  player's own controls (section 2) are not renamed.
 - The session being unknown is treated as anonymous until it resolves. An activation while it is
   unknown waits for it, then acts on the answer; it never fetches audio for someone who turns out
   to be anonymous (scenario 7).
 - Nothing in this area takes focus on its own, including when the offer appears (scenario 9).
   The one exception is arriving from sign-in, below.
 - **Focus survives every change of state.** The area's first button («Слухати», «Продовжити: …»,
-  «Слухати знову з початку», «Відтворити»/«Пауза») is one element in every state: only its name,
+  «Слухати знову з початку», «Відтворити»/«Пауза») is one element in every state, the loaded and
+  finished one included: only its name,
   `aria-expanded` and `aria-controls` change, so a focused button that changes state keeps
   focus, including when the session resolves while it is focused. «Слухати з початку» is the only
   element this area removes; when it is removed while focused, focus moves to the first button.
@@ -102,6 +111,7 @@ Expanded view, shown when 7a is expanded:
 | 12| Speed                                        | as 7, in a row of actions under the transport. Sleep timer and saving to a library, drawn on the canvas, are later features and are not rendered |
 | 12a| Heading «Розділи книжки» and a list of `<button>` | «{title}» with its duration; the loaded one `aria-current="true"`. Beside the cover on a wide screen, below the controls on a narrow one |
 | 13| Status line (not live), in the bar's text in place of the chapter title, shown only on error | the error text from section 3; when the session ended, a link «Увійти» beside the text in the bar |
+| 13a| «Книжку завершено.» (not live), in the bar's text in place of the chapter title, once the last chapter has ended | in the body text colour, not the error colour; shown until the book is unfinished again: anything starts playing, or the position moves (amended 2026-12-06) |
 
 The expanded view also shows the large cover, the chapter title as a heading and the book title
 and authors, over a blurred, darkened copy of the cover that never carries text without an
@@ -141,6 +151,13 @@ Behaviour:
 - **Chapter list** (in the expanded view): closed until the view is opened; starting any chapter
   from it plays that chapter from its beginning; the view stays open (P2 scenario 12).
 - **Auto-advance**: when a chapter ends and another follows, the next starts on its own (FR-005).
+- **The end of the book** (amended 2026-12-06): when the last chapter ends, playback stops, the
+  bar shows «Книжку завершено.» (13a) and it is announced once (section 3). Any play action on a
+  finished book then starts the first chapter from 0, never the end of the last one: the bar's and
+  the expanded view's play/pause, the book page's first button (then «Слухати знову з початку»)
+  and the Media Session `play`. It is a chapter start like any other, so it is saved at once as
+  the first chapter at 0 with `finished: false` (section 6), and the bar shows the chapter title
+  again (FR-026).
 - **No keyboard shortcuts** beyond what native controls do while focused (FR-032).
 - **The player never moves focus** (FR-031): not on appearing, not on chapter change, not on
   finishing, not on error. The only exception is `Escape` inside the expanded view, above.
@@ -162,6 +179,9 @@ nothing else (FR-030, P2 scenario 11):
 
 Starting playback, pausing, seeking and changing speed are not announced: the control the person
 operated already says its new state. Elapsed time is never announced.
+
+The end of the book is also shown, as 13a in the bar (amended 2026-12-06). That text is not a
+second live region and says nothing on its own, so the end is announced exactly once, here.
 
 ## 4. Media Session
 

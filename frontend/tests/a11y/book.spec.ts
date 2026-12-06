@@ -9,7 +9,7 @@ import {
   WITHOUT_CHAPTERS,
   WITHOUT_DESCRIPTION,
 } from './sparse-books-fixture'
-import { waitForHydration } from './support'
+import { expectListenName, waitForHydration } from './support'
 
 /**
  * One book's page. The journey this covers, catalogue to chapter list, is the
@@ -136,6 +136,7 @@ test.describe('one book', () => {
 
     const main = page.getByRole('main')
     const listen = main.getByRole('button', { name: 'Слухати' })
+    await expectListenName(listen, 'Слухати', 'Стратегія і тактика лідерства')
 
     // Where 004 said an account was needed: the same control a signed-in
     // person finds, which explains itself when activated (FR-008).

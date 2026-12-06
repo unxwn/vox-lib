@@ -8,7 +8,7 @@ import {
   seedSingleChapterBook,
   type SingleChapterBook,
 } from './single-chapter-fixture'
-import { waitForHydration } from './support'
+import { expectListenName, waitForHydration } from './support'
 
 /**
  * User Story 1: play a chapter. Every acceptance scenario, against the real
@@ -21,6 +21,8 @@ import { waitForHydration } from './support'
 
 const STATE = 'test-results/player-state.json'
 const BOOK_PATH = `/books/${BOOK}`
+/** BOOK's title, which every listening button's name ends with. */
+const TITLE = 'Стратегія і тактика лідерства'
 const GRANT = /\/api\/books\/[^/]+\/chapters\/\d+\/recording$/
 const SESSION = /\/api\/account\/session$/
 
@@ -70,6 +72,47 @@ async function nearTheEnd(page: Page, secondsBeforeEnd: number) {
   }, secondsBeforeEnd)
 }
 
+/** Starts recording what the live region says; the returned function reads it back. */
+async function recordAnnouncements(page: Page) {
+  await page.evaluate(() => {
+    const region = document.querySelector('body > [role="status"]')!
+    const said: string[] = []
+
+    ;(window as unknown as { __said: string[] }).__said = said
+    new MutationObserver(() => {
+      const text = region.textContent ?? ''
+
+      if (text !== '') {
+        said.push(text)
+      }
+    }).observe(region, { childList: true, characterData: true, subtree: true })
+  })
+
+  return () => page.evaluate(() => (window as unknown as { __said: string[] }).__said.slice())
+}
+
+/** Plays the real book's last chapter to its end and waits until the player says so. */
+async function finishTheBook(page: Page) {
+  await page.goto(BOOK_PATH)
+  await waitForHydration(page)
+  await expect(page.locator('.session-menu__slot[data-session="signedIn"]')).toBeVisible()
+
+  await page
+    .getByRole('main')
+    .getByRole('button', { name: 'Слухати розділ Частина 2, розділ 4' })
+    .click()
+  await expectPlaying(page)
+
+  const said = await recordAnnouncements(page)
+
+  await nearTheEnd(page, 2)
+
+  await expect(announcements(page)).toHaveText('Книжку завершено.', { timeout: 15_000 })
+  await expect.poll(async () => (await audio(page))?.paused).toBe(true)
+
+  return said
+}
+
 /** Records every lock-screen handler the page registers, so the spec can invoke them. */
 async function wrapMediaSession(page: Page) {
   await page.addInitScript(() => {
@@ -115,7 +158,7 @@ test.describe('playing a chapter, signed in', () => {
     await expect(page.locator('.session-menu__slot[data-session="signedIn"]')).toBeVisible()
 
     const button = listenButton(page)
-    await expect(button).toHaveAccessibleName('Слухати')
+    await expectListenName(button, 'Слухати', TITLE)
     await expect(button).not.toHaveAttribute('aria-expanded')
 
     // The element exists once the page has hydrated, and nothing is on it
@@ -152,7 +195,7 @@ test.describe('playing a chapter, signed in', () => {
 
     // The focus rule: the same element, now named for what it will do.
     await expect(button).toBeFocused()
-    await expect(button).toHaveAccessibleName('Пауза')
+    await expectListenName(button, 'Пауза', TITLE)
 
     // The bar names the book and the chapter.
     await expect(player(page)).toContainText('Стратегія і тактика лідерства')
@@ -257,7 +300,7 @@ test.describe('playing a chapter, signed in', () => {
     )
     await expect(player(page).getByRole('button', { name: 'Відтворити' })).toBeVisible()
     await expect.poll(async () => (await audio(page))?.paused).toBe(true)
-    await expect(listenButton(page)).toHaveAccessibleName('Відтворити')
+    await expectListenName(listenButton(page), 'Відтворити', TITLE)
 
     await page.evaluate(() =>
       (
@@ -266,7 +309,7 @@ test.describe('playing a chapter, signed in', () => {
     )
     await expectPlaying(page)
     await expect(player(page).getByRole('button', { name: 'Пауза' })).toBeVisible()
-    await expect(listenButton(page)).toHaveAccessibleName('Пауза')
+    await expectListenName(listenButton(page), 'Пауза', TITLE)
   })
 
   test('keeps playing, on the same element, through ten in-site navigations', async ({ page }) => {
@@ -371,25 +414,59 @@ test.describe('playing a chapter, signed in', () => {
     await expectPlaying(page)
   })
 
-  test('says the book is finished after its last chapter, and starts nothing else', async ({
+  test('says the book is finished after its last chapter, shows it, and starts nothing else', async ({
     page,
   }) => {
-    await page.goto(BOOK_PATH)
-    await waitForHydration(page)
-    await expect(page.locator('.session-menu__slot[data-session="signedIn"]')).toBeVisible()
+    const said = await finishTheBook(page)
+    const region = player(page)
 
-    await page
-      .getByRole('main')
-      .getByRole('button', { name: 'Слухати розділ Частина 2, розділ 4' })
-      .click()
+    // Shown as well as said, in place of the chapter title (contracts/player.md
+    // section 2, 13a), and inside no live region, so it is said only once.
+    const shown = region.getByText('Книжку завершено.', { exact: true })
+    await expect(shown).toBeVisible()
+    await expect(region).not.toContainText('Частина 2, розділ 4')
+    await expect(
+      region.locator('[aria-live], [role="status"], [role="alert"], [role="log"]'),
+    ).toHaveCount(0)
+    await page.waitForTimeout(1_000)
+    expect(await said()).toEqual(['Книжку завершено.'])
+
+    // It fits the bar at 320 px, whole, without making the bar taller.
+    const barHeight = await region.locator('.player__bar').evaluate((bar) => bar.clientHeight)
+    await page.setViewportSize({ width: 320, height: 640 })
+    await expect(shown).toBeVisible()
+    expect(
+      await shown.evaluate(
+        (line) => line.scrollWidth <= line.clientWidth && line.scrollHeight <= line.clientHeight,
+      ),
+    ).toBe(true)
+    expect(await region.locator('.player__bar').evaluate((bar) => bar.clientHeight)).toBe(barHeight)
+
+    await expect(region.getByRole('button', { name: 'Відтворити' })).toBeVisible()
+    await expectListenName(listenButton(page), 'Слухати знову з початку', TITLE)
+
+    // SC-006 with the finished state shown.
+    const { violations } = await new AxeBuilder({ page }).analyze()
+    expect(
+      violations
+        .filter((violation) => violation.impact === 'critical' || violation.impact === 'serious')
+        .map((violation) => `${violation.id}: ${violation.help}`),
+    ).toEqual([])
+  })
+
+  test('play on a finished book starts its first chapter from the beginning', async ({ page }) => {
+    const said = await finishTheBook(page)
+
+    const grant = page.waitForRequest((request) => GRANT.test(new URL(request.url()).pathname))
+    await player(page).getByRole('button', { name: 'Відтворити' }).click()
+
+    expect(new URL((await grant).url()).pathname).toMatch(/\/chapters\/1\/recording$/)
     await expectPlaying(page)
-
-    await nearTheEnd(page, 2)
-
-    await expect(announcements(page)).toHaveText('Книжку завершено.', { timeout: 15_000 })
-    await expect.poll(async () => (await audio(page))?.paused).toBe(true)
-    await expect(player(page)).toContainText('Частина 2, розділ 4')
-    await expect(player(page).getByRole('button', { name: 'Відтворити' })).toBeVisible()
+    expect((await audio(page))!.currentTime).toBeLessThan(5)
+    await expect(player(page)).toContainText('Вступ')
+    await expect(player(page).getByText('Книжку завершено.')).toHaveCount(0)
+    await expectListenName(listenButton(page), 'Пауза', TITLE)
+    expect(await said()).toEqual(['Книжку завершено.', 'Розділ: Вступ'])
   })
 
   test('a book with no recording says so and offers no control', async ({ page }) => {
@@ -544,7 +621,7 @@ test.describe('the listening area, signed out', () => {
     await expect(page.locator('.session-menu__slot[data-session="anonymous"]')).toBeVisible()
 
     const button = listenButton(page)
-    await expect(button).toHaveAccessibleName('Слухати')
+    await expectListenName(button, 'Слухати', TITLE)
     await expect(button).toHaveAttribute('aria-expanded', 'false')
 
     await button.focus()
@@ -614,7 +691,7 @@ test.describe('the listening area, signed out', () => {
     // FR-009: the same book, with focus on its listening control.
     await expect(page).toHaveURL(new RegExp(`${BOOK_PATH}$`))
     await expect(listenButton(page)).toBeFocused()
-    await expect(listenButton(page)).toHaveAccessibleName('Слухати')
+    await expectListenName(listenButton(page), 'Слухати', TITLE)
 
     // FR-006: signing in started nothing.
     expect(await audio(page)).toMatchObject({ paused: true, hasSource: false })
@@ -644,12 +721,12 @@ async function replaces(page: Page, other: SingleChapterBook) {
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(other.title)
 
   // Another book is not loaded, so its control starts rather than toggles.
-  await expect(listenButton(page)).toHaveAccessibleName('Слухати')
+  await expectListenName(listenButton(page), 'Слухати', other.title)
   await listenButton(page).click()
 
   await expect(player(page)).toContainText(other.title)
   await expect(player(page)).not.toContainText('Стратегія і тактика лідерства')
   await expect(announcements(page)).toHaveText(`Розділ: ${other.chapterTitle}`)
   await expectPlaying(page)
-  await expect(listenButton(page)).toHaveAccessibleName('Пауза')
+  await expectListenName(listenButton(page), 'Пауза', other.title)
 }

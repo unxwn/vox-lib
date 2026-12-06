@@ -52,6 +52,16 @@ async function readOffer(book: BookDetail): Promise<Offer | null> {
   return result.ok ? offerFor(book, result.value) : null
 }
 
+/**
+ * A listening button's accessible name: its visible text, word for word, then
+ * the book it acts on. Beginning with the visible text is what lets a voice
+ * control user say what they see (WCAG 2.5.3); the book is what tells a screen
+ * reader user, who may meet the button out of context, what it will play.
+ */
+function nameWithBook(text: string, book: BookDetail): string {
+  return `${text} «${book.title}»`
+}
+
 function assign(ref: Ref<HTMLButtonElement> | undefined, element: HTMLButtonElement | null) {
   if (typeof ref === 'function') {
     ref(element)
@@ -146,10 +156,14 @@ export function ListenControl({ book, buttonRef }: ListenControlProps) {
   const offer = (signedIn && saved?.slug === book.slug ? saved.offer : null) ?? START
 
   // An unknown session is treated as anonymous until it resolves (scenario 7).
-  const name = loadedHere
+  // A finished book loaded in the player is offered from the beginning, which
+  // is what playing it does (FR-026).
+  const text = loadedHere
     ? player.state.playing
       ? 'Пауза'
-      : 'Відтворити'
+      : player.state.status === 'finished'
+        ? 'Слухати знову з початку'
+        : 'Відтворити'
     : offer.kind === 'continue'
       ? `Продовжити: ${offer.chapterTitle}, ${elapsedInWords(offer.offsetSeconds)}`
       : offer.kind === 'again'
@@ -223,6 +237,7 @@ export function ListenControl({ book, buttonRef }: ListenControlProps) {
   }
 
   const disclosure = !signedIn && !loadedHere
+  const startText = 'Слухати з початку'
 
   return (
     <div className="listen">
@@ -231,24 +246,30 @@ export function ListenControl({ book, buttonRef }: ListenControlProps) {
         ref={setFirstButton}
         type="button"
         className="listen__button"
+        aria-label={nameWithBook(text, book)}
         aria-expanded={disclosure ? open : undefined}
         aria-controls={disclosure ? explanationId : undefined}
         onClick={() => void activate()}
       >
-        {/* Decorative: the name is the text beside it. */}
+        {/* Decorative: the text beside it says what it does. */}
         <svg className="listen__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
           <path
             fill="currentColor"
-            d={name === 'Пауза' ? 'M6 5h4v14H6zm8 0h4v14h-4z' : 'M8 5v14l11-7z'}
+            d={text === 'Пауза' ? 'M6 5h4v14H6zm8 0h4v14h-4z' : 'M8 5v14l11-7z'}
           />
         </svg>
-        {name}
+        {text}
       </button>
 
       {/* FR-025: the other choice, right after the offer to continue. */}
       {!loadedHere && offer.kind === 'continue' && (
-        <button type="button" className="listen__secondary" onClick={startAgain}>
-          Слухати з початку
+        <button
+          type="button"
+          className="listen__secondary"
+          aria-label={nameWithBook(startText, book)}
+          onClick={startAgain}
+        >
+          {startText}
         </button>
       )}
 

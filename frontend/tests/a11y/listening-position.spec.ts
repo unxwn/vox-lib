@@ -12,7 +12,7 @@ import { elapsedInWords } from '../../src/player/timeInWords'
 import { BOOK } from './pages'
 import { signIn } from './session-fixture'
 import { clearSingleChapterBook, seedSingleChapterBook } from './single-chapter-fixture'
-import { waitForHydration } from './support'
+import { expectListenName, waitForHydration } from './support'
 
 /**
  * User Story 3: continue where you stopped, on any device. Against the real
@@ -30,6 +30,8 @@ import { waitForHydration } from './support'
 
 const STATE = 'test-results/listening-position-state.json'
 const BOOK_PATH = `/books/${BOOK}`
+/** BOOK's title, which every listening button's name ends with. */
+const TITLE = 'Стратегія і тактика лідерства'
 const POSITION_PATH = `/api/account/listening-positions/${BOOK}`
 const POSITION = /\/api\/account\/listening-positions\//
 const QUEUE = 'voxlib.pendingPositions'
@@ -56,7 +58,9 @@ function listenButton(page: Page) {
 }
 
 function startAgainButton(page: Page) {
-  return page.getByRole('main').getByRole('button', { name: 'Слухати з початку', exact: true })
+  return page
+    .getByRole('main')
+    .getByRole('button', { name: `Слухати з початку «${TITLE}»`, exact: true })
 }
 
 function announcements(page: Page) {
@@ -173,7 +177,7 @@ test.describe('continuing where you stopped', () => {
     await openBook(page)
 
     expect(answers).toEqual([404])
-    await expect(listenButton(page)).toHaveAccessibleName('Слухати')
+    await expectListenName(listenButton(page), 'Слухати', TITLE)
     await expect(startAgainButton(page)).toHaveCount(0)
   })
 
@@ -209,10 +213,13 @@ test.describe('continuing where you stopped', () => {
       await openBook(b)
 
       const button = listenButton(b)
-      await expect(button).toHaveAccessibleName(
+      await expectListenName(
+        button,
         `Продовжити: ${INTRODUCTION.title}, ${elapsedInWords(position!.offsetSeconds)}`,
+        TITLE,
       )
       await expect(startAgainButton(b)).toBeVisible()
+      await expectListenName(startAgainButton(b), 'Слухати з початку', TITLE)
 
       // P3 scenario 9: the offer appeared and nothing moved the keyboard.
       expect(await b.evaluate(() => document.activeElement === document.body)).toBe(true)
@@ -221,7 +228,7 @@ test.describe('continuing where you stopped', () => {
       // now pauses what it started.
       await button.focus()
       await b.keyboard.press('Enter')
-      await expect(button).toHaveAccessibleName('Пауза')
+      await expectListenName(button, 'Пауза', TITLE)
       await expect(button).toBeFocused()
       await expect(startAgainButton(b)).toHaveCount(0)
 
@@ -274,8 +281,10 @@ test.describe('continuing where you stopped', () => {
       })
 
       await openBook(a)
-      await expect(listenButton(a)).toHaveAccessibleName(
+      await expectListenName(
+        listenButton(a),
         `Продовжити: ${INTRODUCTION.title}, ${elapsedInWords(stoppedAt)}`,
+        TITLE,
       )
       expect(late).toEqual([])
       expect((await saved(first.request))?.offsetSeconds).toBe(stoppedAt)
@@ -411,7 +420,7 @@ test.describe('continuing where you stopped', () => {
 
     // FR-026.
     await openBook(page)
-    await expect(listenButton(page)).toHaveAccessibleName('Слухати знову з початку')
+    await expectListenName(listenButton(page), 'Слухати знову з початку', TITLE)
     await expect(startAgainButton(page)).toHaveCount(0)
 
     // Starting again makes it unfinished, from the first chapter.
@@ -424,6 +433,51 @@ test.describe('continuing where you stopped', () => {
     })
     await expectPlaying(page)
     await expect(player(page)).toContainText(INTRODUCTION.title)
+  })
+
+  test('the listen area on a finished book still loaded starts it again from the beginning', async ({
+    page,
+  }) => {
+    await openBook(page)
+    await page
+      .getByRole('main')
+      .getByRole('button', { name: `Слухати розділ ${LAST_CHAPTER.title}` })
+      .click()
+    await expectPlaying(page)
+    await page.evaluate(() => {
+      const element = document.querySelector('audio')!
+      element.currentTime = element.duration - 2
+    })
+
+    await expect(announcements(page)).toHaveText('Книжку завершено.', { timeout: 15_000 })
+    await expect(player(page).getByText('Книжку завершено.', { exact: true })).toBeVisible()
+    await expect
+      .poll(async () => (await saved(page.request))?.finished, { timeout: 10_000 })
+      .toBe(true)
+
+    // The same element, renamed for what it now does (FR-026, FR-040).
+    const button = listenButton(page)
+    await expectListenName(button, 'Слухати знову з початку', TITLE)
+
+    const again = page.waitForRequest(isSave)
+    await button.focus()
+    await page.keyboard.press('Enter')
+
+    expect(reported(await again)).toMatchObject({
+      chapterPosition: INTRODUCTION.position,
+      offsetSeconds: 0,
+      finished: false,
+    })
+    await expectPlaying(page)
+    expect((await audio(page))!.currentTime).toBeLessThan(5)
+    await expect(button).toBeFocused()
+    await expectListenName(button, 'Пауза', TITLE)
+    await expect(player(page)).toContainText(INTRODUCTION.title)
+    await expect(player(page).getByText('Книжку завершено.')).toHaveCount(0)
+    await expect
+      .poll(async () => (await saved(page.request))?.chapterPosition, { timeout: 10_000 })
+      .toBe(INTRODUCTION.position)
+    expect((await saved(page.request))?.finished).toBe(false)
   })
 
   test('a saved point past the end of the recording starts the chapter from its beginning', async ({
@@ -470,8 +524,10 @@ test.describe('continuing where you stopped', () => {
     )
     await read
 
-    await expect(listenButton(page)).toHaveAccessibleName(
+    await expectListenName(
+      listenButton(page),
       'Продовжити: Частина 1, розділ 1, 12 хвилин 34 секунди',
+      TITLE,
     )
     await expect(page.getByRole('heading', { level: 1 })).toBeFocused()
 
@@ -508,7 +564,7 @@ test.describe('continuing where you stopped', () => {
 
     await expect(startAgainButton(page)).toHaveCount(0)
     await expect(listenButton(page)).toBeFocused()
-    await expect(listenButton(page)).toHaveAccessibleName('Пауза')
+    await expectListenName(listenButton(page), 'Пауза', TITLE)
 
     expect(reported(await fromStart)).toMatchObject({
       chapterPosition: INTRODUCTION.position,
@@ -556,7 +612,7 @@ test.describe('continuing where you stopped', () => {
     await expect(page.locator('.session-menu__slot[data-session="signedIn"]')).toBeVisible()
     await asked
 
-    await expect(listenButton(page)).toHaveAccessibleName('Слухати')
+    await expectListenName(listenButton(page), 'Слухати', TITLE)
     await listenButton(page).click()
     await page.waitForTimeout(500)
     release()
@@ -599,7 +655,7 @@ test.describe('continuing where you stopped', () => {
     })
 
     await openBook(page)
-    await expect(listenButton(page)).toHaveAccessibleName('Слухати')
+    await expectListenName(listenButton(page), 'Слухати', TITLE)
     await listenButton(page).click()
 
     await expectPlaying(page)
@@ -813,7 +869,7 @@ test.describe('an anonymous visitor', () => {
     await page.goto(BOOK_PATH)
     await waitForHydration(page)
     await expect(page.locator('.session-menu__slot[data-session="anonymous"]')).toBeVisible()
-    await expect(listenButton(page)).toHaveAccessibleName('Слухати')
+    await expectListenName(listenButton(page), 'Слухати', TITLE)
     await expect(startAgainButton(page)).toHaveCount(0)
 
     await listenButton(page).click()
