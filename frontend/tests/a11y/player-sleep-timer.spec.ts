@@ -669,17 +669,20 @@ test.describe('the sleep timer, signed in', () => {
   })
 
   test('keeps a timer through starting another book (FR-011)', async ({ page }) => {
-    // Seeded for this one test and cleared straight after, as its doc comment asks.
+    await startChapter(page, 'Вступ')
+    await expand(page)
+    await choose(page, '15 хвилин')
+    await expect(pill(page)).toHaveAccessibleName(/^Таймер сну: ще (15|14) хвилин/)
+    await toggle(page).click()
+    await expect(toggle(page)).toHaveAttribute('aria-expanded', 'false')
+
+    // Seeded only now, for the shortest stretch that still shows it in the
+    // catalogue, and cleared straight after, as its doc comment asks: the
+    // prerender specs fail while any second book exists, and this file's
+    // preparation above is long enough to hit them in a full run.
     const other = await seedSingleChapterBook()
 
     try {
-      await startChapter(page, 'Вступ')
-      await expand(page)
-      await choose(page, '15 хвилин')
-      await expect(pill(page)).toHaveAccessibleName(/^Таймер сну: ще (15|14) хвилин/)
-      await toggle(page).click()
-      await expect(toggle(page)).toHaveAttribute('aria-expanded', 'false')
-
       await page.getByRole('banner').getByRole('link', { name: 'Каталог', exact: true }).click()
       await page
         .getByRole('main')
