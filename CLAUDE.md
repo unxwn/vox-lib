@@ -89,7 +89,13 @@ pnpm lint     # oxlint
   checking nothing. Since `003-visual-identity` put a decorated ground behind every page,
   any region that loses its opacity has exactly that effect and looks identical on screen.
   `frontend/tests/a11y/contrast.spec.ts` asserts zero `color-contrast` incompletes for
-  this reason; if it fires, find the translucent region rather than relaxing it.
+  this reason; if it fires, find the translucent region rather than relaxing it. A popup
+  menu drawn over text does the same to the text under it (`bgOverlap`, `shortTextContent`);
+  `player-layout.spec.ts` exempts exactly those nodes, by geometry and only inside the menu's
+  own box, and the menu's items stay measured. Another axe rule that reads more than a
+  person sees: `label-content-name-mismatch` compares the accessible name with every visible
+  text node, `aria-hidden` ones included, so the sleep timer pill's changing value is
+  generated content (`data-value` through `::after`) and not a text node.
 
 - **Object storage is SeaweedFS, not MinIO, and the swap is the proof that R2 will be a
   configuration change.** MinIO's community edition was archived in February 2026 and gets no
@@ -212,6 +218,8 @@ just added>`, and restart the dev server rather than hunting the CSS. Touching t
   fails with `fetch failed`, and Vite keeps that error and replays it as an error overlay to the
   first browser that connects. In Playwright that looks like a broken page. Wait until
   `curl -s localhost:5080/health` answers, then warm the web server with one visit, then run.
+  Start `pnpm dev` from a script that detaches it (`setsid nohup ... > log 2>&1 < /dev/null &`)
+  and never pipe that script: the dev servers inherit the pipe, so the command never returns.
 
 - **Vite HMR can load a second copy of a module imported by two routes** (the same path with a
   `?t=` query). Module-level state then splits in two, and route-focus specs fail for no reason in
@@ -235,6 +243,14 @@ just added>`, and restart the dev server rather than hunting the CSS. Touching t
 - **Without scripts, `/search` is an empty page,** because it is not prerendered
   (`frontend/scripts/catalogue-paths.mjs`). The header's «Пошук» link and the search form both go
   there. This is a known limit, not a regression.
+
+- **The sleep timer's fade is proved only in Chromium, and its clock tests have two limits.**
+  iOS and iPadOS Safari ignore writes to `HTMLMediaElement.volume` without an error, so the
+  fade cannot be heard there; `PlayerProvider` reads the volume back after every step and drops
+  the fade for that stop, and `player-sleep-timer.spec.ts` simulates it with an init script that
+  pins `volume`. Under `page.clock`, which also fakes `performance.now()`, install it before the
+  first navigation and move it in steps of at most a minute: one jump past the fifteen-minute
+  life of a recording address makes it look expired and starts a recovery mid-jump.
 
 ## What this project is
 
