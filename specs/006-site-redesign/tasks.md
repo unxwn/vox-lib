@@ -60,7 +60,9 @@ Paths below are from the repository root.
 - [ ] T006 [P] Create `frontend/src/components/icons.tsx` exporting one component per icon in [contracts/icons.md](./contracts/icons.md) (player and site tables), each an inline `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">` in `currentColor`, taking an optional `size` and, for stroke icons, `strokeWidth`; path data copied verbatim. The skip icons take `seconds` and `direction` and draw the number as `<text class="skip-icon__number">` per the contract. Add `.skip-icon__number { font-family: var(--font-text); font-weight: 600 }` to `frontend/src/styles/base.css`
 - [ ] T007 Make the main content a region per ui §1 in `frontend/src/root.tsx` and `frontend/src/styles/shell.css`: the element inside `<main id="main">` that holds the route gets an opaque `--ground` fill, `max-width: 1240px` (a new token, `--content-max`), centred, so the decoration shows only in the gutters and between regions; full-width routes (the book hero, T028) can opt out with a modifier class. Header and footer fill with `--surface-chrome`. Check `contrast.spec.ts` still reports zero incompletes
 
-**Checkpoint**: tokens, icons, the column. Stories can start, in parallel if staffed.
+- [ ] T007a [P] Create `frontend/src/components/CoverFrame.tsx` per research R5 and ui §4: 2:3 frame, blurred fill from the smallest source (`aria-hidden`, `alt=""`), sharp image with `srcset` and `object-fit: contain`, the existing placeholder when there is no cover or the image fails (reuse `CoverArt`'s placeholder path rather than duplicating it)
+
+**Checkpoint**: tokens, icons, the column, the cover frame. Stories can start, in parallel if staffed.
 
 ---
 
@@ -78,7 +80,6 @@ cover frame, plain-text authors, running time and an availability mark; paginati
 
 ### Implementation for User Story 1
 
-- [ ] T010 [P] [US1] Create `frontend/src/components/CoverFrame.tsx` per research R5 and ui §4: 2:3 frame, blurred fill from the smallest source (`aria-hidden`, `alt=""`), sharp image with `srcset` and `object-fit: contain`, the existing placeholder when there is no cover or the image fails (reuse `CoverArt`'s placeholder path rather than duplicating it)
 - [ ] T011 [US1] Create `frontend/src/components/BookCard.tsx` per ui §4: heading level prop, title link with stretched `::after`, `lang={book.language}` is not available on summaries so leave the title unmarked, authors as plain text joined as `AuthorLinks` joins them (extract the join into a shared helper in `frontend/src/components/AuthorLink.tsx` rather than copying it), running time via `formatRunningTime`, the mark from `book.hasRecording` with the small play icon from `icons.tsx`
 - [ ] T012 [US1] Rewrite `frontend/src/components/BookList.tsx` to render a `<ul>` grid of `BookCard`, taking the heading level; update its callers `frontend/src/routes/catalogue.tsx`, `frontend/src/routes/search.tsx`, `frontend/src/routes/author.tsx` (h2 on catalogue and search, h3 on the author page if it has h2 sections above the list)
 - [ ] T013 [US1] In `frontend/src/routes/catalogue.tsx`, remove the visible count line but keep the same text in a visually hidden polite status region, so 004 FR-014's announcement on paging still happens; heading «Каталог аудіокниг» per canvas; breadcrumbs above it
@@ -107,7 +108,7 @@ with per-chapter progress and «Ви зупинилися тут»; details pane
 
 - [ ] T020 [P] [US2] Create `frontend/src/catalogue/progress.ts` with `bookProgress(book, position)` returning the `BookProgress` union of data-model.md section 2; pure, no React; T016 passes
 - [ ] T021 [P] [US2] Create `frontend/src/catalogue/useSavedPosition.ts` per research R3 by moving the read logic out of `frontend/src/components/ListenControl.tsx` (`readOffer` and the `saved`/`reading` state) so it returns `{ status: 'idle' | 'loading' | 'ready', position: ListeningPosition | null }` for one book, with ListenControl's rules on when to read
-- [ ] T022 [US2] Change `frontend/src/components/ListenControl.tsx` to take the saved position from its parent instead of reading it, keeping every state and name it has today; `listening-position.spec.ts` and `player.spec.ts` pass unchanged
+- [ ] T022 [US2] Change `frontend/src/components/ListenControl.tsx` to take the saved position from its parent instead of reading it, keeping every state and name it has today, and draw its play icon from `icons.tsx` (ui §6: primary 56 px pill, secondary outlined); `listening-position.spec.ts` and `player.spec.ts` pass unchanged
 - [ ] T023 [P] [US2] Create `frontend/src/components/BookProgress.tsx` per ui §6: visible «Прослухано N%», `aria-hidden` bar on `--track` with `--action` fill, reserved height while `loading`, nothing for `none` or `unknown`
 - [ ] T024 [US2] Extend `frontend/src/components/ChapterList.tsx` per ui §7: takes the `BookProgress`; per-row progress bar (`aria-hidden`), visually hidden «прослухано» / «прослухано N%», visible «Ви зупинилися тут» on the stopped chapter, row tint; keeps the play buttons, the «Зараз грає» mark and the list semantics; row grid per ui §7 with the play icon from `icons.tsx`
 - [ ] T025 [P] [US2] Create `frontend/src/components/BookDetailsPanel.tsx` per ui §7 (`aside` with `h2` «Деталі», `dl` of Автор with `AuthorLinks`, Тривалість, Розділів, Мова, and Озвучує only when `book.narrator` is set); the language shown by its Ukrainian name (reuse whatever the book page uses today, or add a small map in `frontend/src/catalogue/language.ts` if none exists)
@@ -157,8 +158,8 @@ account disclosure, and the footer.
 
 ### Tests for User Story 4
 
-- [ ] T041 [P] [US4] Update `frontend/tests/a11y/header-search.spec.ts` and `frontend/tests/a11y/shell.spec.ts`: no submit button in the header; Enter searches; the magnifier is not announced; the label stays; still one search landmark per page; at 390 px the nav links are visible and search is a «Пошук» link that reveals and focuses the field, Escape hides it and refocuses «Пошук»; with `javaScriptEnabled: false`, «Пошук» navigates to `/search` where the field is visible; footer holds the sentence, «Про проєкт» and the font licence link
-- [ ] T042 [P] [US4] Update the sign-out helpers in `frontend/tests/a11y/session-fixture.ts` / `frontend/tests/a11y/account-support.ts` to open the avatar before activating «Вийти», and extend `frontend/tests/a11y/signed-in.spec.ts` and `account-sign-out.spec.ts`: the avatar shows the first letter, its name contains the address, `aria-expanded` toggles, the panel shows the address, Escape and an outside click close it and return focus; signing out still saves the position and clears the player
+- [ ] T041 [P] [US4] Update `frontend/tests/a11y/header-search.spec.ts` and `frontend/tests/a11y/shell.spec.ts`: no submit button in the header; Enter searches; the magnifier is not announced; the label stays; still one search landmark per page; at 390 px the nav links are visible and search is a «Пошук» link that reveals and focuses the field, Escape hides it and refocuses «Пошук»; with `javaScriptEnabled: false`, «Пошук» navigates to `/search` where the field is visible; footer holds the sentence, «Про проєкт» and the font licence link. Grep `frontend/tests/a11y` for any other spec that presses the header's submit button (by role or by «Шукати») and change it to press Enter in the field
+- [ ] T042 [P] [US4] Update the sign-out helpers in `frontend/tests/a11y/session-fixture.ts` / `frontend/tests/a11y/account-support.ts` to open the avatar before activating «Вийти», and extend `frontend/tests/a11y/signed-in.spec.ts` and `account-sign-out.spec.ts`: the avatar shows the first letter, its name contains the address, `aria-expanded` toggles, the panel shows the address, Escape and an outside click close it and return focus; signing out still saves the position and clears the player. Grep `frontend/tests/a11y` for every spec that activates «Вийти» or reads the address from the header directly (player, listening-position, signed-in, account specs) and route them through the updated helper
 
 ### Implementation for User Story 4
 
@@ -206,7 +207,7 @@ gone under increased contrast.
   Blocks every story.
 - **Stories (Phases 3 to 7)**: each depends only on Phases 1 and 2.
   - US1 needs T003 (types with `hasRecording`).
-  - US2 reuses `CoverFrame` (T010). Do US1 first, or move T010 forward if staffing US2 first.
+  - `CoverFrame` (T007a) is foundational, so US2 does not wait for US1.
   - US3, US4 and US5 share no files with US1 or US2 apart from `contrast.spec.ts` (US2 T019 and
     US5 T048 both edit it: do them in sequence).
 - **Polish (Phase 8)**: after the stories it touches.
