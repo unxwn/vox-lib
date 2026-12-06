@@ -97,11 +97,12 @@ are `no-store` and `noindex`. Every write goes through `send`, which renews a st
 token once (CLAUDE.md). Ukrainian copy, no em dashes.
 
 **Scale/Scope**: One table, one migration, five endpoints (four on saved books, one collection on
-positions). One new orchestrator service and one extended. About eight frontend modules: one
-provider, one pure rule, one toggle, one card, one section, one route, one API module, one icon.
-Changes to the hero, the player's row of actions, the avatar panel, the landing page, the routes
-and the breadcrumbs. Three new browser specs, two extended, one unit test file, three backend test
-classes.
+positions). One new orchestrator service and one extended. Nine new frontend modules: the provider
+and its hook, one pure rule, the toggle, the card, the list of cards, the home section, the route
+and the API module, plus one icon. Changes to the hero, the player's row of actions, the avatar
+panel, the landing page, the routes and the breadcrumbs. Three new browser specs and five extended
+(`player-controls`, `player-layout`, `signed-in`, `pages.ts`, `prerender`), one unit test file,
+three new backend test classes and one extended.
 
 No unresolved unknowns remain. Phase 0 is recorded in [research.md](./research.md).
 
@@ -163,10 +164,17 @@ element; on a short landing page and a tall window that is visible without scrol
 above it changes position. It reserves no space, because signed-out visitors must get the page
 unchanged (FR-024).
 
-**FR-030 for the prerendered book page.** The hero's toggle is prerendered in its anonymous form
+**FR-008 and FR-010 for the prerendered book page.** The hero's toggle is prerendered in its anonymous form
 (an unknown session is treated as anonymous until it resolves, as 005's listen control does), so
 the element exists before the session is known and only its attributes change; focus on it is
 never lost.
+
+**Principle IV's `X-Robots-Tag` for an app route.** Every API answer this feature adds carries the
+header. The `/library` document itself is served by the single-page fallback, which sends no
+header for any app route today; like the account screens, it is kept out of indexes by never being
+prerendered and by its robots meta. Making the eventual static host send the header for app routes
+is a host configuration item, recorded in the backlog (T046) beside the redirects `site-rules.ts`
+already asks the host for.
 
 ## Project Structure
 

@@ -154,13 +154,16 @@ press:        intended = !intended (or true while status is not known); send if 
 sent ok(v):   confirmed = v; sending = false; if intended != confirmed send again,
               else announce intended ("added" or "removed")
 sent failed:  intended = confirmed; sending = false; announce the failure
-              (no connection, or the book is no longer in the catalogue for a 404 on PUT)
+              (no connection; the book is no longer in the catalogue, for a 404 on PUT;
+              or the session has ended, for a 401, which also refreshes the session)
 identity changed: every entry dropped; answers for the old identity ignored
 ```
 
 A read (`GET /api/account/saved-books/{slug}`) is made when a toggle for a slug mounts and the
 entry is `unknown`, and again on each visit to a book page, so a save made on another device shows
-on the next visit. A `404` is "not saved".
+on the next visit. A `404` is "not saved". A read's answer is applied only while nothing is being
+sent for that slug and `intended` equals `confirmed`; otherwise it is dropped, because the person's
+own press is newer than anything the read could say.
 
 Nothing is written to `localStorage` or `sessionStorage`.
 

@@ -272,8 +272,9 @@ Signed out, and signed in with nothing started, confirm the home page is unchang
   the explanation for a visitor, a save for a signed-in person. It never removes a book whose
   state was not yet shown.
 - **The same book in the hero and the player.** Both toggles show one state and change together.
-- **The session ends while a page is open.** On the next press the toggle explains that an account
-  is needed, as for any signed-out visitor; the library and home section leave the screen when the
+- **The session ends while a page is open.** A press that finds the session over returns the toggle
+  to its state, says the session has ended, and from then on the toggle explains that an account is
+  needed, as for any signed-out visitor; the library and home section leave the screen when the
   page learns the session has ended.
 - **A different person signs in on the same tab.** Nothing of the previous person's library, saved
   states or started books is shown to them, even for a moment.
@@ -317,7 +318,7 @@ Signed out, and signed in with nothing started, confirm the home page is unchang
   бібліотеки».
 - **FR-005**: When a change cannot be stored, the toggle MUST return to the state it had and MUST
   announce politely, in words, that the book was not saved (or not removed) and why: no connection,
-  or the book is no longer in the catalogue.
+  the book is no longer in the catalogue, or the session has ended.
 - **FR-006**: Every toggle on screen for the same book MUST show the same state, and a change made
   through one MUST show in the others at once.
 - **FR-007**: However quickly the toggle is pressed, the stored state MUST end as the last press

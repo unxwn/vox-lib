@@ -146,6 +146,10 @@ through a new optional `children` prop that `BookCard` renders last inside its `
   follows the player's chapter while loaded.
 - The button is `position: relative; z-index: 1`, above the title link's stretched `::after`, so a
   click on it is its own. Two tab stops per card: the title link, then the button.
+- Focus indicator: 006 outlines the whole card through `:focus-within`, which would also fire while
+  the button has focus and make the card look focused. On a continue card the whole-card outline is
+  drawn only while the title link has focus (`.book-card--continue:has(.book-card__title
+  a:focus-visible)`), and the button draws its own 3 px `--focus` ring.
 - Button: 44 px tall pill, `--action` fill, `--on-action` text 15 px 600, play icon 18 px
   (006 "Play, chapter row"), full card width on phones.
 - The resume starts playback in the press's own turn: no request before `resume`, because the item

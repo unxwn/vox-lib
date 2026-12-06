@@ -177,6 +177,11 @@ both writes go through `send` in `frontend/src/api/account.ts`.
 - Screen readers differ on announcing a pressed state that changes under focus; VoiceOver on iOS is
   the unreliable one, and it is the primary audience's. The request also settles after the press.
   So the status message is the guarantee; `aria-pressed` is the state a person can query.
+- The name does not carry the book's title, unlike 005's «Слухати «…»». It is the owner's canvas
+  name, and the context is never ambiguous: a book page has one book, and the player's region,
+  heading and byline name the book it acts on. A title in the name would also make the name long
+  and different on every page for a control whose meaning never changes. If the manual pass finds
+  it unclear, `aria-describedby` pointing at the title adds the book without changing the name.
 - Not announcing the anonymous disclosure's explanation follows 005: the expanded state is what is
   announced, and the explanation is the next thing in reading order.
 - Switching one element between disclosure and toggle when the session resolves, rather than
