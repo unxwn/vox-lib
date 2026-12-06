@@ -3,7 +3,7 @@ import { expect, test, type Locator, type Page, type Request } from '@playwright
 import { BOOK } from './pages'
 import { pressSignOut, signIn } from './session-fixture'
 import { clearSingleChapterBook, seedSingleChapterBook } from './single-chapter-fixture'
-import { waitForHydration } from './support'
+import { expectListenName, waitForHydration } from './support'
 
 /**
  * The sleep timer (009), against the real stack: the pill and menu in the
@@ -29,6 +29,8 @@ const POSITION_PATH = `/api/account/listening-positions/${BOOK}`
 const STOPPED = 'Таймер сну зупинив відтворення.'
 const FINISHED = 'Книжку завершено.'
 const LAST_CHAPTER = 'Частина 2, розділ 4'
+/** BOOK's title, which every listening button's name ends with. */
+const TITLE = 'Стратегія і тактика лідерства'
 
 /** The menu's items in order, as contracts/ui.md section 3 words them. */
 const ITEMS = ['Вимкнено', '15 хвилин', '30 хвилин', '45 хвилин', '1 година', 'До кінця розділу']
@@ -193,6 +195,50 @@ async function runFor(page: Page, ms: number) {
   for (let left = ms; left > 0; left -= 60_000) {
     await page.clock.runFor(Math.min(left, 60_000))
   }
+}
+
+/**
+ * Counts every `play` and `playing` of the element after a chapter has ended,
+ * which under «До кінця розділу» must be none until the person presses play.
+ */
+async function recordPlayAfterEnd(page: Page) {
+  await page.evaluate(() => {
+    const element = document.querySelector('audio')!
+    const recorded = window as unknown as { __ended: boolean; __playedAfterEnd: number }
+
+    recorded.__ended = false
+    recorded.__playedAfterEnd = 0
+    element.addEventListener('ended', () => {
+      recorded.__ended = true
+    })
+
+    for (const type of ['play', 'playing']) {
+      element.addEventListener(type, () => {
+        if (recorded.__ended) {
+          recorded.__playedAfterEnd++
+        }
+      })
+    }
+  })
+
+  return () =>
+    page.evaluate(() => (window as unknown as { __playedAfterEnd: number }).__playedAfterEnd)
+}
+
+/**
+ * The stop of «До кінця розділу»: the next chapter shown and held, paused, the
+ * timer off, and the stop said once with no chapter change said (FR-016, FR-024).
+ */
+async function expectHeldAt(page: Page, title: string, said: () => Promise<string[]>) {
+  await expect.poll(said, { timeout: 15_000 }).toContain(STOPPED)
+  await expect(player(page)).toContainText(title)
+  await expect.poll(async () => (await audio(page)).paused).toBe(true)
+  await expect(player(page).getByRole('button', { name: 'Відтворити' }).first()).toBeVisible()
+  await expect(pill(page)).toHaveAccessibleName('Таймер сну: вимкнено')
+  await expectFace(page, 'Таймер')
+
+  await page.waitForTimeout(500)
+  expect(await said()).toEqual([STOPPED])
 }
 
 function isSave(request: Request): boolean {
@@ -613,6 +659,98 @@ test.describe('the sleep timer, signed in', () => {
     await startChapter(page, LAST_CHAPTER)
     await expand(page)
     await choose(page, '15 хвилин')
+    const said = await recordAnnouncements(page)
+
+    await playNearTheEnd(page, 3)
+
+    await expect.poll(async () => (await said()).includes(FINISHED), { timeout: 15_000 }).toBe(true)
+    await expect(pill(page)).toHaveAccessibleName('Таймер сну: вимкнено')
+    await page.waitForTimeout(1000)
+    expect(await said()).toEqual([FINISHED])
+  })
+
+  test('«До кінця розділу» holds the next chapter at its beginning, paused and saved (SC-004)', async ({
+    page,
+    browser,
+  }) => {
+    await startChapter(page, 'Вступ')
+    await expand(page)
+    await choose(page, 'До кінця розділу')
+    await expectFace(page, 'Таймер: до кінця розділу')
+    await expect(pill(page)).toHaveAccessibleName('Таймер сну: до кінця розділу')
+
+    const said = await recordAnnouncements(page)
+    const played = await recordPlayAfterEnd(page)
+    const saves: Position[] = []
+    page.on('request', (request) => {
+      if (isSave(request)) {
+        saves.push(request.postDataJSON() as Position)
+      }
+    })
+
+    await playNearTheEnd(page, 3)
+    await expectHeldAt(page, 'Частина 1, розділ 1', said)
+
+    // Nothing of the held chapter is heard, however long it is left (SC-004).
+    await page.waitForTimeout(3000)
+    expect(await played()).toBe(0)
+    expect(await audio(page)).toMatchObject({ paused: true, currentTime: 0 })
+
+    // Saved as a chapter change is: the held chapter, from its beginning.
+    expect(saves.filter((save) => save.chapterPosition === 2)).toEqual([
+      expect.objectContaining({ chapterPosition: 2, offsetSeconds: 0, finished: false }),
+    ])
+    expect(await savedPosition(page)).toMatchObject({
+      chapterPosition: 2,
+      offsetSeconds: 0,
+      finished: false,
+    })
+
+    // The same person on another device is offered that chapter.
+    const other = await browser.newContext({ storageState: STATE })
+
+    try {
+      const elsewhere = await other.newPage()
+
+      await openBook(elsewhere)
+      await expectListenName(
+        elsewhere.getByRole('main').locator('.listen__button'),
+        'Продовжити: Частина 1, розділ 1, 0 секунд',
+        TITLE,
+      )
+    } finally {
+      await other.close()
+    }
+
+    // Play goes on from the held chapter's beginning.
+    await player(page).getByRole('button', { name: 'Відтворити' }).first().click()
+    await expectPlaying(page)
+    expect((await audio(page)).currentTime).toBeLessThan(10)
+    await expect(player(page)).toContainText('Частина 1, розділ 1')
+  })
+
+  test('«До кінця розділу» follows the person to another chapter (FR-017)', async ({ page }) => {
+    await startChapter(page, 'Вступ')
+    const expanded = await expand(page)
+
+    await choose(page, 'До кінця розділу')
+    await expanded.getByRole('button', { name: /^Наступний розділ: / }).click()
+    await expectPlaying(page)
+    await expect(player(page)).toContainText('Частина 1, розділ 1')
+    await expect(pill(page)).toHaveAccessibleName('Таймер сну: до кінця розділу')
+
+    const said = await recordAnnouncements(page)
+
+    await playNearTheEnd(page, 3)
+    await expectHeldAt(page, 'Частина 1, розділ 2', said)
+  })
+
+  test('«До кінця розділу» on the last chapter finishes the book with only «Книжку завершено.» (FR-018)', async ({
+    page,
+  }) => {
+    await startChapter(page, LAST_CHAPTER)
+    await expand(page)
+    await choose(page, 'До кінця розділу')
     const said = await recordAnnouncements(page)
 
     await playNearTheEnd(page, 3)

@@ -612,12 +612,23 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   /**
    * Moves to another chapter and plays it from its beginning, or from
    * `resumeAt`, a saved point, once the recording's length is known.
+   *
+   * With `play: false` the chapter is loaded and held there, paused, and with
+   * `announce: false` its title is not said: the sleep timer's stop at the end
+   * of a chapter (009 FR-016), which must not be heard and says only that the
+   * timer stopped. Everything else, the save of the chapter start included, is
+   * the same as for any chapter change.
    */
   const switchTo = useCallback(
-    (target: Loaded, usePrefetched: boolean, resumeAt?: number) => {
+    (
+      target: Loaded,
+      usePrefetched: boolean,
+      resumeAt?: number,
+      { play = true, announce: say = true }: { play?: boolean; announce?: boolean } = {},
+    ) => {
       const title = titleOf(target)
 
-      if (startedOnce.current) {
+      if (startedOnce.current && say) {
         announce(ANNOUNCEMENTS.chapter(title))
       }
 
@@ -630,7 +641,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
       startedOnce.current = true
       loaded.current = target
-      wantsToPlay.current = true
+      wantsToPlay.current = play
       lastKnownTime.current = resumeAt ?? 0
       startOnMetadata.current = resumeAt ?? null
       finished.current = false
@@ -641,7 +652,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         status: 'loading',
         book: target.book,
         chapterPosition: target.position,
-        playing: true,
+        playing: play,
         problem: null,
         rate: previous.rate,
       }))
@@ -1100,6 +1111,20 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         void sync.save()
         // The book is over, and «Книжку завершено.» is all that is said (FR-012).
         applySleep(TIMER_OFF)
+        return
+      }
+
+      // «До кінця розділу» (009 FR-016): the next chapter is loaded and held
+      // at its beginning, paused, and that start is saved, so none of it is
+      // heard and the book page offers to continue from it. Only the timer's
+      // stop is said, not the chapter it holds.
+      if (sleep.timer.kind === 'chapter') {
+        switchTo({ book: current.book, position: next.position }, true, undefined, {
+          play: false,
+          announce: false,
+        })
+        applySleep(TIMER_OFF)
+        announce(ANNOUNCEMENTS.sleepTimerStopped)
         return
       }
 
