@@ -20,7 +20,7 @@ Three places hold configuration, and nothing else does:
 | `VOXLIB_DB_CONNECTION`                   | `Host=ep-….eu-central-1.aws.neon.tech;Database=voxlib;Username=voxlib_app;Password=…;SSL Mode=VerifyFull` | yes    | yes      |                             |
 | `App__BaseAddress`                       | `https://vox-lib.fly.dev`                                                                                 | no     | yes      | yes                         |
 | `AllowedHosts`                           | `vox-lib.fly.dev`                                                                                         | no     | yes      | yes                         |
-| `ReverseProxy__Mode`                     | `Fly`                                                                                                     | no     | yes      | yes (`FlyBehindCloudflare`) |
+| `ReverseProxy__Mode`                     | `Fly` (`None` only where no proxy is in front)                                                            | no     | yes      | yes (`FlyBehindCloudflare`) |
 | `Covers__ServiceUrl`                     | `https://<account-id>.r2.cloudflarestorage.com`                                                           | no     | yes      |                             |
 | `Covers__PublicBaseUrl`                  | `https://pub-<id>.r2.dev`                                                                                 | no     | yes      | yes                         |
 | `Covers__AccessKey`, `Covers__SecretKey` | R2 token: Object Read and Write, covers bucket only                                                       | yes    | yes      |                             |

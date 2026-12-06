@@ -42,9 +42,11 @@ with `auto_stop_machines = "stop"`, `auto_start_machines = true`, `min_machines_
 
 - **Region.** The owner named Frankfurt or Warsaw. The platform's region list (docs.fly.io,
   checked 2026-12-06) has 17 regions; the European ones are `ams`, `arn`, `cdg`, `fra` and `lhr`.
-  Warsaw is not among them. Frankfurt is the closest to Ukraine of the five and is also where the
-  database provider's `aws-eu-central-1` region is, so the application and its database are in one
-  city.
+  Warsaw is not among them. By distance Stockholm is about as close to Kyiv as Frankfurt, but
+  Frankfurt is where Ukrainian networks interconnect with the rest of Europe (DE-CIX), and it is the
+  only one of the five where the database provider has a region (`aws-eu-central-1`). Every API
+  request makes at least one round trip to the database, so putting the application and the
+  database in one city matters more than a few hundred kilometres to the visitor.
 - **512 MB, not 256.** ASP.NET Core with EF Core, the S3 SDK and MailKit loaded sits around 120 to
   180 MB resident after start; 256 MB leaves no room for a burst of image requests or a catalogue
   sync in the release machine. 512 MB costs about 70% more per running hour, which at the hours this
@@ -107,11 +109,11 @@ for no gain over chiseled).
 Development` so it migrates and synchronises the repository catalogue on start, then the build. The
 differences are environment only:
 
-| Value                   | CI `frontend` job (pull requests) | Deployment workflow                     |
-| ----------------------- | --------------------------------- | --------------------------------------- |
-| `VOXLIB_SITE_ORIGIN`    | unset (`http://localhost:5173`)   | repository variable `SITE_ORIGIN`       |
-| `Covers__PublicBaseUrl` | unset (relative cover addresses)  | repository variable `COVERS_PUBLIC_URL` |
-| Where the build lands   | discarded                         | the image                               |
+| Value                   | CI `frontend` job (pull requests)                              | Deployment workflow                     |
+| ----------------------- | -------------------------------------------------------------- | --------------------------------------- |
+| `VOXLIB_SITE_ORIGIN`    | unset (`http://localhost:5173`)                                | repository variable `SITE_ORIGIN`       |
+| `Covers__PublicBaseUrl` | the development value (`http://localhost:9000/vox-lib-covers`) | repository variable `COVERS_PUBLIC_URL` |
+| Where the build lands   | discarded                                                      | the image                               |
 
 **Rationale**: FR-026 asks that the pages come from the repository at the revision being built,
 never from production data, and that a revision always produce the same pages. A database seeded
@@ -215,7 +217,8 @@ into C# (the drift the table exists to prevent).
 ## R6. The client address and the scheme behind the proxies
 
 **Decision**: A small middleware, `ClientAddress`, first in the pipeline when
-`ReverseProxy:Mode` is set (it is unset in Development and tests that do not test it):
+`ReverseProxy:Mode` is not `None` (unset means `None` in Development and the test host; Production
+requires an explicit value, so forgetting it fails the start rather than sharing one budget):
 
 - **`Fly`**: `Connection.RemoteIpAddress` is set from `Fly-Client-IP`, and `Request.Scheme` from
   `X-Forwarded-Proto`. Nothing else is read.
@@ -285,6 +288,10 @@ img-src 'self' data: <covers origin>; media-src <audio origin>; font-src 'self';
 connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self';
 object-src 'none'; upgrade-insecure-requests
 ```
+
+`upgrade-insecure-requests` is sent only when `App:BaseAddress` is HTTPS. On the local production
+run (`http://localhost:5090`, storage on `http://localhost:9000`) it would rewrite every cover and
+recording request to an HTTPS address nothing answers, which is 005 R2's scheme trap again.
 
 The covers origin is the origin of `Covers:PublicBaseUrl`; the audio origin is the origin of
 `Audio:ServiceUrl`. In Development no content policy is sent (Vite's client injects scripts and
@@ -495,6 +502,9 @@ Points the list settles:
   `SSL Mode=VerifyFull` (the provider's certificate is publicly trusted and the chiseled image
   carries the CA bundle). The provider's region `aws-eu-central-1` (Frankfurt). The newest
   PostgreSQL major it offers; CI stays on 18.
+- **Covers credentials in the running site.** Platform secrets are app-wide, so the serving machine
+  holds the covers write token the release step needs. Covers are public images, so the most that
+  token could do in the wrong hands is replace one; the audio token, which matters, can only read.
 - **Storage**: `Covers__*` and `Audio__*` with `ServiceUrl = https://<account-id>.r2.cloudflarestorage.com`,
   `ForcePathStyle=false`, separate tokens per bucket (R12, R13). Both buckets with location hint
   Eastern Europe.
@@ -559,6 +569,10 @@ outage.
   package is public: the image holds the application and the generated catalogue, both already
   public, and no secret (FR-012). The platform pulls a public image with no credentials.
 - **The image is built once.** The same tag is deployed and, later, rolled back to.
+- **Three merges in quick succession.** GitHub keeps one run in progress and one pending per
+  concurrency group; a third run replaces the pending second. The second revision is then never
+  released on its own, but the third contains it, because `main` is linear. Nothing is interrupted
+  halfway and nothing is released out of order, which is what FR-023 asks.
 
 **CI gains one step** in the existing `frontend` job, after the build: `docker build` of the image
 with the API already running, then a short run of the container against the job's PostgreSQL in

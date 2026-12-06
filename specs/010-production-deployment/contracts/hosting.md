@@ -9,7 +9,7 @@ frontend and proxies `/api`.
 ## 1. Pipeline order
 
 ```text
-ClientAddress (R6)              when ReverseProxy:Mode is set
+ClientAddress (R6)              when ReverseProxy:Mode is not None
 ExceptionHandler, StatusCodePages
 HSTS, HTTPS redirection         Production only
 SecurityHeaders (section 4)     every response
@@ -64,7 +64,7 @@ Compression is Brotli, else gzip, for `text/*`, `application/javascript`, `appli
 default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline';
 img-src 'self' data: {covers}; media-src {audio}; font-src 'self'; connect-src 'self';
 frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none';
-upgrade-insecure-requests
+upgrade-insecure-requests          (only when App:BaseAddress is https)
 ```
 
 `{covers}` is the origin (scheme, host, port) of `Covers:PublicBaseUrl`; `{audio}` the origin of
@@ -86,11 +86,15 @@ The emitted `robots.txt` ends with `Sitemap: {VOXLIB_SITE_ORIGIN}/sitemap.xml`, 
 
 | `ReverseProxy:Mode`   | `RemoteIpAddress` becomes                                                                             | `Scheme` becomes                          |
 | --------------------- | ----------------------------------------------------------------------------------------------------- | ----------------------------------------- |
-| unset                 | the connecting address                                                                                | as connected                              |
+| `None`                | the connecting address                                                                                | as connected                              |
 | `Fly`                 | `Fly-Client-IP`, if it parses                                                                         | `X-Forwarded-Proto`, if `http` or `https` |
 | `FlyBehindCloudflare` | `CF-Connecting-IP` if `Fly-Client-IP` is inside `ReverseProxy:CloudflareRanges`, else `Fly-Client-IP` | as for `Fly`                              |
 
 `X-Forwarded-For` is never read. A header that does not parse leaves the value as connected.
+`None` is the value for a host with no proxy in front (the local production run, CI's smoke run).
+Development and the test host may leave the setting unset, which means `None`; Production requires it
+to be set explicitly, so a deployment behind a proxy cannot forget it and put every visitor in one
+rate limit budget.
 
 ## 7. Health
 

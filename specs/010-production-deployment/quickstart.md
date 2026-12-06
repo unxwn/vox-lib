@@ -57,7 +57,7 @@ until curl -sf localhost:5090/health; do sleep 1; done
 ```
 
 `.devcontainer/local-production.env` (committed; development credentials only) points Production at the development database, SeaweedFS and Mailpit, raises
-`RateLimit__RequestsPerClientWindow` as development does, and leaves `ReverseProxy__Mode` unset. The
+`RateLimit__RequestsPerClientWindow` as development does, and sets `ReverseProxy__Mode=None`. The
 local database is already migrated by the development API, so the production start check passes.
 
 Checks:

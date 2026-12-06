@@ -35,7 +35,8 @@ Owner decisions, recorded as answered by the owner:
   existing storage adapters so the move is configuration; DNS and CDN on Cloudflare; transactional
   email through an SMTP provider with a free tier; no Redis, the single instance keeps its in-memory
   rate limiter. Of the two regions named, Frankfurt is chosen: the platform's current region list
-  has Frankfurt and no longer has Warsaw (checked 2026-12-06).
+  has Frankfurt and no longer has Warsaw (checked 2026-12-06), and Frankfurt is also where the
+  database provider has its nearest region.
 - Q: Who serves the frontend? → A: The same container serves the built frontend, which is static
   output: the prerendered catalogue pages plus the single-page fallback. One origin, so the cookie
   session and the antiforgery model stay exactly as they are. Cloudflare caches the static assets
@@ -286,8 +287,9 @@ table.
   unavailable service. The guide says how to see the allowance and what upgrading costs.
 - **A release while someone is listening.** Audio is served by storage and does not stop. Position
   saves made during the restart fail and are queued on the device, then delivered (005 FR-023).
-- **A release while the site is stopped.** The release starts it, runs its step, and leaves it to
-  stop again when idle.
+- **A release while the site is stopped.** The release step runs in its own temporary machine and
+  the stopped machine is updated to the new version; the next request, which the post-release check
+  makes, starts it.
 - **The hourly wake arrives during a release.** It waits for an answer like any visitor and keeps
   the new version up instead.
 - **A wake that finds the site already running** extends its uptime and changes nothing else.
@@ -334,8 +336,8 @@ table.
 **Hosting and the public address**
 
 - **FR-001**: The whole site (generated documents, static assets, the single-page document and the
-  API) MUST be served from one public origin, by one running instance, in the platform region
-  closest to Ukraine.
+  API) MUST be served from one public origin, by one running instance, in a European platform region
+  with a short network path to Ukraine and in the same city as the database.
 - **FR-002**: Every catalogue page generated at build time (landing, about, catalogue pages, books,
   authors) MUST be served as the complete document the build produced, so the requirements earlier
   features proved against the development server (001 FR-032) hold on the public site.
@@ -356,8 +358,8 @@ table.
 - **FR-007**: Every response MUST carry the security headers listed in the hosting contract: no
   framing by other sites, no content type guessing, a limited referrer, unused browser features
   disabled, and a content policy that allows scripts, styles, fonts and connections from the site
-  itself, images from the site and the configured cover origin, and media from the configured audio
-  origin only.
+  itself only (including the inline scripts the build writes into its own pages), images from the
+  site and the configured cover origin, and media from the configured audio origin only.
 - **FR-008**: Every API response, and every document served for a screen that is not generated at
   build time (account screens, search, the not-found page), MUST carry `X-Robots-Tag: noindex`.
   Generated catalogue documents, the sitemap, `robots.txt` and static assets MUST NOT.
@@ -545,8 +547,8 @@ table.
   needed a one-time reseed for that reason. This feature replaces it with a synchronisation that
   runs on every start in development and in every release in production; the reseed instruction and
   the warning about stale development data are retired.
-- **Changes a decision from 002.** Today the API applies schema changes on start. In production that
-  moves to the release step; development and tests keep applying them on start.
+- **Changes how the API starts.** Today it applies schema changes on start, everywhere. In
+  production that moves to the release step; development and tests keep applying them on start.
 - **Narrows the architecture note on rules the application cannot enforce.**
   `docs/ARCHITECTURE.md` says the redirect and static-file rules are proved against the development
   server only until there is a host. The host is now the API itself, so the rules are enforced in

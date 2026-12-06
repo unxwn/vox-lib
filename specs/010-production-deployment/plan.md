@@ -87,7 +87,7 @@ direct endpoint); buckets `vox-lib-covers` (public through its development addre
 **Testing**: xunit with `WebApplicationFactory<Program>` and real PostgreSQL for the synchronisation,
 its validation, the release verb's exit codes, the production host (resolution, headers, caching,
 compression, indexing), site rules parity over the shared case file, client address modes, the
-production start checks and `/health`'s revision. Node's test runner for `site-rules.test.ts` over
+production start checks, the request log, the upload tool and `/health`'s revision. Node's test runner for `site-rules.test.ts` over
 the same case file. Playwright: the whole existing suite plus `production-host.spec.ts` against the
 published API in Production mode, run locally. CI builds and smokes the image. Manual: the first
 release, cold start timings, the forged header on the live site, the rollback and restore drills.
@@ -113,7 +113,7 @@ use (SC-011).
 `Dockerfile`, `.dockerignore`, `fly.toml`, three new workflows and one changed, about eight new C#
 files in `VoxLib.Api` (`Site/`, `Hosting/`, `Commands/`), the seeder rewritten as a synchronisation
 with a source abstraction, one storage interface method changed, two frontend scripts, one case
-file, about nine backend test classes and one browser spec. Documentation: `docs/DEPLOYMENT.md`
+file, twelve new backend test classes and one browser spec. Documentation: `docs/DEPLOYMENT.md`
 from the owner guide, `docs/ARCHITECTURE.md`, `CLAUDE.md`, `docs/BACKLOG.md`.
 
 No unresolved unknowns remain. Phase 0 is recorded in [research.md](./research.md).
@@ -248,13 +248,15 @@ backend/tests/VoxLib.Api.Tests/
 ├── Catalogue/CatalogueValidationTests.cs         # new
 ├── Catalogue/CatalogueSeedTests.cs               # through the sync
 ├── Catalogue/CoverSyncTests.cs                   # new: digest, unchanged, changed
-├── Release/ReleaseCommandTests.cs                # new: exit codes 0, 2, 3, 4, 6
+├── Release/ReleaseCommandTests.cs                # new: exit codes 0, 2, 4, 5, 6
+├── Release/UploadRecordingsCommandTests.cs       # new: count check, new keys, no silent replace
 ├── Hosting/SiteHostingTests.cs                   # new: contracts/hosting.md sections 2, 3
 ├── Hosting/SiteRulesParityTests.cs               # new: the shared case file
 ├── Hosting/SecurityHeaderTests.cs                # new: section 4, Production and Development
 ├── Hosting/IndexingTests.cs                      # new: section 5
 ├── Hosting/ClientAddressTests.cs                 # new: section 6
 ├── Hosting/ProductionStartupTests.cs             # new: section 8
+├── Hosting/RequestLogTests.cs                    # new: no query strings or secrets in the log
 ├── HealthEndpointTests.cs                        # + revision
 └── Infrastructure/TestSite/                      # new: a minimal build output for the host tests
 
