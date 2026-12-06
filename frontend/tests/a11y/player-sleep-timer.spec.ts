@@ -156,15 +156,6 @@ async function expectFace(page: Page, face: string | RegExp) {
   }
 }
 
-/** The element in the page that has focus, as the accessible name a test can compare. */
-function focusedName(page: Page) {
-  return page.evaluate(() => {
-    const focused = document.activeElement
-
-    return focused?.getAttribute('aria-label') ?? focused?.textContent?.trim() ?? ''
-  })
-}
-
 /**
  * Starts the book playing from its introduction with the expanded view open and
  * the clock frozen at a known moment, so every following `runFor` is exact. The
@@ -617,22 +608,39 @@ test.describe('the sleep timer, signed in', () => {
     await expect(pill(page)).toBeFocused()
   })
 
-  test('holds, and does not stop anything, when a grant is refused for an ended session (FR-015)', async ({
-    page,
-  }) => {
+  test('holds the timer when the session ends while audio plays (FR-015)', async ({ page }) => {
     await page.clock.install()
-    const expanded = await playUnderFrozenClock(page)
+    await playUnderFrozenClock(page)
+    const said = await recordAnnouncements(page)
 
     await choose(page, '15 хвилин')
     await page.clock.runFor(60_000)
     await expectFace(page, 'Таймер 14:00')
+    expect((await audio(page)).paused, 'audio is playing when the session ends').toBe(false)
 
+    // The recovery grant of a lapsed address is refused as an ended session
+    // would, and the element reports a failure while it plays. Nothing detaches
+    // the chapter first, so the stop the person hears, and the hold the timer
+    // takes, are the player's own answer to the refusal.
     await page.route(GRANT, (route) => route.fulfill({ status: 401 }))
-    await expanded.getByRole('button', { name: /^Наступний розділ: / }).click()
+    await page.evaluate(() => {
+      const element = document.querySelector('audio')!
+
+      Object.defineProperty(element, 'error', {
+        configurable: true,
+        get: () => ({ code: MediaError.MEDIA_ERR_NETWORK }),
+      })
+      element.dispatchEvent(new Event('error'))
+    })
+
     await expect.poll(async () => (await audio(page)).paused).toBe(true)
+    await expect.poll(said).toContain('Сеанс завершився. Увійдіть, щоб слухати далі.')
+    await expectFace(page, 'Таймер 14:00')
 
     await runFor(page, 5 * 60_000)
     await expectFace(page, 'Таймер 14:00')
+    await expect(pill(page)).toHaveAccessibleName(/^Таймер сну: ще 1[34] хвилин/)
+    expect(await said()).not.toContain(STOPPED)
     await page.unroute(GRANT)
   })
 
@@ -1053,25 +1061,40 @@ test.describe('the sleep timer, signed in', () => {
     const errors: Error[] = []
 
     page.on('pageerror', (error) => errors.push(error))
+    // A platform that takes a write and ignores it, as iOS does, counting the writes.
     await page.addInitScript(() => {
+      const writes: number[] = []
+
+      ;(window as unknown as { __writes: number[] }).__writes = writes
       Object.defineProperty(HTMLMediaElement.prototype, 'volume', {
         configurable: true,
         get: () => 1,
-        set: () => {},
+        set: (value: number) => {
+          writes.push(value)
+        },
       })
     })
     await page.clock.install()
     await playUnderFrozenClock(page)
+    const writes = () =>
+      page.evaluate(() => (window as unknown as { __writes: number[] }).__writes.length)
 
     await choose(page, '15 хвилин')
+    const before = await writes()
     await runUntilLeft(page, 3)
     expect(await volume(page)).toBe(1)
     expect((await audio(page)).paused).toBe(false)
+
+    // The first step of the fade is read back, found ignored, and put back;
+    // after that the fade is dropped for this stop. Without that, every tick
+    // of the seven seconds before this point would have written again.
+    expect((await writes()) - before, 'the fade stops writing once it is refused').toBe(2)
 
     await page.clock.runFor(3000)
 
     await expect.poll(async () => (await audio(page)).paused).toBe(true)
     await expect(pill(page)).toHaveAccessibleName('Таймер сну: вимкнено')
+    expect((await writes()) - before, 'and writes nothing at the stop').toBe(2)
     expect(errors).toEqual([])
   })
 
