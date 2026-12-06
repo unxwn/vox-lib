@@ -63,14 +63,50 @@ const CONTRAST_FLOORS = [
   ['--on-action', '--action', 4.5, 'FR-053, the label on the primary action'],
   ['--surface', '--ground', 1.3, 'FR-004, a region reading as delineated from the ground'],
   ['--surface-raised', '--surface', 1.15, 'FR-004, a nested region reading as distinct'],
+
+  // 006: the header and footer, the inset fields and panels, the card marks
+  // and the progress track. Recorded with measured ratios in
+  // specs/006-site-redesign/data-model.md, section 4.
+  ['--text', '--surface-chrome', 4.5, '006 FR-044a, body text in the header and footer'],
+  ['--text-muted', '--surface-chrome', 4.5, '006 FR-044a, secondary text in the chrome'],
+  ['--heading', '--surface-chrome', 4.5, '006 FR-044a, the wordmark and current nav item'],
+  ['--link', '--surface-chrome', 4.5, '006 FR-044a, a link in the header and footer'],
+  ['--focus', '--surface-chrome', 3, 'FR-011, the focus indicator in the chrome'],
+  ['--action', '--surface-chrome', 3, '006 FR-040, the bar under the current nav link'],
+  ['--border-control', '--surface-chrome', 3, 'FR-007, the search field and avatar edges'],
+  ['--text', '--surface-sunk', 4.5, '006, body text in a field or an inset panel'],
+  ['--text-muted', '--surface-sunk', 4.5, '006, a placeholder or secondary text inset'],
+  ['--border-control', '--surface-sunk', 3, 'FR-007, a field boundary on its own fill'],
+  ['--badge-listen-text', '--badge-listen', 4.5, '006 FR-006, the «Можна слухати» mark'],
+  ['--badge-listen-text', '--ground', 4.5, '006, «Ви зупинилися тут» in the content column'],
+  ['--text-muted', '--badge-soon', 4.5, '006 FR-006, the «Аудіо незабаром» mark'],
+  ['--heading', '--badge-listen', 4.5, '006 FR-008, a card title on the hover tint'],
+  ['--text', '--badge-listen', 4.5, '006 FR-008, body text on the hover tint'],
+  ['--text-muted', '--badge-listen', 4.5, '006 FR-008, credits and running time on the hover tint'],
+  ['--action', '--track', 3, '006, the heard share of a progress bar reading as distinct'],
+  // The skip number is 7px text inside an inline SVG, so it takes the small
+  // text floor; axe cannot measure text in an SVG, and player-layout.spec.ts
+  // checks the rendered pair against these instead.
+  ['--heading', '--surface-raised', 4.5, '006 FR-021, the skip number in the bar'],
+  ['--heading', '--surface', 4.5, '006 FR-021, the skip number in the view or on hover'],
 ]
 
 /**
  * Ceilings rather than floors. Grain that spans too far stops reading as
  * texture and starts reading as banding.
+ *
+ * 006 (FR-044, research R10) raised this from 1.35 to 1.5. The old band,
+ * #04081a to #0c1533, measured 1.11:1 and the rendered ground used 1.08:1 of
+ * it: below what a display shows, so the decoration was never seen. The band is
+ * now #03061a to #1c2958, 1.44:1, sized to the measured grain (luminance 0.0025
+ * to 0.0238) with -hi doubling as the watermark's fill. The "on ground" floor
+ * rows above are measured against the new -hi: --text 11.4:1, --text-muted
+ * 7.1:1, --focus 9.1:1, all far above their floors. This ceiling only stops
+ * the band growing into banding; the floor that stops the grain fading again is
+ * the gutter spread in contrast.spec.ts, because only rendered pixels show it.
  */
 const CONTRAST_CEILINGS = [
-  ['--ground-grain-hi', '--ground-grain-lo', 1.35, 'FR-002, the grain reading as texture'],
+  ['--ground-grain-hi', '--ground-grain-lo', 1.5, 'FR-002, the grain reading as texture'],
 ]
 
 /**

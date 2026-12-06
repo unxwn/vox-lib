@@ -1,0 +1,59 @@
+# The one change this feature makes to the HTTP contract.
+#
+# Everything else in specs/004-site-shell/contracts/catalogue.yaml and
+# specs/005-audio-playback/contracts/listening.yaml is unchanged. BookSummary is
+# the shape of a book in every list: GET /api/books (catalogue pages),
+# GET /api/books/search, and the books array of GET /api/authors/{slug}.
+#
+# frontend/src/api/schema.d.ts is regenerated from the running API
+# (pnpm --filter frontend gen:api-types), never edited by hand.
+
+openapi: 3.1.0
+info:
+  title: vox-lib catalogue, 006 delta
+  version: 0.6.0
+paths: {}
+components:
+  schemas:
+    BookSummary:
+      type: object
+      required:
+        - slug
+        - title
+        - authors
+        - cover
+        - chapterCount
+        - totalRunningTimeSeconds
+        - hasRecording
+      properties:
+        slug:
+          type: string
+        title:
+          type: string
+        authors:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuthorReference'
+        cover:
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/Cover'
+        chapterCount:
+          type: integer
+          format: int32
+        totalRunningTimeSeconds:
+          type: integer
+          format: int32
+        hasRecording:
+          type: boolean
+          description: >
+            NEW in 006. True when the book has at least one chapter and every
+            chapter is recorded (Book.HasRecording, the same rule BookDetail
+            already reports). Public catalogue metadata: it says whether a
+            recording exists, never where it is kept, so it is visible to
+            anonymous visitors. Drives the «Можна слухати» / «Аудіо незабаром»
+            mark on every book card (FR-006, FR-009).
+    AuthorReference:
+      $ref: '../../004-site-shell/contracts/catalogue.yaml#/components/schemas/AuthorReference'
+    Cover:
+      $ref: '../../004-site-shell/contracts/catalogue.yaml#/components/schemas/Cover'

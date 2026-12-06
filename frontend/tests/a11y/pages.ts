@@ -1,4 +1,7 @@
 import { expect, type Page } from '@playwright/test'
+import type AxeBuilder from '@axe-core/playwright'
+
+type AxeResult = Awaited<ReturnType<AxeBuilder['analyze']>>['incomplete'][number]
 
 /**
  * Every page this site serves, which is the scope the visual identity applies
@@ -114,4 +117,33 @@ export async function awaitSessionMenu(page: Page) {
         '.session-menu__slot[data-session="signedIn"]',
     ),
   ).toBeVisible()
+}
+
+/**
+ * The `color-contrast` incompletes in an axe result, as markup snippets, less
+ * the one allowance: text inside the book page's hero (`.book-hero`).
+ *
+ * That text sits over a blurred copy of the cover by design, so axe stops at
+ * the background image and cannot measure it. hero-contrast.spec.ts measures
+ * exactly that text on the rendered pixels, over the worst covers there can be
+ * (006 research R4, FR-019). Nothing outside `.book-hero` is excused, on that
+ * page or any other; and if the hero's backdrop ever reached outside the hero,
+ * the text below it would turn up here.
+ */
+export async function uncheckedContrast(page: Page, incomplete: AxeResult[]): Promise<string[]> {
+  const nodes = incomplete
+    .filter((result) => result.id === 'color-contrast')
+    .flatMap((result) => result.nodes)
+
+  const inHero = await page.evaluate(
+    (targets) =>
+      targets.map((selector) => {
+        const element = typeof selector === 'string' ? document.querySelector(selector) : null
+
+        return element?.closest('.book-hero') != null
+      }),
+    nodes.map((node) => node.target[0]),
+  )
+
+  return nodes.filter((_, index) => !inHero[index]).map((node) => node.html.slice(0, 120))
 }

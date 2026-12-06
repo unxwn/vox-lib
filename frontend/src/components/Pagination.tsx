@@ -1,5 +1,6 @@
 import { Link } from 'react-router'
 import { catalogueHref } from '../catalogue/page'
+import { PaginationNextIcon, PaginationPreviousIcon } from './icons'
 
 type PaginationProps = {
   currentPage: number
@@ -67,7 +68,8 @@ export function Pagination({
       <ul className="pagination__list">
         {currentPage > 1 && (
           <li>
-            <Link to={hrefFor(currentPage - 1)} rel="prev">
+            <Link to={hrefFor(currentPage - 1)} rel="prev" className="pagination__step">
+              <PaginationPreviousIcon size={18} />
               Попередня
             </Link>
           </li>
@@ -99,8 +101,13 @@ export function Pagination({
 
         {currentPage < pageCount && (
           <li>
-            <Link to={hrefFor(currentPage + 1)} rel="next">
+            <Link
+              to={hrefFor(currentPage + 1)}
+              rel="next"
+              className="pagination__step pagination__step--next"
+            >
               Наступна
+              <PaginationNextIcon size={18} />
             </Link>
           </li>
         )}

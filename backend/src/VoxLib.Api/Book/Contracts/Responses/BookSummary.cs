@@ -15,10 +15,16 @@ namespace VoxLib.Api.Book.Contracts.Responses;
 /// <param name="Cover">Null when the book has no cover, which is a designed
 /// state: the interface shows the placeholder rather than nothing.</param>
 /// <param name="TotalRunningTimeSeconds">Zero when the book has no chapters yet.</param>
+/// <param name="HasRecording">
+/// The same rule as <see cref="BookDetail.HasRecording"/>, so a card and the
+/// book's own page cannot disagree about whether it can be listened to. It
+/// says that a recording exists and carries no location for it.
+/// </param>
 public sealed record BookSummary(
     string Slug,
     string Title,
     IReadOnlyList<AuthorReference> Authors,
     Cover? Cover,
     int ChapterCount,
-    int TotalRunningTimeSeconds);
+    int TotalRunningTimeSeconds,
+    bool HasRecording);

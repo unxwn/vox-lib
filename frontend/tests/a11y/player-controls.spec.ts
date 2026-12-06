@@ -232,6 +232,8 @@ test.describe('the player controls, signed in', () => {
     ])
     await expect(toggle(page)).toHaveAttribute('aria-expanded', 'false')
     await expect(await view(page)).toBeHidden()
+    // The settings sheet opens from the expanded view only (006 ui §8).
+    await expect(button(region, 'Налаштування програвача')).toHaveCount(0)
     // The position is said in words by the slider in the view; the bar's
     // line and clock are for the eye only.
     await expect(region.getByRole('slider')).toHaveCount(0)
@@ -265,6 +267,20 @@ test.describe('the player controls, signed in', () => {
     await expect(button(expanded, 'Вперед на 10 секунд')).toHaveCount(1)
     await expect(button(expanded, 'Наступний розділ: Частина 1, розділ 1')).toHaveCount(1)
     await expect(expanded.getByLabel('Швидкість відтворення')).toHaveCount(1)
+    await expect(button(expanded, 'Налаштування програвача')).toHaveCount(1)
+    await expect(button(expanded, 'Налаштування програвача')).toHaveAttribute(
+      'aria-haspopup',
+      'dialog',
+    )
+
+    // The canvas draws a sleep timer, saving to a library, «Ще дії» and «Меню»
+    // for later features; none of them exists in any form, disabled included
+    // (006 FR-032).
+    for (const later of [/таймер/i, /сну/i, /збере/i, /бібліотек/i, /ще дії/i, /меню/i]) {
+      await expect(region.getByRole('button', { name: later })).toHaveCount(0)
+      await expect(region.getByRole('link', { name: later })).toHaveCount(0)
+      await expect(region.getByRole('menuitem', { name: later })).toHaveCount(0)
+    }
 
     await expect(expanded.getByRole('heading', { name: 'Розділи книжки' })).toBeVisible()
     for (const title of CHAPTERS) {
@@ -277,6 +293,127 @@ test.describe('the player controls, signed in', () => {
     await expect(region.locator('.player__bar button')).toHaveCount(1)
     await expect(region.locator('.player__bar select')).toHaveCount(0)
     expect(duplicates(await controlsInTree(page)), 'no control twice, expanded').toEqual([])
+  })
+
+  test('draws every icon as the canvas does, at its size', async ({ page }) => {
+    await startChapter(page, 'Вступ')
+    const region = player(page)
+
+    // contracts/icons.md, verbatim: the paths, the skip number, and the size
+    // and stroke each icon is drawn at where it sits (006 FR-020, FR-021).
+    const BACK = ['M3 12a9 9 0 1 0 3-6.7', 'M3 4v5h5']
+    const FORWARD = ['M21 12a9 9 0 1 1-3-6.7', 'M21 4v5h-5']
+    const PAUSE = ['rect 6 5 4 14 1', 'rect 14 5 4 14 1']
+
+    async function drawn(control: Locator) {
+      return control.locator('svg').evaluate((svg) => ({
+        shapes: [...svg.children]
+          .filter((child) => child.tagName !== 'text')
+          .map((child) =>
+            child.tagName === 'path'
+              ? child.getAttribute('d')
+              : child.tagName === 'rect'
+                ? ['rect', 'x', 'y', 'width', 'height', 'rx']
+                    .map((name, index) => (index === 0 ? name : child.getAttribute(name)))
+                    .join(' ')
+                : `${child.tagName} ${child.getAttribute('cx')} ${child.getAttribute('cy')} ${child.getAttribute('r')}`,
+          ),
+        number: svg.querySelector('text')?.textContent ?? null,
+        size: svg.getAttribute('width'),
+        stroke: svg.getAttribute('stroke-width'),
+        hidden: svg.getAttribute('aria-hidden'),
+        focusable: svg.getAttribute('focusable'),
+      }))
+    }
+
+    const bar = region.locator('.player__bar')
+    expect(await drawn(button(bar, 'Назад на 10 секунд'))).toEqual({
+      shapes: BACK,
+      number: '10',
+      size: '24',
+      stroke: '2',
+      hidden: 'true',
+      focusable: 'false',
+    })
+    expect(await drawn(button(bar, 'Вперед на 10 секунд'))).toMatchObject({
+      shapes: FORWARD,
+      number: '10',
+      size: '24',
+      stroke: '2',
+    })
+    expect(await drawn(button(bar, 'Пауза'))).toMatchObject({ shapes: PAUSE, size: '22' })
+    expect(await drawn(toggle(page))).toMatchObject({ shapes: ['M6 15l6-6 6 6'], size: '22' })
+    expect(await drawn(bar.locator('.player__speed'))).toMatchObject({
+      shapes: ['M4 17a8 8 0 1 1 16 0', 'M12 17l4-5'],
+      size: '22',
+    })
+
+    await button(bar, 'Пауза').click()
+    expect(await drawn(button(bar, 'Відтворити'))).toMatchObject({
+      shapes: ['M7 4.5v15l12.5-7.5z'],
+      size: '22',
+    })
+
+    const expanded = await expand(page)
+    expect(await drawn(toggle(page))).toMatchObject({ shapes: ['M6 9l6 6 6-6'], size: '22' })
+    expect(await drawn(button(expanded, 'Назад на 10 секунд'))).toMatchObject({
+      shapes: BACK,
+      number: '10',
+      size: '30',
+      stroke: '1.8',
+    })
+    expect(await drawn(button(expanded, 'Вперед на 10 секунд'))).toMatchObject({
+      shapes: FORWARD,
+      number: '10',
+      size: '30',
+      stroke: '1.8',
+    })
+    expect(await drawn(button(expanded, 'Відтворити'))).toMatchObject({
+      shapes: ['M7 4.5v15l12.5-7.5z'],
+      size: '32',
+    })
+    expect(await drawn(button(expanded, 'Попередній розділ: Вступ, з початку'))).toMatchObject({
+      shapes: ['M6 5h2v14H6zM20 5v14L9 12z'],
+      size: '26',
+    })
+    expect(await drawn(button(expanded, 'Наступний розділ: Частина 1, розділ 1'))).toMatchObject({
+      shapes: ['M16 5h2v14h-2zM4 5v14l11-7z'],
+      size: '26',
+    })
+    expect(await drawn(expanded.locator('.player__speed'))).toMatchObject({ size: '22' })
+
+    const settings = await drawn(button(expanded, 'Налаштування програвача'))
+    expect(settings.size).toBe('20')
+    expect(settings.shapes).toHaveLength(2)
+    expect(settings.shapes[0]).toMatch(/^M12\.22 2h-\.44a2 2 0 0 0-2 2v\.18/)
+    expect(settings.shapes[1]).toBe('circle 12 12 3')
+
+    await button(expanded, 'Налаштування програвача').click()
+    const sheet = page.getByRole('dialog', { name: 'Налаштування програвача' })
+    expect(await drawn(button(sheet, 'Закрити налаштування'))).toMatchObject({
+      shapes: ['M18 6 6 18', 'm6 6 12 12'],
+      size: '20',
+    })
+
+    // The number is set in the site's own face, not a fallback (FR-021).
+    const face = await expanded
+      .locator('.skip-icon__number')
+      .first()
+      .evaluate(async (text) => {
+        await document.fonts.ready
+        return {
+          family: getComputedStyle(text).fontFamily,
+          weight: getComputedStyle(text).fontWeight,
+          // The webfont itself, fetched and ready, rather than a family name
+          // that would resolve to the fallback if the file never arrived.
+          loaded: [...document.fonts].some(
+            (font) => font.family.replace(/['"]/g, '') === 'Fixel Text' && font.status === 'loaded',
+          ),
+        }
+      })
+    expect(face.family).toMatch(/^['"]?Fixel Text['"]?,/)
+    expect(face.weight).toBe('600')
+    expect(face.loaded).toBe(true)
   })
 
   test('expanding and collapsing keep focus on the toggle and shut the page behind', async ({

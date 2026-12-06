@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { PAGES_IN_SCOPE, SEARCH_TERM } from './pages'
+import { BOOK, PAGES_IN_SCOPE, SEARCH_TERM } from './pages'
 import { waitForHydration } from './support'
 
 /** The result count, told apart from the loading region that shares its role. */
@@ -180,4 +180,206 @@ test.describe('the suggestions beneath the field', () => {
       await expect(page.getByRole('searchbox', { name: 'Пошук у каталозі' })).toHaveValue(term)
     })
   }
+})
+
+/**
+ * 006 FR-033 and FR-034. The field searches on Enter and nothing else: no submit
+ * button, and a magnifier inside the field that is drawn, never announced.
+ */
+test.describe('the field without a button', () => {
+  for (const { name, path, settled } of PAGES_IN_SCOPE) {
+    test(`${name} has no submit button in the banner`, async ({ page }) => {
+      await page.goto(path)
+      await expect(page.locator(settled).first()).toBeVisible()
+
+      const search = page.getByRole('search', { name: 'Пошук по каталогу' })
+      await expect(search.getByRole('button')).toHaveCount(0)
+      await expect(search.locator('[type="submit"]')).toHaveCount(0)
+      await expect(page.getByRole('banner').getByRole('button', { name: 'Шукати' })).toHaveCount(0)
+    })
+  }
+
+  test('the magnifier is not announced, and the label still names the field', async ({ page }) => {
+    await page.goto('/books')
+
+    const search = page.getByRole('search', { name: 'Пошук по каталогу' })
+    const field = search.getByRole('searchbox')
+
+    await expect(field).toHaveAccessibleName('Пошук у каталозі')
+    await expect(search.locator('svg')).toHaveCount(1)
+    await expect(search.locator('svg')).toHaveAttribute('aria-hidden', 'true')
+    await expect(search.locator('svg')).toBeVisible()
+  })
+
+  test('on a wide screen there is no «Пошук» control to press', async ({ page }) => {
+    await page.goto('/books')
+
+    await expect(page.getByRole('searchbox', { name: 'Пошук у каталозі' })).toBeVisible()
+    await expect(page.locator('.site-search-toggle')).toBeHidden()
+  })
+})
+
+/**
+ * 006 FR-041 and research R12. On a phone the field folds behind «Пошук», a link
+ * to /search that scripts take over.
+ */
+test.describe('on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 } })
+
+  const toggle = (page: import('@playwright/test').Page) =>
+    page.getByRole('banner').getByRole('link', { name: 'Пошук', exact: true })
+  const field = (page: import('@playwright/test').Page) =>
+    page.getByRole('searchbox', { name: 'Пошук у каталозі' })
+
+  test('«Пошук» shows the field with focus in it, and Escape folds it again', async ({ page }) => {
+    await page.goto('/books')
+    await waitForHydration(page)
+
+    await expect(field(page)).toBeHidden()
+    await expect(toggle(page)).toBeVisible()
+    await expect(toggle(page)).toHaveAttribute('href', '/search')
+    await expect(toggle(page)).toHaveAttribute('aria-expanded', 'false')
+
+    // From the keyboard: Enter on the link is what a keyboard user presses.
+    await toggle(page).focus()
+    await page.keyboard.press('Enter')
+
+    await expect(field(page)).toBeVisible()
+    await expect(field(page)).toBeFocused()
+    await expect(toggle(page)).toHaveAttribute('aria-expanded', 'true')
+    await expect(page, 'the link did not navigate').toHaveURL(/\/books$/)
+
+    await page.keyboard.press('Escape')
+
+    await expect(field(page)).toBeHidden()
+    await expect(toggle(page)).toBeFocused()
+    await expect(toggle(page)).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  test('leaving the empty field folds it', async ({ page }) => {
+    await page.goto('/books')
+    await waitForHydration(page)
+
+    await toggle(page).click()
+    await expect(field(page)).toBeFocused()
+
+    await page.keyboard.press('Tab')
+
+    await expect(field(page)).toBeHidden()
+    await expect(toggle(page)).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  test('a search runs on Enter, and the search page shows the field open', async ({ page }) => {
+    await page.goto('/books')
+    await waitForHydration(page)
+
+    await toggle(page).click()
+    await page.keyboard.type(SEARCH_TERM)
+    await page.keyboard.press('Enter')
+
+    await expect(page).toHaveURL(/\/search\?q=/)
+    await expect(results(page)).toBeVisible()
+    await expect(field(page)).toBeVisible()
+    await expect(field(page)).toHaveValue(SEARCH_TERM)
+    await expect(field(page)).toBeFocused()
+  })
+
+  test('the field folds again once a result is opened', async ({ page }) => {
+    await page.goto('/books')
+    await waitForHydration(page)
+
+    await toggle(page).click()
+    await page.keyboard.type(SEARCH_TERM)
+    await page.keyboard.press('Enter')
+    await expect(results(page)).toBeVisible()
+
+    // The header outlives the navigation, so what was opened on one page must
+    // not follow the visitor onto every page after it.
+    await page.locator('main .book-card__title a').first().click()
+    await expect(page).toHaveURL(/\/books\/[^/]+$/)
+
+    await expect(field(page)).toBeHidden()
+    await expect(toggle(page)).toBeVisible()
+    await expect(toggle(page)).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  test('leaving the empty field for plain text does not scroll the page', async ({ page }) => {
+    await page.goto(`/books/${BOOK}`)
+    await waitForHydration(page)
+
+    await toggle(page).click()
+    await expect(field(page)).toBeFocused()
+
+    // Scrolled away with the field still focused, then a click on text outside
+    // anything focusable: focus goes back to «Пошук» without the page moving.
+    const footer = page.getByRole('contentinfo').locator('p').first()
+    await footer.evaluate((element) => element.scrollIntoView({ block: 'center' }))
+    const before = await page.evaluate(() => window.scrollY)
+    expect(before, 'the page is scrolled down to begin with').toBeGreaterThan(100)
+
+    await footer.click()
+
+    await expect(field(page)).toBeHidden()
+    await expect(toggle(page)).toBeFocused()
+    expect(await page.evaluate(() => window.scrollY), 'the page did not jump').toBe(before)
+  })
+
+  test('«Пошук» leaves a modified click to the browser', async ({ page }) => {
+    await page.goto('/books')
+    await waitForHydration(page)
+
+    // Ctrl-click, Shift-click and the like open /search somewhere else, which
+    // is the browser's business, so the field is not revealed in place.
+    const opened = page.context().waitForEvent('page')
+    await toggle(page).click({ modifiers: ['ControlOrMeta'] })
+    await (await opened).close()
+
+    await expect(field(page)).toBeHidden()
+    await expect(toggle(page)).toHaveAttribute('aria-expanded', 'false')
+    await expect(page).toHaveURL(/\/books$/)
+  })
+
+  test('the search page shows the field from the first render', async ({ page }) => {
+    await page.goto('/search')
+
+    await expect(field(page)).toBeVisible()
+  })
+
+  test('the navigation stays in view beside it', async ({ page }) => {
+    await page.goto('/books')
+
+    const nav = page.getByRole('navigation', { name: 'Основна навігація' })
+
+    for (const name of ['Каталог', 'Автори', 'Про проєкт']) {
+      await expect(nav.getByRole('link', { name, exact: true })).toBeVisible()
+    }
+
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+      'no sideways scroll',
+    ).toBeLessThanOrEqual(390)
+  })
+
+  /*
+    Without scripts «Пошук» is an ordinary link to /search, which is the same
+    place the field's own GET submission goes. It cannot promise more than that:
+    /search is deliberately not prerendered (scripts/catalogue-paths.mjs), so
+    with no scripts that page renders nothing whichever way it is reached, and
+    the field being open there is checked with scripts above.
+  */
+  test.describe('without scripts', () => {
+    test.use({ javaScriptEnabled: false })
+
+    test('«Пошук» is a link to the search page, and following it gets there', async ({ page }) => {
+      await page.goto('/books')
+
+      await expect(field(page)).toBeHidden()
+      await expect(toggle(page)).toBeVisible()
+      await expect(toggle(page)).not.toHaveAttribute('aria-expanded')
+
+      await toggle(page).click()
+
+      await expect(page).toHaveURL(/\/search$/)
+    })
+  })
 })

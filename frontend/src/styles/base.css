@@ -1,7 +1,7 @@
 /*
  * Everything that is true of every page: the typefaces, the document itself,
- * reversed-text typography, the focus indicator, and the session menu that
- * root.tsx renders on every route.
+ * reversed-text typography, the focus indicator, the live regions and the
+ * icons' shared type.
  *
  * Reads from tokens.css and declares no value of its own.
  */
@@ -197,32 +197,6 @@ a {
   }
 }
 
-/* --- The account slot ---------------------------------------------------- */
-
-/*
- * The slot's own layout moved to shell.css when it became part of the banner
- * rather than a bar of its own. What stays here is the size of the things
- * inside it: they are on every page, so they are among the most-used targets on
- * the site, and they had no layout at all outside the account screens until
- * this block moved out of account.css.
- */
-.session-menu a {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--target-min);
-}
-
-.session-menu button {
-  font: inherit;
-  font-size: var(--text-base);
-  min-height: var(--target-min);
-  padding: var(--space-1) var(--space-3);
-  color: var(--text);
-  background-color: var(--surface-raised);
-  border: 1px solid var(--border-control);
-  border-radius: var(--radius-sm);
-}
-
 /* --- Live regions -------------------------------------------------------- */
 
 /*
@@ -242,4 +216,17 @@ a {
 
 .status--alert {
   color: var(--danger);
+}
+
+/* --- Icons --------------------------------------------------------------- */
+
+/*
+ * The number inside a skip arrow (components/icons.tsx). Set here rather than
+ * in player.css because it is a property of the icon wherever it is drawn. The
+ * face and weight are the canvas's (contracts/icons.md); the size is the
+ * icon's own font-size attribute, so it scales with the drawing.
+ */
+.skip-icon__number {
+  font-family: var(--font-text);
+  font-weight: 600;
 }

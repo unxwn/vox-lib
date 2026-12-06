@@ -52,18 +52,32 @@
 
 .ground__grain {
   /*
-   * Greyscale fractal noise, tiled. The alpha is what keeps the composite
-   * inside the band --ground-grain-lo and --ground-grain-hi declare: the noise
-   * runs the full range from black to white, so the red channel is the binding
-   * constraint and anything above roughly 2% would push the ground lighter than
-   * --ground-grain-hi. contrast.spec.ts samples the rendered pixels and fails
-   * if it does, because the "on ground, worst case" rows of the contrast matrix
-   * are computed against exactly that value.
+   * Fractal noise, tiled, as specks either side of the ground rather than a
+   * grey wash over it (006 FR-044). The noise value n picks the side: under
+   * the middle a speck is black, over it white (the discrete R, G and B
+   * functions), and its alpha grows with the distance from the middle (the A
+   * table, 1 at the dark end, 0 in the middle, 0.3 at the light end).
+   *
+   * Until 006 this was the raw noise at 1.8% opacity. Raw noise is light on
+   * average, so it could only lift the ground, and any opacity high enough to
+   * see turned the gutters a greyer, lighter navy than the opaque --ground
+   * column beside them; at 1.8% it moved no channel by more than one 8-bit
+   * step, which no display shows. Centred specks leave the mean where it was
+   * (R 7, G 13, B 34 to within a step) and move the blue channel by about five
+   * steps either way. The light end is held to 0.3 of the dark end because a
+   * light speck on a ground this dark is far easier to see than a dark one.
+   *
+   * The opacity is what keeps the composite inside the band --ground-grain-lo
+   * and --ground-grain-hi declare. At 0.45 the lightest speck measures a
+   * luminance of 0.0238 against the 0.0254 of -hi. contrast.spec.ts samples the
+   * rendered pixels and fails if it leaves the band, because the "on ground,
+   * worst case" rows of the contrast matrix are computed against -hi, and fails
+   * as well if the gutter goes flat again.
    */
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='discrete' tableValues='0 1'/%3E%3CfeFuncG type='discrete' tableValues='0 1'/%3E%3CfeFuncB type='discrete' tableValues='0 1'/%3E%3CfeFuncA type='table' tableValues='1 0 0.3'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
   background-repeat: repeat;
   background-size: 160px 160px;
-  opacity: 0.018;
+  opacity: 0.45;
 }
 
 .ground__mark {
@@ -84,11 +98,17 @@
   letter-spacing: 0.28em;
 
   /*
-   * Filled at the lightest point the band allows, held just under it. The
-   * watermark paints over the grain, so the two cannot add up past the ceiling.
+   * The ceiling of the band, laid over the ground at 65%: about R 20, G 31,
+   * B 69 against the ground's 7, 13, 34. Legible as a name on a close look and
+   * still darker than --surface, so it reads as texture rather than as a panel.
+   *
+   * Until 006 it was this fill at 90% with -hi only just above the ground, a
+   * difference of about five steps per channel, which is why nobody saw it.
+   * The watermark paints over the grain, and a mix of two colours that are
+   * each at or under the ceiling cannot pass it.
    */
   fill: var(--ground-grain-hi);
-  fill-opacity: 0.9;
+  fill-opacity: 0.65;
 }
 
 /*

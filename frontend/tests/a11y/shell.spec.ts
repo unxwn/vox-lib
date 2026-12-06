@@ -214,7 +214,8 @@ test.describe('the footer', () => {
 
     const footer = page.getByRole('contentinfo')
 
-    await expect(footer).toContainText('AUDIO library')
+    // 006 FR-039 and FR-046: the canvas's sentence, with the site's own name.
+    await expect(footer.locator('p')).toHaveText('AUDIO library, бібліотека українських аудіокниг')
     await expect(footer.getByRole('link', { name: 'Про проєкт' })).toBeVisible()
 
     // FR-003. The licence ships with the site and was linked from nowhere at

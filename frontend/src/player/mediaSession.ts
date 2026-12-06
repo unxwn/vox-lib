@@ -13,16 +13,15 @@ import type { BookDetail } from '../api/catalogue'
 export type MediaSessionHandlers = {
   play: () => void
   pause: () => void
-  /** Moves by this many seconds: negative is back. */
-  skip: (seconds: number) => void
+  /** As the page's skip back button: by the interval the listener chose. */
+  skipBack: () => void
+  /** As the page's skip forward button: by the interval the listener chose. */
+  skipForward: () => void
   /** Moves to a point in the chapter, through the same refresh as the position slider. */
   seek: (seconds: number, fast: boolean) => void
   previous: () => void
   next: () => void
 }
-
-/** The step the skip buttons take, used when the platform does not say its own. */
-const SKIP_SECONDS = 10
 
 const ACTIONS = [
   'play',
@@ -73,8 +72,12 @@ export function handle(handlers: MediaSessionHandlers, chapterCount: number): vo
   const actions: Record<(typeof ACTIONS)[number], MediaSessionActionHandler | null> = {
     play: () => handlers.play(),
     pause: () => handlers.pause(),
-    seekbackward: (details) => handlers.skip(-(details.seekOffset ?? SKIP_SECONDS)),
-    seekforward: (details) => handlers.skip(details.seekOffset ?? SKIP_SECONDS),
+    // `details.seekOffset` is ignored on purpose (006 research R7): some
+    // platforms always pass their own fixed step, which would contradict the
+    // interval the listener chose, and the lock screen and headphones have to
+    // jump exactly as the page's buttons do (FR-029).
+    seekbackward: () => handlers.skipBack(),
+    seekforward: () => handlers.skipForward(),
     seekto: (details) => {
       if (details.seekTime !== undefined) {
         handlers.seek(details.seekTime, details.fastSeek === true)

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { BOOK } from './pages'
-import { signIn } from './session-fixture'
+import { pressSignOut, signIn } from './session-fixture'
 import { clearSingleChapterBook, seedSingleChapterBook } from './single-chapter-fixture'
 import { expectListenName, waitForHydration } from './support'
 
@@ -279,12 +279,12 @@ test.describe('the lock screen and media keys, signed in', () => {
     expect(await page.evaluate(() => navigator.mediaSession.metadata?.title)).toBe('Вступ')
   })
 
-  test('seek backward and forward move 10 seconds, or the offset the platform gives', async ({
+  test('seek backward and forward move 10 seconds, as the buttons do, whatever offset is given', async ({
     page,
   }) => {
     await startChapter(page, 'Вступ')
 
-    // As the skip buttons: 10 seconds when the platform names no step.
+    // As the skip buttons: 10 seconds at the default intervals.
     await playFrom(page, 100)
     await act(page, { action: 'seekforward' })
     await expect.poll(async () => (await audio(page)).currentTime).toBeGreaterThanOrEqual(110)
@@ -295,16 +295,19 @@ test.describe('the lock screen and media keys, signed in', () => {
     await expect.poll(async () => (await audio(page)).currentTime).toBeLessThan(194)
     expect((await audio(page)).currentTime).toBeGreaterThanOrEqual(190)
 
-    // The platform's own step, when it gives one.
+    // A platform's own step is ignored (006 research R7, which reverses 005
+    // here): some platforms always pass a fixed one, which would contradict
+    // the interval the listener chose. player-settings.spec.ts proves the
+    // chosen intervals win over it too.
     await playFrom(page, 300)
     await act(page, { action: 'seekforward', seekOffset: 30 })
-    await expect.poll(async () => (await audio(page)).currentTime).toBeGreaterThanOrEqual(330)
-    expect((await audio(page)).currentTime).toBeLessThan(334)
+    await expect.poll(async () => (await audio(page)).currentTime).toBeGreaterThanOrEqual(310)
+    expect((await audio(page)).currentTime).toBeLessThan(314)
 
     await playFrom(page, 400)
     await act(page, { action: 'seekbackward', seekOffset: 30 })
-    await expect.poll(async () => (await audio(page)).currentTime).toBeLessThan(374)
-    expect((await audio(page)).currentTime).toBeGreaterThanOrEqual(370)
+    await expect.poll(async () => (await audio(page)).currentTime).toBeLessThan(394)
+    expect((await audio(page)).currentTime).toBeGreaterThanOrEqual(390)
 
     // At the start of the chapter, back stops there, as the button does.
     await playFrom(page, 3)
@@ -440,7 +443,7 @@ test.describe('the lock screen and media keys, signed in', () => {
     await startChapter(page, 'Вступ')
     expect(Object.values(await registered(page)).every(Boolean)).toBe(true)
 
-    await page.getByRole('button', { name: 'Вийти' }).click()
+    await pressSignOut(page)
     await expect(page.locator('.session-menu__slot[data-session="anonymous"]')).toBeVisible()
     await expect(player(page)).toHaveCount(0)
 

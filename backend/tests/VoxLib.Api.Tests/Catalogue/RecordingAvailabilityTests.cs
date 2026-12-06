@@ -30,6 +30,36 @@ public class RecordingAvailabilityTests(RecordingAvailabilityTests.Fixture fixtu
         Assert.False(await HasRecordingAsync(ChapterlessSlug));
     }
 
+    /// <summary>
+    /// 006 research R1: every list reports the same flag the book's own page
+    /// does, so a card's availability mark is prerendered with the list rather
+    /// than fetched per card. The catalogue, a search and an author's page all
+    /// return <c>BookSummary</c>, so each is asked.
+    /// </summary>
+    [Theory]
+    [InlineData("/api/books", "items")]
+    [InlineData("/api/books?q=Стратегія", "items")]
+    [InlineData($"/api/authors/{SeededCatalogue.AuthorSlug}", "books")]
+    public async Task Every_list_says_which_books_can_be_listened_to(string path, string array)
+    {
+        var body = await fixture.CreateClient().GetStringAsync(path);
+
+        using var document = JsonDocument.Parse(body);
+
+        var books = document.RootElement.GetProperty(array).EnumerateArray().ToList();
+
+        Assert.Contains(
+            books,
+            book => book.GetProperty("slug").GetString() == SeededCatalogue.RecordedSlug);
+
+        foreach (var book in books)
+        {
+            Assert.Equal(
+                book.GetProperty("slug").GetString() == SeededCatalogue.RecordedSlug,
+                book.GetProperty("hasRecording").GetBoolean());
+        }
+    }
+
     private async Task<bool> HasRecordingAsync(string slug)
     {
         var body = await fixture.CreateClient().GetStringAsync($"/api/books/{slug}");

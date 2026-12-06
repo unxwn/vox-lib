@@ -10,7 +10,7 @@ import {
 } from '@playwright/test'
 import { elapsedInWords } from '../../src/player/timeInWords'
 import { BOOK } from './pages'
-import { signIn } from './session-fixture'
+import { pressSignOut, signIn, signedInAddress } from './session-fixture'
 import { clearSingleChapterBook, seedSingleChapterBook } from './single-chapter-fixture'
 import { expectListenName, waitForHydration } from './support'
 
@@ -671,7 +671,7 @@ test.describe('continuing where you stopped', () => {
 
   test('a save about a book the API does not have leaves the queue', async ({ page }) => {
     await openBook(page)
-    const account = await page.locator('.session-menu__who').textContent()
+    const account = await signedInAddress(page)
 
     // As if the book had been unlisted since this report was queued.
     await page.route(POSITION, (route) =>
@@ -795,7 +795,7 @@ test.describe('continuing where you stopped', () => {
       }
     })
 
-    await page.getByRole('button', { name: 'Вийти' }).click()
+    await pressSignOut(page)
     await expect(page.locator('.session-menu__slot[data-session="anonymous"]')).toBeVisible()
     await expect(player(page)).toHaveCount(0)
 
@@ -842,7 +842,7 @@ test.describe('signing out before a save is answered', () => {
         timeout: 10_000,
       })
 
-      await page.getByRole('button', { name: 'Вийти' }).click()
+      await pressSignOut(page)
       await expect(page.locator('.session-menu__slot[data-session="anonymous"]')).toBeVisible()
       await expect(player(page)).toHaveCount(0)
 
