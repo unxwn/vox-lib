@@ -21,17 +21,20 @@ public sealed class ListeningPositionStore(VoxLibDbContext database, TimeProvide
                 position => position.AccountId == accountId && position.BookId == bookId,
                 cancellationToken);
 
-        return row is null
-            ? null
-            : new ListeningPosition
-            {
-                AccountId = row.AccountId,
-                BookId = row.BookId,
-                ChapterId = row.ChapterId,
-                Offset = row.Offset,
-                IsFinished = row.IsFinished,
-                UpdatedAt = row.UpdatedAt,
-            };
+        return row is null ? null : ToDomain(row);
+    }
+
+    public async Task<IReadOnlyList<ListeningPosition>> ListAsync(
+        Guid accountId,
+        CancellationToken cancellationToken)
+    {
+        var rows = await database.ListeningPositions
+            .AsNoTracking()
+            .Where(position => position.AccountId == accountId)
+            .OrderByDescending(position => position.UpdatedAt)
+            .ToListAsync(cancellationToken);
+
+        return [.. rows.Select(ToDomain)];
     }
 
     /// <summary>
@@ -67,4 +70,15 @@ public sealed class ListeningPositionStore(VoxLibDbContext database, TimeProvide
             """,
             cancellationToken);
     }
+
+    private static ListeningPosition ToDomain(ListeningPositionDao row) =>
+        new()
+        {
+            AccountId = row.AccountId,
+            BookId = row.BookId,
+            ChapterId = row.ChapterId,
+            Offset = row.Offset,
+            IsFinished = row.IsFinished,
+            UpdatedAt = row.UpdatedAt,
+        };
 }

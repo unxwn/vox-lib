@@ -408,6 +408,27 @@ namespace VoxLib.Dal.Persistence.Migrations
                     b.ToTable("chapters", (string)null);
                 });
 
+            modelBuilder.Entity("VoxLib.Dal.Library.SavedBookDao", b =>
+                {
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("account_id");
+
+                    b.Property<Guid>("BookId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("book_id");
+
+                    b.Property<DateTimeOffset>("SavedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("saved_at");
+
+                    b.HasKey("AccountId", "BookId");
+
+                    b.HasIndex("BookId");
+
+                    b.ToTable("saved_books", (string)null);
+                });
+
             modelBuilder.Entity("VoxLib.Dal.Listening.ListeningPositionDao", b =>
                 {
                     b.Property<Guid>("AccountId")
@@ -504,6 +525,21 @@ namespace VoxLib.Dal.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("Book");
+                });
+
+            modelBuilder.Entity("VoxLib.Dal.Library.SavedBookDao", b =>
+                {
+                    b.HasOne("VoxLib.Dal.Account.AccountDao", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("VoxLib.Dal.Book.BookDao", null)
+                        .WithMany()
+                        .HasForeignKey("BookId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("VoxLib.Dal.Listening.ListeningPositionDao", b =>

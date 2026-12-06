@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using VoxLib.Dal.Account;
 using VoxLib.Dal.Book;
+using VoxLib.Dal.Library;
 using VoxLib.Dal.Listening;
 using VoxLib.Model.Book;
 
@@ -49,6 +50,8 @@ public sealed class VoxLibDbContext(DbContextOptions<VoxLibDbContext> options)
     public DbSet<SessionDao> Sessions => Set<SessionDao>();
 
     public DbSet<ListeningPositionDao> ListeningPositions => Set<ListeningPositionDao>();
+
+    public DbSet<SavedBookDao> SavedBooks => Set<SavedBookDao>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -255,6 +258,37 @@ public sealed class VoxLibDbContext(DbContextOptions<VoxLibDbContext> options)
                 .HasOne<ChapterDao>()
                 .WithMany()
                 .HasForeignKey(p => p.ChapterId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<SavedBookDao>(saved =>
+        {
+            saved.ToTable("saved_books");
+
+            // At most one save per person per book. The key is also what the
+            // insert-if-absent conflicts on, so it is what settles two tabs
+            // saving at once. Every read filters by account, which the key's
+            // leading column serves, so no further index (research R1).
+            saved.HasKey(s => new { s.AccountId, s.BookId });
+            saved.Property(s => s.AccountId).HasColumnName("account_id");
+            saved.Property(s => s.BookId).HasColumnName("book_id");
+            saved.Property(s => s.SavedAt).HasColumnName("saved_at");
+
+            // A save cannot outlive the person or the book it names (FR-028).
+            // These cascades are the whole of account deletion's obligation
+            // here: whatever removes an account later removes its saves without
+            // knowing they exist. Unpublishing deletes nothing; the save is
+            // hidden by the reads and returns with the book.
+            saved
+                .HasOne<AccountDao>()
+                .WithMany()
+                .HasForeignKey(s => s.AccountId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            saved
+                .HasOne<BookDao>()
+                .WithMany()
+                .HasForeignKey(s => s.BookId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
     }

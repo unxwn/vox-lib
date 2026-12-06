@@ -1,6 +1,7 @@
 using VoxLib.Model.Account;
 using VoxLib.Model.Book;
 using VoxLib.Model.Listening;
+using DomainBook = VoxLib.Model.Book.Book;
 
 namespace VoxLib.Orchestrator.Listening;
 
@@ -13,6 +14,9 @@ public sealed record PositionInBook(
     TimeSpan Offset,
     bool IsFinished,
     DateTimeOffset UpdatedAt);
+
+/// <summary>A position with the book it is in, for the collection of positions.</summary>
+public sealed record BookInProgress(DomainBook Book, PositionInBook Position);
 
 /// <summary>What reporting a position came to.</summary>
 public abstract record PositionReportOutcome
@@ -90,6 +94,64 @@ public sealed class ListeningProgress(
                 position.Offset,
                 position.IsFinished,
                 position.UpdatedAt);
+    }
+
+    /// <summary>
+    /// The listener's positions with their books (008 research R3), in the
+    /// steps of 008 data-model.md, in this order: only the positions
+    /// <see cref="ReadAsync"/> would offer one by one (a listed book, with a
+    /// recording, at a chapter it still has); then the <paramref name="finished"/>
+    /// filter when given; then most recently updated first, ties broken by
+    /// slug; then <paramref name="limit"/> when given. Hiding comes before the
+    /// limit, so a hidden position never takes a place under it.
+    /// </summary>
+    public async Task<IReadOnlyList<BookInProgress>> ListAsync(
+        Listener listener,
+        bool? finished,
+        int? limit,
+        CancellationToken cancellationToken)
+    {
+        if (listener.AccountId is not { } accountId)
+        {
+            return [];
+        }
+
+        var stored = await positions.ListAsync(accountId, cancellationToken);
+
+        if (stored.Count == 0)
+        {
+            return [];
+        }
+
+        var listed = (await books.FindByIdsAsync([.. stored.Select(position => position.BookId)], cancellationToken))
+            .ToDictionary(book => book.Id);
+
+        var offered = stored
+            .Select(position => listed.TryGetValue(position.BookId, out var book) && book.HasRecording
+                ? ToEntry(book, position)
+                : null)
+            .OfType<BookInProgress>()
+            .Where(entry => finished is null || entry.Position.IsFinished == finished)
+            .OrderByDescending(entry => entry.Position.UpdatedAt)
+            .ThenBy(entry => entry.Book.Slug, StringComparer.Ordinal);
+
+        return [.. limit is { } count ? offered.Take(count) : offered];
+    }
+
+    /// <summary>The position as the wire names it, or null when its chapter is gone.</summary>
+    private static BookInProgress? ToEntry(DomainBook book, ListeningPosition position)
+    {
+        var chapter = book.Chapters.FirstOrDefault(chapter => chapter.Id == position.ChapterId);
+
+        return chapter is null
+            ? null
+            : new BookInProgress(
+                book,
+                new PositionInBook(
+                    chapter.Position,
+                    position.Offset,
+                    position.IsFinished,
+                    position.UpdatedAt));
     }
 
     public async Task<PositionReportOutcome> RecordAsync(

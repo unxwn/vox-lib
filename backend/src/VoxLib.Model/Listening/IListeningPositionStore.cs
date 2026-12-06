@@ -12,6 +12,15 @@ public interface IListeningPositionStore
         CancellationToken cancellationToken);
 
     /// <summary>
+    /// Every position of this account, <see cref="ListeningPosition.UpdatedAt"/>
+    /// newest first. Includes positions in books that are not listed; the
+    /// orchestrator drops those when it resolves the books.
+    /// </summary>
+    Task<IReadOnlyList<ListeningPosition>> ListAsync(
+        Guid accountId,
+        CancellationToken cancellationToken);
+
+    /// <summary>
     /// Writes only if no position is stored for the account and book, or the
     /// stored one has an older <see cref="ListeningPosition.UpdatedAt"/>. One
     /// statement, so two devices saving at once cannot interleave a read and a

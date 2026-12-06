@@ -1,4 +1,6 @@
 using VoxLib.Api.Tests.Infrastructure;
+using VoxLib.Api.Tests.Library;
+using VoxLib.Api.Tests.Listening;
 using VoxLib.Model.Common;
 
 namespace VoxLib.Api.Tests.Account;
@@ -55,6 +57,35 @@ public class NoAudioExposureTests(AccountApiFixture fixture)
         {
             Assert.DoesNotContain(word, body, StringComparison.OrdinalIgnoreCase);
         }
+    }
+
+    /// <summary>
+    /// 008's two personal reads carry whole books, chapters included, which is
+    /// where a recording key would naturally be hung. A book with a recording,
+    /// saved and started, is the case where one would show.
+    /// </summary>
+    [Theory]
+    [InlineData("/api/account/saved-books")]
+    [InlineData("/api/account/listening-positions")]
+    public async Task The_library_reads_reveal_nothing_about_audio(string path)
+    {
+        var (client, _) = await Accounts.SignedInAsync(fixture);
+        const string Slug = SeededCatalogue.RecordedSlug;
+
+        (await SavedBooks.PutAsync(client, Slug)).EnsureSuccessStatusCode();
+        (await Positions.PutAsync(client, Slug, 1, 30, false, DateTimeOffset.UtcNow))
+            .EnsureSuccessStatusCode();
+
+        var body = await client.GetStringAsync(path);
+
+        Assert.Contains(Slug, body, StringComparison.Ordinal);
+
+        foreach (var word in Forbidden)
+        {
+            Assert.DoesNotContain(word, body, StringComparison.OrdinalIgnoreCase);
+        }
+
+        Assert.DoesNotContain("recordings/", body, StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>

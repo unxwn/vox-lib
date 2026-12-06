@@ -101,7 +101,13 @@ public static class BookEndpoints
             page.TotalCount,
             page.PageCount);
 
-    private static BookDetail ToDetail(DomainBook book, ICoverStorage covers) =>
+    /// <summary>
+    /// Public because the listening positions collection returns the same
+    /// shape for each book in progress, so a card can resume a book without a
+    /// second request. One conversion rather than two that can disagree about
+    /// what a book's page shows.
+    /// </summary>
+    public static BookDetail ToDetail(DomainBook book, ICoverStorage covers) =>
         new(
             book.Slug,
             book.Title,
