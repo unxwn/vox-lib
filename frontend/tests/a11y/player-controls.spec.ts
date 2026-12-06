@@ -273,10 +273,11 @@ test.describe('the player controls, signed in', () => {
       'dialog',
     )
 
-    // The canvas draws a sleep timer, saving to a library, «Ще дії» and «Меню»
-    // for later features; none of them exists in any form, disabled included
-    // (006 FR-032).
-    for (const later of [/таймер/i, /сну/i, /збере/i, /бібліотек/i, /ще дії/i, /меню/i]) {
+    // The canvas draws saving to a library, «Ще дії» and «Меню» for later
+    // features; none of them exists in any form, disabled included (006
+    // FR-032). The sleep timer is 009's (FR-029) and is named above and
+    // checked in player-sleep-timer.spec.ts.
+    for (const later of [/збере/i, /бібліотек/i, /ще дії/i, /меню/i]) {
       await expect(region.getByRole('button', { name: later })).toHaveCount(0)
       await expect(region.getByRole('link', { name: later })).toHaveCount(0)
       await expect(region.getByRole('menuitem', { name: later })).toHaveCount(0)
@@ -966,6 +967,13 @@ test.describe('the player controls, signed in', () => {
 
     await page.waitForTimeout(3_000)
     const expanded = await expand(page)
+
+    // With a sleep timer counting, as well (009 FR-024): choosing it and the
+    // pill's countdown say nothing.
+    await expanded.getByRole('button', { name: /^Таймер сну: / }).click()
+    await expanded.getByRole('menuitemradio', { name: '15 хвилин', exact: true }).click()
+    await expect(expanded.getByRole('button', { name: /^Таймер сну: ще/ })).toBeVisible()
+
     await expanded.getByRole('slider').focus()
     await page.waitForTimeout(3_000)
     await toggle(page).focus()

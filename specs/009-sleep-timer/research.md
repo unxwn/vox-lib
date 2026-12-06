@@ -254,9 +254,13 @@ choices are the case the pattern exists for, and arrow keys are what this menu a
   are added to `ANNOUNCEMENTS`, which is the contract's list of everything the player says (005
   contract section 3, amended by this feature).
 
-**Label in name (WCAG 2.5.3)**: the name begins with «Таймер», the visible label, in every state,
-and contains «до кінця розділу» in the chapter state. The visible clock is a value, not part of
-the label; a voice control user says «Таймер» in every state and reaches the control.
+**Label in name (WCAG 2.5.3)**: the name begins with «Таймер», the visible label, in every state.
+The visible clock is a value, not part of the label; a voice control user says «Таймер» in every
+state and reaches the control. Making that true to axe took one change found in implementation:
+its `label-content-name-mismatch` rule reads all visible text, `aria-hidden` included, so «Таймер
+15:00» against «Таймер сну: ще 15 хвилин» fails it, as does «Таймер: до кінця розділу» against
+«Таймер сну: до кінця розділу». The value after «Таймер» is therefore generated content
+(`data-value`, `::after`), which axe does not read as text; see contracts/ui.md section 2.
 
 **Rationale**: A name that changes every second on a focused control makes some screen readers
 re-read it, which is the continuous time readout 005 FR-030 forbids. Once a minute is quiet enough

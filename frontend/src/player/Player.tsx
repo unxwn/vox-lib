@@ -14,6 +14,7 @@ import { PlayerChapterList } from './PlayerChapterList'
 import { ANNOUNCEMENTS, problemText } from './PlayerProvider'
 import { PlayerSettings } from './PlayerSettings'
 import { PositionSlider } from './PositionSlider'
+import { SleepTimerControl } from './SleepTimerControl'
 import { SkipButton } from './SkipButton'
 import { clockTime } from './timeInWords'
 import { usePlayer, useProgress } from './usePlayer'
@@ -322,12 +323,14 @@ export function Player() {
                       />
                     </div>
 
-                    {/* The sleep timer, saving to a library and «Ще дії»,
-                        drawn on the canvas beside these, are later features
-                        and are not rendered in any form (006 FR-032). */}
+                    {/* Saving to a library and «Ще дії», drawn on the canvas
+                        beside these, are still later features and are not
+                        rendered in any form (006 FR-032); the sleep timer is
+                        009's. */}
                     <div className="player__actions">
                       <SpeedControl rate={state.rate} onChange={setRate} />
                       <PlayerSettings />
+                      <SleepTimerControl />
                     </div>
                   </div>
                 </div>
@@ -395,7 +398,7 @@ function SpeedControl({
       <SpeedIcon size={22} className="player__icon" />
       <select
         id={id}
-        className="player__speed-select"
+        className="player__pill player__speed-select"
         value={String(rate)}
         onChange={(event) => onChange(Number(event.target.value))}
       >

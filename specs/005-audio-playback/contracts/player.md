@@ -108,7 +108,7 @@ Expanded view, shown when 7a is expanded:
 | 9 | `<button>` previous chapter                  | «Попередній розділ: {title}»; on the first chapter «Попередній розділ: {title}, з початку»; on a one-chapter book «Попереднього розділу немає» with `aria-disabled="true"` |
 | 10| skip back, play/pause (large), skip forward  | as 3, 4 and 5                                                                                  |
 | 11| `<button>` next chapter                      | «Наступний розділ: {title}»; on the last chapter «Наступного розділу немає» with `aria-disabled="true"` |
-| 12| Speed                                        | as 7, in a row of actions under the transport. Sleep timer and saving to a library, drawn on the canvas, are later features and are not rendered |
+| 12| Speed                                        | as 7, in a row of actions under the transport, followed by player settings and the sleep timer (009 contracts/ui.md; amended by 009, 2026-12-06). Saving to a library, drawn on the canvas, is still a later feature and is not rendered |
 | 12a| Heading «Розділи книжки» and a list of `<button>` | «{title}» with its duration; the loaded one `aria-current="true"`. Beside the cover on a wide screen, below the controls on a narrow one |
 | 13| Status line (not live), in the bar's text in place of the chapter title, shown only on error | the error text from section 3; when the session ended, a link «Увійти» beside the text in the bar |
 | 13a| «Книжку завершено.» (not live), in the bar's text in place of the chapter title, once the last chapter has ended | in the body text colour, not the error colour; shown until the book is unfinished again: anything starts playing, or the position moves (amended 2026-12-06) |
@@ -176,6 +176,7 @@ nothing else (FR-030, P2 scenario 11):
 | audio storage is not available (grant answers `503`) | «Аудіо зараз недоступне. Спробуйте пізніше.»                          |
 | network lost while playing                         | «Зв’язок втрачено. Відтворення зупинено.»                               |
 | session ended                                      | «Сеанс завершився. Увійдіть, щоб слухати далі.»                         |
+| a sleep timer stops playback (amended by 009, 2026-12-06) | «Таймер сну зупинив відтворення.»                                |
 
 Starting playback, pausing, seeking and changing speed are not announced: the control the person
 operated already says its new state. Elapsed time is never announced.

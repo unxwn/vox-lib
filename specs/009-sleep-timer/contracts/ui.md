@@ -41,7 +41,7 @@ FR-001, FR-026.
   >
     <!-- + aria-controls={menuId} while open -->
     <svg …moon… aria-hidden="true" focusable="false" />
-    <span class="sleep-timer__face">Таймер</span>
+    <span class="sleep-timer__face" data-value=" 23:41">Таймер</span>
   </button>
   <!-- the menu, section 3, only while open -->
 </span>
@@ -55,6 +55,15 @@ FR-001, FR-026.
 | end of chapter             | «Таймер: до кінця розділу»            | «Таймер сну: до кінця розділу»                    |
 
 Rules for the face and the name are in data-model.md section 3.
+
+- **The value is generated content.** Only «Таймер» is text in the button. What follows it («
+  23:41», «: до кінця розділу») is in `data-value` and drawn by `.sleep-timer__face::after`
+  (`content: attr(data-value)`, `white-space: pre`). axe's `label-content-name-mismatch` (serious)
+  reads every visible text node as the label, `aria-hidden` ones included, and asks the name to
+  contain it; with the clock as text, the name would have to carry it and change every second
+  (research R8). Generated content is neither text to axe nor part of the name, which is the
+  `aria-label` and says the same in words. A test reads the face as the text plus `data-value`.
+  (Amended during implementation, 2026-12-06.)
 
 - **Look.** The same pill as the speed control (`player__speed-select` today): `min-height:
 var(--target-min)`, padding `var(--space-2) var(--space-4)` with room for the icon at the start,
