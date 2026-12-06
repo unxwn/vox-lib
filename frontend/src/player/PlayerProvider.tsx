@@ -320,6 +320,12 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
    */
   const fade = useRef<{ before: number } | null>(null)
   const fadeRefused = useRef(false)
+  /**
+   * Set by `interrupt` for the rest of the task that called it, so a chapter
+   * change in the same handler can say «Таймер сну вимкнено.» in its own
+   * announcement; the live region keeps only the last text of a batch.
+   */
+  const offPending = useRef(false)
   /** The interval that exists only while the timer has something to count or watch (research R2). */
   const sleepInterval = useRef<number | undefined>(undefined)
   /** The latest `checkSleep`, so the interval never calls a stale one. */
@@ -696,7 +702,12 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       const title = titleOf(target)
 
       if (startedOnce.current && say) {
-        announce(ANNOUNCEMENTS.chapter(title))
+        announce(
+          offPending.current
+            ? `${ANNOUNCEMENTS.sleepTimerOff} ${ANNOUNCEMENTS.chapter(title)}`
+            : ANNOUNCEMENTS.chapter(title),
+        )
+        offPending.current = false
       }
 
       // Another book's place is saved before it stops being the one loaded:
@@ -933,6 +944,11 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
    * once and «Таймер сну вимкнено.» is said, so someone who reaches for the
    * player in the last ten seconds is not left with a timer they just
    * overrode (FR-022). Outside the fade it does nothing (FR-013).
+   *
+   * The announcement waits for the end of the task, because the action that
+   * follows may change chapter, and two announcements in one handler leave
+   * only the second. A chapter change takes it into its own (`switchTo`);
+   * otherwise it is said here, from the microtask.
    */
   const interrupt = useCallback(() => {
     if (!fadingNow(sleep.timer, performance.now())) {
@@ -941,7 +957,13 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
     applySleep(TIMER_OFF)
     restoreVolume()
-    announce(ANNOUNCEMENTS.sleepTimerOff)
+    offPending.current = true
+    queueMicrotask(() => {
+      if (offPending.current) {
+        offPending.current = false
+        announce(ANNOUNCEMENTS.sleepTimerOff)
+      }
+    })
   }, [announce, applySleep, fadingNow, restoreVolume, sleep])
 
   // Every action a person can take on the player, as the page, the lock screen

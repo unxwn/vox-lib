@@ -934,6 +934,65 @@ test.describe('the sleep timer, signed in', () => {
     expect(await said()).toEqual([OFF])
   })
 
+  test('says the timer is off together with the new chapter when the action changes chapter (FR-022, FR-024)', async ({
+    page,
+  }) => {
+    await startChapter(page, 'Вступ')
+    const expanded = await expand(page)
+    await choose(page, 'До кінця розділу')
+    const said = await recordAnnouncements(page)
+
+    await playNearTheEnd(page, 8)
+    await expect.poll(() => volume(page), { timeout: 8000 }).toBeLessThan(1)
+
+    await expanded.getByRole('button', { name: /^Наступний розділ: / }).click()
+
+    await expect(player(page)).toContainText('Частина 1, розділ 1')
+    await expect(pill(page)).toHaveAccessibleName('Таймер сну: вимкнено')
+    expect(await volume(page)).toBe(1)
+    // Two announcements in one handler leave the live region only the second,
+    // so the one text carries both.
+    await expect.poll(said).toEqual([`${OFF} Розділ: Частина 1, розділ 1`])
+    await page.waitForTimeout(500)
+    expect(await said()).toEqual([`${OFF} Розділ: Частина 1, розділ 1`])
+  })
+
+  test('says it too when a skip forward crosses the end of the chapter (FR-022, FR-024)', async ({
+    page,
+  }) => {
+    await startChapter(page, 'Вступ')
+    const expanded = await expand(page)
+    await choose(page, 'До кінця розділу')
+    const said = await recordAnnouncements(page)
+
+    await playNearTheEnd(page, 8)
+    await expect.poll(() => volume(page), { timeout: 8000 }).toBeLessThan(1)
+
+    await expanded.getByRole('button', { name: /^Вперед на \d+ секунд/ }).click()
+
+    await expect(player(page)).toContainText('Частина 1, розділ 1')
+    await expect(pill(page)).toHaveAccessibleName('Таймер сну: вимкнено')
+    await expect.poll(said).toEqual([`${OFF} Розділ: Частина 1, розділ 1`])
+  })
+
+  test('does not carry it into a later chapter change, and says it alone when none follows (FR-022)', async ({
+    page,
+  }) => {
+    await page.clock.install()
+    await playUnderFrozenClock(page)
+    const expanded = await view(page)
+    const said = await recordAnnouncements(page)
+
+    await choose(page, '15 хвилин')
+    await runUntilLeft(page, 5)
+    await expanded.getByRole('button', { name: /^Назад на \d+ секунд/ }).click()
+    await expect.poll(said).toEqual([OFF])
+
+    await expanded.getByRole('button', { name: /^Наступний розділ: / }).click()
+
+    await expect.poll(said).toEqual([OFF, 'Розділ: Частина 1, розділ 1'])
+  })
+
   test('choosing another time during the fade restores the volume and says nothing', async ({
     page,
   }) => {
