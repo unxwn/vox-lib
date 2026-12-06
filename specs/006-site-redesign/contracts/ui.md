@@ -73,8 +73,10 @@ FR-035 to FR-038.
 
 ```html
 <li class="book-card">
-  <div class="cover-frame">               <!-- 2:3, radius 10 px, shadow -->
-    <img class="cover-frame__fill" alt="" aria-hidden="true">   <!-- blur(22px) brightness(.55) saturate(1.2), cover -->
+  <div class="cover-frame" style="background-image: url(smallest)">  <!-- 2:3, radius 10 px, shadow -->
+    <!-- ::before draws the fill: blur(22px) brightness(.55) saturate(1.2), cover, scaled 1.15.
+         A pseudo-element, not an <img>: a scaled img's box overlaps the title and axe
+         then reports its contrast as unchecked (bgOverlap). -->
     <img class="cover-frame__image" alt="">                     <!-- contain -->
   </div>
   <h2 class="book-card__title"><a href="/books/slug">Title</a></h2>  <!-- ::after covers the card -->

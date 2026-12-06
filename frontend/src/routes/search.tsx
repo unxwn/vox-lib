@@ -32,7 +32,7 @@ export function meta() {
 
 export default function SearchRoute({ loaderData }: { loaderData: SearchState }) {
   return (
-    <div className="catalogue">
+    <div className="catalogue catalogue--cards">
       <h1 className="catalogue__heading">Пошук аудіокниг</h1>
 
       {/*
@@ -112,7 +112,7 @@ function SearchResults({ state }: { state: SearchState }) {
           </p>
         </div>
       ) : (
-        <BookList books={page.items} />
+        <BookList books={page.items} headingLevel={2} />
       )}
 
       <Pagination

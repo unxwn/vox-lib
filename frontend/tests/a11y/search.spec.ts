@@ -138,6 +138,28 @@ test.describe('search', () => {
     await expect(field).toBeFocused()
   })
 
+  test('shows results as cards, with the credits as plain text', async ({ page }) => {
+    await page.goto(`/search?q=${encodeURIComponent(SEARCH_TERM)}`)
+    await expect(page.locator('main').getByRole('status')).toContainText('Знайдено')
+
+    // 006 FR-009: the catalogue's card, so the same one link per book named by
+    // its title, and no link on a credited name inside it (FR-005).
+    const cards = page.locator('.book-card')
+    expect(await cards.count()).toBeGreaterThan(0)
+
+    for (const card of await cards.all()) {
+      await expect(card.getByRole('link')).toHaveCount(1)
+      await expect(card.getByRole('link')).toHaveAccessibleName(
+        (await card.locator('.book-card__title').textContent()) ?? '',
+      )
+      await expect(card.locator('.book-card__authors')).not.toBeEmpty()
+      await expect(card.locator('.book-card__authors a')).toHaveCount(0)
+    }
+
+    // Results are headed under the page's h1.
+    await expect(page.locator('main h2.book-card__title')).toHaveCount(await cards.count())
+  })
+
   test('a term matching nothing explains the outcome and offers the whole catalogue', async ({
     page,
   }) => {

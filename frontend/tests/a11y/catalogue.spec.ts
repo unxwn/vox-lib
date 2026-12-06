@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 import { clearPagingCatalogue, seedPagingCatalogue } from './paging-fixture'
+import { BOOK } from './pages'
 import { waitForHydration } from './support'
 
 /**
@@ -25,7 +26,6 @@ async function focused(page: Page) {
       tag: element.tagName.toLowerCase(),
       text: (element.textContent ?? '').trim(),
       href: element.getAttribute('href'),
-      outlineWidth: getComputedStyle(element).outlineWidth,
     }
   })
 }
@@ -50,7 +50,7 @@ test.describe('the catalogue list', () => {
     await page.goto('/books')
     await waitForHydration(page)
 
-    const bookLinks = page.locator('a.catalogue__link')
+    const bookLinks = page.locator('.book-card__title a')
     const bookCount = await bookLinks.count()
     expect(bookCount, 'the catalogue lists its books').toBeGreaterThan(0)
 
@@ -73,8 +73,27 @@ test.describe('the catalogue list', () => {
         reached.add(current.href)
 
         // SC-024 asks for a visible focus indicator, not merely a focusable
-        // element. A zero width outline is the default that browsers remove.
-        if (current.outlineWidth === '0px') {
+        // element. 006 FR-008 moves it from the title to the whole card, so it
+        // is the card's outline that has to be drawn, in a visible colour.
+        const card = await page.evaluate(() => {
+          const element = document.activeElement?.closest('.book-card')
+          if (element == null) {
+            return null
+          }
+          const styles = getComputedStyle(element)
+          return {
+            width: styles.outlineWidth,
+            style: styles.outlineStyle,
+            colour: styles.outlineColor,
+          }
+        })
+
+        if (
+          card === null ||
+          card.style === 'none' ||
+          card.width === '0px' ||
+          card.colour === 'rgba(0, 0, 0, 0)'
+        ) {
           missingOutline.push(current.href)
         }
       }
@@ -83,23 +102,160 @@ test.describe('the catalogue list', () => {
     expect([...reached].sort(), 'every book is reachable by keyboard alone').toEqual(
       [...expected].filter((href): href is string => href !== null).sort(),
     )
-    expect(missingOutline, 'every focused book link shows a focus indicator').toEqual([])
+    expect(missingOutline, 'every focused card shows a focus indicator around it').toEqual([])
   })
 
-  test('every credited name is a link to that person', async ({ page }) => {
+  test('each card is exactly one tab stop', async ({ page }) => {
+    await page.goto('/books')
+    await waitForHydration(page)
+
+    const cards = page.locator('.book-card')
+    const cardCount = await cards.count()
+    expect(cardCount, 'the catalogue lists its books').toBeGreaterThan(0)
+
+    // SC-002: the stops between the header and the pagination are the books and
+    // nothing else. Starting from the page heading skips the trail, which sits
+    // above the heading and is not part of the list; from there every Tab has to
+    // land on the next card, and the one after the last card has to leave the
+    // grid.
+    await page.getByRole('heading', { level: 1 }).focus()
+
+    const visited: number[] = []
+
+    for (let step = 0; step <= cardCount; step++) {
+      await page.keyboard.press('Tab')
+      visited.push(
+        await page.evaluate(() => {
+          const card = document.activeElement?.closest('.book-card')
+          return card == null ? -1 : [...document.querySelectorAll('.book-card')].indexOf(card)
+        }),
+      )
+    }
+
+    expect(visited, 'one stop per card, in order, then out of the grid').toEqual([
+      ...Array.from({ length: cardCount }, (_, index) => index),
+      -1,
+    ])
+  })
+
+  test('every card shows its title, credits, running time and availability', async ({ page }) => {
     await page.goto('/books')
 
-    // FR-033. Before this a credit was plain text, so the question a catalogue
-    // invites — what else did they do? — had no answer anywhere on the site.
-    const credits = page.locator('.catalogue__authors a')
+    const cards = page.locator('.book-card')
+    expect(await cards.count()).toBeGreaterThan(0)
 
-    expect(await credits.count(), 'the catalogue credits somebody').toBeGreaterThan(0)
+    for (const card of await cards.all()) {
+      const href = await card.locator('.book-card__title a').getAttribute('href')
 
-    const hrefs = await credits.evaluateAll((links) =>
-      links.map((link) => link.getAttribute('href')),
+      // FR-004: the title is the link and names it.
+      await expect(card.getByRole('link')).toHaveCount(1)
+      await expect(card.getByRole('link')).toHaveAccessibleName(
+        (await card.locator('.book-card__title').textContent()) ?? '',
+      )
+
+      // FR-005: the credits are text, never a second link inside the first.
+      await expect(card.locator('.book-card__authors')).not.toBeEmpty()
+      await expect(card.locator('.book-card__authors a')).toHaveCount(0)
+
+      await expect(card.locator('.book-card__meta')).toHaveText(/\d+ (год|хв)/)
+
+      // FR-006: exactly one mark, in words, and the right one. Only BOOK has a
+      // recording in the development catalogue.
+      const listen = card.getByText('Можна слухати', { exact: true })
+      const soon = card.getByText('Аудіо незабаром', { exact: true })
+
+      if (href === `/books/${BOOK}`) {
+        await expect(listen).toBeVisible()
+        await expect(soon).toHaveCount(0)
+      } else {
+        await expect(soon).toBeVisible()
+        await expect(listen).toHaveCount(0)
+      }
+    }
+  })
+
+  test('a click on the credits opens the book, not the author', async ({ page }) => {
+    await page.goto('/books')
+    await waitForHydration(page)
+
+    const card = page.locator('.book-card').filter({
+      has: page.locator(`a[href="/books/${BOOK}"]`),
+    })
+
+    // FR-004 and acceptance scenario 5: anywhere on the card, the names included.
+    // A real pointer at the names, not a locator click: Playwright would refuse,
+    // correctly, because what is under the pointer there is the stretched link
+    // and not the names, which is the behaviour being tested.
+    const credits = card.locator('.book-card__authors')
+    await credits.scrollIntoViewIfNeeded()
+    const names = await credits.boundingBox()
+    expect(names).not.toBeNull()
+    await page.mouse.click(names!.x + names!.width / 2, names!.y + names!.height / 2)
+
+    await expect(page).toHaveURL(new RegExp(`/books/${BOOK}$`))
+  })
+
+  test('every cover frame in a row is the same size, at 2:3', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto('/books')
+
+    const frames = await page.locator('.book-card .cover-frame').evaluateAll((elements) =>
+      elements.map((element) => {
+        const box = element.getBoundingClientRect()
+        return { top: Math.round(box.top), width: box.width, height: box.height }
+      }),
     )
 
-    expect(hrefs.every((href) => href?.startsWith('/authors/') === true)).toBe(true)
+    expect(frames.length).toBeGreaterThan(1)
+
+    // SC-003, whatever the covers' own proportions: the four real ones run
+    // from 0.640 to 0.753 wide against tall.
+    const rows = new Map<number, typeof frames>()
+    for (const frame of frames) {
+      rows.set(frame.top, [...(rows.get(frame.top) ?? []), frame])
+    }
+
+    for (const row of rows.values()) {
+      for (const frame of row) {
+        expect(Math.abs(frame.width - row[0].width)).toBeLessThan(0.5)
+        expect(Math.abs(frame.height - row[0].height)).toBeLessThan(0.5)
+        expect(frame.height / frame.width).toBeCloseTo(1.5, 1)
+      }
+    }
+  })
+
+  test('there are no filter chips and no visible count above the grid', async ({ page }) => {
+    await page.goto('/books')
+    await expect(page.locator('.book-card').first()).toBeVisible()
+
+    // FR-007. The canvas has no chips; nothing in the catalogue's body is a
+    // control other than the cards and the pages.
+    await expect(
+      page.locator('main').locator('button, input, select, [role="checkbox"], [aria-pressed]'),
+    ).toHaveCount(0)
+
+    // The count is still announced (004 FR-014), so the status region is there,
+    // but it is not drawn.
+    const status = page.locator('main').getByRole('status')
+    await expect(status).toHaveText(/Сторінка 1 з/)
+    const box = await status.boundingBox()
+    expect(box === null || (box.width <= 1 && box.height <= 1), 'the count is not shown').toBe(true)
+  })
+
+  test('pagination appears only when there is a second page', async ({ page }) => {
+    await page.goto('/books')
+
+    // Read from the page itself rather than assumed, because the paging spec
+    // below seeds a second page while other files run beside it.
+    const status = await page.locator('main').getByRole('status').textContent()
+    const pageCount = Number(/Сторінка \d+ з (\d+)/.exec(status ?? '')?.[1])
+    const pagination = page.getByRole('navigation', { name: 'Сторінки каталогу' })
+
+    if (pageCount === 1) {
+      await expect(pagination).toHaveCount(0)
+    } else {
+      await expect(pagination).toBeVisible()
+    }
   })
 
   test('a compiler is labelled as one, and an author is not', async ({ page }) => {

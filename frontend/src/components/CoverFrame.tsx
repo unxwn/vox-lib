@@ -18,10 +18,15 @@ type CoverFrameProps = {
  * the same cover blurred behind it, filling whatever band `contain` leaves.
  *
  * The blurred copy takes the smallest prepared source: blurred past
- * recognition, a larger one would cost bytes and show nothing more. It is
- * `aria-hidden` with an empty `alt`, as is the cover itself, because the card or
- * the page around the frame already names the book. If it fails it draws
- * nothing, and the frame's own fill shows instead.
+ * recognition, a larger one would cost bytes and show nothing more. It is the
+ * frame's own background image, drawn only by the frame's ::before (see
+ * .cover-frame in catalogue.css), and not an <img>. The blur has to be scaled
+ * past the frame's edges or it fades to a rim there, and a scaled element's box
+ * reaches past the frame even though nothing outside it is painted. axe tests
+ * which elements sit under a line of text against those unclipped boxes, so an
+ * <img> there made the title under every card "overlapped" and its contrast
+ * unchecked. A pseudo-element is not in that test. It is decoration with nothing
+ * to announce, and if it fails to load the frame's own fill shows instead.
  */
 export function CoverFrame({ cover, width }: CoverFrameProps) {
   const sources = cover?.sources ?? []
@@ -29,16 +34,14 @@ export function CoverFrame({ cover, width }: CoverFrameProps) {
     sources.length > 0 ? sources.reduce((a, b) => (a.width <= b.width ? a : b)) : undefined
 
   return (
-    <div className="cover-frame">
-      {smallest !== undefined && (
-        <img
-          className="cover-frame__fill"
-          src={smallest.url}
-          alt=""
-          aria-hidden="true"
-          loading="lazy"
-        />
-      )}
+    <div
+      className="cover-frame"
+      style={
+        smallest === undefined
+          ? undefined
+          : { backgroundImage: `url(${JSON.stringify(smallest.url)})` }
+      }
+    >
       <CoverArt cover={cover} width={width} className="cover-frame__image" />
     </div>
   )

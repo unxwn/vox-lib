@@ -78,6 +78,9 @@ const CONTRAST_FLOORS = [
   ['--badge-listen-text', '--badge-listen', 4.5, '006 FR-006, the «Можна слухати» mark'],
   ['--badge-listen-text', '--ground', 4.5, '006, «Ви зупинилися тут» in the content column'],
   ['--text-muted', '--badge-soon', 4.5, '006 FR-006, the «Аудіо незабаром» mark'],
+  ['--heading', '--badge-listen', 4.5, '006 FR-008, a card title on the hover tint'],
+  ['--text', '--badge-listen', 4.5, '006 FR-008, body text on the hover tint'],
+  ['--text-muted', '--badge-listen', 4.5, '006 FR-008, credits and running time on the hover tint'],
   ['--action', '--track', 3, '006, the heard share of a progress bar reading as distinct'],
 ]
 

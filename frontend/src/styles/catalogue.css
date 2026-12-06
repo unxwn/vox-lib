@@ -43,75 +43,210 @@
   color: var(--text-muted);
 }
 
-.catalogue__list {
-  display: grid;
-  gap: var(--space-4);
+/*
+ * The pages that list books as cards: the catalogue, search results and an
+ * author's page (006 FR-009). The canvas sets the grid straight on the ground,
+ * so these drop the panel the other pages still sit in and use the content
+ * column's own opaque fill instead (contracts/ui.md section 1). That column is
+ * what axe stops at, so nothing here needs a fill of its own. The inline
+ * padding is the trail's, so the heading lines up under the breadcrumbs.
+ */
+.catalogue--cards {
+  max-width: none;
   margin: 0;
-  padding: 0;
-  list-style: none;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+  padding: var(--space-3) var(--space-4) var(--space-8);
+  background-color: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
 }
 
-.catalogue__item {
-  display: flex;
-  gap: var(--space-3);
-  align-items: flex-start;
-  /* min-width: 0 lets a grid item shrink below its content, which is what allows
-     a very long unbroken title to wrap instead of forcing the row wider. */
-  min-width: 0;
+.catalogue--cards .catalogue__heading {
+  margin-bottom: var(--space-5);
+  font-size: var(--text-2xl);
+  font-weight: 700;
+}
+
+/* --- Book cards (006, contracts/ui.md section 4) -------------------------- */
+
+/* The negative inline margin is the cards' own padding, so a cover's edge lines
+   up with the heading above the grid rather than sitting inset from it. */
+.book-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
+  gap: 2.5rem var(--space-6);
+  margin: 0 calc(-1 * var(--space-2));
+  padding: 0;
+  list-style: none;
 }
 
 /*
- * A whole entry in a list of books, so it is a link by position rather than by
- * a rule under it. The underline returns on hover and focus. See the note on
- * `a` in base.css for which links keep one and why.
+ * One book, and one target. The title link's ::after is stretched over the
+ * whole card, so a click on the cover, the names or the mark opens the book
+ * while the keyboard still meets a single stop named by the title (FR-004,
+ * research R6). min-width: 0 lets a very long unbroken title wrap rather than
+ * widen its track.
  */
-.catalogue__link {
+.book-card {
+  position: relative;
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  text-decoration: none;
-  gap: var(--space-1);
-  /* The title is now the whole of this link -- the authors moved out of it when
-     they became links of their own -- so it needs a hit area of its own rather
-     than inheriting one from the two lines it used to hold. */
-  min-height: var(--target-min);
-  padding-block: var(--space-1);
   min-width: 0;
+  padding: var(--space-2);
+  border-radius: var(--radius-lg);
 }
 
-.catalogue__link:hover .catalogue__title,
-.catalogue__link:focus-visible .catalogue__title {
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
+/*
+ * The focus indicator surrounds the card rather than the title (FR-008). The
+ * link keeps its outline width and only its colour goes transparent:
+ * outline: none is what check-design-tokens.mjs rejects, and the width is what
+ * tells a test that something is drawn.
+ */
+.book-card:focus-within {
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: var(--focus-offset);
 }
 
-.catalogue__title {
+.book-card__title a:focus-visible {
+  outline-color: transparent;
+}
+
+/* Text on this tint is in the token matrix: --heading, --text and --text-muted
+   on --badge-listen. */
+.book-card:hover {
+  background-color: var(--badge-listen);
+}
+
+/* Movement only for those who have not asked the system for less (FR-008). */
+@media (prefers-reduced-motion: no-preference) {
+  .book-card {
+    transition:
+      transform 150ms ease-out,
+      background-color 150ms ease-out;
+  }
+
+  .book-card:hover {
+    transform: translateY(-3px);
+  }
+}
+
+.book-card__title {
+  margin: 0;
+  font-size: 1.0625rem;
   font-weight: 600;
   line-height: 1.3;
-  /* Wrap anywhere rather than overflow: a single very long word must not push
-     the row off the side of the screen where it cannot be read or reached. */
   overflow-wrap: anywhere;
 }
 
 /*
- * Part of the same standalone entry as the title above it, so it follows the
- * same rule: no underline until hover or focus. On a book's own page the credit
- * sits in a sentence instead, and keeps its underline -- see .book__authors.
+ * The link is a block at least 44 pixels tall, so its own box is a full target
+ * even for a one-line title: target-size.spec.ts measures the element, not the
+ * stretched ::after. The gap under the cover is the link's own top padding
+ * rather than a margin it would have to be pulled back across, because a link
+ * box that overlaps the cover or the credits is one axe can no longer resolve a
+ * background for, and it reports every title as unchecked (bgOverlap).
  */
-.catalogue__authors {
+.book-card__title a {
+  display: block;
+  box-sizing: border-box;
+  min-height: var(--target-min);
+  padding-block: var(--space-3) var(--space-1);
+  color: var(--heading);
+  text-decoration: none;
+}
+
+.book-card__title a::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.book-card:hover .book-card__title a {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.book-card__authors {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.4;
   color: var(--text-muted);
   overflow-wrap: anywhere;
 }
 
-.catalogue__authors a {
-  text-decoration: none;
+.book-card__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  margin: var(--space-2) 0 0;
+  font-size: var(--text-xs);
+  line-height: 1.4;
+  color: var(--text-muted);
 }
 
-.catalogue__authors a:hover,
-.catalogue__authors a:focus-visible {
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
+/*
+ * The availability mark (FR-006): words first, so it is read and seen the same
+ * way whatever colours reach the screen. The transparent border is drawn by
+ * forced colours, where the fill is dropped, so the pill keeps its edge there.
+ */
+.mark {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 3px 10px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+  border: 1px solid transparent;
+  border-radius: 999px;
+}
+
+.mark--listen {
+  color: var(--badge-listen-text);
+  background-color: var(--badge-listen);
+}
+
+.mark--soon {
+  color: var(--text-muted);
+  background-color: var(--badge-soon);
+}
+
+.mark__icon {
+  flex: 0 0 auto;
+}
+
+@media (forced-colors: active) {
+  .book-card:focus-within {
+    outline-color: Highlight;
+  }
+
+  .mark__icon {
+    forced-color-adjust: auto;
+  }
+}
+
+/* Two columns on a phone, whatever the width (FR-001). */
+@media (max-width: 39.99em) {
+  .catalogue--cards .catalogue__heading {
+    font-size: var(--text-xl);
+  }
+
+  .book-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-5) var(--space-4);
+    margin-inline: calc(-1 * var(--space-1));
+  }
+
+  .book-card {
+    padding: var(--space-1);
+  }
+
+  .book-card__title {
+    font-size: var(--text-sm);
+  }
 }
 
 /*
@@ -122,9 +257,9 @@
  * a single 2:3 box would slice about 11% off the tallest one — and cropping a
  * cover cuts the title off a design that was laid out to the edge.
  *
- * This costs no layout, because a cover only ever appears as a fixed-width item
- * inside the two flex rows .catalogue__item and .book__summary, never in a grid
- * where uneven heights would show as ragged rows.
+ * This costs no layout, because outside a .cover-frame a cover only appears as
+ * a fixed-width item in the .book__summary flex row. The grid of book cards,
+ * where uneven heights would show as ragged rows, puts every cover in a frame.
  *
  * 8rem is 128px at the default root size, which is the width FR-049 asks for in
  * the listing; the browser picks 160 for it at 1x and 320 at 2x.
@@ -179,18 +314,25 @@
   aspect-ratio: 2 / 3;
   overflow: hidden;
   background-color: var(--surface-sunk);
+  /* The background image CoverFrame sets is the smallest cover source, for the
+     blurred fill below. The frame itself does not draw it. */
+  background-size: 0 0;
+  background-repeat: no-repeat;
   border-radius: var(--radius-cover);
   box-shadow: var(--shadow-region);
 }
 
-/* Scaled past the frame's edges, because a blur fades towards transparent at
-   the edge of what it blurs and would draw a pale rim inside the frame. */
-.cover-frame__fill {
+/* The blurred fill: the same image, inherited from the frame, covering it and
+   scaled past its edges, because a blur fades towards transparent at the edge
+   of what it blurs and would draw a rim inside the frame. A pseudo-element
+   rather than an <img>: see CoverFrame.tsx for why axe needs it that way. */
+.cover-frame::before {
+  content: '';
   position: absolute;
   inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
+  background-image: inherit;
+  background-position: center;
+  background-size: cover;
   filter: var(--cover-fill);
   transform: scale(1.15);
 }
@@ -236,45 +378,75 @@
   border-color: var(--danger);
 }
 
+/*
+ * Pagination (contracts/ui.md section 5), centred under the grid. Behaviour and
+ * addresses are 004's; only the drawing changed.
+ *
+ * Every page number is its own target, and they sit side by side, so these are
+ * the easiest links on the site to miss with a thumb: each is at least 44 by 44,
+ * grown by a centred flex box rather than by a min-height alone, so the hit area
+ * grows with the content.
+ */
 .pagination {
-  margin-top: var(--space-6);
+  margin-top: 3.5rem;
 }
 
 .pagination__list {
   display: flex;
   flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
   gap: var(--space-2);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-/*
- * Every page number is its own target, and they sit side by side, so these are
- * the easiest links on the site to miss with a thumb. They used to be about 30
- * pixels tall: a bare number in 0.4rem of padding.
- *
- * The size comes from padding and a centred flex box rather than from a
- * min-height alone, so the hit area grows with the content instead of the text
- * sitting in the middle of a target that stops where the text does.
- */
 .pagination a {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: var(--space-1);
   min-width: var(--target-min);
   min-height: var(--target-min);
-  padding: var(--space-2) var(--space-3);
-  background-color: var(--surface-raised);
-  border: 1px solid var(--border-structural);
-  border-radius: var(--radius-sm);
+  padding: 0 var(--space-3);
+  color: var(--text);
+  text-decoration: none;
+  border: 1px solid transparent;
+  border-radius: calc(var(--target-min) / 2);
 }
 
-/* The current page is a link to itself, and has to look different from the
-   others by more than colour, so it carries the control boundary. */
-.pagination a[aria-current='page'] {
+.pagination a:hover {
+  background-color: var(--surface-raised);
+}
+
+/* «Попередня» and «Наступна»: pills, the onward one outlined. */
+.pagination__step {
+  padding-inline: var(--space-4);
+}
+
+.pagination__step--next {
   border-color: var(--border-control);
+}
+
+/*
+ * The current page is a link to itself, and has to look different from the
+ * others by more than hue: it is the only filled one, and its figure is heavier.
+ */
+.pagination a[aria-current='page'] {
   font-weight: 600;
+  color: var(--on-action);
+  background-color: var(--action);
+}
+
+@media (forced-colors: active) {
+  .pagination a[aria-current='page'] {
+    border-color: Highlight;
+  }
+
+  .pagination a svg {
+    forced-color-adjust: auto;
+  }
 }
 
 .pagination__gap {
@@ -769,12 +941,4 @@
 .suggestions__list a:focus-visible {
   text-decoration: underline;
   text-underline-offset: 0.2em;
-}
-
-/* The entry in a book list, beside its cover. */
-.catalogue__entry {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  min-width: 0;
 }

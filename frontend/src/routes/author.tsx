@@ -83,7 +83,7 @@ export default function AuthorRoute({ loaderData }: { loaderData: AuthorState })
   const { author } = loaderData
 
   return (
-    <div className="catalogue">
+    <div className="catalogue catalogue--cards">
       <h1 className="catalogue__heading">{author.name}</h1>
 
       <p className="catalogue__position" role="status">
@@ -95,7 +95,7 @@ export default function AuthorRoute({ loaderData }: { loaderData: AuthorState })
         role held on each is shown beside their name on the book itself rather
         than repeated here, so the two cannot disagree.
       */}
-      <BookList books={author.books} />
+      <BookList books={author.books} headingLevel={2} />
     </div>
   )
 }

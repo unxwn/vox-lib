@@ -90,11 +90,26 @@ test.describe("one author's page", () => {
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Дмитро Савченко')
   })
 
+  test('stays a link on the book page, with the role it is credited in', async ({ page }) => {
+    // 006 FR-005 makes names plain text on cards only. On the book page every
+    // credit is still a link to the person, and a compiler is still named as one
+    // (004 FR-033, FR-066).
+    await page.goto(`/books/${COMPILED_BOOK}`)
+
+    const credit = page.locator('main .author-link').filter({ hasText: 'Дмитро Савченко' })
+
+    await expect(credit.getByRole('link', { name: 'Дмитро Савченко' })).toHaveAttribute(
+      'href',
+      `/authors/${COMPILER}`,
+    )
+    await expect(credit).toContainText('(упорядник)')
+  })
+
   test('lists the books they are credited on, and nothing else', async ({ page }) => {
     await page.goto(`/authors/${AUTHOR}`)
 
     const listed = await page
-      .locator('.catalogue__title')
+      .locator('.book-card__title')
       .evaluateAll((items) => items.map((item) => (item.textContent ?? '').trim()))
 
     expect(listed.length).toBeGreaterThan(0)
@@ -105,6 +120,24 @@ test.describe("one author's page", () => {
     const author = (await response.json()) as { books: { title: string }[] }
 
     expect(listed.sort()).toEqual(author.books.map((book) => book.title).sort())
+  })
+
+  test('shows the books as cards, with the credits as plain text', async ({ page }) => {
+    await page.goto(`/authors/${AUTHOR}`)
+
+    // 006 FR-005 and FR-009: the same card as the catalogue, so one link per
+    // book, named by its title, and no link on a name inside it. The page's own
+    // heading already says whose books these are.
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+
+    const cards = page.locator('.book-card')
+    expect(await cards.count()).toBeGreaterThan(0)
+
+    for (const card of await cards.all()) {
+      await expect(card.getByRole('link')).toHaveCount(1)
+      await expect(card.locator('.book-card__authors')).not.toBeEmpty()
+      await expect(card.locator('.book-card__authors a')).toHaveCount(0)
+    }
   })
 
   test('has no critical or serious accessibility violations', async ({ page }) => {
