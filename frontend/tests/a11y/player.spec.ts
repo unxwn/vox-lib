@@ -476,7 +476,7 @@ test.describe('playing a chapter, signed in', () => {
 
     const main = page.getByRole('main')
 
-    await expect(main.getByText('Аудіо для цієї книжки ще немає.')).toBeVisible()
+    await expect(main.getByText('Аудіо для цієї книжки незабаром.')).toBeVisible()
     await expect(main.getByRole('button')).toHaveCount(0)
   })
 

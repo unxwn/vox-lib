@@ -251,3 +251,7 @@ for the feature, squash merged.
   to T003).
 - Do not touch `.Model`, `.Dal`, `.Orchestrator` or `.Platform`.
 - New UI copy is Ukrainian and has no em dashes.
+
+## Phase 9: Convergence
+
+- [X] T055 Say on the book page of a book without a recording that its audio is coming soon, matching the card's «Аудіо незабаром», in `frontend/src/components/ListenControl.tsx` and the specs that assert the old sentence (`frontend/tests/a11y/book.spec.ts`, `frontend/tests/a11y/player.spec.ts`) per US2/AC6 (partial)

@@ -113,7 +113,7 @@ export function ListenControl({ book, saved, buttonRef }: ListenControlProps) {
   // FR-007: no control at all, for anyone. Not a disabled one either, which
   // would invite a listener to hunt for a way to enable it.
   if (!book.hasRecording) {
-    return <p className="listen listen--absent">Аудіо для цієї книжки ще немає.</p>
+    return <p className="listen listen--absent">Аудіо для цієї книжки незабаром.</p>
   }
 
   // Until it has been read, when it cannot be, and for anybody not signed in,

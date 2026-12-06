@@ -181,7 +181,7 @@ test.describe('one book', () => {
     // in a screen reader's list of controls and invites a listener to hunt for
     // a way to enable it. Scoped to main, because the banner carries the
     // search form's submit button on every page.
-    await expect(main.getByText('Аудіо для цієї книжки ще немає.')).toBeVisible()
+    await expect(main.getByText('Аудіо для цієї книжки незабаром.')).toBeVisible()
     await expect(main.getByRole('button')).toHaveCount(0)
     await expect(main.getByRole('slider')).toHaveCount(0)
   })
