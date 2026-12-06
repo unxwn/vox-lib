@@ -141,6 +141,82 @@ test.describe('the decorated ground', () => {
 })
 
 /**
+ * The other half of the band: the ground has to be seen at all (006 FR-044,
+ * SC-010).
+ *
+ * Until 006 the grain sat at 1.8% opacity and the watermark a few 8-bit steps
+ * above the ground, and every check here passed while nobody could see either.
+ * The band test above cannot notice that, because a flat ground is trivially
+ * inside any band. So this samples the real page, content and all, in the
+ * gutters either side of the content column, where the decoration is meant to
+ * show, and asks how far apart the light and the dark pixels there are.
+ *
+ * The spread is the contrast ratio between the 95th and the 5th percentile of
+ * luminance, so a few stray antialiased pixels cannot carry it. Measured on the
+ * catalogue at 1440 px: 1.014 with the values before 006, 1.151 with the current
+ * ones. The floor sits between them, so the texture cannot fade back to
+ * invisible without this failing, and the band test still stops it growing.
+ */
+test.describe('the decorated ground at desktop width', () => {
+  test.use({ viewport: { width: 1440, height: 900 } })
+
+  test('is visible in the gutters beside the content column', async ({ page }) => {
+    await page.goto('/books')
+    await expect(page.locator('h1').first()).toBeVisible()
+    await page.waitForFunction(() => document.fonts.status === 'loaded')
+
+    const gutter = await page.evaluate(() => {
+      const column = document.querySelector('.page-column')?.getBoundingClientRect()
+      const banner = document.querySelector('.site-header')?.getBoundingClientRect()
+      const footer = document.querySelector('.site-footer')
+      const bottom = footer?.getBoundingClientRect().top ?? window.innerHeight
+
+      return column === undefined || banner === undefined
+        ? null
+        : {
+            left: Math.floor(column.left),
+            right: Math.ceil(column.right),
+            top: Math.ceil(banner.bottom),
+            bottom: Math.floor(Math.min(bottom, window.innerHeight)),
+          }
+    })
+
+    expect(gutter, 'the catalogue has a content column and a banner').not.toBeNull()
+
+    const pixels = decodePng(await page.screenshot({ type: 'png' }))
+    const values: number[] = []
+
+    for (let y = gutter!.top; y < gutter!.bottom; y++) {
+      for (let x = 0; x < pixels.width; x++) {
+        if (x >= gutter!.left && x < gutter!.right) {
+          continue
+        }
+
+        const at = (y * pixels.width + x) * 4
+        values.push(luminance(pixels.data[at], pixels.data[at + 1], pixels.data[at + 2]))
+      }
+    }
+
+    expect(
+      values.length,
+      'the gutters either side of the content column are wide enough to sample',
+    ).toBeGreaterThan(10000)
+
+    values.sort((a, b) => a - b)
+    const dark = values[Math.floor(values.length * 0.05)]
+    const light = values[Math.floor(values.length * 0.95)]
+    const spread = (light + 0.05) / (dark + 0.05)
+
+    expect(
+      spread,
+      `the gutter's light and dark pixels are only ${spread.toFixed(3)}:1 apart. The grain ` +
+        'and the watermark have faded below what a display shows, which is where they sat ' +
+        'before 006 (1.014:1). Raise the grain opacity or the watermark fill, not this floor.',
+    ).toBeGreaterThanOrEqual(1.08)
+  })
+})
+
+/**
  * The decoration reaching nothing, which is the whole of FR-008.
  *
  * Three separate ways it could reach somebody, checked separately because they

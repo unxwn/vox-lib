@@ -22,9 +22,16 @@
      of a limit, not paint: contrast.spec.ts samples the rendered ground and
      fails if the observed luminance leaves this band, and the "on ground" rows
      of the contrast matrix are computed against -hi because the lightest point
-     the grain reaches is the worst case for light text. */
-  --ground-grain-lo: #04081a;
-  --ground-grain-hi: #0c1533;
+     the grain reaches is the worst case for light text.
+
+     006 widened it so the decoration can be seen (FR-044, research R10). It
+     was #04081a to #0c1533, 1.11:1, and the rendered ground used 1.08:1 of
+     that, which no display shows. Now the grain's darkest speck measures a
+     luminance of 0.0025 against -lo's 0.0022 and its lightest 0.0238 against
+     -hi's 0.0254, a band of 1.44:1. -hi is also the watermark's fill, laid at
+     65%. --text on -hi is still 11.4:1, --text-muted 7.1:1, --focus 9.1:1. */
+  --ground-grain-lo: #03061a;
+  --ground-grain-hi: #1c2958;
 
   /* Regions. Fully opaque, and that is load-bearing rather than aesthetic:
      axe resolves what is behind a text node by walking the stack of elements

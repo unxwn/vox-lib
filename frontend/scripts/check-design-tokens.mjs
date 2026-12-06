@@ -94,9 +94,19 @@ const CONTRAST_FLOORS = [
 /**
  * Ceilings rather than floors. Grain that spans too far stops reading as
  * texture and starts reading as banding.
+ *
+ * 006 (FR-044, research R10) raised this from 1.35 to 1.5. The old band,
+ * #04081a to #0c1533, measured 1.11:1 and the rendered ground used 1.08:1 of
+ * it: below what a display shows, so the decoration was never seen. The band is
+ * now #03061a to #1c2958, 1.44:1, sized to the measured grain (luminance 0.0025
+ * to 0.0238) with -hi doubling as the watermark's fill. The "on ground" floor
+ * rows above are measured against the new -hi: --text 11.4:1, --text-muted
+ * 7.1:1, --focus 9.1:1, all far above their floors. This ceiling only stops
+ * the band growing into banding; the floor that stops the grain fading again is
+ * the gutter spread in contrast.spec.ts, because only rendered pixels show it.
  */
 const CONTRAST_CEILINGS = [
-  ['--ground-grain-hi', '--ground-grain-lo', 1.35, 'FR-002, the grain reading as texture'],
+  ['--ground-grain-hi', '--ground-grain-lo', 1.5, 'FR-002, the grain reading as texture'],
 ]
 
 /**

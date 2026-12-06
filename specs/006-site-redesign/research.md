@@ -203,6 +203,31 @@ The tuning target is SC-010: visible in a 100% screenshot to someone not told it
 implementing task takes a screenshot of the catalogue at 1440 px and 390 px before and after, and
 keeps them in the pull request.
 
+**As built (T047, T048)**: measured on `/books` at 1440 by 900 with the content hidden, luminance
+per WCAG.
+
+| Value                           | Before 006                | After                                     |
+| ------------------------------- | ------------------------- | ----------------------------------------- |
+| `--ground-grain-lo`             | `#04081a` (0.0027)        | `#03061a` (0.0022)                        |
+| `--ground-grain-hi`             | `#0c1533` (0.0085)        | `#1c2958` (0.0254)                        |
+| Band, -hi against -lo           | 1.11:1, ceiling 1.35      | 1.44:1, ceiling 1.5                       |
+| Grain tile                      | raw noise, opacity 0.018  | centred specks, opacity 0.45              |
+| Grain alone, darkest to lightest | 0.0041 to 0.0053, 1.02:1 | 0.0025 to 0.0238, 1.41:1                  |
+| Grain alone, blue channel       | 34.7 ± 0.5                | 34.9 ± 5.4 (mean unchanged)               |
+| Watermark                       | -hi at 90%, B 49 at most  | -hi at 65%, about R 20, G 31, B 69        |
+| Gutter spread, 95th over 5th    | 1.014:1                   | 1.151:1, floor 1.08 in `contrast.spec.ts` |
+| `--text` / `--text-muted` / `--focus` on -hi | 14.7 / 9.2 / 11.7 | 11.4 / 7.1 / 9.1                    |
+
+Two departures from the plan above. The band came out at 1.44:1 rather than 1.6 to 1.8, because
+that is what a plainly visible grain needs once the grain is centred; the ceiling went to 1.5, not
+higher. And the grain tile changed shape, not only opacity: raw fractal noise is light on average,
+so any opacity high enough to see lifted the gutters to a greyer, lighter navy than the opaque
+`--ground` column beside them, which then read as a dark panel. The tile now maps the noise to
+black specks below the middle and white specks above it (alpha 1 at the dark end, 0.3 at the
+light end, because a light speck shows far more on a ground this dark), so the mean stays on
+`--ground` and only the texture shows. Screenshots: `screenshots/us5-before-1440.png`,
+`us5-after-1440.png`, `us5-after-390.png`, and the 1:1 gutter crops `us5-*-gutter-1to1.png`.
+
 **Rationale**: Today the grain is 1.8% opaque inside a band 1.35:1 wide, which is below what a
 display shows. The owner wants it seen; 003's contrast obligations are unaffected because text no
 longer sits on the ground.

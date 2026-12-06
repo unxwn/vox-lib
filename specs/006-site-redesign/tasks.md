@@ -179,9 +179,9 @@ gone under increased contrast.
 
 **Independent Test**: [quickstart.md](./quickstart.md), Story 5.
 
-- [ ] T047 [US5] Take `screenshots/us5-before-1440.png` of `/books`. Then, per research R10, widen `--ground-grain-lo` / `--ground-grain-hi` in `frontend/src/styles/tokens.css`, raise the grain tile's opacity and the watermark fill in `frontend/src/styles/ground.css` until both are plainly visible at 100% zoom in the gutters on an ordinary display, keeping the watermark smaller than any heading; update the band floor and the "on ground" rows in `frontend/scripts/check-design-tokens.mjs` with a comment recording the new measured values and why they moved (006 FR-044)
-- [ ] T048 [US5] Add to `frontend/tests/a11y/contrast.spec.ts` (or a new `ground.spec.ts`) a visibility check: in the gutter of `/books` at 1440 px, the sampled pixel luminance has a spread above a floor that the old values fail, so the grain cannot silently fade again; keep the existing band sampling; confirm `high-contrast.spec.ts` still sees a plain ground
-- [ ] T049 [US5] Run `pnpm lint` and `pnpm --filter frontend test:a11y -- contrast.spec.ts high-contrast.spec.ts typography.spec.ts`; take `screenshots/us5-after-1440.png` and `screenshots/us5-after-390.png`
+- [X] T047 [US5] Take `screenshots/us5-before-1440.png` of `/books`. Then, per research R10, widen `--ground-grain-lo` / `--ground-grain-hi` in `frontend/src/styles/tokens.css`, raise the grain tile's opacity and the watermark fill in `frontend/src/styles/ground.css` until both are plainly visible at 100% zoom in the gutters on an ordinary display, keeping the watermark smaller than any heading; update the band floor and the "on ground" rows in `frontend/scripts/check-design-tokens.mjs` with a comment recording the new measured values and why they moved (006 FR-044)
+- [X] T048 [US5] Add to `frontend/tests/a11y/contrast.spec.ts` (or a new `ground.spec.ts`) a visibility check: in the gutter of `/books` at 1440 px, the sampled pixel luminance has a spread above a floor that the old values fail, so the grain cannot silently fade again; keep the existing band sampling; confirm `high-contrast.spec.ts` still sees a plain ground
+- [X] T049 [US5] Run `pnpm lint` and `pnpm --filter frontend test:a11y -- contrast.spec.ts high-contrast.spec.ts typography.spec.ts`; take `screenshots/us5-after-1440.png` and `screenshots/us5-after-390.png`
 
 **Checkpoint**: all five stories done.
 
