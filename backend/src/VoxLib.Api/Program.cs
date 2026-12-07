@@ -13,12 +13,14 @@ using VoxLib.Api.OpenApi;
 using VoxLib.Api.Search;
 using VoxLib.Dal.Account;
 using VoxLib.Dal.Book;
+using VoxLib.Dal.Feedback;
 using VoxLib.Dal.Library;
 using VoxLib.Dal.Listening;
 using VoxLib.Dal.Persistence;
 using VoxLib.Dal.Seed;
 using VoxLib.Model.Account;
 using VoxLib.Model.Book;
+using VoxLib.Model.Feedback;
 using VoxLib.Model.Library;
 using VoxLib.Model.Listening;
 using VoxLib.Model.Messaging;
@@ -85,6 +87,13 @@ builder.Services.AddScoped<IListeningPositionStore, ListeningPositionStore>();
 builder.Services.AddScoped<ListeningProgress>();
 builder.Services.AddScoped<ISavedBookStore, SavedBookStore>();
 builder.Services.AddScoped<PersonalLibrary>();
+builder.Services.AddScoped<IFeedbackStore, FeedbackStore>();
+
+// Where feedback goes, read once like the site address below. Without it the
+// messages are stored and wait: the warning at startup is the only place that is
+// said, so it has to be impossible to miss.
+var feedbackRecipient = new FeedbackRecipient(builder.Configuration["Feedback:Recipient"]);
+builder.Services.AddSingleton(feedbackRecipient);
 
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddHttpContextAccessor();
@@ -316,6 +325,12 @@ builder.Services.AddCors(options =>
 });
 
 var app = builder.Build();
+
+if (!feedbackRecipient.IsConfigured)
+{
+    app.Logger.LogWarning(
+        "Feedback:Recipient is not configured; feedback is stored and not emailed.");
+}
 
 // Bring the schema up to date and populate an empty catalogue before serving.
 // Migrating at startup is convenient while one instance runs; it is normally

@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using VoxLib.Dal.Account;
 using VoxLib.Dal.Book;
+using VoxLib.Dal.Feedback;
 using VoxLib.Dal.Library;
 using VoxLib.Dal.Listening;
 using VoxLib.Model.Book;
@@ -52,6 +53,8 @@ public sealed class VoxLibDbContext(DbContextOptions<VoxLibDbContext> options)
     public DbSet<ListeningPositionDao> ListeningPositions => Set<ListeningPositionDao>();
 
     public DbSet<SavedBookDao> SavedBooks => Set<SavedBookDao>();
+
+    public DbSet<FeedbackMessageDao> FeedbackMessages => Set<FeedbackMessageDao>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -290,6 +293,44 @@ public sealed class VoxLibDbContext(DbContextOptions<VoxLibDbContext> options)
                 .WithMany()
                 .HasForeignKey(s => s.BookId)
                 .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<FeedbackMessageDao>(feedback =>
+        {
+            feedback.ToTable("feedback_messages");
+            feedback.HasKey(f => f.Id);
+            feedback.Property(f => f.Id).HasColumnName("id").ValueGeneratedNever();
+            feedback.Property(f => f.Kind)
+                .HasColumnName("kind")
+                .HasConversion<string>()
+                .HasMaxLength(16);
+            feedback.Property(f => f.Message).HasColumnName("message");
+            feedback.Property(f => f.BookTitle).HasColumnName("book_title").HasMaxLength(300);
+            feedback.Property(f => f.BookAuthor).HasColumnName("book_author").HasMaxLength(300);
+            feedback.Property(f => f.Page).HasColumnName("page").HasMaxLength(500);
+            feedback.Property(f => f.ReplyEmail).HasColumnName("reply_email").HasMaxLength(254);
+            feedback.Property(f => f.ReceivedAt).HasColumnName("received_at");
+            feedback.Property(f => f.DeliveryState)
+                .HasColumnName("delivery_state")
+                .HasConversion<string>()
+                .HasMaxLength(16);
+            feedback.Property(f => f.DeliveryAttempts)
+                .HasColumnName("delivery_attempts")
+                .HasDefaultValue(0);
+            feedback.Property(f => f.NextAttemptAt).HasColumnName("next_attempt_at");
+            feedback.Property(f => f.SentAt).HasColumnName("sent_at");
+
+            // The worker reads only due pending rows, and the filter keeps the
+            // index the size of the backlog, which is normally empty.
+            feedback
+                .HasIndex(f => f.NextAttemptAt)
+                .HasDatabaseName("ix_feedback_messages_due")
+                .HasFilter("delivery_state = 'Pending'");
+
+            // The retention delete.
+            feedback
+                .HasIndex(f => f.ReceivedAt)
+                .HasDatabaseName("ix_feedback_messages_received_at");
         });
     }
 

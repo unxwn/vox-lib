@@ -36,6 +36,11 @@ public sealed class SmtpEmailSender(IOptions<SmtpOptions> options) : IEmailSende
         mail.From.Add(new MailboxAddress(_options.FromName, _options.FromAddress));
         mail.To.Add(MailboxAddress.Parse(message.To));
 
+        if (message.ReplyTo is not null)
+        {
+            mail.ReplyTo.Add(MailboxAddress.Parse(message.ReplyTo));
+        }
+
         using var client = new SmtpClient();
 
         await client.ConnectAsync(
