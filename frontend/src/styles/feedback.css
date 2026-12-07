@@ -91,3 +91,16 @@
   box-sizing: border-box;
   resize: vertical;
 }
+
+/*
+ * The hidden field's wrapper (contracts/ui.md section 8). Moved off screen by
+ * position, one pixel tall with its overflow hidden, so it adds no scroll width
+ * at 320px. Never display: none, visibility: hidden or type="hidden": a script
+ * that fills forms commonly skips those, and would then not trip it.
+ */
+.feedback__extra {
+  position: absolute;
+  inset-inline-start: -10000px;
+  block-size: 1px;
+  overflow: hidden;
+}

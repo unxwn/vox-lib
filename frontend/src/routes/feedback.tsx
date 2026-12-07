@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { Link, useLocation, useNavigationType } from 'react-router'
 import { FormField } from '../components/FormField'
 import { StatusRegion } from '../components/StatusRegion'
@@ -57,6 +57,12 @@ export default function FeedbackRoute() {
 
   const heading = useRef<HTMLHeadingElement>(null)
   const sendButton = useRef<HTMLButtonElement>(null)
+
+  // The hidden field is read from the element when sending and not from state,
+  // so a script that sets `.value` directly is caught as well as one that types
+  // (FR-026).
+  const extra = useRef<HTMLInputElement>(null)
+  const extraId = useId()
   const controls = useRef<Partial<Record<DraftField, Control | null>>>({})
 
   // Set before the request starts and cleared when it ends, because the button
@@ -141,7 +147,7 @@ export default function FeedbackRoute() {
     setErrors({})
     setFailure(undefined)
 
-    const result = await sendFeedback(toRequest(draft, ''))
+    const result = await sendFeedback(toRequest(draft, extra.current?.value ?? ''))
 
     inFlight.current = false
 
@@ -356,6 +362,25 @@ export default function FeedbackRoute() {
           error={errors.replyEmail}
           inputRef={control('replyEmail')}
         />
+
+        {/*
+          The trap for scripts that fill every field they find (research R5).
+          Off screen by position and never by display or visibility, which such
+          scripts commonly skip, and out of the accessibility tree and the tab
+          order, so nobody using the page ever meets it. Named `extra`, which no
+          autofill engine maps to anything.
+        */}
+        <div className="feedback__extra" aria-hidden="true">
+          <label htmlFor={extraId}>Не заповнюйте це поле</label>
+          <input
+            id={extraId}
+            ref={extra}
+            type="text"
+            name="extra"
+            tabIndex={-1}
+            autoComplete="off"
+          />
+        </div>
 
         <div className="account__actions">
           <button type="submit" ref={sendButton} disabled={phase === 'submitting'}>
