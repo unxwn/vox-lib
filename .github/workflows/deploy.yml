@@ -174,6 +174,11 @@ jobs:
     needs: deploy
     runs-on: ubuntu-latest
 
+    # Not the implicit success(): that is false when any job further up the chain
+    # was skipped, and a rollback skips `build`, which is exactly the run whose
+    # result matters most to check.
+    if: ${{ !cancelled() && needs.deploy.result == 'success' }}
+
     steps:
       - name: Wait for the new revision
         env:
