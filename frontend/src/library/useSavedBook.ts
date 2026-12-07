@@ -42,17 +42,19 @@ export function useSavedBook(slug: string, { refresh }: { refresh: boolean }): S
 
   const { store, press, read } = context
   const entry = store.entries[slug] ?? INITIAL
-  const signedIn = session.state === 'signedIn'
+  // The address, not just whether somebody is signed in: a direct change from
+  // one person to another reads again, for the new one (FR-030).
+  const email = session.state === 'signedIn' ? session.email : null
   const unknown = entry.status === 'unknown'
 
   useEffect(() => {
-    if (session.state === 'signedIn' && (refresh || unknown)) {
-      read(slug, session.email)
+    if (email !== null && (refresh || unknown)) {
+      read(slug, email)
     }
     // Once per mount and book, not once per answer: a read that fails leaves the
     // state unknown, and listing `unknown` here would ask again, forever.
     // oxlint-disable-next-line react-hooks/exhaustive-deps
-  }, [signedIn, slug])
+  }, [email, slug])
 
   const said = store.said[slug]
 

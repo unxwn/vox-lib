@@ -191,7 +191,7 @@ export function SavedBooksProvider({ children }: { children: ReactNode }) {
       // not have been taken yet.
       switchTo(owner)
 
-      const asked = (latest.current.entries[slug] ?? INITIAL).presses
+      const { presses, sending } = latest.current.entries[slug] ?? INITIAL
 
       change(slug, owner, reading)
 
@@ -199,7 +199,7 @@ export function SavedBooksProvider({ children }: { children: ReactNode }) {
         change(slug, owner, (entry) =>
           readAnswered(
             entry,
-            asked,
+            { presses, sending },
             state === 'saved' ? true : state === 'notSaved' ? false : null,
           ),
         )

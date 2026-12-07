@@ -33,8 +33,8 @@ function Started() {
     let current = true
 
     void readListeningPositions({ finished: false, limit: SHOWN }).then((list) => {
-      if (current && list !== undefined) {
-        setEntries(list.items)
+      if (current && list.state === 'read') {
+        setEntries(list.body.items)
       }
     })
 

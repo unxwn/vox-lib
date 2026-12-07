@@ -97,16 +97,21 @@ export function reading(entry: Entry): Entry {
 
 /**
  * A read's answer, `saved` being null when it could not be read. It is applied
- * only if the person has not pressed since the read began and nothing is in
- * flight, because their own press is newer than anything the read could say
+ * only if the person has not pressed since the read began, nothing is in
+ * flight, and nothing was in flight when it began, because a write is newer
+ * than anything the read could say, even one that has been confirmed since
  * (data-model "Saved states"); otherwise it is dropped.
  *
- * @param pressesAtStart the entry's `presses` when the read began
+ * @param started the entry's `presses` and `sending` when the read began
  */
-export function readAnswered(entry: Entry, pressesAtStart: number, saved: boolean | null): Entry {
+export function readAnswered(
+  entry: Entry,
+  started: { presses: number; sending: boolean },
+  saved: boolean | null,
+): Entry {
   const settledStatus = entry.status === 'reading' ? 'unknown' : entry.status
 
-  if (entry.presses !== pressesAtStart || entry.sending) {
+  if (entry.presses !== started.presses || entry.sending || started.sending) {
     return { ...entry, status: settledStatus }
   }
 

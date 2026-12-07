@@ -105,9 +105,10 @@
  * The focus indicator surrounds the card rather than the title (FR-008). The
  * link keeps its outline width and only its colour goes transparent:
  * outline: none is what check-design-tokens.mjs rejects, and the width is what
- * tells a test that something is drawn.
+ * tells a test that something is drawn. A continue card is left out: its button
+ * has a ring of its own (008 ui section 4).
  */
-.book-card:focus-within {
+.book-card:not(.book-card--continue):focus-within {
   outline: var(--focus-width) solid var(--focus);
   outline-offset: var(--focus-offset);
 }
@@ -224,7 +225,7 @@
 }
 
 @media (forced-colors: active) {
-  .book-card:focus-within {
+  .book-card:not(.book-card--continue):focus-within {
     outline-color: Highlight;
   }
 
@@ -283,10 +284,6 @@
 
 .continue__icon {
   flex: 0 0 auto;
-}
-
-.book-card--continue:focus-within {
-  outline-color: transparent;
 }
 
 .book-card--continue:has(.book-card__title a:focus-visible) {

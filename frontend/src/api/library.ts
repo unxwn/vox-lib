@@ -11,6 +11,12 @@ import type { components } from './schema'
 export type SavedBook = components['schemas']['SavedBook']
 export type SavedBooks = components['schemas']['SavedBooks']
 
+/**
+ * What a read of a list came to. A 401 is its own answer, not a failure: the
+ * session has ended, retrying cannot help, and the caller has to learn that.
+ */
+export type ListRead<T> = { state: 'read'; body: T } | { state: 'signedOut' } | { state: 'failed' }
+
 /** What a read of one book's saved state came to. */
 export type SavedState = 'saved' | 'notSaved' | 'signedOut' | 'failed'
 
@@ -44,11 +50,17 @@ async function readJson<T>(path: string): Promise<{ status: number; body?: T } |
   }
 }
 
-/** Every saved book of the signed-in person, newest first; undefined when it cannot be read. */
-export async function readSavedBooks(): Promise<SavedBooks | undefined> {
-  const answer = await readJson<SavedBooks>('/api/account/saved-books')
+function listRead<T>(answer: Awaited<ReturnType<typeof readJson<T>>>): ListRead<T> {
+  if (answer?.status === 401) {
+    return { state: 'signedOut' }
+  }
 
-  return answer?.body
+  return answer?.body === undefined ? { state: 'failed' } : { state: 'read', body: answer.body }
+}
+
+/** Every saved book of the signed-in person, newest first. */
+export async function readSavedBooks(): Promise<ListRead<SavedBooks>> {
+  return listRead(await readJson<SavedBooks>('/api/account/saved-books'))
 }
 
 /** Whether one book is saved. A 404 is "not saved", and so is a book no longer listed. */
@@ -93,14 +105,14 @@ export async function removeSavedBook(slug: string): Promise<WriteResult> {
   return interpret(await send<void>(savedPath(slug), 'DELETE'))
 }
 
-/** The signed-in person's started books, most recently listened first; undefined when unreadable. */
+/** The signed-in person's started books, most recently listened first. */
 export async function readListeningPositions({
   finished,
   limit,
 }: {
   finished?: boolean
   limit?: number
-} = {}): Promise<ListeningPositionList | undefined> {
+} = {}): Promise<ListRead<ListeningPositionList>> {
   const query = new URLSearchParams()
 
   if (finished !== undefined) {
@@ -112,7 +124,8 @@ export async function readListeningPositions({
   }
 
   const suffix = query.size === 0 ? '' : `?${query.toString()}`
-  const answer = await readJson<ListeningPositionList>(`/api/account/listening-positions${suffix}`)
 
-  return answer?.body
+  return listRead(
+    await readJson<ListeningPositionList>(`/api/account/listening-positions${suffix}`),
+  )
 }

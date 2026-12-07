@@ -149,7 +149,7 @@ describe('a read', () => {
   })
 
   test('answers the entry when nothing has been pressed', () => {
-    const answered = readAnswered(reading(INITIAL), 0, true)
+    const answered = readAnswered(reading(INITIAL), { presses: 0, sending: false }, true)
 
     assert.equal(answered.status, 'known')
     assert.equal(answered.confirmed, true)
@@ -158,7 +158,7 @@ describe('a read', () => {
 
   test('is dropped while a write is in flight', () => {
     const sent = press(reading(INITIAL)).entry
-    const answered = readAnswered(sent, 0, false)
+    const answered = readAnswered(sent, { presses: 0, sending: false }, false)
 
     assert.equal(answered.intended, true)
     assert.equal(answered.confirmed, false)
@@ -168,22 +168,32 @@ describe('a read', () => {
   test('is dropped after a press that was confirmed in the meantime, which the read predates', () => {
     const asked = reading(INITIAL)
     const pressed = settled(press(asked).entry, true, 'done').entry
-    const answered = readAnswered(pressed, 0, false)
+    const answered = readAnswered(pressed, { presses: 0, sending: false }, false)
 
     assert.equal(answered.confirmed, true)
     assert.equal(answered.intended, true)
     assert.equal(answered.status, 'known')
   })
 
+  test('is dropped when a write was in flight as it began, though it has been confirmed since', () => {
+    const pressed = press(known(false))
+    const started = { presses: pressed.entry.presses, sending: pressed.entry.sending }
+    const confirmed = settled(pressed.entry, true, 'done').entry
+    const answered = readAnswered(confirmed, started, false)
+
+    assert.equal(answered.confirmed, true)
+    assert.equal(answered.intended, true)
+  })
+
   test('that failed leaves the state unknown, so a press saves', () => {
-    const answered = readAnswered(reading(INITIAL), 0, null)
+    const answered = readAnswered(reading(INITIAL), { presses: 0, sending: false }, null)
 
     assert.equal(answered.status, 'unknown')
     assert.equal(press(answered).entry.intended, true)
   })
 
   test('on a known entry refreshes it when nothing was pressed since it began', () => {
-    const answered = readAnswered(known(true), 0, false)
+    const answered = readAnswered(known(true), { presses: 0, sending: false }, false)
 
     assert.equal(answered.confirmed, false)
     assert.equal(answered.intended, false)

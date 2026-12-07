@@ -62,7 +62,9 @@ export default function LibraryRoute() {
       {/* Keyed by the address: another person signing in, or this one signing
           out and back in, starts from nothing rather than from their books
           (FR-030). */}
-      {session.state === 'signedIn' && <Signed key={session.email} />}
+      {session.state === 'signedIn' && (
+        <Signed key={session.email} onRetried={() => headingRef.current?.focus()} />
+      )}
     </div>
   )
 }
@@ -82,7 +84,8 @@ function SignedOut() {
   )
 }
 
-function Signed() {
+function Signed({ onRetried }: { onRetried: () => void }) {
+  const { refresh } = useSession()
   // Which read this answer belongs to, so a retry shows the loading state
   // again without anything having to be cleared first.
   const [attempt, setAttempt] = useState(0)
@@ -94,14 +97,35 @@ function Signed() {
 
     void Promise.all([readListeningPositions({ finished: false }), readSavedBooks()]).then(
       ([started, saved]) => {
-        if (current) {
-          setAnswer({
-            attempt,
-            lists:
-              started === undefined || saved === undefined
-                ? { status: 'failed' }
-                : { status: 'read', started: started.items, saved: saved.items },
+        if (!current) {
+          return
+        }
+
+        if (started.state === 'signedOut' || saved.state === 'signedOut') {
+          // The session ended, here or elsewhere, and retrying cannot help.
+          // Reading it again turns the page into its signed-out state, which
+          // unmounts this; the loading state holds until it does. A session
+          // that still reads as signed in is no better than a failed read.
+          void refresh().then((next) => {
+            if (current && next.state === 'signedIn') {
+              setAnswer({ attempt, lists: { status: 'failed' } })
+            }
           })
+
+          return
+        }
+
+        setAnswer({
+          attempt,
+          lists:
+            started.state === 'read' && saved.state === 'read'
+              ? { status: 'read', started: started.body.items, saved: saved.body.items }
+              : { status: 'failed' },
+        })
+
+        // The retry's button is gone by now, and with it the focus.
+        if (attempt > 0) {
+          onRetried()
         }
       },
     )
@@ -109,6 +133,9 @@ function Signed() {
     return () => {
       current = false
     }
+    // `refresh` and `onRetried` are stable enough for one answer: the read is
+    // made once per mount and per retry, not once per render.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [attempt])
 
   if (answer?.attempt !== attempt) {
