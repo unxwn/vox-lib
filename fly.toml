@@ -1,0 +1,42 @@
+# Everything about the machine that is not a secret. The one-time setup, the
+# secrets and the release steps are in docs/DEPLOYMENT.md.
+#
+# `app` is a placeholder: replace it with the name chosen in the setup guide, in
+# a pull request. It is the one committed value that appears in the fly.dev host
+# (specs/010-production-deployment/contracts/configuration.md).
+app = 'REPLACE-WITH-THE-APP-NAME'
+primary_region = 'fra'
+
+[deploy]
+  # Run as `dotnet VoxLib.Api.dll release`, the image's ENTRYPOINT plus this verb,
+  # on a temporary machine before any traffic moves. A non-zero exit abandons the
+  # release and the old machine keeps serving.
+  release_command = 'release'
+  release_command_timeout = '10m'
+
+[env]
+  ASPNETCORE_ENVIRONMENT = 'Production'
+  ASPNETCORE_HTTP_PORTS = '8080'
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = 'stop'
+  auto_start_machines = true
+  min_machines_running = 0
+
+  [http_service.concurrency]
+    type = 'requests'
+    soft_limit = 200
+    hard_limit = 250
+
+  [[http_service.checks]]
+    method = 'GET'
+    path = '/health'
+    interval = '30s'
+    timeout = '5s'
+    grace_period = '10s'
+
+[[vm]]
+  size = 'shared-cpu-1x'
+  memory = '512mb'

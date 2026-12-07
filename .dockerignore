@@ -1,0 +1,15 @@
+# What the image build never needs. The build context is the repository root, so
+# anything listed here is neither sent to the builder nor able to reach a layer.
+# `.env*` and `*.local*` are here for the secrets they may hold (FR-012).
+.git
+**/node_modules
+**/bin
+**/obj
+.pnpm-store
+.dev-recordings
+frontend/build
+.react-router
+TestResults
+specs
+.env*
+*.local*
