@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
+using VoxLib.Api.Tests.Account;
 using VoxLib.Api.Tests.Infrastructure;
 using VoxLib.Dal.Feedback;
 using VoxLib.Model.Common;
@@ -205,6 +206,46 @@ public class FeedbackSubmissionTests(FeedbackApiFixture fixture)
         var response = await fixture.CreateClient().GetAsync("/api/feedback");
 
         Assert.Equal(HttpStatusCode.MethodNotAllowed, response.StatusCode);
+    }
+
+    /// <summary>
+    /// US4 scenario 6, FR-021: being signed in adds nothing. The row and the email
+    /// carry the reply address the request gave, or none, and never the account's.
+    /// </summary>
+    [Fact]
+    public async Task A_signed_in_sender_is_identified_only_by_the_reply_address_the_request_gave()
+    {
+        var (client, account) = await Accounts.SignedInAsync(fixture);
+        var withoutReply = Token();
+        var withReply = Token();
+
+        Assert.Equal(
+            HttpStatusCode.Accepted,
+            (await AccountApiFixture.PostAsync(
+                client,
+                "/api/feedback",
+                new { kind = "idea", message = $"без адреси {withoutReply}" })).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.Accepted,
+            (await AccountApiFixture.PostAsync(
+                client,
+                "/api/feedback",
+                new { kind = "idea", message = $"з адресою {withReply}", replyEmail = "other@example.com" })).StatusCode);
+
+        var bare = await StoredWith(withoutReply);
+        Assert.Null(bare.ReplyEmail);
+        Assert.Null(MailWith(withoutReply).ReplyTo);
+
+        var addressed = await StoredWith(withReply);
+        Assert.Equal("other@example.com", addressed.ReplyEmail);
+        Assert.Equal("other@example.com", MailWith(withReply).ReplyTo);
+
+        foreach (var mail in new[] { MailWith(withoutReply), MailWith(withReply) })
+        {
+            Assert.Equal(FeedbackApiFixture.Recipient, mail.To);
+            Assert.DoesNotContain(account, mail.PlainTextBody, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain(account, mail.HtmlBody, StringComparison.OrdinalIgnoreCase);
+        }
     }
 
     /// <summary>FR-021: nothing on the row says who sent it.</summary>

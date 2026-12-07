@@ -167,6 +167,39 @@ export function check(draft: Draft): Errors {
   return errors
 }
 
+/**
+ * What a link to the page may fill in (contracts/ui.md section 4). Anything
+ * unknown is ignored. `from` is taken only as a path on this site, by the same
+ * rule as `returnPath` in sign-in.tsx, so a link cannot put another address in
+ * front of the owner as if it were a page of the site. Nothing is trimmed or
+ * cut: an over-long value is refused on sending like typed text.
+ */
+export function readPrefill(parameters: URLSearchParams): Partial<Draft> {
+  const found: Partial<Draft> = {}
+
+  const kind = KINDS.find(({ kind: known }) => known === parameters.get('kind'))
+  if (kind !== undefined) {
+    found.kind = kind.kind
+  }
+
+  const title = parameters.get('title')
+  if (title !== null) {
+    found.bookTitle = title
+  }
+
+  const author = parameters.get('author')
+  if (author !== null) {
+    found.bookAuthor = author
+  }
+
+  const from = parameters.get('from')
+  if (from !== null && from.startsWith('/') && !from.startsWith('//') && !from.includes('\\')) {
+    found.page = from
+  }
+
+  return found
+}
+
 /** The body of `POST /api/feedback`: only the chosen kind's fields, trimmed. */
 export type FeedbackBody = {
   kind: 'idea' | 'bookRequest' | 'bug'

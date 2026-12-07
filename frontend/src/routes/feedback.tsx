@@ -1,14 +1,16 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { Link, useLocation, useNavigationType } from 'react-router'
+import { Link, useLocation, useNavigationType, useSearchParams } from 'react-router'
 import { FormField } from '../components/FormField'
 import { StatusRegion } from '../components/StatusRegion'
 import { sendFeedback } from '../api/feedback'
 import { useFocusOnChange } from '../account/useFocusOnChange'
+import { useSession } from '../account/useSession'
 import {
   EMPTY_DRAFT,
   FIELDS_OF,
   KINDS,
   check,
+  readPrefill,
   toRequest,
   type Draft,
   type DraftField,
@@ -42,8 +44,10 @@ type Control = HTMLInputElement | HTMLTextAreaElement
 export default function FeedbackRoute() {
   const navigationType = useNavigationType()
   const location = useLocation()
+  const [parameters] = useSearchParams()
+  const { session } = useSession()
 
-  const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT)
+  const [draft, setDraft] = useState<Draft>(() => ({ ...EMPTY_DRAFT, ...readPrefill(parameters) }))
   const [errors, setErrors] = useState<Errors>({})
   const [phase, setPhase] = useState<Phase>('editing')
   const [failure, setFailure] = useState<string>()
@@ -70,6 +74,11 @@ export default function FeedbackRoute() {
   // arrive before that (FR-010).
   const inFlight = useRef(false)
 
+  // Whether the person has typed in or cleared the reply field. Until then the
+  // account address may be put there, and never again after, so a field they
+  // cleared stays cleared when the session resolves (FR-009).
+  const replyTouched = useRef(false)
+
   const confirmation = useFocusOnChange<HTMLHeadingElement>(phase === 'sent')
 
   // FR-033. Only on PUSH, a link followed inside the application: a reload or
@@ -80,6 +89,24 @@ export default function FeedbackRoute() {
       heading.current?.focus()
     }
   }, [navigationType, location.key])
+
+  // A link followed while already on this page (the footer's «Повідомити про
+  // помилку») changes the address and not the component, so the draft is not
+  // rebuilt: apply what the new address asks for on top of it (FR-032).
+  const arrivedBy = useRef(location.key)
+  useEffect(() => {
+    if (arrivedBy.current !== location.key) {
+      arrivedBy.current = location.key
+      setDraft((current) => ({ ...current, ...readPrefill(parameters) }))
+    }
+  }, [location.key, parameters])
+
+  // FR-009. Neither moves focus nor announces: it only fills a field.
+  useEffect(() => {
+    if (session.state === 'signedIn' && !replyTouched.current) {
+      setDraft((current) => ({ ...current, replyEmail: session.email }))
+    }
+  }, [session])
 
   useEffect(() => {
     if (focusFirstError === 0) {
@@ -110,6 +137,10 @@ export default function FeedbackRoute() {
   }, [focusHeading])
 
   function change(field: DraftField, value: string) {
+    if (field === 'replyEmail') {
+      replyTouched.current = true
+    }
+
     setDraft((current) => ({ ...current, [field]: value }))
   }
 
@@ -194,7 +225,8 @@ export default function FeedbackRoute() {
   }
 
   function startAgain() {
-    setDraft(EMPTY_DRAFT)
+    replyTouched.current = false
+    setDraft({ ...EMPTY_DRAFT, replyEmail: session.state === 'signedIn' ? session.email : '' })
     setErrors({})
     setFailure(undefined)
     setSent({})
@@ -358,7 +390,11 @@ export default function FeedbackRoute() {
           onChange={(value) => change('replyEmail', value)}
           autoComplete="email"
           required={false}
-          hint="Залиште адресу, якщо хочете отримати відповідь."
+          hint={
+            session.state === 'signedIn' && draft.replyEmail === session.email
+              ? 'Це адреса вашого облікового запису. Можете змінити її або стерти, якщо відповідь не потрібна.'
+              : 'Залиште адресу, якщо хочете отримати відповідь.'
+          }
           error={errors.replyEmail}
           inputRef={control('replyEmail')}
         />

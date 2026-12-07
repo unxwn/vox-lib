@@ -222,6 +222,11 @@ test.describe('the footer', () => {
       'href',
       '/feedback',
     )
+    // 007 FR-030: and the way to report a fault, which names the page it is on.
+    await expect(footer.getByRole('link', { name: 'Повідомити про помилку' })).toHaveAttribute(
+      'href',
+      '/feedback?kind=bug&from=%2F',
+    )
 
     // FR-003. The licence ships with the site and was linked from nowhere at
     // all until now, which is an obligation met by accident of the file

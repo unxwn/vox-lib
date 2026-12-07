@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
-import { EMPTY_DRAFT, LIMITS, check, toRequest, type Draft } from '../../src/feedback/draft.ts'
+import {
+  EMPTY_DRAFT,
+  LIMITS,
+  check,
+  readPrefill,
+  toRequest,
+  type Draft,
+} from '../../src/feedback/draft.ts'
 
 /** Every sentence in specs/007-feedback-form/contracts/ui.md section 5 that the page can say. */
 
@@ -148,5 +155,34 @@ describe('toRequest', () => {
     assert.equal(toRequest(bug('x'), '').kind, 'bug')
     assert.equal(toRequest(book('Т'), '').kind, 'bookRequest')
     assert.equal(toRequest(idea('x'), '').kind, 'idea')
+  })
+})
+
+describe('readPrefill', () => {
+  const read = (query: string) => readPrefill(new URLSearchParams(query))
+
+  test('takes the kind, the title, the author and a path of this site', () => {
+    assert.deepEqual(read('kind=book&title=Чорна%20рада&author=Куліш'), {
+      kind: 'book',
+      bookTitle: 'Чорна рада',
+      bookAuthor: 'Куліш',
+    })
+    assert.deepEqual(read('kind=bug&from=%2Fbooks%2Fx'), { kind: 'bug', page: '/books/x' })
+  })
+
+  test('ignores an unknown kind and parameters it does not know', () => {
+    assert.deepEqual(read('kind=nonsense&x=1'), {})
+    assert.deepEqual(read('kind=Bug'), {})
+  })
+
+  test('takes from only as a path on this site', () => {
+    assert.deepEqual(read('from=%2F%2Fevil.example'), {})
+    assert.deepEqual(read('from=https%3A%2F%2Fevil.example'), {})
+    assert.deepEqual(read('from=%2F%5Cevil.example'), {})
+    assert.deepEqual(read('from=books'), {})
+  })
+
+  test('does not trim or cut what it is given', () => {
+    assert.equal(read(`title=${' '.repeat(2)}${'а'.repeat(400)}`).bookTitle?.length, 402)
   })
 })
