@@ -42,16 +42,19 @@ public class AccountHeaderTests(AccountApiFixture fixture)
     }
 
     /// <summary>
-    /// And the catalogue does not, because it is public and indexable by design.
-    /// Principle IV again, from the other side.
+    /// The catalogue's JSON is not a page anyone should find in an index either,
+    /// since 010 widened the rule from /api/account to all of /api/. What stays
+    /// indexable is the catalogue's pages, which are documents rather than API
+    /// responses; IndexingTests holds that side.
     /// </summary>
     [Fact]
-    public async Task The_catalogue_is_still_indexable()
+    public async Task The_catalogue_json_is_not_for_indexing_either()
     {
         var client = fixture.CreateSeparateBrowser();
 
         var response = await client.GetAsync("/api/books");
 
-        Assert.False(response.Headers.TryGetValues("X-Robots-Tag", out _));
+        Assert.True(response.Headers.TryGetValues("X-Robots-Tag", out var values));
+        Assert.Contains("noindex", values);
     }
 }

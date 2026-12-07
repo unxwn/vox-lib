@@ -33,8 +33,15 @@ public sealed class CoverSeeder(ICoverStorage storage, ILogger<CoverSeeder> logg
     /// refusing to start because an image store is down would make covers a
     /// dependency of reading a book's title.
     /// </para>
+    /// <para>
+    /// The release step is the exception, because a release that cannot store
+    /// its covers must not go live: it passes <paramref name="failOnStorageError"/>
+    /// and the failure is thrown instead.
+    /// </para>
     /// </summary>
-    public async Task SeedAsync(CancellationToken cancellationToken = default)
+    public async Task SeedAsync(
+        bool failOnStorageError = false,
+        CancellationToken cancellationToken = default)
     {
         var assembly = Assembly.GetExecutingAssembly();
 
@@ -78,7 +85,8 @@ public sealed class CoverSeeder(ICoverStorage storage, ILogger<CoverSeeder> logg
 
                 uploaded++;
             }
-            catch (Exception failure) when (failure is not OperationCanceledException)
+            catch (Exception failure) when (
+                failure is not OperationCanceledException && !failOnStorageError)
             {
                 logger.LogWarning(
                     failure,
