@@ -30,6 +30,13 @@ public static class RequestLog
 
                 status = context.Response.StatusCode;
             }
+            catch (Exception failure)
+            {
+                // The exception handler outside this answers after the throw, so
+                // the response has no status yet; say what it will be.
+                status = StatusOf(context, failure);
+                throw;
+            }
             finally
             {
                 logger.LogInformation(
@@ -42,4 +49,18 @@ public static class RequestLog
             }
         });
     }
+
+    /// <summary>
+    /// The status an exception ends in: the one the framework gave a malformed
+    /// request, 499 when the caller went away first (the response is never read),
+    /// otherwise a server fault. Kept in step with the exception handler's selector
+    /// in <c>Program.cs</c>.
+    /// </summary>
+    public static int StatusOf(HttpContext context, Exception failure) =>
+        failure switch
+        {
+            BadHttpRequestException badRequest => badRequest.StatusCode,
+            OperationCanceledException when context.RequestAborted.IsCancellationRequested => 499,
+            _ => StatusCodes.Status500InternalServerError,
+        };
 }
