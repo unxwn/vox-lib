@@ -47,3 +47,25 @@ Phases 1 to 4 are built, ticked in tasks.md and committed. Start at T047 (US3).
 the session scratchpad, on the code as committed. The previous servers on those ports belonged to the
 008 worktree and were stopped as instructed. Nothing on 5090 was touched. Mailpit is up on 8025 and
 holds a few messages from the browser specs and one `curl` check.
+
+## US3, US4 and polish (T047 to T067)
+
+Done and ticked, except T068 (manual passes, deferred by the owner). Backend suite 376 passing, frontend
+unit 153, full Playwright run 760 passing on a freshly restarted API, CI parity set green.
+
+### Deviations
+
+- **T066, the outage.** There is no `docker` inside the dev container, so Mailpit could not be stopped.
+  The outage was simulated by starting `pnpm dev` with `Smtp__Port=1`: the visitor got `202` in 0.3 s,
+  the row was `Pending` with one attempt and the next five minutes on, the log held the id and
+  `SocketException` only. After restarting without the variable and bringing the row due, the real
+  worker sent exactly one email within a minute. Mailpit itself was never touched and answers on 8025.
+  `quickstart.md` now describes this method instead of `docker stop`.
+- **T050, the privacy note** uses the existing `field__hint` class (muted small text) rather than a new
+  style, and sits between the reply field and the send button, as the contract has it.
+- **T055, a link followed while already on `/feedback`** (the footer's bug link) does not remount the
+  page, so the prefill is applied again on a new `location.key`. Not in the task text; without it the
+  link did nothing visible on that page.
+- The three new gotchas in `CLAUDE.md` are in the Gotchas list, before "What this project is".
+- Main had no new migration since the branch base (T067): `git merge-base HEAD main` equals `main`'s tip
+  (`6b9fc1b`), and no migration landed on it after that. No regeneration needed.

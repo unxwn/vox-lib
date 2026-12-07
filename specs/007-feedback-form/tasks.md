@@ -216,10 +216,10 @@ account address in the reply field with its hint; clear it and send without a re
 - [x] T061 [P] Update `docs/ARCHITECTURE.md`: the `Feedback/` lines in section 9's folder layout, and a short note that `FeedbackDeliveryWorker` is the API's first background service and why it is a timer rather than a queue (research R1)
 - [x] T062 [P] Update `docs/BACKLOG.md`: remove «007 feedback form» from the next features, and add a 007 row to the deferred manual passes table (the passes of T063)
 - [x] T063 [P] Write `specs/007-feedback-form/manual-verification.md` in the form `005-audio-playback` used, with a result per platform for the three manual passes in [quickstart.md](./quickstart.md): screen readers (SC-001, SC-006), reply from a real mailbox (SC-004), Safari AutoFill and the hidden field (research R5)
-- [ ] T064 Run the CI parity set from the repository root: `dotnet format backend/VoxLib.slnx --verify-no-changes`, `dotnet test backend/VoxLib.slnx`, `pnpm --filter frontend test:unit`, `pnpm format:check && pnpm lint && pnpm build`
-- [ ] T065 Run `pnpm --filter frontend test:a11y` in full on a freshly restarted API (both limiters are in memory, CLAUDE.md) and confirm zero critical and zero serious violations and zero `color-contrast` incompletes, signed in and signed out
-- [ ] T066 Walk [quickstart.md](./quickstart.md) end to end: the `curl` send and junk checks, the `413` for a 40 KB body (research R12), the stored-copy query, and the mail outage by stopping and starting Mailpit; correct anything it gets wrong
-- [ ] T067 Before opening the pull request, repeat the T011 check against the current `main`: if a migration landed there, regenerate this one after rebasing, and rerun `dotnet test`
+- [x] T064 Run the CI parity set from the repository root: `dotnet format backend/VoxLib.slnx --verify-no-changes`, `dotnet test backend/VoxLib.slnx`, `pnpm --filter frontend test:unit`, `pnpm format:check && pnpm lint && pnpm build`
+- [x] T065 Run `pnpm --filter frontend test:a11y` in full on a freshly restarted API (both limiters are in memory, CLAUDE.md) and confirm zero critical and zero serious violations and zero `color-contrast` incompletes, signed in and signed out
+- [x] T066 Walk [quickstart.md](./quickstart.md) end to end: the `curl` send and junk checks, the `413` for a 40 KB body (research R12), the stored-copy query, and the mail outage by stopping and starting Mailpit; correct anything it gets wrong
+- [x] T067 Before opening the pull request, repeat the T011 check against the current `main`: if a migration landed there, regenerate this one after rebasing, and rerun `dotnet test`
 - [ ] T068 Carry out the manual passes recorded in T063 on real devices and fill in their results (deferred to the end with the other features' passes, docs/BACKLOG.md)
 
 ---

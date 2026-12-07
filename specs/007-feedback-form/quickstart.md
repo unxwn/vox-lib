@@ -77,10 +77,19 @@ UPDATE feedback_messages
 
 ## Mail outage, by hand
 
-Stop Mailpit (`docker stop <the mailpit container>`), send a message from the page, and see the
-confirmation. The row is `Pending` with `delivery_attempts = 1` and `next_attempt_at` five minutes
-on. Start Mailpit again; within six minutes the email arrives and the row is `Sent`. The API log
-shows one `Warning` for the failed attempt and nothing with the message's text or reply address.
+Mailpit runs in a container the dev container cannot stop (there is no `docker` inside it), so
+simulate the outage from the API's side: restart `pnpm dev` with `Smtp__Port=1` in its environment,
+which refuses every connection. Send a message from the page and see the confirmation. The row is
+`Pending` with `delivery_attempts = 1` and `next_attempt_at` five minutes on, and the API log shows
+one `Warning` naming the message id and `SocketException`, and nothing with the message's text or
+reply address. Restart `pnpm dev` without the variable, then bring the row due instead of waiting:
+
+```sql
+UPDATE feedback_messages SET next_attempt_at = now() - interval '1 minute' WHERE id = '<id>';
+```
+
+Within a minute the worker's next tick sends the email and the row is `Sent` with
+`delivery_attempts = 2`. Mailpit then holds exactly one copy.
 
 ## How each success criterion is proved
 
