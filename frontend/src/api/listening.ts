@@ -52,6 +52,8 @@ export async function recordingAccess(slug: string, position: number): Promise<G
 }
 
 export type ListeningPosition = components['schemas']['ListeningPosition']
+export type ListeningPositionEntry = components['schemas']['ListeningPositionEntry']
+export type ListeningPositionList = components['schemas']['ListeningPositionList']
 
 export type PositionResult =
   | { ok: true; value: ListeningPosition }

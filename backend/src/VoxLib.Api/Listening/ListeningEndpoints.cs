@@ -1,7 +1,11 @@
 using VoxLib.Api.Account;
+using VoxLib.Api.Book;
 using VoxLib.Api.Listening.Contracts.Requests;
 using VoxLib.Model.Account;
+using VoxLib.Model.Storage;
 using VoxLib.Orchestrator.Listening;
+using ListeningPositionEntryResponse = VoxLib.Api.Listening.Contracts.Responses.ListeningPositionEntry;
+using ListeningPositionListResponse = VoxLib.Api.Listening.Contracts.Responses.ListeningPositionList;
 using ListeningPositionResponse = VoxLib.Api.Listening.Contracts.Responses.ListeningPosition;
 using RecordingAccessResponse = VoxLib.Api.Listening.Contracts.Responses.RecordingAccess;
 
@@ -68,6 +72,52 @@ public static class ListeningEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
 
+        routes
+            .MapGet(
+                "/api/account/listening-positions",
+                async (
+                    ListeningProgress progress,
+                    IAccountSession session,
+                    ICoverStorage covers,
+                    CancellationToken cancellationToken,
+                    bool? finished = null,
+                    int? limit = null) =>
+                {
+                    // A value that does not parse never gets here: the framework
+                    // answers 400 for it. What is left is the range.
+                    if (limit is not (null or (>= 1 and <= MaxListLimit)))
+                    {
+                        return Results.ValidationProblem(
+                            new Dictionary<string, string[]>
+                            {
+                                ["limit"] = [$"A limit from 1 to {MaxListLimit} is required."],
+                            },
+                            title: "Invalid listening position query",
+                            detail: "The limit does not fit this collection.");
+                    }
+
+                    var started = await progress.ListAsync(
+                        session.Current,
+                        finished,
+                        limit,
+                        cancellationToken);
+
+                    return Results.Ok(
+                        new ListeningPositionListResponse(
+                            [
+                                .. started.Select(entry => new ListeningPositionEntryResponse(
+                                    BookEndpoints.ToDetail(entry.Book, covers),
+                                    ToResponse(entry.Position))),
+                            ]));
+                })
+            .RequireAuthorization(AccountDefaults.SignedInPolicy)
+            .AddEndpointFilter<NoStoreFilter>()
+            .WithName("ListListeningPositions")
+            .WithSummary("List the caller's listening positions, with their books")
+            .Produces<ListeningPositionListResponse>()
+            .ProducesValidationProblem()
+            .Produces(StatusCodes.Status401Unauthorized);
+
         // The caller's own position, and only ever the caller's: the account is
         // taken from the session, and nothing in the address or the body can
         // name another (FR-027).
@@ -94,12 +144,7 @@ public static class ListeningEndpoints
                             title: "No listening position",
                             detail: $"Nothing has been saved for '{bookSlug}'.",
                             statusCode: StatusCodes.Status404NotFound)
-                        : Results.Ok(
-                            new ListeningPositionResponse(
-                                saved.ChapterPosition,
-                                (int)saved.Offset.TotalSeconds,
-                                saved.IsFinished,
-                                saved.UpdatedAt));
+                        : Results.Ok(ToResponse(saved));
                 })
             .RequireAuthorization(AccountDefaults.SignedInPolicy)
             .AddEndpointFilter<NoStoreFilter>()
@@ -180,6 +225,15 @@ public static class ListeningEndpoints
 
         return routes;
     }
+
+    private static ListeningPositionResponse ToResponse(PositionInBook position) =>
+        new(
+            position.ChapterPosition,
+            (int)position.Offset.TotalSeconds,
+            position.IsFinished,
+            position.UpdatedAt);
+
+    private const int MaxListLimit = 100;
 
     private const string ChapterPositionField = "chapterPosition";
 

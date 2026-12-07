@@ -32,6 +32,10 @@ export interface paths {
     /** Issue a short-lived address for one chapter's recording */
     get: operations["GetRecordingAccess"];
   };
+  "/api/account/listening-positions": {
+    /** List the caller's listening positions, with their books */
+    get: operations["ListListeningPositions"];
+  };
   "/api/weatherforecast": {
     get: operations["GetWeatherForecast"];
   };
@@ -76,6 +80,18 @@ export interface paths {
     get: operations["GetListeningPosition"];
     /** Report the caller's listening position in one book */
     put: operations["PutListeningPosition"];
+  };
+  "/api/account/saved-books": {
+    /** List the caller's saved books */
+    get: operations["ListSavedBooks"];
+  };
+  "/api/account/saved-books/{bookSlug}": {
+    /** Read whether the caller has saved one book */
+    get: operations["GetSavedBook"];
+    /** Save one book to the caller's library */
+    put: operations["PutSavedBook"];
+    /** Remove one book from the caller's library */
+    delete: operations["DeleteSavedBook"];
   };
 }
 
@@ -177,6 +193,13 @@ export interface components {
       /** Format: date-time */
       updatedAt: string;
     };
+    ListeningPositionEntry: {
+      book: components["schemas"]["BookDetail"];
+      position: components["schemas"]["ListeningPosition"];
+    };
+    ListeningPositionList: {
+      items: components["schemas"]["ListeningPositionEntry"][];
+    };
     ListeningPositionRequest: {
       /** Format: int32 */
       chapterPosition: null | number;
@@ -227,6 +250,14 @@ export interface components {
     RegistrationRequest: {
       email: null | string;
       password: null | string;
+    };
+    SavedBook: {
+      book: components["schemas"]["BookSummary"];
+      /** Format: date-time */
+      savedAt: string;
+    };
+    SavedBooks: {
+      items: components["schemas"]["SavedBook"][];
     };
     SearchSuggestion: {
       term: string;
@@ -407,6 +438,33 @@ export interface operations {
         content: {
           "application/problem+json": components["schemas"]["ProblemDetails"];
         };
+      };
+    };
+  };
+  /** List the caller's listening positions, with their books */
+  ListListeningPositions: {
+    parameters: {
+      query?: {
+        finished?: boolean;
+        limit?: number;
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["ListeningPositionList"];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        content: {
+          "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        content: never;
       };
     };
   };
@@ -672,6 +730,101 @@ export interface operations {
         content: {
           "application/problem+json": components["schemas"]["ProblemDetails"];
         };
+      };
+    };
+  };
+  /** List the caller's saved books */
+  ListSavedBooks: {
+    responses: {
+      /** @description OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["SavedBooks"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        content: never;
+      };
+    };
+  };
+  /** Read whether the caller has saved one book */
+  GetSavedBook: {
+    parameters: {
+      path: {
+        bookSlug: string;
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["SavedBook"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        content: never;
+      };
+      /** @description Not Found */
+      404: {
+        content: {
+          "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+    };
+  };
+  /** Save one book to the caller's library */
+  PutSavedBook: {
+    parameters: {
+      path: {
+        bookSlug: string;
+      };
+    };
+    responses: {
+      /** @description No Content */
+      204: {
+        content: never;
+      };
+      /** @description Bad Request */
+      400: {
+        content: {
+          "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        content: never;
+      };
+      /** @description Not Found */
+      404: {
+        content: {
+          "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+    };
+  };
+  /** Remove one book from the caller's library */
+  DeleteSavedBook: {
+    parameters: {
+      path: {
+        bookSlug: string;
+      };
+    };
+    responses: {
+      /** @description No Content */
+      204: {
+        content: never;
+      };
+      /** @description Bad Request */
+      400: {
+        content: {
+          "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        content: never;
       };
     };
   };

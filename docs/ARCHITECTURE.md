@@ -262,6 +262,13 @@ VoxLib.Platform/Storage/CoverStorageOptions.cs
 VoxLib.Platform/Storage/S3CoverStorage.cs
 VoxLib.Model/Storage/IAudioStorage.cs
 VoxLib.Platform/Storage/S3AudioStorage.cs
+VoxLib.Api/Library/LibraryEndpoints.cs
+VoxLib.Api/Library/Contracts/Responses/SavedBook.cs
+VoxLib.Model/Library/SavedBook.cs
+VoxLib.Model/Library/ISavedBookStore.cs
+VoxLib.Orchestrator/Library/PersonalLibrary.cs
+VoxLib.Dal/Library/SavedBookDao.cs
+VoxLib.Dal/Library/SavedBookStore.cs
 ```
 
 Authors are a resource in their own right rather than a filter over books, so
@@ -272,6 +279,16 @@ credited lives on the link between a person and a book (`CreditRole` on
 `BookAuthorDao`), not on either end: on the person it would be wrong the first
 time they write one book and compile another, and on the book the first time one
 has two kinds of credit.
+
+A person's library (`Library/`) is a join between an account and a book, so it has a
+table of its own, `saved_books`, keyed by `(account_id, book_id)`, rather than a column
+on either. What may be saved is a rule on `Book` (`CanBeSavedBy`: listed, and the
+listener signed in; no recording is required), and `SavedBook.For` refuses to build a
+row that rule forbids. Both foreign keys cascade, and that is the whole of what account
+deletion needs to do about a library: the rows go with the account, or with the book.
+The collection of started books is not a table at all. It is `listening_positions`
+joined to the book, and the endpoint returns each position beside its full `BookDetail`,
+so a client can offer to resume from the list without a second request per book.
 
 Folder names are singular and scoped by feature; contract folders are plural
 (`Requests/`, `Responses/`) with singular type names.

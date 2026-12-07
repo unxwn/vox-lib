@@ -524,6 +524,20 @@
   gap: var(--space-2);
 }
 
+/* «Зберегти» in the row of actions: a `.player__pill` like its neighbours, with
+   the bookmark before the word. Its message sits under it and takes no space
+   until there is one. */
+.save--player {
+  align-items: center;
+}
+
+.save--player .save__button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4) var(--space-2) var(--space-3);
+}
+
 /* --- The sleep timer ------------------------------------------------------ */
 
 /*

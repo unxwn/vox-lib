@@ -89,6 +89,15 @@ public sealed class Book
     public bool IsAudioAudibleBy(Listener listener) =>
         IsListed && HasRecording && listener.IsSignedIn;
 
+    /// <summary>
+    /// The rule for keeping a book in a personal library, beside the rule for
+    /// listening to it so the two are read together. Unlike listening it asks
+    /// for no recording: a person may save a book whose audio is still coming
+    /// and find it in their library when it arrives (008 spec clarification).
+    /// When an eligibility rule ever applies to saving, it changes here.
+    /// </summary>
+    public bool CanBeSavedBy(Listener listener) => IsListed && listener.IsSignedIn;
+
     /// <summary>Zero when the book has no chapters yet, rather than undefined.</summary>
     public TimeSpan TotalRunningTime =>
         Chapters.Aggregate(TimeSpan.Zero, static (total, chapter) => total + chapter.RunningTime);

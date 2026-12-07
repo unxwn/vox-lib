@@ -7,21 +7,25 @@ using Microsoft.EntityFrameworkCore;
 using VoxLib.Api.Account;
 using VoxLib.Api.Author;
 using VoxLib.Api.Book;
+using VoxLib.Api.Library;
 using VoxLib.Api.Listening;
 using VoxLib.Api.OpenApi;
 using VoxLib.Api.Search;
 using VoxLib.Dal.Account;
 using VoxLib.Dal.Book;
+using VoxLib.Dal.Library;
 using VoxLib.Dal.Listening;
 using VoxLib.Dal.Persistence;
 using VoxLib.Dal.Seed;
 using VoxLib.Model.Account;
 using VoxLib.Model.Book;
+using VoxLib.Model.Library;
 using VoxLib.Model.Listening;
 using VoxLib.Model.Messaging;
 using VoxLib.Model.Storage;
 using VoxLib.Orchestrator.Account;
 using VoxLib.Orchestrator.Book;
+using VoxLib.Orchestrator.Library;
 using VoxLib.Orchestrator.Listening;
 using VoxLib.Platform.Email;
 using VoxLib.Platform.Storage;
@@ -79,6 +83,8 @@ builder.Services.AddScoped<RecordingSeeder>();
 builder.Services.AddScoped<RecordingAccess>();
 builder.Services.AddScoped<IListeningPositionStore, ListeningPositionStore>();
 builder.Services.AddScoped<ListeningProgress>();
+builder.Services.AddScoped<ISavedBookStore, SavedBookStore>();
+builder.Services.AddScoped<PersonalLibrary>();
 
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddHttpContextAccessor();
@@ -174,6 +180,14 @@ builder.Services.ConfigureApplicationCookie(options =>
     options.Events.OnRedirectToLogin = context =>
     {
         context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+
+        // Authorization refuses before any endpoint filter runs, so the
+        // personal reads' no-store promise has to be kept here as well.
+        if (context.Request.Path.StartsWithSegments("/api/account"))
+        {
+            NoStoreFilter.Apply(context.Response);
+        }
+
         return Task.CompletedTask;
     };
     options.Events.OnRedirectToAccessDenied = context =>
@@ -383,6 +397,7 @@ app.MapSearchEndpoints();
 app.MapAccountEndpoints();
 app.MapSessionEndpoints();
 app.MapListeningEndpoints();
+app.MapLibraryEndpoints();
 
 var summaries = new[]
 {

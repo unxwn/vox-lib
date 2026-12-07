@@ -32,6 +32,15 @@ public interface IBookRepository
     Task<Book?> FindBySlugAsync(string slug, CancellationToken cancellationToken);
 
     /// <summary>
+    /// The published books among these ids, with authors and chapters loaded
+    /// as <see cref="FindBySlugAsync"/> loads them. Ids of books that are not
+    /// published, or do not exist, are left out. The order is not defined.
+    /// </summary>
+    Task<IReadOnlyList<Book>> FindByIdsAsync(
+        IReadOnlyCollection<Guid> ids,
+        CancellationToken cancellationToken);
+
+    /// <summary>
     /// A small random sample of published titles, for the search suggestions.
     /// Titles come back verbatim, because a suggestion that has been edited is
     /// no longer guaranteed to find anything.

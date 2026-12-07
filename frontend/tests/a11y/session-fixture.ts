@@ -119,6 +119,11 @@ export async function signIn(page: Page): Promise<string> {
     timeout: 30_000,
   })
 
+  // And the page it lands on. The banner knows who is signed in a moment before
+  // the form navigates away, and the avatar's panel closes when the address
+  // changes (008), so a caller that opened it in between would see it shut.
+  await page.waitForURL((url) => url.pathname !== '/sign-in')
+
   return email
 }
 

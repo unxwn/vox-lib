@@ -6,10 +6,10 @@
  * reader user has to be told the same thing. Politely, so it waits for a gap
  * rather than interrupting.
  */
-export function LoadingState() {
+export function LoadingState({ label = 'Завантажуємо каталог…' }: { label?: string }) {
   return (
     <p className="state state--loading" role="status">
-      Завантажуємо каталог…
+      {label}
     </p>
   )
 }

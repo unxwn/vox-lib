@@ -1,0 +1,259 @@
+openapi: 3.1.0
+info:
+  title: vox-lib personal library
+  version: '1.0'
+  description: >
+    What 008-personal-library adds to the API: the caller's saved books, and a collection read over
+    the caller's listening positions from 005.
+
+    Everything here is personal. Every operation requires a signed-in session, answers only about
+    the caller's own account (there is no way to name another), and is never cached
+    (`Cache-Control: no-store`) or indexed (`X-Robots-Tag: noindex`). None is subject to the
+    account rate limit policy (research R5). The two writes require the antiforgery header, with a
+    token issued to the signed-in identity.
+
+    Only listed (published) books ever appear. A save or a position in a book that is not listed is
+    kept and is simply absent from every answer until the book is listed again.
+
+    frontend/src/api/schema.d.ts is regenerated from the running API
+    (pnpm --filter frontend gen:api-types), never edited by hand.
+
+servers:
+  - url: /
+    description: Same origin. The browser reaches these paths through the dev server proxy.
+
+paths:
+  /api/account/saved-books:
+    get:
+      summary: List the caller's saved books
+      description: >
+        Every listed book the caller has saved, the most recently saved first, ties broken by slug.
+        Not paged: a library cannot hold more books than the catalogue (spec clarification).
+      operationId: listSavedBooks
+      security:
+        - session: []
+      responses:
+        '200':
+          description: The saved books. An empty list when there are none.
+          headers:
+            Cache-Control: { $ref: '#/components/headers/NoStore' }
+            X-Robots-Tag: { $ref: '#/components/headers/NoIndex' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SavedBooks' }
+        '401':
+          description: No session. No body is promised.
+
+  /api/account/saved-books/{bookSlug}:
+    parameters:
+      - $ref: '#/components/parameters/BookSlug'
+    get:
+      summary: Read whether the caller has saved one book
+      description: >
+        How a book page learns the state of its «Зберегти» toggle. The same representation as an
+        item of the collection.
+      operationId: getSavedBook
+      security:
+        - session: []
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            Cache-Control: { $ref: '#/components/headers/NoStore' }
+            X-Robots-Tag: { $ref: '#/components/headers/NoIndex' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SavedBook' }
+        '401':
+          description: No session.
+        '404':
+          description: >
+            Not saved, or no listed book has this slug. The client treats both as "not saved".
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+    put:
+      summary: Save one book to the caller's library
+      description: >
+        Idempotent. Saving a book that is already saved changes nothing, its `savedAt` included
+        (FR-029). Any listed book can be saved, with or without a recording. `savedAt` is the
+        server's time; nothing is read from the request body, and none is expected.
+      operationId: putSavedBook
+      security:
+        - session: []
+      parameters:
+        - $ref: '#/components/parameters/AntiforgeryHeader'
+      responses:
+        '204':
+          description: Saved, now or before.
+        '400':
+          description: >
+            The antiforgery token is missing, or was issued to another identity. The problem's
+            title is the one `send` in frontend/src/api/account.ts recognises and retries once.
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401':
+          description: No session.
+        '404':
+          description: No listed book has this slug. Nothing is stored.
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+    delete:
+      summary: Remove one book from the caller's library
+      description: >
+        Idempotent. Removing a book that is not saved, or naming a slug no listed book has, answers
+        204 and changes nothing (research R2). A save of an unlisted book is therefore kept, and
+        returns with the book.
+      operationId: deleteSavedBook
+      security:
+        - session: []
+      parameters:
+        - $ref: '#/components/parameters/AntiforgeryHeader'
+      responses:
+        '204':
+          description: Not saved, now or before.
+        '400':
+          description: The antiforgery token is missing, or was issued to another identity.
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401':
+          description: No session.
+
+  /api/account/listening-positions:
+    get:
+      summary: List the caller's listening positions, with their books
+      description: >
+        The collection over 005's per-book resource
+        (`/api/account/listening-positions/{bookSlug}`, unchanged). Only positions 005 would offer
+        are listed: in a listed book that has a recording, at a chapter the book still has. The
+        most recently updated first (most recently listened), ties broken by slug. The filters
+        apply after those rules, so a hidden position never takes a place under `limit`.
+      operationId: listListeningPositions
+      security:
+        - session: []
+      parameters:
+        - name: finished
+          in: query
+          required: false
+          schema: { type: boolean }
+          description: >
+            `false` for books in progress (what «Продовжити слухати» shows), `true` for finished
+            books. Absent: both.
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 100 }
+          description: At most this many items. Absent means all. The home page asks for 4.
+      responses:
+        '200':
+          description: The positions with their books. An empty list when there are none.
+          headers:
+            Cache-Control: { $ref: '#/components/headers/NoStore' }
+            X-Robots-Tag: { $ref: '#/components/headers/NoIndex' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ListeningPositionList' }
+        '400':
+          description: '`limit` is outside 1 to 100, or a parameter does not parse.'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/ValidationProblem' }
+        '401':
+          description: No session.
+
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: vox_lib_session
+      description: The HttpOnly session cookie from 002-user-accounts.
+
+  parameters:
+    BookSlug:
+      name: bookSlug
+      in: path
+      required: true
+      schema: { type: string, maxLength: 200 }
+    AntiforgeryHeader:
+      name: X-XSRF-TOKEN
+      in: header
+      required: true
+      schema: { type: string }
+      description: >
+        From the XSRF-TOKEN cookie, issued to the identity now signed in. A token issued before
+        signing in is refused (CLAUDE.md, 005 research R8).
+
+  headers:
+    NoStore:
+      schema: { type: string, const: no-store }
+    NoIndex:
+      schema: { type: string, const: noindex }
+
+  schemas:
+    SavedBooks:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/SavedBook' }
+
+    SavedBook:
+      type: object
+      required: [book, savedAt]
+      properties:
+        book:
+          $ref: '../../006-site-redesign/contracts/catalogue.yaml#/components/schemas/BookSummary'
+        savedAt:
+          type: string
+          format: date-time
+          description: When the book was first saved, by the server's clock.
+
+    ListeningPositionList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/ListeningPositionEntry' }
+
+    ListeningPositionEntry:
+      type: object
+      required: [book, position]
+      properties:
+        book:
+          description: >
+            The whole book, as GET /api/books/{slug} returns it, mapped by the same
+            BookEndpoints.ToDetail. Whole rather than a summary so the client can resume it
+            without a second request and derive its progress from its chapters (research R3). It
+            carries no recording key or address. BookDetail as 004 defined it, with the
+            `hasRecording` field 005 added; it is always true here, since only books with a
+            recording are listed.
+          allOf:
+            - $ref: '../../004-site-shell/contracts/catalogue.yaml#/components/schemas/BookDetail'
+            - $ref: '../../005-audio-playback/contracts/listening.yaml#/components/schemas/BookDetailListeningFields'
+        position:
+          $ref: '../../005-audio-playback/contracts/listening.yaml#/components/schemas/ListeningPosition'
+
+    Problem:
+      type: object
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+
+    ValidationProblem:
+      allOf:
+        - $ref: '#/components/schemas/Problem'
+        - type: object
+          properties:
+            errors:
+              type: object
+              additionalProperties:
+                type: array
+                items: { type: string }

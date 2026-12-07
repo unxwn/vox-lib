@@ -332,8 +332,24 @@
   overflow-wrap: anywhere;
 }
 
-.session-menu__panel form {
+.session-menu__panel form,
+.session-menu__panel p {
   margin: 0;
+}
+
+/*
+ * «Моя бібліотека» (008 ui section 7): a link, so it is drawn as one, and a
+ * 44 px target like the avatar and «Вийти». The text is the site's link
+ * colour on the panel's own opaque fill.
+ */
+.session-menu__link {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: var(--target-min);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--link);
 }
 
 /*

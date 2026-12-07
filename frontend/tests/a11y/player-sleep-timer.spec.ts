@@ -327,16 +327,25 @@ test.describe('the sleep timer, signed in', () => {
     await expect(timer).not.toHaveAttribute('aria-controls')
     await expect(menu(page)).toHaveCount(0)
 
-    // Speed, then the settings button, then the timer: its place in the row.
+    // Speed, then the settings button, then the timer: its place in the row,
+    // and then 008's «Зберегти», which goes last.
     const actions = expanded.locator('.player__actions > *')
 
-    await expect(actions).toHaveCount(3)
+    await expect(actions).toHaveCount(4)
     await expect(actions.nth(0).getByLabel('Швидкість відтворення')).toHaveCount(1)
     await expect(actions.nth(1)).toHaveAccessibleName('Налаштування програвача')
     await expect(actions.nth(2).getByRole('button', { name: /^Таймер сну: / })).toHaveCount(1)
+    await expect(
+      actions.nth(3).getByRole('button', { name: 'Зберегти в мою бібліотеку' }),
+    ).toHaveCount(1)
 
-    // Nothing about it is live (FR-024).
-    await expect(player(page).locator('[role="timer"], [aria-live]')).toHaveCount(0)
+    // Nothing about it is live (FR-024). The one live region left in the
+    // player is «Зберегти»'s own, which speaks only when it is pressed.
+    await expect(
+      player(page).locator('.sleep-timer').locator('[role="timer"], [aria-live]'),
+    ).toHaveCount(0)
+    await expect(player(page).locator('[role="timer"]')).toHaveCount(0)
+    await expect(player(page).locator('[aria-live]:not(.save .status)')).toHaveCount(0)
   })
 
   test('opens, moves and closes by keyboard and pointer as contracts/ui.md section 4 says', async ({

@@ -1,6 +1,7 @@
 import { Link } from 'react-router'
 import { landingMeta } from '../catalogue/meta'
 import { SITE_NAME } from '../brand'
+import { HomeContinue } from '../library/HomeContinue'
 import '../styles/catalogue.css'
 
 export function meta() {
@@ -44,6 +45,9 @@ export default function LandingRoute() {
       <p>
         <Link to="/about">Про проєкт</Link>
       </p>
+
+      {/* Nothing for a visitor and nothing in the prerendered document (008 FR-024). */}
+      <HomeContinue />
     </div>
   )
 }

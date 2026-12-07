@@ -19,11 +19,21 @@ public sealed class NoStoreFilter : IEndpointFilter
 
         response.OnStarting(() =>
         {
-            response.Headers.CacheControl = "no-store";
-            response.Headers["X-Robots-Tag"] = "noindex";
+            Apply(response);
             return Task.CompletedTask;
         });
 
         return next(context);
+    }
+
+    /// <summary>
+    /// The two headers themselves, for a refusal that never reaches an endpoint
+    /// and so never meets the filter: a 401 is as personal as the answer it
+    /// stands in for.
+    /// </summary>
+    public static void Apply(HttpResponse response)
+    {
+        response.Headers.CacheControl = "no-store";
+        response.Headers["X-Robots-Tag"] = "noindex";
     }
 }

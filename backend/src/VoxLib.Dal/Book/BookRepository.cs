@@ -63,6 +63,28 @@ public sealed class BookRepository(VoxLibDbContext database) : IBookRepository
         return book?.ToDomain();
     }
 
+    public async Task<IReadOnlyList<DomainBook>> FindByIdsAsync(
+        IReadOnlyCollection<Guid> ids,
+        CancellationToken cancellationToken)
+    {
+        if (ids.Count == 0)
+        {
+            return [];
+        }
+
+        // The same published filter, in the query, and the same includes as
+        // FindBySlugAsync, so a book read here is the book its own page reads.
+        var books = await Published()
+            .Where(book => ids.Contains(book.Id))
+            .Include(book => book.Credits)
+            .ThenInclude(credit => credit.Author)
+            .Include(book => book.Chapters)
+            .AsNoTracking()
+            .ToListAsync(cancellationToken);
+
+        return [.. books.Select(book => book.ToDomain())];
+    }
+
     public async Task<IReadOnlyList<string>> SampleTitlesAsync(
         int count,
         CancellationToken cancellationToken)

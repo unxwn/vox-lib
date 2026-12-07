@@ -171,7 +171,7 @@ test.describe('one book', () => {
     ).toBeNull()
   })
 
-  test('a book with no recording says so, and offers no control at all', async ({ page }) => {
+  test('a book with no recording says so, and offers no way to listen', async ({ page }) => {
     await page.goto(`/books/${COMPILED_BOOK}`)
     await waitForHydration(page)
 
@@ -180,9 +180,13 @@ test.describe('one book', () => {
     // FR-007. Not a disabled button either: a disabled control still appears
     // in a screen reader's list of controls and invites a listener to hunt for
     // a way to enable it. Scoped to main, because the banner carries the
-    // search form's submit button on every page.
+    // search form's submit button on every page. The one button is 008's
+    // «Зберегти», which a book whose audio is coming can have (008 FR-001):
+    // nothing in it plays, and it is never disabled.
     await expect(main.getByText('Аудіо для цієї книжки незабаром.')).toBeVisible()
-    await expect(main.getByRole('button')).toHaveCount(0)
+    await expect(main.getByRole('button')).toHaveCount(1)
+    await expect(main.getByRole('button')).toHaveAccessibleName('Зберегти в мою бібліотеку')
+    await expect(main.getByRole('button')).toBeEnabled()
     await expect(main.getByRole('slider')).toHaveCount(0)
   })
 

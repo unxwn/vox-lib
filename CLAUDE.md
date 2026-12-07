@@ -170,6 +170,38 @@ pnpm lint     # oxlint
   on the antiforgery problem; a new state-changing call must go through `send`. The backend tests
   cannot see this, because `AccountApiFixture` fetches a fresh token for every request.
 
+- **A child's effect runs before its provider's effect, so a provider read a child depends on
+  must take its inputs explicitly.** `SavedBooksProvider` learns the signed-in address in its own
+  effect, but a `SaveToggle` below it asks for a read in a child effect that runs first, when the
+  provider still holds the previous address and drops the answer as stale. `read` and `press`
+  therefore take the account as an argument and switch to it themselves, rather than trusting
+  what the provider last saw. The same ordering applies to any provider that derives state from
+  the session and has children that act on mount.
+
+- **A 401 from authorization skips endpoint filters, so `no-store` on it is set in
+  `OnRedirectToLogin`.** The policy refuses before any filter runs, so `NoStoreFilter` never sees
+  the response, and the personal reads under `/api/account` would answer 401 with no
+  `Cache-Control` and could be cached by a shared device's proxy. `Program.cs` applies the header
+  in the cookie event for that prefix; a new personal read needs nothing more, but a new filter
+  that must also hold on a 401 has to be repeated there.
+
+- **Anything interactive inside a `BookCard` sits under the title link's stretched `::after`
+  unless it is lifted above it.** The card is one link by design, and the link's `::after` covers
+  the whole card, so a button placed in the card receives the title link's click. Give it
+  `position: relative; z-index: 1` (`.continue__button` does). The card's `:focus-within` outline
+  fires for such a button too and makes the card look focused, so a card with a control of its
+  own draws it only for the title link (`.book-card--continue:has(.book-card__title
+a:focus-visible)`).
+
+- **Two branches that each add a migration conflict in the model snapshot, and the second to
+  merge has to regenerate, not resolve.** The snapshot holds every migration's model, so a
+  textual merge produces one that matches neither. After rebasing onto the `main` that holds the
+  other migration, take `main`'s snapshot, delete your own `<timestamp>_<Name>.cs` and
+  `.Designer.cs`, and run `dotnet ef migrations add <Name> --project backend/src/VoxLib.Dal`
+  again, so your timestamp sorts last and the snapshot holds both. A development database that
+  applied the old id needs it removed, or the new id creates the table twice: drop the table and
+  delete the `__EFMigrationsHistory` row, as `specs/008-personal-library/quickstart.md` shows.
+
 - **An SVG referenced as an image cannot reach the page's webfonts.** It renders in an
   isolated document, so a wordmark drawn as a `background-image`, an `<img>` or `content`
   silently comes out in a fallback family with nothing visibly wrong. That is why the

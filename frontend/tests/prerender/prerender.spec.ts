@@ -18,7 +18,14 @@ import { expect, test } from '@playwright/test'
  */
 const build = 'build/client'
 
-const accountRoutes = ['register', 'confirm', 'sign-in', 'forgot-password', 'reset-password']
+const accountRoutes = [
+  'register',
+  'confirm',
+  'sign-in',
+  'forgot-password',
+  'reset-password',
+  'library',
+]
 
 test.describe('what the build emits', () => {
   test.skip(
@@ -107,6 +114,17 @@ test.describe('the documents the build emits for readers', () => {
       expect(existsSync(file), `${author.slug} is emitted as a document`).toBe(true)
       expect(readFileSync(file, 'utf8'), `${author.slug} carries their name`).toContain(author.name)
     }
+  })
+
+  test('the landing page carries nothing of the signed-in section (008 SC-006)', () => {
+    // «Продовжити слухати» is on the page only for a signed-in person with a
+    // book in progress, and is drawn in the browser. The document is the
+    // visitor's, and has to be the same as it was before the section existed.
+    const document = readFileSync(`${build}/index.html`, 'utf8')
+
+    expect(document).not.toContain('Продовжити слухати')
+    expect(document).not.toContain('Уся моя бібліотека')
+    expect(document).not.toContain('landing__continue')
   })
 
   test('the search results are not emitted, because they depend on a query', () => {
