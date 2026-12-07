@@ -25,6 +25,9 @@ export function SiteFooter() {
             <Link to="/about">Про проєкт</Link>
           </li>
           <li>
+            <Link to="/feedback">Написати нам</Link>
+          </li>
+          <li>
             {/*
               A plain anchor, not a Link: the licence is a static file the build
               copies, not a route, and asking the router to navigate to it would

@@ -1,0 +1,373 @@
+import { useEffect, useRef, useState } from 'react'
+import { Link, useLocation, useNavigationType } from 'react-router'
+import { FormField } from '../components/FormField'
+import { StatusRegion } from '../components/StatusRegion'
+import { sendFeedback } from '../api/feedback'
+import { useFocusOnChange } from '../account/useFocusOnChange'
+import {
+  EMPTY_DRAFT,
+  FIELDS_OF,
+  KINDS,
+  check,
+  toRequest,
+  type Draft,
+  type DraftField,
+  type Errors,
+  type Kind,
+} from '../feedback/draft'
+import { SITE_NAME } from '../brand'
+import '../styles/account.css'
+import '../styles/feedback.css'
+
+export function meta() {
+  return [
+    { title: `Напишіть нам · ${SITE_NAME}` },
+    // FR-025. Not prerendered and not in the sitemap, so no document for it is
+    // emitted; this covers a crawler that reaches it through the single-page
+    // fallback, as for the account screens.
+    { name: 'robots', content: 'noindex, nofollow' },
+  ]
+}
+
+type Phase = 'editing' | 'submitting' | 'sent'
+
+/** What the confirmation says about what was sent. */
+type Sent = { bookTitle?: string; replyEmail?: string }
+
+const FAILED =
+  'Не вдалося надіслати повідомлення. Перевірте з’єднання та спробуйте ще раз. Ваш текст залишився у формі.'
+
+type Control = HTMLInputElement | HTMLTextAreaElement
+
+export default function FeedbackRoute() {
+  const navigationType = useNavigationType()
+  const location = useLocation()
+
+  const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT)
+  const [errors, setErrors] = useState<Errors>({})
+  const [phase, setPhase] = useState<Phase>('editing')
+  const [failure, setFailure] = useState<string>()
+  const [sent, setSent] = useState<Sent>({})
+
+  // Counters that ask for focus to move once the next render has landed. A
+  // counter rather than a flag, so asking twice in a row still fires.
+  const [focusFirstError, setFocusFirstError] = useState(0)
+  const [focusSend, setFocusSend] = useState(0)
+  const [focusHeading, setFocusHeading] = useState(0)
+
+  const heading = useRef<HTMLHeadingElement>(null)
+  const sendButton = useRef<HTMLButtonElement>(null)
+  const controls = useRef<Partial<Record<DraftField, Control | null>>>({})
+
+  // Set before the request starts and cleared when it ends, because the button
+  // is only disabled once the next render lands, and a second activation can
+  // arrive before that (FR-010).
+  const inFlight = useRef(false)
+
+  const confirmation = useFocusOnChange<HTMLHeadingElement>(phase === 'sent')
+
+  // FR-033. Only on PUSH, a link followed inside the application: a reload or
+  // a step back has not moved anything, and the footer persists across routes,
+  // so without this a person who followed its link would still be focused on it.
+  useEffect(() => {
+    if (navigationType === 'PUSH') {
+      heading.current?.focus()
+    }
+  }, [navigationType, location.key])
+
+  useEffect(() => {
+    if (focusFirstError === 0) {
+      return
+    }
+
+    const first = [...FIELDS_OF[draft.kind], 'replyEmail' as const].find(
+      (field) => errors[field] !== undefined,
+    )
+
+    if (first !== undefined) {
+      controls.current[first]?.focus()
+    }
+    // Only when asked: typing changes `errors` no more than it changes `draft`.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusFirstError])
+
+  useEffect(() => {
+    if (focusSend > 0) {
+      sendButton.current?.focus()
+    }
+  }, [focusSend])
+
+  useEffect(() => {
+    if (focusHeading > 0) {
+      heading.current?.focus()
+    }
+  }, [focusHeading])
+
+  function change(field: DraftField, value: string) {
+    setDraft((current) => ({ ...current, [field]: value }))
+  }
+
+  function chooseKind(kind: Kind) {
+    setDraft((current) => ({ ...current, kind }))
+    // The errors belong to the fields of the kind that was on screen.
+    setErrors({})
+    setFailure(undefined)
+  }
+
+  function control(field: DraftField) {
+    return (element: Control | null) => {
+      controls.current[field] = element
+    }
+  }
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault()
+
+    if (inFlight.current) {
+      return
+    }
+
+    const found = check(draft)
+
+    if (Object.keys(found).length > 0) {
+      setErrors(found)
+      setFailure(undefined)
+      setFocusFirstError((count) => count + 1)
+      return
+    }
+
+    inFlight.current = true
+    setPhase('submitting')
+    setErrors({})
+    setFailure(undefined)
+
+    const result = await sendFeedback(toRequest(draft, ''))
+
+    inFlight.current = false
+
+    if (result.ok) {
+      setSent({
+        bookTitle: draft.kind === 'book' ? draft.bookTitle.trim() : undefined,
+        replyEmail: draft.replyEmail.trim() === '' ? undefined : draft.replyEmail.trim(),
+      })
+      setPhase('sent')
+      return
+    }
+
+    setPhase('editing')
+
+    if (result.reason === 'invalid') {
+      // The API's own sentences, for the fields this kind shows. An answer with
+      // none of them is what send() returns when the antiforgery check refuses
+      // twice, and it must not leave the page silent.
+      const server: Errors = {}
+
+      for (const field of FIELDS_OF[draft.kind]) {
+        const sentence = result.errors[field]?.[0]
+
+        if (sentence !== undefined) {
+          server[field] = sentence
+        }
+      }
+
+      const reply = result.errors.replyEmail?.[0]
+
+      if (reply !== undefined) {
+        server.replyEmail = reply
+      }
+
+      if (Object.keys(server).length > 0) {
+        setErrors(server)
+        setFocusFirstError((count) => count + 1)
+        return
+      }
+    }
+
+    setFailure(result.reason === 'tooManyAttempts' ? result.detail : FAILED)
+    setFocusSend((count) => count + 1)
+  }
+
+  function startAgain() {
+    setDraft(EMPTY_DRAFT)
+    setErrors({})
+    setFailure(undefined)
+    setSent({})
+    setPhase('editing')
+    setFocusHeading((count) => count + 1)
+  }
+
+  if (phase === 'sent') {
+    return (
+      <div className="account">
+        <h1 className="account__heading" ref={confirmation} tabIndex={-1}>
+          Дякуємо! Повідомлення надіслано
+        </h1>
+
+        <StatusRegion tone="status">
+          {sent.bookTitle !== undefined && (
+            <p>Ми записали ваше прохання додати книжку „{sent.bookTitle}“.</p>
+          )}
+          <p>
+            {sent.replyEmail === undefined
+              ? 'Ви не залишили адреси, тож ми не зможемо відповісти, але повідомлення прочитаємо.'
+              : `Якщо знадобиться відповідь, ми напишемо на адресу ${sent.replyEmail}.`}
+          </p>
+        </StatusRegion>
+
+        <div className="account__actions">
+          <button type="button" onClick={startAgain}>
+            Написати ще одне повідомлення
+          </button>
+        </div>
+
+        <div className="account__links">
+          <Link to="/books">Повернутися до каталогу</Link>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="account">
+      <h1 className="account__heading" ref={heading} tabIndex={-1}>
+        Напишіть нам
+      </h1>
+
+      <p className="account__intro">
+        Поділіться ідеєю, попросіть додати книжку або повідомте, що щось не працює. Ми читаємо кожне
+        повідомлення.
+      </p>
+
+      <form className="account__form feedback__form" method="post" onSubmit={submit} noValidate>
+        <fieldset className="feedback__kind">
+          <legend className="feedback__legend">Про що ви пишете?</legend>
+
+          {KINDS.map(({ kind, label }) => (
+            <label className="feedback__option" key={kind}>
+              <input
+                className="feedback__radio"
+                type="radio"
+                name="kind"
+                value={kind}
+                checked={draft.kind === kind}
+                onChange={() => chooseKind(kind)}
+              />
+              <span className="feedback__mark" aria-hidden="true" />
+              <span>{label}</span>
+            </label>
+          ))}
+        </fieldset>
+
+        {draft.kind === 'idea' && (
+          <FormField
+            label="Ваша ідея чи пропозиція"
+            type="text"
+            name="message"
+            value={draft.message}
+            onChange={(value) => change('message', value)}
+            autoComplete="off"
+            hint="До 4000 символів."
+            error={errors.message}
+            multiline
+            rows={8}
+            inputRef={control('message')}
+          />
+        )}
+
+        {draft.kind === 'book' && (
+          <>
+            <FormField
+              label="Назва книжки"
+              type="text"
+              name="bookTitle"
+              value={draft.bookTitle}
+              onChange={(value) => change('bookTitle', value)}
+              autoComplete="off"
+              error={errors.bookTitle}
+              inputRef={control('bookTitle')}
+            />
+            <FormField
+              label="Автор (необов’язково)"
+              type="text"
+              name="bookAuthor"
+              value={draft.bookAuthor}
+              onChange={(value) => change('bookAuthor', value)}
+              autoComplete="off"
+              required={false}
+              error={errors.bookAuthor}
+              inputRef={control('bookAuthor')}
+            />
+            <FormField
+              label="Коментар (необов’язково)"
+              type="text"
+              name="message"
+              value={draft.message}
+              onChange={(value) => change('message', value)}
+              autoComplete="off"
+              required={false}
+              hint="Наприклад, у якому перекладі чи виданні. До 4000 символів."
+              error={errors.message}
+              multiline
+              rows={4}
+              inputRef={control('message')}
+            />
+          </>
+        )}
+
+        {draft.kind === 'bug' && (
+          <>
+            <FormField
+              label="Що сталося?"
+              type="text"
+              name="message"
+              value={draft.message}
+              onChange={(value) => change('message', value)}
+              autoComplete="off"
+              hint="Опишіть, що ви робили і що пішло не так. До 4000 символів."
+              error={errors.message}
+              multiline
+              rows={8}
+              inputRef={control('message')}
+            />
+            <FormField
+              label="Сторінка, де це сталося (необов’язково)"
+              type="text"
+              name="page"
+              value={draft.page}
+              onChange={(value) => change('page', value)}
+              autoComplete="off"
+              required={false}
+              hint="Адреса сторінки або її назва."
+              error={errors.page}
+              inputRef={control('page')}
+            />
+          </>
+        )}
+
+        <FormField
+          label="Адреса для відповіді (необов’язково)"
+          type="email"
+          name="replyEmail"
+          value={draft.replyEmail}
+          onChange={(value) => change('replyEmail', value)}
+          autoComplete="email"
+          required={false}
+          hint="Залиште адресу, якщо хочете отримати відповідь."
+          error={errors.replyEmail}
+          inputRef={control('replyEmail')}
+        />
+
+        <div className="account__actions">
+          <button type="submit" ref={sendButton} disabled={phase === 'submitting'}>
+            Надіслати повідомлення
+          </button>
+        </div>
+      </form>
+
+      <StatusRegion tone={failure === undefined ? 'status' : 'alert'}>
+        {phase === 'submitting' && <p>Надсилаємо повідомлення…</p>}
+        {failure !== undefined && <p>{failure}</p>}
+      </StatusRegion>
+    </div>
+  )
+}

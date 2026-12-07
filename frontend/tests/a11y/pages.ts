@@ -62,6 +62,7 @@ export const PAGES_IN_SCOPE: readonly PageInScope[] = [
     path: `/search?q=${encodeURIComponent(SEARCH_TERM)}`,
     settled: 'main [role="status"]',
   },
+  { name: 'the feedback page', path: '/feedback', settled: 'h1' },
   { name: 'not found', path: '/no-such-page-exists', settled: 'h1' },
   { name: 'register', path: '/register', settled: 'h1' },
   { name: 'confirming an address', path: `/confirm?${DEAD_LINK}`, settled: 'h1' },

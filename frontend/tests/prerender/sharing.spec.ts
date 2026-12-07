@@ -85,7 +85,7 @@ test.describe('sharing a link', () => {
   test('the account screens and the search page are still kept out of an index', async ({
     page,
   }) => {
-    for (const path of ['/register', '/sign-in', '/forgot-password', '/search?q=x']) {
+    for (const path of ['/register', '/sign-in', '/forgot-password', '/search?q=x', '/feedback']) {
       await page.goto(path)
       await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/)
     }
@@ -133,5 +133,16 @@ test.describe('sharing a link', () => {
     // And nothing that is deliberately not indexed.
     expect(listed).not.toContain('/search')
     expect(listed).not.toContain('/sign-in')
+    expect(listed).not.toContain('/feedback')
+  })
+
+  /**
+   * 007 FR-025. The feedback form is a task and not a place: it is served by the
+   * single-page fallback, so the build emits no document for it, and a page that
+   * was never generated is one a crawler cannot be handed.
+   */
+  test('the feedback page is no emitted document', () => {
+    expect(existsSync(`${build}/feedback/index.html`)).toBe(false)
+    expect(existsSync(`${build}/feedback.html`)).toBe(false)
   })
 })

@@ -36,6 +36,10 @@ export interface paths {
     /** List the caller's listening positions, with their books */
     get: operations["ListListeningPositions"];
   };
+  "/api/feedback": {
+    /** Send a message to the library's owner */
+    post: operations["SendFeedback"];
+  };
   "/api/weatherforecast": {
     get: operations["GetWeatherForecast"];
   };
@@ -172,6 +176,15 @@ export interface components {
     CreditRole: "author" | "compiler";
     EmailOnlyRequest: {
       email: null | string;
+    };
+    FeedbackRequest: {
+      kind: null | string;
+      message: null | string;
+      bookTitle: null | string;
+      bookAuthor: null | string;
+      page: null | string;
+      replyEmail: null | string;
+      extra: null | string;
     };
     HttpValidationProblemDetails: {
       type?: null | string;
@@ -465,6 +478,32 @@ export interface operations {
       /** @description Unauthorized */
       401: {
         content: never;
+      };
+    };
+  };
+  /** Send a message to the library's owner */
+  SendFeedback: {
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["FeedbackRequest"];
+      };
+    };
+    responses: {
+      /** @description Accepted */
+      202: {
+        content: never;
+      };
+      /** @description Bad Request */
+      400: {
+        content: {
+          "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        content: {
+          "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
       };
     };
   };
