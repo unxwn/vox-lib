@@ -420,6 +420,12 @@ builder.Services.AddHsts(options =>
     options.ExcludedHosts.Clear();
 });
 
+// First, so it is outermost: host filtering is itself a start-up filter and
+// has to see the rewritten host (Hosting/HealthHost.cs).
+builder.Services.Insert(
+    0,
+    ServiceDescriptor.Transient<Microsoft.AspNetCore.Hosting.IStartupFilter, HealthHost>());
+
 var app = builder.Build();
 
 // A verb runs and exits without serving, and an instance that must not run says

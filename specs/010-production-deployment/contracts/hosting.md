@@ -109,7 +109,11 @@ GET /health:
 ```
 
 No database access, no authentication, no `X-Robots-Tag`. The platform's check calls it over its
-private network every 30 seconds with a 5-second timeout and a 10-second grace period.
+private network every 30 seconds with a 5-second timeout and a 10-second grace period. That check
+does not send the public host name, so `/health` is exempt from host filtering (`Hosting/HealthHost.cs`
+rewrites its `Host` to the first named entry of `AllowedHosts` ahead of the filter); every other path
+is refused for a host not in `AllowedHosts`. `fly.toml` needs no `Host` header, and the domain move
+cannot break the check.
 
 ## 8. What a production instance refuses to do at start
 
