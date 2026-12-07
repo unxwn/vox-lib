@@ -20,8 +20,17 @@ public interface IFeedbackStore
         int batchSize,
         CancellationToken cancellationToken);
 
-    /// <summary>Writes the four delivery columns of this message and nothing else.</summary>
-    Task SaveDeliveryAsync(FeedbackMessage message, CancellationToken cancellationToken);
+    /// <summary>
+    /// Writes the four delivery columns of this message and nothing else, but
+    /// only while the row still holds the claim this caller took, that is while
+    /// its next attempt is still <paramref name="claimedUntil"/>. A caller whose
+    /// lease ran out and whose message another has since claimed, sent or given
+    /// up on writes nothing. Returns whether the row was written.
+    /// </summary>
+    Task<bool> SaveDeliveryAsync(
+        FeedbackMessage message,
+        DateTimeOffset? claimedUntil,
+        CancellationToken cancellationToken);
 
     /// <summary>Deletes every message received before the cutoff, in any state. Returns how many.</summary>
     Task<int> DeleteReceivedBeforeAsync(DateTimeOffset cutoff, CancellationToken cancellationToken);

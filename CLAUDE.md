@@ -286,9 +286,10 @@ just added>`, and restart the dev server rather than hunting the CSS. Touching t
 
 - **Production must set `Feedback:Recipient`, or feedback is stored and never mailed.** The value is
   empty in `appsettings.json` on purpose and `feedback@vox-lib.local`, which only Mailpit receives,
-  in the development file. Without it the API logs one warning at startup, every message waits
-  `Pending` with no attempt counted, and the visitor still sees the confirmation, so nothing on the
-  site shows the owner is hearing nothing. `FeedbackDeliveryWorker` is the API's one background
+  in the development file. Without it the API logs one warning at startup and one per message when
+  it arrives, every message waits `Pending` with no attempt counted (the worker's passes claim
+  nothing and log nothing), and the visitor still sees the confirmation, so nothing on the site
+  shows the owner is hearing nothing. `FeedbackDeliveryWorker` is the API's one background
   service; it makes the retries and deletes messages after 90 days.
 
 - **Every test fixture that is not about delivery sets `Feedback:DeliveryWorker:Enabled=false`.**

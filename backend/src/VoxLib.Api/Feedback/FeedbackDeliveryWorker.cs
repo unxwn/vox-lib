@@ -29,9 +29,11 @@ public sealed class FeedbackDeliveryWorker(
                 await RunOnceAsync(stoppingToken);
             }
         }
-        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+        catch (Exception) when (stoppingToken.IsCancellationRequested)
         {
-            // The host is stopping.
+            // The host is stopping. Not only an OperationCanceledException: a
+            // database driver reports a cancelled command in its own type, and
+            // that must not be logged as the service having failed.
         }
     }
 

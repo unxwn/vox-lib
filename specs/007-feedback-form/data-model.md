@@ -58,9 +58,7 @@ FeedbackMessage
       throws if FeedbackRules.Check(draft) is not empty,
       starts Pending, 0 attempts, NextAttemptAt = now + DeliverySchedule.Lease
   RecordAttempt(succeeded, now)
-  PostponeUnconfigured(now)
-      no recipient configured: attempts unchanged, still Pending, NextAttemptAt = now + Lease
-  IsExpired(now) = ReceivedAt <= now - DeliverySchedule.RetentionPeriod
+  IsExpired(now) = ReceivedAt < now - DeliverySchedule.RetentionPeriod   (older than 90 days, as the store deletes)
 ```
 
 ### Rules (`FeedbackRules`, unit-tested)
@@ -95,13 +93,15 @@ which the API's wording and the tests read rather than restating.
       └────────────▶ Undelivered          (NextAttemptAt = null; error logged with Id)
 
    Delay after the 1st failure: 5 min; 2nd: 30 min; 3rd: 2 h; 4th: 6 h; 5th: 24 h
-   Lease (claim, and the request's own first attempt): 2 min
+   Lease (claim, and the request's own first attempt): BatchSize x AttemptBudget + 1 min = 4 min 20 s
+   AttemptBudget: 10 s   BatchSize: 20
    MaxAttempts: 6        RetentionPeriod: 90 days
 ```
 
-- An attempt skipped because no recipient is configured is not an attempt: `PostponeUnconfigured`
-  leaves the attempts and the `Pending` state alone and moves `NextAttemptAt` one lease ahead
-  (research R2).
+- An attempt skipped because no recipient is configured is not an attempt: the worker's pass claims
+  nothing and the request's own attempt writes nothing, so the message keeps its attempts, its
+  `Pending` state and its `NextAttemptAt`, and is delivered by the first pass after a restart that
+  reads an address (research R2).
 - `Sent` and `Undelivered` are final. Nothing moves a message out of them except deletion at the
   end of retention. Re-queuing an undelivered message by hand is an SQL update the quickstart shows.
 - Deletion applies to every state (FR-022).
@@ -111,6 +111,7 @@ which the API's wording and the tests read rather than restating.
 ```text
 AddAsync(FeedbackMessage, ct)
 ClaimDueAsync(now, lease, batchSize, ct) -> IReadOnlyList<FeedbackMessage>   one statement, R2
+SaveDeliveryAsync(message, claimedUntil, ct) -> bool   writes only while next_attempt_at is still claimedUntil
 SaveDeliveryAsync(FeedbackMessage, ct)        writes the four delivery columns only
 DeleteReceivedBeforeAsync(cutoff, ct) -> int
 ```

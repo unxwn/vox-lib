@@ -64,11 +64,11 @@ least 24). The sixth failure marks the message `undelivered` and logs an error w
 (FR-018). The schedule is `DeliverySchedule` in `VoxLib.Model/Feedback/`.
 
 A message is **claimed** before it is attempted by one conditional statement that moves its
-`next_attempt_at` forward by a lease of 2 minutes only if it is still due and still `pending`:
+`next_attempt_at` forward by the lease (below) only if it is still due and still `pending`:
 
 ```sql
 UPDATE feedback_messages
-   SET next_attempt_at = @now + interval '2 minutes'
+   SET next_attempt_at = @now + @lease
  WHERE id IN (SELECT id FROM feedback_messages
                WHERE delivery_state = 'pending' AND next_attempt_at <= @now
                ORDER BY next_attempt_at
@@ -91,10 +91,17 @@ dies before `sent` is written, the lease expires and the message is sent again. 
 says so. Exactly-once delivery over SMTP does not exist, and a duplicate in the owner's inbox costs
 nothing.
 
-**Unconfigured recipient** (FR-019): the worker and the request skip the attempt without counting
-it and without moving the message towards `undelivered`; `next_attempt_at` is pushed one lease
-ahead so the worker does not spin on it. A warning is logged at startup and once per skipped
-message. When the address is configured and the API restarts, the next tick delivers them.
+**The lease covers the whole batch.** A pass sends its messages one after another, each for up to
+the 10 second attempt budget, so the lease is `BatchSize x AttemptBudget + 1 minute` (both constants
+live next to it in `DeliverySchedule`). The write that records an attempt is conditional on the row
+still holding the claim (`next_attempt_at` unchanged), so a pass that did overrun cannot turn a
+message another instance has sent back into a pending one.
+
+**Unconfigured recipient** (FR-019): the worker's pass returns before claiming anything and the
+request's own attempt returns before writing anything, so nothing is counted, nothing moves towards
+`undelivered`, and the log stays quiet: a warning at startup and one when each message arrives, and
+none from the passes that follow. The messages stay due; when the address is configured and the API
+restarts, the next tick delivers them.
 
 ## R3. The owner's email: recipient, sender, reply address
 
@@ -199,6 +206,13 @@ path's uniform `Retry-After` is deliberate (it must look like a lockout, 002 FR-
   limiter type.
 - **Retry-After from the lease** is honest for feedback (the person is told the real wait, FR-027),
   and nothing about it needs to be indistinguishable from anything else.
+
+**Accepted: a refused antiforgery token spends a permit.** The limiter runs before the endpoint
+filter that checks the token, so the refused request counts, and `send()` retries once, so a stale
+token (after signing in or out in another tab) costs two of the ten hourly permits for that message.
+Counting only requests that passed the check would mean taking permits by hand inside the filter and
+rebuilding the rejection path, for a case that needs a sign-in change between loading the form and
+sending it. Not changed; the account path is untouched either way.
 
 **Caveat recorded, not solved**: behind a reverse proxy, `RemoteIpAddress` is the proxy and every
 visitor shares one budget. That is already true of the account limit, and the fix (forwarded

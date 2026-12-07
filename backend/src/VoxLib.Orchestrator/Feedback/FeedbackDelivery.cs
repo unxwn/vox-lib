@@ -23,28 +23,24 @@ public sealed class FeedbackDelivery(
     ILogger<FeedbackDelivery> logger)
 {
     /// <summary>
-    /// What one attempt may take. MailKit's own default is two minutes, which
-    /// would hold a visitor's confirmation for that long whenever the provider
-    /// hangs, and that is exactly the outage this feature is built for
-    /// (research R1).
-    /// </summary>
-    private static readonly TimeSpan AttemptBudget = TimeSpan.FromSeconds(10);
-
-    /// <summary>How many due messages one pass takes, so a long outage drains over a few ticks.</summary>
-    private const int BatchSize = 20;
-
-    /// <summary>
     /// Makes the attempt that is due for every pending message whose time has
     /// come. The claim moves each message's next attempt one lease ahead, so a
     /// second caller, or a second instance, takes none of the same ones
-    /// (FR-017).
+    /// (FR-017). Without a recipient it takes nothing and says nothing: the
+    /// startup warning and the one at each message's arrival already have, and
+    /// the messages wait, due, for the restart that reads an address (FR-019).
     /// </summary>
     public async Task DeliverDueAsync(CancellationToken cancellationToken)
     {
+        if (!recipient.IsConfigured)
+        {
+            return;
+        }
+
         var due = await store.ClaimDueAsync(
             clock.GetUtcNow(),
             DeliverySchedule.Lease,
-            BatchSize,
+            DeliverySchedule.BatchSize,
             cancellationToken);
 
         foreach (var message in due)
@@ -75,15 +71,14 @@ public sealed class FeedbackDelivery(
     /// <summary>
     /// Makes one attempt to email this message and records what happened.
     /// Without a configured recipient there is nothing to attempt: the message
-    /// waits, and the attempt is not counted (FR-019).
+    /// is left as it is, and the attempt is not counted (FR-019).
     /// </summary>
     public async Task AttemptAsync(FeedbackMessage message, CancellationToken cancellationToken)
     {
+        var claimedUntil = message.NextAttemptAt;
+
         if (!recipient.IsConfigured)
         {
-            message.PostponeUnconfigured(clock.GetUtcNow());
-            await store.SaveDeliveryAsync(message, cancellationToken);
-
             logger.LogWarning(
                 "Feedback message {MessageId} was not emailed because no recipient is configured.",
                 message.Id);
@@ -92,7 +87,7 @@ public sealed class FeedbackDelivery(
         }
 
         using var budget = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        budget.CancelAfter(AttemptBudget);
+        budget.CancelAfter(DeliverySchedule.AttemptBudget);
 
         var succeeded = false;
 
@@ -111,7 +106,16 @@ public sealed class FeedbackDelivery(
         }
 
         message.RecordAttempt(succeeded, clock.GetUtcNow());
-        await store.SaveDeliveryAsync(message, cancellationToken);
+
+        if (!await store.SaveDeliveryAsync(message, claimedUntil, cancellationToken))
+        {
+            logger.LogWarning(
+                "Feedback message {MessageId} was claimed by someone else before this attempt "
+                    + "finished; its outcome was not written.",
+                message.Id);
+
+            return;
+        }
 
         if (message.DeliveryState == DeliveryState.Undelivered)
         {

@@ -48,12 +48,13 @@ public sealed class FeedbackStore(VoxLibDbContext database) : IFeedbackStore
         return [.. rows.Select(row => row.ToDomain())];
     }
 
-    public async Task SaveDeliveryAsync(
+    public async Task<bool> SaveDeliveryAsync(
         FeedbackMessage message,
+        DateTimeOffset? claimedUntil,
         CancellationToken cancellationToken)
     {
-        await database.FeedbackMessages
-            .Where(row => row.Id == message.Id)
+        var written = await database.FeedbackMessages
+            .Where(row => row.Id == message.Id && row.NextAttemptAt == claimedUntil)
             .ExecuteUpdateAsync(
                 set => set
                     .SetProperty(row => row.DeliveryState, message.DeliveryState)
@@ -61,6 +62,8 @@ public sealed class FeedbackStore(VoxLibDbContext database) : IFeedbackStore
                     .SetProperty(row => row.NextAttemptAt, message.NextAttemptAt)
                     .SetProperty(row => row.SentAt, message.SentAt),
                 cancellationToken);
+
+        return written > 0;
     }
 
     public Task<int> DeleteReceivedBeforeAsync(

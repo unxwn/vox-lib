@@ -87,16 +87,8 @@ public sealed class FeedbackMessage
         DeliveryState = NextAttemptAt is null ? DeliveryState.Undelivered : DeliveryState.Pending;
     }
 
-    /// <summary>
-    /// No recipient is configured, so there was nothing to attempt. Not an
-    /// attempt: the count stays, the message stays pending, and the next look is
-    /// one lease away so the worker does not spin on it.
-    /// </summary>
-    public void PostponeUnconfigured(DateTimeOffset now) =>
-        NextAttemptAt = now + DeliverySchedule.Lease;
-
     public bool IsExpired(DateTimeOffset now) =>
-        ReceivedAt <= now - DeliverySchedule.RetentionPeriod;
+        ReceivedAt < now - DeliverySchedule.RetentionPeriod;
 
     /// <summary>
     /// Rebuilds a stored message. For the persistence layer only; it applies no

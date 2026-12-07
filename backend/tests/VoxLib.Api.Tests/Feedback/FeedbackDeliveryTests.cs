@@ -1,5 +1,6 @@
 using System.Net;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using VoxLib.Api.Tests.Infrastructure;
 using VoxLib.Dal.Feedback;
@@ -107,6 +108,42 @@ public class FeedbackDeliveryTests(FlakyMailFeedbackFixture fixture) : IAsyncLif
         Assert.Equal(DeliveryState.Sent, (await ReloadAsync(row.Id)).DeliveryState);
     }
 
+    /// <summary>
+    /// A pass whose lease ran out while it was still sending: another instance
+    /// claimed the message and sent it, and the first one's late failure must
+    /// not turn it back into a pending one.
+    /// </summary>
+    [Fact]
+    public async Task A_late_write_from_a_lost_claim_changes_nothing()
+    {
+        var row = await SendOneAsync(Token());
+        await fixture.MakeDueAsync(row.Id);
+
+        await using var first = fixture.Services.CreateAsyncScope();
+        await using var second = fixture.Services.CreateAsyncScope();
+        var firstStore = first.ServiceProvider.GetRequiredService<IFeedbackStore>();
+        var secondStore = second.ServiceProvider.GetRequiredService<IFeedbackStore>();
+
+        var slow = Assert.Single(await firstStore.ClaimDueAsync(
+            DateTimeOffset.UtcNow, DeliverySchedule.Lease, DeliverySchedule.BatchSize, CancellationToken.None));
+        var slowClaim = slow.NextAttemptAt;
+
+        // The lease ran out, and somebody else took the message and sent it.
+        await fixture.MakeDueAsync(row.Id);
+        var quick = Assert.Single(await secondStore.ClaimDueAsync(
+            DateTimeOffset.UtcNow, DeliverySchedule.Lease, DeliverySchedule.BatchSize, CancellationToken.None));
+        var quickClaim = quick.NextAttemptAt;
+        quick.RecordAttempt(true, DateTimeOffset.UtcNow);
+        Assert.True(await secondStore.SaveDeliveryAsync(quick, quickClaim, CancellationToken.None));
+
+        slow.RecordAttempt(false, DateTimeOffset.UtcNow);
+        Assert.False(await firstStore.SaveDeliveryAsync(slow, slowClaim, CancellationToken.None));
+
+        var after = await ReloadAsync(row.Id);
+        Assert.Equal(DeliveryState.Sent, after.DeliveryState);
+        Assert.Null(after.NextAttemptAt);
+    }
+
     [Fact]
     public async Task Six_failures_leave_the_message_undelivered_with_an_error_and_no_visitor_text_in_the_logs()
     {
@@ -176,10 +213,11 @@ public class FeedbackUnconfiguredRecipientTests(UnconfiguredRecipientFixture fix
         var after = Assert.Single(await fixture.StoredAsync());
         Assert.Equal(0, after.DeliveryAttempts);
         Assert.Equal(DeliveryState.Pending, after.DeliveryState);
-        Assert.True(after.NextAttemptAt > DateTimeOffset.UtcNow);
         Assert.Empty(fixture.Email.Sent);
 
-        Assert.Contains(
+        // One warning about the message, when it was taken in, and none from
+        // the passes after: the worker does not repeat it every few minutes.
+        Assert.Single(
             fixture.Logs.Entries,
             entry => entry.Level == LogLevel.Warning
                 && entry.Message.Contains(row.Id.ToString(), StringComparison.Ordinal));

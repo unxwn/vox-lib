@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using VoxLib.Api.Tests.Infrastructure;
 using VoxLib.Dal.Feedback;
 using VoxLib.Model.Feedback;
@@ -46,5 +47,25 @@ public class FeedbackRetentionTests(FeedbackApiFixture fixture)
 
         Assert.Contains(kept.Id, left);
         Assert.All(expired, row => Assert.DoesNotContain(row.Id, left));
+    }
+
+    [Fact]
+    public async Task A_message_exactly_as_old_as_the_cutoff_is_kept()
+    {
+        var cutoff = DateTimeOffset.FromUnixTimeMilliseconds(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+        var edge = Row(DeliveryState.Sent, cutoff);
+
+        await fixture.ReadAsync(async database =>
+        {
+            database.FeedbackMessages.Add(edge);
+            return await database.SaveChangesAsync();
+        });
+
+        await using var scope = fixture.Services.CreateAsyncScope();
+        var store = scope.ServiceProvider.GetRequiredService<IFeedbackStore>();
+
+        await store.DeleteReceivedBeforeAsync(cutoff, CancellationToken.None);
+
+        Assert.Contains(edge.Id, (await fixture.StoredAsync()).Select(row => row.Id));
     }
 }

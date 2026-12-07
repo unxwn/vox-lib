@@ -268,25 +268,19 @@ public class FeedbackRulesTests
     }
 
     [Fact]
-    public void Postponing_for_want_of_a_recipient_counts_no_attempt()
-    {
-        var message = FeedbackMessage.Receive(Idea(), Now);
-        var later = Now.AddMinutes(10);
-
-        message.PostponeUnconfigured(later);
-
-        Assert.Equal(0, message.DeliveryAttempts);
-        Assert.Equal(DeliveryState.Pending, message.DeliveryState);
-        Assert.Equal(later + DeliverySchedule.Lease, message.NextAttemptAt);
-    }
-
-    [Fact]
     public void A_message_expires_ninety_days_after_it_arrived()
     {
         var message = FeedbackMessage.Receive(Idea(), Now);
 
-        Assert.False(message.IsExpired(Now.AddDays(90).AddMinutes(-1)));
-        Assert.True(message.IsExpired(Now.AddDays(90)));
+        // "Older than 90 days", as the store deletes: exactly 90 is still kept.
+        Assert.False(message.IsExpired(Now.AddDays(90)));
+        Assert.True(message.IsExpired(Now.AddDays(90).AddTicks(1)));
+    }
+
+    [Fact]
+    public void The_lease_outlasts_a_whole_batch_of_attempts_each_taking_its_full_budget()
+    {
+        Assert.True(DeliverySchedule.Lease > DeliverySchedule.BatchSize * DeliverySchedule.AttemptBudget);
     }
 
     private static FeedbackDraft WithLine(FeedbackField field, string value) =>
