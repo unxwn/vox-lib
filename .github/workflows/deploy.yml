@@ -1,0 +1,120 @@
+# Builds the production image and releases it to Fly.io. See
+# specs/010-production-deployment/contracts/workflows.md.
+#
+# Run by hand for now. The trigger on a green CI run, the queue, the check of the
+# live site after a release and rollback by revision arrive with the next story.
+name: Deploy
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: build image
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+      packages: write
+
+    # The frontend is prerendered by reading the catalogue from a running API, so
+    # this job needs the database and the API, exactly as the CI frontend job
+    # does. The data is the repository's own catalogue, seeded into an empty
+    # database, never production's (research R3).
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: voxlib
+          POSTGRES_PASSWORD: voxlib
+          POSTGRES_DB: voxlib
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U voxlib -d voxlib"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+
+    outputs:
+      image: ${{ steps.image.outputs.name }}
+
+    env:
+      VOXLIB_DB_CONNECTION: Host=localhost;Port=5432;Database=voxlib;Username=voxlib;Password=voxlib
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      # The cover addresses in the prerendered pages are composed from this
+      # setting, so the build API is given production's public address for covers.
+      # It reads no cover and writes none: the address is all it uses.
+      - name: Start the API for the prerender
+        env:
+          Covers__PublicBaseUrl: ${{ vars.COVERS_PUBLIC_URL }}
+        run: |
+          dotnet run --project backend/src/VoxLib.Api --launch-profile http > /tmp/api.log 2>&1 &
+          for _ in $(seq 1 60); do
+            if curl -fsS http://localhost:5080/health > /dev/null 2>&1; then
+              echo "API is up"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "The API did not become healthy in time:"
+          cat /tmp/api.log
+          exit 1
+
+      - name: Name the image
+        id: image
+        run: |
+          repository="${GITHUB_REPOSITORY,,}"
+          echo "name=ghcr.io/${repository}:${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
+
+      # The host network, so that `localhost:5080` inside the build is the API
+      # started above (research R2). If the runner refuses that, the fallback is
+      # to build the frontend here and copy it into the image: see R2.
+      - name: Build the image
+        run: >
+          docker build --network host
+          --build-arg VOXLIB_API_ORIGIN=http://localhost:5080
+          --build-arg VOXLIB_SITE_ORIGIN=${{ vars.SITE_ORIGIN }}
+          --build-arg SOURCE_REVISION=${{ github.sha }}
+          --tag ${{ steps.image.outputs.name }}
+          .
+
+      - name: Push the image
+        env:
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$REGISTRY_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker push "${{ steps.image.outputs.name }}"
+
+      - name: Show API log on failure
+        if: failure()
+        run: cat /tmp/api.log || true
+
+  deploy:
+    name: deploy
+    needs: build
+    runs-on: ubuntu-latest
+    environment: production
+
+    steps:
+      # flyctl reads fly.toml for the release command and the machine's shape.
+      - uses: actions/checkout@v7
+
+      - uses: superfly/flyctl-actions/setup-flyctl@master
+
+      # The platform runs `release` on a temporary machine first, and a non-zero
+      # exit from it fails this step and leaves the running site as it was.
+      - name: Deploy the image
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: flyctl deploy --image "${{ needs.build.outputs.image }}" --app "${{ vars.FLY_APP }}"
