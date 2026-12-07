@@ -189,14 +189,19 @@ fly secrets set --stage --app <app> \
   Smtp__Host='smtp-relay.brevo.com' \
   Smtp__User='<SMTP_USER>' \
   Smtp__Password='<SMTP_PASSWORD>' \
-  Smtp__FromAddress='<SMTP_FROM>'
+  Smtp__FromAddress='<SMTP_FROM>' \
+  Feedback__Recipient='<your own address>'
 ```
 
 Single quotes matter: the connection string contains `;`, which the shell would otherwise split on.
 
-All fifteen are required, and none has a fallback in production. A release that finds one empty
+The first fifteen are required, and none has a fallback in production. A release that finds one empty
 stops before touching anything (exit code 2) and names it. `AllowedHosts` must be the site's host:
 the value `*`, which is what the committed settings carry, counts as not set.
+
+`Feedback__Recipient` is where messages from the feedback form are mailed. It is optional: without
+it the site still starts and the visitor still sees the confirmation, but every message is stored
+and never mailed, and the only sign is a warning in the log.
 
 **Check**: `fly secrets list --app <app>` shows the fifteen names (values are never shown back).
 

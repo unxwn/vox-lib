@@ -345,7 +345,7 @@ device and offers the way back to the place this one left.
 
 Feedback (`Feedback/`) is the API's first background service. `FeedbackIntake` stores a message
 first and makes one bounded attempt to email it, so the visitor's confirmation never depends on
-mail; `FeedbackDeliveryWorker` then wakes once a minute, retries what is due on a schedule held in
+mail; `FeedbackDeliveryWorker` then makes a pass at start and once a minute after, retries what is due on a schedule held in
 `DeliverySchedule`, and deletes messages after 90 days. It is a timer over the table rather than a
 queue because the table already is the queue and survives a restart: a claim is one
 `UPDATE ... FOR UPDATE SKIP LOCKED` that moves the next attempt a lease ahead, so two instances never

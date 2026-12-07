@@ -31,7 +31,7 @@ Three places hold configuration, and nothing else does:
 | `Smtp__User`, `Smtp__Password`           | Brevo SMTP login and SMTP key                                                                             | yes    | yes      |                             |
 | `Smtp__FromAddress`                      | the verified sender; later `no-reply@<domain>`                                                            | no     | yes      | yes                         |
 | `Hsts__IncludeSubDomains`                | unset; `true` after the domain move                                                                       | no     | no       | yes                         |
-| `Feedback__Recipient`                    | the owner's address (only once 007 is merged)                                                             | no     | 007      |                             |
+| `Feedback__Recipient`                    | the owner's address                                                             | no     | 007      |                             |
 
 `Covers__Bucket` and `Audio__Bucket` keep their committed defaults (`vox-lib-covers`,
 `vox-lib-audio`), so the R2 buckets take those names.
