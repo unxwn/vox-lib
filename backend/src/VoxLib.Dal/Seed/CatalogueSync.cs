@@ -308,7 +308,11 @@ public sealed class CatalogueSync(VoxLibDbContext database, ILogger<CatalogueSyn
     /// Every rule, over the whole source, collecting every failure. Nothing is
     /// written until this passes.
     /// </summary>
-    private static void Validate(CatalogueSource source)
+    /// <summary>
+    /// Throws <see cref="CatalogueInvalid"/> listing every rule the source breaks, and
+    /// writes nothing. Public so the release can refuse before anything else is touched.
+    /// </summary>
+    public static void Validate(CatalogueSource source)
     {
         var problems = new List<string>();
         var slugOwners = new Dictionary<string, string>(StringComparer.Ordinal);

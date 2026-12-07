@@ -233,7 +233,7 @@ Single quotes matter: the connection string contains `;`, which the shell would 
    settings**, **Change visibility**, **Public**. The image holds only what the public repository and
    the public site already show, and no secret.
 3. Back on the run, **Re-run failed jobs**. `deploy` runs the release step (database tables, the
-   catalogue, covers, the recordings check) and starts the machine; `verify` checks the site.
+   covers, the recordings check, then the catalogue) and starts the machine; `verify` checks the site.
 4. **Actions**, **Backup**, **Run workflow**. Then **Actions**, **Wake**, **Run workflow**.
 
 **Check**: all three runs are green. `<site>/health` shows `"revision"` equal to the commit you

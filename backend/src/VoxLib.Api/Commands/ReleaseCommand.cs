@@ -13,7 +13,9 @@ namespace VoxLib.Api.Commands;
 /// <para>
 /// Steps run in order and stop at the first failure; each prints one line. The
 /// exit code says which step failed: 2 settings, 3 migrations, 4 catalogue,
-/// 5 covers, 6 recordings. Written to <paramref name="output"/> rather than to
+/// 5 covers, 6 recordings. The catalogue is validated first but written last, so a
+/// release refused for covers or recordings has changed nothing readers see
+/// (the migrations excepted, which are compatible with the previous release). Written to <paramref name="output"/> rather than to
 /// the logger because the platform shows this command's standard output as the
 /// release's log, and a person reads it there.
 /// </para>
@@ -62,13 +64,11 @@ public static class ReleaseCommand
             return 3;
         }
 
+        var catalogue = source ?? CatalogueSource.Embedded();
+
         try
         {
-            var report = await provider
-                .GetRequiredService<CatalogueSync>()
-                .SyncAsync(source ?? CatalogueSource.Embedded(), cancellationToken);
-
-            output.WriteLine($"release: {report.Line}");
+            CatalogueSync.Validate(catalogue);
         }
         catch (CatalogueInvalid invalid)
         {
@@ -79,11 +79,6 @@ public static class ReleaseCommand
                 output.WriteLine($"release:   {problem}");
             }
 
-            return 4;
-        }
-        catch (Exception failure) when (failure is not OperationCanceledException)
-        {
-            output.WriteLine($"release: the catalogue is invalid or could not be written: {failure.Message}");
             return 4;
         }
 
@@ -130,6 +125,24 @@ public static class ReleaseCommand
         {
             output.WriteLine($"release: audio storage could not be checked: {failure.Message}");
             return 6;
+        }
+
+        // Last, because it is the one step that changes what readers see: every
+        // check that can refuse the release has run, and the covers it uploaded
+        // are idempotent by digest, so a refusal above leaves the live catalogue
+        // as it was.
+        try
+        {
+            var report = await provider
+                .GetRequiredService<CatalogueSync>()
+                .SyncAsync(catalogue, cancellationToken);
+
+            output.WriteLine($"release: {report.Line}");
+        }
+        catch (Exception failure) when (failure is not OperationCanceledException)
+        {
+            output.WriteLine($"release: the catalogue could not be written: {failure.Message}");
+            return 4;
         }
 
         return 0;

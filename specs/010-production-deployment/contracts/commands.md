@@ -11,27 +11,31 @@ the top of `Program.cs`, which stays the composition root.
 Run by the platform as `release_command = "release"` (the image's `ENTRYPOINT` is
 `dotnet VoxLib.Api.dll`, so the machine runs `dotnet VoxLib.Api.dll release`).
 
-| Step | Does                                                                                                            | Exit on failure |
-| ---- | --------------------------------------------------------------------------------------------------------------- | --------------- |
-| 1    | `ProductionSettings` check; every empty required setting is named                                               | `2`             |
-| 2    | `Database.MigrateAsync()`; names the migration that failed                                                      | `3`             |
-| 3    | `CatalogueSync.SyncAsync(CatalogueSource.Embedded())`; validation errors are listed in full, nothing is written | `4`             |
-| 4    | Covers: store each embedded cover whose digest differs                                                          | `5`             |
-| 5    | Recordings: `StoredAtAsync` for every key in the source; lists every missing key                                | `6`             |
-|      | Success                                                                                                         | `0`             |
+| Step | Does                                                                                                                | Exit on failure |
+| ---- | ------------------------------------------------------------------------------------------------------------------- | --------------- |
+| 1    | `ProductionSettings` check; every empty required setting is named                                                   | `2`             |
+| 2    | `Database.MigrateAsync()`; names the migration that failed                                                          | `3`             |
+| 3    | `CatalogueSync.Validate(CatalogueSource.Embedded())`; every problem is listed, nothing is written                   | `4`             |
+| 4    | Covers: store each embedded cover whose digest differs                                                              | `5`             |
+| 5    | Recordings: `StoredAtAsync` for every key in the source; lists every missing key                                    | `6`             |
+| 6    | `CatalogueSync.SyncAsync(CatalogueSource.Embedded())`, the only step that changes what readers see; a write failure | `4`             |
+|      | Success                                                                                                             | `0`             |
 
 Each step logs one line on success. Steps run in order and stop at the first failure. Step 2 runs
-before step 3 because a release may add a column the sync writes. The whole command must finish
-within `release_command_timeout` (10 minutes).
+before the sync because a release may add a column the sync writes. The sync is last on purpose: every
+check that can refuse the release (3 to 5) runs before the live catalogue is touched, so a refused
+release changes nothing readers see. Covers uploaded in step 4 are idempotent by digest, and step 2's
+migrations are compatible with the release before (FR-020). The whole command must finish within
+`release_command_timeout` (10 minutes).
 
 Output on success, as an example:
 
 ```text
 release: settings ok
 release: migrations applied: 20270110120000_Example (1)
-release: Catalogue synchronised: books 0 added, 1 updated, 0 withdrawn, 3 unchanged; people 0 added, 0 updated, 4 unchanged.
 release: covers stored: 2, unchanged: 6
 release: recordings present: 8 of 8
+release: Catalogue synchronised: books 0 added, 1 updated, 0 withdrawn, 3 unchanged; people 0 added, 0 updated, 4 unchanged.
 ```
 
 ## `upload-recordings <book-slug> <directory> [--replace]`

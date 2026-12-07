@@ -246,7 +246,7 @@ the value `*`, which is what the committed settings carry, counts as not set.
    **Packages**, `vox-lib`, **Package settings**, **Change visibility**, **Public**. The image holds
    only what the public repository and the public site already show, and no secret.
 4. Back on the run, **Re-run failed jobs**. `deploy` runs the release step (database tables, the
-   catalogue, covers, the recordings check; its output is in the job's log) and starts the machine;
+   covers, the recordings check, then the catalogue; its output is in the job's log) and starts the machine;
    `verify` waits for the new revision on `/health`, then requests the pages.
 5. **Actions**, **Backup**, **Run workflow**. Then **Actions**, **Wake**, **Run workflow**.
 
@@ -305,7 +305,7 @@ the release before it.
 ### If a release fails
 
 The `deploy` job's log ends with the release step's own lines, each starting `release:`, and a
-failed release leaves the running site as it was. The exit code says which step stopped it:
+failed release leaves the running site as it was: the catalogue is written last, after every check that can refuse. The exit code says which step stopped it:
 
 | Code | Step       | Usual cause                                                                 |
 | ---- | ---------- | --------------------------------------------------------------------------- |

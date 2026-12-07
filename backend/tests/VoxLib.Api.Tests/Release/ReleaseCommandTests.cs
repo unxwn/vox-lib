@@ -88,10 +88,49 @@ public class ReleaseCommandTests(ReleaseFixture fixture)
         Assert.Equal(6, code);
         Assert.Contains(absent, output);
         Assert.Contains("1 of ", output);
+    }
 
-        // The database was migrated and the catalogue written before the check,
-        // as the contract says; the release is nonetheless reported failed.
-        Assert.Contains("release: Catalogue synchronised", output);
+    [Theory]
+    [InlineData(5)]
+    [InlineData(6)]
+    public async Task A_refused_release_leaves_the_catalogue_as_it_was(int exitCode)
+    {
+        // A catalogue the repository would change: one title edited by hand.
+        var slug = await TamperWithATitleAsync();
+        Prepare(everyRecording: exitCode != 6, refuseCovers: exitCode == 5);
+
+        var (code, output) = await ReleaseAsync();
+
+        Assert.Equal(exitCode, code);
+        Assert.DoesNotContain("release: Catalogue synchronised", output);
+        Assert.Equal(Tampered, await TitleAsync(slug));
+
+        // A good release puts it right, so the test leaves the database as it found it.
+        Prepare(everyRecording: true, refuseCovers: false);
+        Assert.Equal(0, (await ReleaseAsync()).Code);
+        Assert.NotEqual(Tampered, await TitleAsync(slug));
+    }
+
+    private const string Tampered = "Змінено вручну";
+
+    private async Task<string> TamperWithATitleAsync()
+    {
+        await using var scope = fixture.ServicesForRelease.CreateAsyncScope();
+        var database = scope.ServiceProvider.GetRequiredService<VoxLibDbContext>();
+        var book = await database.Books.OrderBy(book => book.Slug).FirstAsync();
+
+        book.Title = Tampered;
+        await database.SaveChangesAsync();
+
+        return book.Slug;
+    }
+
+    private async Task<string> TitleAsync(string slug)
+    {
+        await using var scope = fixture.ServicesForRelease.CreateAsyncScope();
+
+        return await scope.ServiceProvider.GetRequiredService<VoxLibDbContext>()
+            .Books.Where(book => book.Slug == slug).Select(book => book.Title).SingleAsync();
     }
 
     [Fact]
