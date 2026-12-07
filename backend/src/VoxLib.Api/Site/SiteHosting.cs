@@ -79,11 +79,11 @@ public static class SiteHosting
 
         if (relative.Length > 0 && File.Exists(file))
         {
-            await SendAsync(context, file, path);
+            await SendAsync(context, file, filePath: path);
         }
         else if (File.Exists(document))
         {
-            await SendAsync(context, document, path);
+            await SendAsync(context, document, filePath: null);
         }
         else if (SiteRules.LooksLikeAFile(path))
         {
@@ -97,11 +97,17 @@ public static class SiteHosting
             // sign-in, the not-found page. Kept out of indexes here, once, so a
             // screen added later is covered as well (research R9).
             response.Headers["X-Robots-Tag"] = "noindex";
-            await SendAsync(context, Path.Combine(root, "__spa-fallback.html"), path);
+            await SendAsync(context, Path.Combine(root, "__spa-fallback.html"), filePath: null);
         }
     }
 
-    private static async Task SendAsync(HttpContext context, string file, string path)
+    /// <summary>
+    /// <paramref name="filePath"/> is the request path when the address named the file
+    /// itself, and null when a document was served for it (a folder's index, the
+    /// fallback). The cache policy follows what was served, so an address under
+    /// <c>/assets/</c> that matched no file is not given a year for the fallback.
+    /// </summary>
+    private static async Task SendAsync(HttpContext context, string file, string? filePath)
     {
         var request = context.Request;
         var response = context.Response;
@@ -125,7 +131,7 @@ public static class SiteHosting
         var tag = $"\"{info.Length:x}-{info.LastWriteTimeUtc.Ticks:x}{(encoding is null ? "" : "-" + encoding)}\"";
 
         response.ContentType = contentType;
-        response.Headers.CacheControl = CacheControlFor(path);
+        response.Headers.CacheControl = filePath is null ? Revalidate : CacheControlFor(filePath);
         response.Headers.ETag = tag;
 
         if (IsCompressible(contentType))

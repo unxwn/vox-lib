@@ -97,6 +97,17 @@ public class SiteHostingTests(SiteFixture fixture)
         Assert.Equal("text/x-script", response.Content.Headers.ContentType?.MediaType);
     }
 
+    [Theory]
+    [InlineData("/assets/no-such-file")]
+    [InlineData("/assets/")]
+    [InlineData("/fonts/no-such-font")]
+    public async Task The_fallback_document_is_never_given_a_files_policy_by_its_address(string path)
+    {
+        var response = await SendAsync(path);
+
+        Assert.Equal("no-cache", response.Headers.CacheControl?.ToString());
+    }
+
     [Fact]
     public async Task Hashed_build_output_may_be_kept_for_a_year()
     {
