@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { expectNoBlockingViolations } from './account-support'
 import { BOOK } from './pages'
-import { signIn } from './session-fixture'
+import { pressSignOut, signIn } from './session-fixture'
 import { waitForHydration } from './support'
 
 /**
@@ -102,6 +102,51 @@ test.describe('from the footer', () => {
   })
 })
 
+test.describe('a footer link followed while already on the page', () => {
+  const FOOTER = (page: Page, name: string) =>
+    page.getByRole('contentinfo').getByRole('link', { name })
+
+  test('from the confirmation, each link opens a fresh form with focus on its heading', async ({
+    page,
+  }) => {
+    await acceptSends(page)
+    await open(page, '/feedback')
+    await page.getByLabel('Ваша ідея чи пропозиція').fill('Повідомлення перед посиланням')
+    await page.getByRole('button', { name: SEND }).click()
+    await expect(page.getByRole('heading', { level: 1, name: /Дякуємо/ })).toBeVisible()
+
+    await FOOTER(page, 'Повідомити про помилку').click()
+
+    await expect(page.getByRole('heading', { level: 1, name: HEADING })).toBeFocused()
+    await expect(page.getByRole('radio', { name: 'Повідомити про помилку' })).toBeChecked()
+
+    await page.getByLabel('Що сталося?').fill('Ще одне')
+    await page.getByRole('button', { name: SEND }).click()
+    await expect(page.getByRole('heading', { level: 1, name: /Дякуємо/ })).toBeVisible()
+
+    await FOOTER(page, 'Написати нам').click()
+
+    await expect(page.getByRole('heading', { level: 1, name: HEADING })).toBeFocused()
+    await expect(page.getByRole('radio', { name: 'Ідея чи пропозиція' })).toBeChecked()
+    await expect(page.getByLabel('Ваша ідея чи пропозиція')).toHaveValue('')
+  })
+
+  test('a prefill that changes the kind drops the errors of the kind it replaces', async ({
+    page,
+  }) => {
+    await acceptSends(page)
+    await open(page, '/feedback')
+    await page.getByRole('button', { name: SEND }).click()
+    await expect(page.getByLabel('Ваша ідея чи пропозиція')).toHaveAttribute('aria-invalid', 'true')
+
+    await FOOTER(page, 'Повідомити про помилку').click()
+
+    await expect(page.getByRole('radio', { name: 'Повідомити про помилку' })).toBeChecked()
+    await expect(page.getByLabel('Що сталося?')).not.toHaveAttribute('aria-invalid', 'true')
+    await expect(page.getByText('Напишіть вашу ідею чи пропозицію.')).toHaveCount(0)
+  })
+})
+
 test.describe('what the address may ask for', () => {
   test('an unknown kind is ignored', async ({ page }) => {
     await open(page, '/feedback?kind=nonsense')
@@ -182,6 +227,35 @@ test.describe('signed in', () => {
       'Ви не залишили адреси, тож ми не зможемо відповісти',
     )
     expect(bodies).toEqual([{ kind: 'idea', message: 'Без відповіді', extra: '' }])
+  })
+
+  test('signing out takes the account address out of a field nobody touched', async ({ page }) => {
+    test.setTimeout(120_000)
+
+    const email = await signIn(page)
+    await open(page, '/feedback')
+    await expect(page.getByLabel(REPLY)).toHaveValue(email)
+
+    await pressSignOut(page)
+
+    await expect(page.locator('.session-menu__slot[data-session="anonymous"]')).toBeVisible()
+    await expect(page.getByLabel(REPLY)).toHaveValue('')
+    await expect(page.getByText(OPEN_HINT)).toBeVisible()
+  })
+
+  test('signing out leaves an address the person typed over it', async ({ page }) => {
+    test.setTimeout(120_000)
+
+    await signIn(page)
+    await open(page, '/feedback')
+
+    const typed = 'my-own@example.com'
+    await page.getByLabel(REPLY).fill(typed)
+
+    await pressSignOut(page)
+
+    await expect(page.locator('.session-menu__slot[data-session="anonymous"]')).toBeVisible()
+    await expect(page.getByLabel(REPLY)).toHaveValue(typed)
   })
 
   test('signing in on another page after the form loaded still sends', async ({ page }) => {

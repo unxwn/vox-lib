@@ -79,6 +79,10 @@ export default function FeedbackRoute() {
   // cleared stays cleared when the session resolves (FR-009).
   const replyTouched = useRef(false)
 
+  // The account address this page put in the field, so that signing out can
+  // take it out again, and only while it is still what is there.
+  const autofilled = useRef<string>(undefined)
+
   const confirmation = useFocusOnChange<HTMLHeadingElement>(phase === 'sent')
 
   // FR-033. Only on PUSH, a link followed inside the application: a reload or
@@ -92,19 +96,43 @@ export default function FeedbackRoute() {
 
   // A link followed while already on this page (the footer's «Повідомити про
   // помилку») changes the address and not the component, so the draft is not
-  // rebuilt: apply what the new address asks for on top of it (FR-032).
+  // rebuilt: apply what the new address asks for on top of it (FR-032). From
+  // the confirmation it opens a fresh form, as «Написати ще одне повідомлення»
+  // does, and what was showing for the kind it replaces goes with it.
   const arrivedBy = useRef(location.key)
   useEffect(() => {
     if (arrivedBy.current !== location.key) {
       arrivedBy.current = location.key
+
+      if (phase === 'sent') {
+        startAgain(readPrefill(parameters))
+        return
+      }
+
+      // A new address is an external change, which is what an effect is for.
+      // oxlint-disable-next-line react-hooks/set-state-in-effect
       setDraft((current) => ({ ...current, ...readPrefill(parameters) }))
+      setErrors({})
+      setFailure(undefined)
     }
+    // Only on a new arrival: `phase` and the session are read as they stand then.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [location.key, parameters])
 
-  // FR-009. Neither moves focus nor announces: it only fills a field.
+  // FR-009. Neither moves focus nor announces: it only fills a field. Signing
+  // out takes the address out again if the person never touched the field.
   useEffect(() => {
     if (session.state === 'signedIn' && !replyTouched.current) {
+      autofilled.current = session.email
       setDraft((current) => ({ ...current, replyEmail: session.email }))
+    } else if (session.state === 'anonymous' && autofilled.current !== undefined) {
+      const filled = autofilled.current
+      autofilled.current = undefined
+      setDraft((current) =>
+        current.replyEmail === filled && !replyTouched.current
+          ? { ...current, replyEmail: '' }
+          : current,
+      )
     }
   }, [session])
 
@@ -224,9 +252,10 @@ export default function FeedbackRoute() {
     setFocusSend((count) => count + 1)
   }
 
-  function startAgain() {
+  function startAgain(prefill: Partial<Draft> = {}) {
     replyTouched.current = false
-    setDraft({ ...EMPTY_DRAFT, replyEmail: session.state === 'signedIn' ? session.email : '' })
+    autofilled.current = session.state === 'signedIn' ? session.email : undefined
+    setDraft({ ...EMPTY_DRAFT, replyEmail: autofilled.current ?? '', ...prefill })
     setErrors({})
     setFailure(undefined)
     setSent({})
@@ -253,7 +282,7 @@ export default function FeedbackRoute() {
         </StatusRegion>
 
         <div className="account__actions">
-          <button type="button" onClick={startAgain}>
+          <button type="button" onClick={() => startAgain()}>
             Написати ще одне повідомлення
           </button>
         </div>
