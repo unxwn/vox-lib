@@ -1,5 +1,3 @@
-using Microsoft.AspNetCore.Hosting;
-
 namespace VoxLib.Api.Hosting;
 
 /// <summary>

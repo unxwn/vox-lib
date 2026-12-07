@@ -2,8 +2,8 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
-using VoxLib.Api.Hosting;
 using Microsoft.Extensions.Logging;
+using VoxLib.Api.Hosting;
 using VoxLib.Api.Tests.Infrastructure;
 
 namespace VoxLib.Api.Tests.Hosting;
