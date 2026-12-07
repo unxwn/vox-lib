@@ -328,3 +328,8 @@ Task: "production-host.spec.ts"
   only committed env file is `.devcontainer/local-production.env`, with development values
 - 007 and 008 add migrations and touch `Program.cs`; whichever merges after this feature rebases onto
   its restructured start-up (T011) and its widened `noindex` middleware (T017)
+
+## Phase 8: Convergence
+
+- [ ] T072 Set `Feedback__Recipient` in production now that 007 is on `main`: add it to the `fly secrets set` command in `docs/DEPLOYMENT.md` step 6 (with a line saying it is optional, and that without it feedback is stored and never mailed), add `Feedback__Recipient=feedback@vox-lib.local` to `.devcontainer/local-production.env` so the local production run mails feedback to Mailpit, and remove "(only once 007 is merged)" from the `Feedback__Recipient` row of [contracts/configuration.md](./contracts/configuration.md) per FR-016, FR-044 (partial)
+- [ ] T073 Correct `docs/ARCHITECTURE.md` "Feedback": `FeedbackDeliveryWorker` makes its first pass at start and then once a minute (T060) per FR-038 (partial)
