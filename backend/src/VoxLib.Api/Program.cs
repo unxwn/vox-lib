@@ -536,27 +536,25 @@ static async Task<int?> PrepareAsync(WebApplication app, string[] args)
 {
     try
     {
-        // A word that is not a verb is refused rather than ignored, so a typo in
-        // the platform's release command cannot start a server instead.
-        if (args is [{ } verb, ..] && !verb.StartsWith('-'))
+        // A bare word that is not a verb is refused rather than ignored, so a typo in
+        // the platform's release command cannot start a server instead; configuration
+        // arguments such as key=value pass through (Commands/CommandLine.cs).
+        switch (CommandLine.Classify(args))
         {
-            if (verb == "release")
-            {
+            case CommandLine.Kind.Release:
                 return await ReleaseCommand.RunAsync(app.Services, Console.Out);
-            }
 
-            if (verb == "upload-recordings")
-            {
+            case CommandLine.Kind.UploadRecordings:
                 return await UploadRecordingsCommand.RunAsync(
                     app.Services.GetRequiredService<IAudioStorage>(),
                     args[1..],
                     UploadRecordingsCommand.DefaultBooksPath,
                     Console.Out);
-            }
 
-            Console.Error.WriteLine(
-                $"Unknown command '{verb}'. The commands are: release, upload-recordings.");
-            return 1;
+            case CommandLine.Kind.Unknown:
+                Console.Error.WriteLine(
+                    $"Unknown command '{args[0]}'. The commands are: {CommandLine.Verbs}.");
+                return 1;
         }
 
         await using var startup = app.Services.CreateAsyncScope();
