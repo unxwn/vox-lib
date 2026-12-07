@@ -382,6 +382,11 @@ export default function FeedbackRoute() {
           />
         </div>
 
+        <p className="field__hint">
+          Ми зберігаємо повідомлення 90 днів, а потім видаляємо. Адресу для відповіді використаємо
+          лише для того, щоб відповісти вам.
+        </p>
+
         <div className="account__actions">
           <button type="submit" ref={sendButton} disabled={phase === 'submitting'}>
             Надіслати повідомлення

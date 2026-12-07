@@ -30,6 +30,48 @@ public sealed class FeedbackDelivery(
     /// </summary>
     private static readonly TimeSpan AttemptBudget = TimeSpan.FromSeconds(10);
 
+    /// <summary>How many due messages one pass takes, so a long outage drains over a few ticks.</summary>
+    private const int BatchSize = 20;
+
+    /// <summary>
+    /// Makes the attempt that is due for every pending message whose time has
+    /// come. The claim moves each message's next attempt one lease ahead, so a
+    /// second caller, or a second instance, takes none of the same ones
+    /// (FR-017).
+    /// </summary>
+    public async Task DeliverDueAsync(CancellationToken cancellationToken)
+    {
+        var due = await store.ClaimDueAsync(
+            clock.GetUtcNow(),
+            DeliverySchedule.Lease,
+            BatchSize,
+            cancellationToken);
+
+        foreach (var message in due)
+        {
+            await AttemptAsync(message, cancellationToken);
+        }
+    }
+
+    /// <summary>
+    /// Deletes every message older than the retention period, in any state
+    /// (FR-022).
+    /// </summary>
+    public async Task ForgetExpiredAsync(CancellationToken cancellationToken)
+    {
+        var deleted = await store.DeleteReceivedBeforeAsync(
+            clock.GetUtcNow() - DeliverySchedule.RetentionPeriod,
+            cancellationToken);
+
+        if (deleted > 0)
+        {
+            logger.LogInformation(
+                "Deleted {Count} feedback messages older than {Days} days.",
+                deleted,
+                DeliverySchedule.RetentionPeriod.Days);
+        }
+    }
+
     /// <summary>
     /// Makes one attempt to email this message and records what happened.
     /// Without a configured recipient there is nothing to attempt: the message

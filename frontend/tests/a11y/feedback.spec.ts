@@ -95,6 +95,35 @@ test.describe('arriving', () => {
     await expect(page.getByRole('navigation', { name: 'Навігаційний ланцюжок' })).toHaveCount(0)
   })
 
+  test('the privacy note comes before the send button (FR-023)', async ({ page }) => {
+    await openDirect(page)
+
+    const note = page.getByText(
+      'Ми зберігаємо повідомлення 90 днів, а потім видаляємо. Адресу для відповіді використаємо лише для того, щоб відповісти вам.',
+    )
+
+    await expect(note).toBeVisible()
+
+    // Directly before the send button, inside the form, so it is read first.
+    const before = await note.evaluate(
+      (element, send) =>
+        Boolean(
+          element.compareDocumentPosition(
+            document.evaluate(
+              `//button[normalize-space()="${send}"]`,
+              document,
+              null,
+              XPathResult.FIRST_ORDERED_NODE_TYPE,
+              null,
+            ).singleNodeValue as Node,
+          ) & Node.DOCUMENT_POSITION_FOLLOWING,
+        ) && element.closest('form') !== null,
+      SEND,
+    )
+
+    expect(before).toBe(true)
+  })
+
   test('nothing from another origin is on the page', async ({ page }) => {
     await openDirect(page)
 

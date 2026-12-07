@@ -1,0 +1,55 @@
+using VoxLib.Orchestrator.Feedback;
+
+namespace VoxLib.Api.Feedback;
+
+/// <summary>
+/// Once a minute: makes the attempts that have come due, then deletes what has
+/// outlived the retention period. A timer over the table rather than a queue,
+/// because the table already is the queue and survives a restart (research R1).
+/// <para>
+/// A tick that throws is logged and the loop carries on, so one bad minute
+/// never stops delivery for good.
+/// </para>
+/// </summary>
+public sealed class FeedbackDeliveryWorker(
+    IServiceScopeFactory scopes,
+    TimeProvider clock,
+    ILogger<FeedbackDeliveryWorker> logger) : BackgroundService
+{
+    private static readonly TimeSpan Interval = TimeSpan.FromMinutes(1);
+
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        using var timer = new PeriodicTimer(Interval, clock);
+
+        try
+        {
+            while (await timer.WaitForNextTickAsync(stoppingToken))
+            {
+                await RunOnceAsync(stoppingToken);
+            }
+        }
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+        {
+            // The host is stopping.
+        }
+    }
+
+    private async Task RunOnceAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            await using var scope = scopes.CreateAsyncScope();
+            var delivery = scope.ServiceProvider.GetRequiredService<FeedbackDelivery>();
+
+            await delivery.DeliverDueAsync(cancellationToken);
+            await delivery.ForgetExpiredAsync(cancellationToken);
+        }
+        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            logger.LogError(
+                "A feedback delivery pass failed ({FailureType}); it is tried again on the next tick.",
+                exception.GetType().Name);
+        }
+    }
+}

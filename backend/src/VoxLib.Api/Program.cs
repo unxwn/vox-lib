@@ -101,6 +101,13 @@ builder.Services.AddSingleton<FeedbackMail>();
 builder.Services.AddScoped<FeedbackDelivery>();
 builder.Services.AddScoped<FeedbackIntake>();
 
+// The API's first background service. Tests that are not about delivery switch
+// it off, so that no timer runs under a test that asserts a message is pending.
+if (builder.Configuration.GetValue("Feedback:DeliveryWorker:Enabled", true))
+{
+    builder.Services.AddHostedService<FeedbackDeliveryWorker>();
+}
+
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddHttpContextAccessor();
 
