@@ -114,6 +114,13 @@ full convention.
 | `pnpm lint:cs`                      | `dotnet format --verify-no-changes`         |
 | `dotnet test backend/VoxLib.slnx`   | run the API integration tests               |
 
+## Production
+
+One container on Fly.io serves the API and the built frontend, with Neon for the database,
+Cloudflare R2 for audio and covers, and Brevo for email. Every merge into `main` releases itself
+after CI is green. The one-time setup, the recurring tasks, rollback and the costs are in
+[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+
 ## Repository
 
 The remote is `github.com/unxwn/vox-lib` (public). Branch protection is enforced

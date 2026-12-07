@@ -86,9 +86,11 @@ feature. VoiceOver on iOS and TalkBack on Android, each journey recorded in that
   spec clarification).
 - **Remove a book from the library page itself** (008 out of scope): today it is done on the book's
   own page.
-- **`X-Robots-Tag: noindex` for app routes**: the static host sends it for `/library` and the account
+- ~~**`X-Robots-Tag: noindex` for app routes**: the static host sends it for `/library` and the account
   screens, configured from `frontend/site-rules.ts` with the redirects (Constitution IV; 008 plan).
-  Until then only the meta tag keeps them out of an index.
+  Until then only the meta tag keeps them out of an index.~~ Done in 010: the production host sends
+  it for every document it does not prerender, and for all of `/api/`. The development server still
+  relies on the meta tag.
 - ~~**Sleep timer**: drawn on the design canvas, left out of 006.~~ Done in 009.
 - **Narrator data**: the details panel already shows «Озвучує» once a book records one.
 - **Catalogue sorting, filters, layout and page size choice**: per the canvas comment, together.

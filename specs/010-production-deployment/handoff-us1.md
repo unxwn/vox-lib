@@ -123,3 +123,25 @@ Written by the agent that did T038 to T051, T054, T055, T059 and T063 to T070. N
    the database changed. The process was stopped by its pid.
 7. **No test of the `Cache-Control` header on a cover.** The in-memory `ICoverStorage` cannot see it, and
    the backend CI job has no object storage. The 5090 run above is the only proof so far.
+
+### Phases 5 to 7
+
+8. **The previous pass's `ReleaseCommandTests.cs` was never committed.** `.gitignore` has `[Rr]elease/`
+   (build output), which also matched the test directory `backend/tests/VoxLib.Api.Tests/Release/`, so
+   `git status` never showed it. CI would have run without those tests. A negation for that one path is
+   now in `.gitignore` and the directory is committed.
+9. **`deploy.yml` computes the image name in the `deploy` job as well as in `build`**, from the same
+   `REVISION`, because a rollback runs `deploy` with no `build` before it. The `build` job's `image` output
+   is gone. `verify` compares `/health` with `REVISION`.
+10. **`backup.yml` and `wake.yml` run on `ubuntu-latest`.** The dump and the readability check run in
+    `postgres:18` through `docker run`, and the upload uses the runner's AWS CLI with the two settings R2
+    needs (`AWS_REQUEST_CHECKSUM_CALCULATION` and `AWS_RESPONSE_CHECKSUM_VALIDATION` set to
+    `when_required`). A job `container:` would have needed the CLI installed on every run. Neither
+    workflow, nor `deploy.yml`, has run: only a runner can prove them.
+11. **T060, T061, T062, T071 and the drills T056 to T058 are not done**, as the caller scoped. T067's
+    `manual-verification.md` has a section for each, and states that this branch has no
+    `BackgroundService`.
+12. **`docs/DEPLOYMENT.md` differs from `owner-guide.md`** in: the placeholder app name in `fly.toml` is
+    replaced in a pull request in step 8, which now also starts Deploy by itself on merge; the upload tool's
+    closing line and flags; all fifteen settings required with `AllowedHosts=*` counting as empty; a table
+    of the release's exit codes; the cost table. The guide in `specs/` is left as it was.

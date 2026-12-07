@@ -2,8 +2,8 @@
 # secrets and the release steps are in docs/DEPLOYMENT.md.
 #
 # `app` is a placeholder: replace it with the name chosen in the setup guide, in
-# a pull request. It is the one committed value that appears in the fly.dev host
-# (specs/010-production-deployment/contracts/configuration.md).
+# a pull request. It is the one committed value that is part of the site's
+# default address (specs/010-production-deployment/contracts/configuration.md).
 app = 'REPLACE-WITH-THE-APP-NAME'
 primary_region = 'fra'
 

@@ -8,6 +8,9 @@ Everything runs inside the Dev Container defined in `.devcontainer/`.
 - `backend/VoxLib.slnx`: solution. **.NET 10 uses the XML `.slnx` format, not `.sln`.**
 - `backend/src/VoxLib.Api/`: the API. Endpoints are minimal APIs in `Program.cs`.
 - `frontend/`: Vite + React + TS, a pnpm workspace package.
+- `Dockerfile`, `fly.toml`: the production image (the API and the built frontend in one container)
+  and the Fly.io machine that runs it. `docs/DEPLOYMENT.md` is the owner's guide to everything
+  outside the repository: the accounts, the secrets, releasing, rollback and costs.
 
 ## Commands
 
@@ -124,21 +127,24 @@ pnpm lint     # oxlint
   They are installed as dev-server middleware by `frontend/vite/site-rules-plugin.ts`, ahead of
   React Router's own, because that middleware answers every unmatched address with the document
   and a 200 — so anything installed after it can only change a response that has already said the
-  old address is fine. The production host has to be configured from the same table, and until
-  there is one, SC-011 and SC-016 are proved against the dev server only.
+  old address is fine. The production host is the API (`VoxLib.Api/Site/SiteRules.cs`), which reads
+  the same table from the `site-rules.json` the build writes, and both hosts are held to
+  `frontend/tests/site-rules-cases.json`, so SC-011 and SC-016 are proved on both.
 
 - **`backend/src/VoxLib.Dal/Seed/content.md` is the human-readable source for `books.json`.**
   Adding a book means editing both, and adding a person means editing `authors.json` first: the
-  seeder fails loudly on a credit naming somebody that file does not hold, rather than inventing
+  synchronisation fails loudly on a credit naming somebody that file does not hold, rather than inventing
   the row. The `EmbeddedResource` glob for covers must match `Seed\covers\*.webp` only — a glob
   over `Seed\covers\**` compiles the 3.7 MB of source PNGs into the assembly as well.
 
-- **`CatalogueSeeder` seeds an empty catalogue only, so seed changes never reach an existing
-  development database.** One from before `005-audio-playback` still holds «Стратегія і тактика
-  лідерства» as one chapter with no recording, and the book simply offers no way to listen. The
-  API logs a warning naming the book on start; the fix is the one-time reseed in
-  `specs/005-audio-playback/quickstart.md` (truncate `books` and `authors` with `CASCADE`, restart
-  the API). Accounts survive it; listening positions do not.
+- **`CatalogueSync` makes the database match `books.json` and `authors.json` on every start in
+  Development and in every release, and it matches chapters by position.** People and books are
+  found by slug, so a book that leaves the files is withdrawn to `Draft` and never deleted, and
+  comes back as the same row with its listening positions. A chapter is updated in place so its
+  position survives a retitle or a new recording, which means reordering the chapters of a book
+  people are listening to moves their places, and a chapter removed takes its saved positions
+  with it. Browser fixtures (`paging-fixture.ts`, `sparse-books-fixture.ts`) insert books the
+  files do not list, so a development API restart while one exists withdraws it.
 
 - **The catalogue is smaller than one page, and three things quietly depend on that.** Four books
   against `PageRequest.FixedPageSize = 20` means nothing paginates, so paging is proved only by
@@ -399,6 +405,31 @@ just added>`, and restart the dev server rather than hunting the CSS. Touching t
   by coordinates, and a pause is held back two minutes, so a spec flushes with `pagehide` before it
   looks for a segment.
 
+- **Production serves the frontend from `Site:Root` (the image sets it), and a `.data` file must
+  stay `text/x-script`.** React Router fetches `<path>.data` on every navigation inside the site,
+  and without the mapping the default provider refuses the extension: every click fails while a
+  full page load keeps working. `SiteHostingTests` pins it.
+
+- **Every migration must run against the previous release's code.** The release step migrates
+  while the old machine still serves, and a rollback runs the old image on the new schema. Add a
+  column, backfill it, switch the code over; drop the old one a release later.
+
+- **A `BackgroundService` on a schedule does its first pass before its first wait.** The machine
+  stops when idle and the hourly wake holds it up for five minutes, so a `PeriodicTimer` whose first
+  tick comes a minute after start may never fire before the next stop.
+
+- **The image bakes the site origin, the cover addresses and `hasRecording` into the prerendered
+  pages.** Changing an origin is configuration plus a rerun of Deploy, never an edit to a file,
+  and a catalogue change reaches the pages only through a new image.
+
+- **`deploy.yml` follows CI by `workflow_run`, so the ruleset's job names must not change.**
+  Renaming a CI job stops satisfying `protect main`, and renaming the workflow `CI` stops Deploy
+  starting at all.
+
+- **`ReverseProxy:Mode` must be set behind any proxy, or every visitor shares one rate limit.**
+  Without it the client address is the proxy's. Production refuses to start with it empty, and
+  `X-Forwarded-For` is never read; see `ClientAddress`.
+
 ## What this project is
 
 **vox-lib is an audiobook library website.** It is intended to grow into a real,
@@ -465,6 +496,12 @@ merge. Two parallel jobs:
 | ---------- | ------------------------------------------------------------------------------------------------- |
 | `backend`  | restore → `dotnet format --verify-no-changes` → build (Release) → `dotnet test`                   |
 | `frontend` | `pnpm install --frozen-lockfile` → `format:check` → `lint` → `build` (`tsc -b` then `vite build`) |
+
+Three more workflows sit beside it. `deploy.yml` starts by `workflow_run` when CI is green on a
+push to `main`, builds the production image, deploys it to Fly.io and then checks the live site;
+run by hand with a `revision` it deploys an earlier image, which is the rollback. `backup.yml`
+copies the database daily and `wake.yml` starts the site hourly. The `frontend` job also builds
+the image and smokes it, so a change that breaks the `Dockerfile` fails the pull request.
 
 Run the same checks locally before pushing:
 
