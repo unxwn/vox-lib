@@ -3,6 +3,8 @@ bin/
 obj/
 [Dd]ebug/
 [Rr]elease/
+# The release step's tests live in a directory of that name.
+!backend/tests/VoxLib.Api.Tests/Release/
 artifacts/
 dist/
 dist-ssr/
