@@ -3,6 +3,7 @@ using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using VoxLib.Api.Account;
 using VoxLib.Api.Author;
@@ -269,6 +270,13 @@ var requestsPerClientWindow = builder.Configuration.GetValue(
     "RateLimit:RequestsPerClientWindow",
     AccountDefaults.RequestsPerClientWindow);
 
+// Feedback has a budget of its own, counted apart from the account one above,
+// and configurable for the same reason: the browser suite sends more than ten
+// messages from one address.
+var feedbackPerClientWindow = builder.Configuration.GetValue(
+    "RateLimit:FeedbackPerClientWindow",
+    FeedbackDefaults.MessagesPerClientWindow);
+
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -284,8 +292,45 @@ builder.Services.AddRateLimiter(options =>
                 QueueLimit = 0,
             }));
 
+    options.AddPolicy(
+        FeedbackDefaults.ByClientPolicy,
+        context => RateLimitPartition.GetFixedWindowLimiter(
+            context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = feedbackPerClientWindow,
+                Window = FeedbackDefaults.ClientWindow,
+                QueueLimit = 0,
+            }));
+
     options.OnRejected = async (context, cancellationToken) =>
     {
+        // Feedback speaks for itself. The account answer below is deliberately
+        // alike for every refusal so that a limit never reveals a lockout; this
+        // one has nothing to hide, and a person writing to the owner is owed the
+        // real wait. Keyed on the policy that refused, and the account path
+        // beneath is left exactly as it was.
+        if (context.HttpContext.GetEndpoint()?.Metadata
+                .GetMetadata<EnableRateLimitingAttribute>()?.PolicyName
+            == FeedbackDefaults.ByClientPolicy)
+        {
+            var retryAfter = context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var left)
+                ? left
+                : FeedbackDefaults.ClientWindow;
+
+            NoStoreFilter.Apply(context.HttpContext.Response);
+            context.HttpContext.Response.Headers.RetryAfter =
+                Math.Max(1, (int)Math.Ceiling(retryAfter.TotalSeconds)).ToString();
+
+            await context.HttpContext.Response.WriteAsJsonAsync(
+                FeedbackProblems.TooManyMessages(retryAfter),
+                options: null,
+                contentType: "application/problem+json",
+                cancellationToken);
+
+            return;
+        }
+
         // The same shape a lockout produces, headers included, so that being
         // refused for trying too often never reveals which of the two happened.
         context.HttpContext.Response.Headers.RetryAfter =

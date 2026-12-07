@@ -15,6 +15,14 @@ public abstract record FeedbackOutcome
 
     /// <summary>One problem per failing field. Nothing was stored.</summary>
     public sealed record Invalid(IReadOnlyList<FeedbackProblem> Problems) : FeedbackOutcome;
+
+    /// <summary>
+    /// The hidden field was filled, so a script sent this. Nothing was stored or
+    /// sent. The caller answers exactly as it does for <see cref="Accepted"/>,
+    /// because a different answer would tell the script what to change
+    /// (FR-026).
+    /// </summary>
+    public sealed record Dropped : FeedbackOutcome;
 }
 
 /// <summary>
@@ -29,10 +37,24 @@ public sealed class FeedbackIntake(
     TimeProvider clock,
     ILogger<FeedbackIntake> logger)
 {
+    /// <param name="extra">
+    /// The hidden field's value. Judged before anything else, so that a junk
+    /// submission that is also malformed still gets the answer a good one gets:
+    /// otherwise a script could tell the two apart by sending an invalid form
+    /// (research R5).
+    /// </param>
     public async Task<FeedbackOutcome> SubmitAsync(
         FeedbackDraft draft,
+        string? extra,
         CancellationToken cancellationToken)
     {
+        if (!string.IsNullOrWhiteSpace(extra))
+        {
+            logger.LogInformation("Dropped a feedback submission that filled the hidden field.");
+
+            return new FeedbackOutcome.Dropped();
+        }
+
         var problems = FeedbackRules.Check(draft);
 
         if (problems.Count > 0)

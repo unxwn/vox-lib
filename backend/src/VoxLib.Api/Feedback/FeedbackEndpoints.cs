@@ -38,6 +38,7 @@ public static class FeedbackEndpoints
                             request.BookAuthor,
                             request.Page,
                             request.ReplyEmail),
+                        request.Extra,
                         cancellationToken);
 
                     return outcome switch
@@ -45,6 +46,7 @@ public static class FeedbackEndpoints
                         FeedbackOutcome.Invalid invalid =>
                             FeedbackValidation.Problem(kind, invalid.Problems),
 
+                        // Accepted and Dropped alike, with the same headers and no body.
                         _ => Results.Accepted(),
                     };
                 })
@@ -53,6 +55,9 @@ public static class FeedbackEndpoints
             .AddEndpointFilter<NoStoreFilter>()
             .AddEndpointFilter<AntiforgeryGuard>()
             .WithMetadata(new RequestSizeLimitAttribute(FeedbackDefaults.MaxRequestBodyBytes))
+            // The endpoint only: the antiforgery token request it depends on
+            // stays unlimited, as it is for every other caller.
+            .RequireRateLimiting(FeedbackDefaults.ByClientPolicy)
             .WithName("SendFeedback")
             .WithSummary("Send a message to the library's owner")
             .Produces(StatusCodes.Status202Accepted)
