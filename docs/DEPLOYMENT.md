@@ -324,7 +324,9 @@ are `release` and `upload-recordings`.
 - **Something went wrong in the last 6 hours**: in Neon, **Branches**, the main branch, **Restore**,
   choose a time before the problem. Neon keeps a backup of the state it replaced.
 - **Older**: download the right daily copy from `vox-lib-backups/daily/` and restore it as the
-  quickstart's restore drill does, then decide with the developer what to copy back.
+  quickstart's restore drill does, then decide with the developer what to copy back. The nightly
+  Backup reads the server's PostgreSQL major version each run and dumps with the matching tools, so
+  a major upgrade at Neon needs nothing changed here.
 
 ### See what the site is doing
 

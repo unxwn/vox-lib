@@ -600,7 +600,7 @@ build API). Deploying on every push without the CI gate (FR-022). The platform's
 - **Point-in-time restore**: the database provider restores a branch to any moment in the last 6
   hours (free plan, checked 2026-12-06), from its console.
 - **Daily copy**: `.github/workflows/backup.yml`, scheduled daily at 02:30 UTC and runnable by
-  hand, runs `pg_dump --format=custom` from a `postgres:18` container with a read-only role
+  hand, runs `pg_dump --format=custom` from a `postgres:<server major>` container (read from the server first) with a read-only role
   (`voxlib_backup`, granted `pg_read_all_data`), and uploads to a private R2 bucket
   `vox-lib-backups` whose lifecycle rule deletes objects after 30 days. Credentials are environment
   secrets: the backup connection string and an R2 token with write access to that bucket only.

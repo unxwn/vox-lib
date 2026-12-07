@@ -68,7 +68,9 @@ concurrency: { group: backup, cancel-in-progress: false }
 permissions: { contents: read }
 ```
 
-One job in environment `production`, in a `postgres:18` container:
+One job in environment `production`. The tools run in a `postgres:<major>` container, where the major
+is the server's own (`SHOW server_version_num` from a `postgres:18` psql, divided by 10000), because
+`pg_dump` refuses a server newer than itself and R14 puts the database on the provider's newest major:
 
 1. `pg_dump --format=custom --no-owner --no-privileges "$BACKUP_DATABASE_URL" -f voxlib.dump`.
 2. `pg_restore --list voxlib.dump > /dev/null` (the file is readable).

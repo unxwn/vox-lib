@@ -26,19 +26,35 @@ jobs:
     environment: production
 
     steps:
-      # The server's own major version of the tools, from the image rather than
-      # whatever the runner has installed.
-      - name: Dump the database
+      # pg_dump refuses a server newer than itself, and the provider's newest major
+      # is what research R14 asks for, so the tools' major is read from the server
+      # rather than written here. Any psql can ask; the image is only the client.
+      - name: Find the server's major version
+        id: server
         env:
           BACKUP_DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
         run: |
-          docker run --rm --env BACKUP_DATABASE_URL --volume "$PWD:/work" --workdir /work postgres:18 \
+          number=$(docker run --rm --env BACKUP_DATABASE_URL postgres:18 \
+            psql "$BACKUP_DATABASE_URL" --no-psqlrc --tuples-only --no-align \
+            --command 'SHOW server_version_num')
+          major=$((number / 10000))
+          echo "The server is PostgreSQL $major ($number)."
+          echo "major=$major" >> "$GITHUB_OUTPUT"
+
+      - name: Dump the database
+        env:
+          BACKUP_DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+          PG_MAJOR: ${{ steps.server.outputs.major }}
+        run: |
+          docker run --rm --env BACKUP_DATABASE_URL --volume "$PWD:/work" --workdir /work "postgres:$PG_MAJOR" \
             pg_dump --format=custom --no-owner --no-privileges "$BACKUP_DATABASE_URL" --file voxlib.dump
 
       # A dump that cannot be listed cannot be restored.
       - name: Check that the copy can be read
+        env:
+          PG_MAJOR: ${{ steps.server.outputs.major }}
         run: |
-          docker run --rm --volume "$PWD:/work" --workdir /work postgres:18 \
+          docker run --rm --volume "$PWD:/work" --workdir /work "postgres:$PG_MAJOR" \
             pg_restore --list voxlib.dump > /dev/null
 
       - name: Upload the copy
