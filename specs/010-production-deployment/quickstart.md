@@ -51,8 +51,8 @@ VOXLIB_SITE_ORIGIN=http://localhost:5090 pnpm --filter frontend build
 dotnet publish backend/src/VoxLib.Api -c Release -o /tmp/voxlib-prod
 pkill -f 'Vox[L]ib'
 set -a; . .devcontainer/local-production.env; set +a
-ASPNETCORE_URLS=http://localhost:5090 Site__Root=$PWD/frontend/build/client \
-  dotnet /tmp/voxlib-prod/VoxLib.Api.dll &
+(cd /tmp/voxlib-prod && ASPNETCORE_URLS=http://localhost:5090 Site__Root=$OLDPWD/frontend/build/client \
+  dotnet VoxLib.Api.dll) &
 until curl -sf localhost:5090/health; do sleep 1; done
 ```
 
@@ -80,9 +80,28 @@ The browser suite against it (SC-009):
 VOXLIB_WEB_ORIGIN=http://localhost:5090 pnpm --filter frontend test:a11y
 ```
 
-Every spec passes. `production-host.spec.ts` walks the landing page, the catalogue, a book, sign-in,
-registration and the player with a console listener and fails on any `securitypolicyviolation`. No
-spec is expected to be development only; if one turns out to be, it is listed here with the reason.
+Every spec passes but the five below. `production-host.spec.ts` walks the landing page, the
+catalogue, a book, sign-in, registration and the player with a console listener and fails on any
+`securitypolicyviolation`.
+
+Run the published API from its own directory, as the block above does:
+`appsettings.json` is read from the working directory, and from the repository root the committed
+settings (the Cloudflare ranges, HSTS) are silently absent. The container's `WORKDIR /app` does this
+for the image. The suite also needs `.dev-recordings` at the repository root, which is gitignored; a
+second checkout has none, so link it from the first.
+
+Five specs cannot run against the production host, because they insert rows the build never saw and
+then expect the site to show them, and a production host shows what the release built. They stay
+development only (T034, measured 2026-12-07; 697 other specs pass against `localhost:5090`):
+
+- `catalogue.spec.ts`, the four specs of "paging the catalogue": the paging fixture adds books to
+  the database and expects page one of `/books`, which the build prerendered with four books, to
+  say "Сторінка 1 з 2".
+- `player-sleep-timer.spec.ts`, "keeps a timer through starting another book": it follows a link
+  to a fixture book from the prerendered catalogue, which does not list it.
+
+The prerender specs (`tests/prerender`) compare the build with the live API, so they fail when
+another run's fixtures are in the database at that moment; they pass when run on their own.
 
 Site rules on both hosts (SC-008): `pnpm --filter frontend test:unit` runs `site-rules.test.ts`
 over `frontend/tests/site-rules-cases.json`; `dotnet test --filter SiteRulesParityTests` runs the
