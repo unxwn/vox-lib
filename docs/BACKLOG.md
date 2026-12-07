@@ -25,6 +25,8 @@ feature. VoiceOver on iOS and TalkBack on Android, each journey recorded in that
 
 ## Technical debt and checks
 
+- **Open spec tasks (22 at the last count)**: independent of one another, so they can be taken in
+  parallel rather than one at a time.
 - **004 T113, T114**: the missing browser specs `covers.spec.ts` and `session-chrome.spec.ts`.
 - **004 T115**: `HttpAccountSession.cs` references `VoxLib.Dal` outside the composition root
   (Constitution II).
@@ -117,10 +119,40 @@ feature. VoiceOver on iOS and TalkBack on Android, each journey recorded in that
   `contrast.spec.ts` to the regions under text, and revise 014's clarification 5 and R7. Preview code is commit `daa2157` on
   the branch `feature/worn-ground-preview`; nothing is built until the reworked variant is approved.
 - **Final brand name**: switch `SITE_NAME` in `frontend/src/brand.ts` and `Brand.cs`.
-- **Administration panel**: add and edit books and chapters, and upload their audio, instead of
-  editing `books.json` and running the upload tool (010).
 - **Player: desktop volume control.** A volume slider on desktop only: iOS ignores the volume a page
   sets, so on phones the hardware buttons stay the control.
-- **Player: larger skip back and forward buttons.**
+- **Player: skip back and forward buttons.** Larger (010), and possibly an icon with no number in
+  it: a press skips the standard 10 seconds and a «−10» floats up to say so. A long press (or a right
+  click on a computer) opens a choice of −5, −10, −30 and so on, plus a control that rolls back slowly
+  while held. The same for skipping forward. Weigh which parts are worth building before
+  specifying.
+- **Home page as a showcase**: the page a visitor lands on could greet them and suggest books worth
+  listening to. Check first what it already offers.
+- **Site version and changelog**: whether to show the current version somewhere and keep a public
+  changelog.
+- ~~**Feedback button**: «suggest a feature or a book», «found a bug» and the like.~~ Done in 007:
+  «Написати нам» and «Повідомити про помилку» in the footer of every page.
 - **Later**: speed and skip intervals synced across devices, offline downloads (V2), HLS (V2),
   recommendations (V4); see `docs/ARCHITECTURE.md` section 6.
+
+## Product: large changes, possibly for a later major version
+
+- **Administration panel**: add and edit books and chapters, and upload their audio, instead of
+  editing `books.json` and running the upload tool (010). With it, a site settings page for useful
+  configuration, such as a switch that makes new accounts wait for an administrator's approval
+  (useful early on), and a users page that makes approving them convenient while it is on.
+- **Offline listening**: the site opens on a phone with no connection at all, and downloaded books
+  play. A «download this book» button so a person knows what to fetch in advance, and warnings
+  wherever data may be stale, such as a position last saved on another device. Open question: how
+  far a PWA can go here compared with an installed app. Extends the offline downloads (V2) above and
+  `docs/ARCHITECTURE.md` "Offline playback position".
+- **Statistics** (з розмови про дипломну).
+
+## Questions to answer
+
+Things to find out or decide, with no work agreed yet.
+
+- **CAPTCHA**: on entering the site, only when a client starts flooding requests, or nowhere?
+- **Accessibility work** (screen readers, forced colours, high contrast, axe checks): how much it
+  matters, whether every serious site has it, and how much extra time and tokens it cost.
+- **Cover images**: what size and format a cover should be to look good on the site.
