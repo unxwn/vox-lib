@@ -69,7 +69,7 @@ public class SecurityHeaderTests(SiteFixture fixture)
         Assert.Contains(
             $"img-src 'self' data: {SiteFixture.CoversOrigin};",
             policy);
-        Assert.Contains($"media-src {SiteFixture.AudioOrigin};", policy);
+        Assert.Contains($"media-src {SiteFixture.AudioMediaOrigin};", policy);
         Assert.Contains("frame-ancestors 'none'", policy);
         Assert.Contains("object-src 'none'", policy);
         Assert.DoesNotContain("media-src 'self'", policy);

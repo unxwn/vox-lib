@@ -1,3 +1,5 @@
+using VoxLib.Platform.Storage;
+
 namespace VoxLib.Api.Hosting;
 
 /// <summary>
@@ -48,12 +50,16 @@ public static class SecurityHeaders
     /// Router writes them into every prerendered page and a static build has no
     /// way to issue a nonce; every origin is still pinned (research R8).
     /// <c>media-src</c> names the audio origin and not <c>'self'</c>, since no
-    /// audio ever comes from the site (Principle III).
+    /// audio ever comes from the site (Principle III). Its origin is the one a
+    /// signed address has, which with path style off carries the bucket in the
+    /// host name, so it is asked of the storage code rather than worked out here.
     /// </summary>
     private static string ContentPolicy(IConfiguration configuration)
     {
         var covers = OriginOf(configuration["Covers:PublicBaseUrl"]);
-        var audio = OriginOf(configuration["Audio:ServiceUrl"]);
+        var audio = StorageOrigin.Of(
+            configuration.GetSection(AudioStorageOptions.Section).Get<AudioStorageOptions>()
+                ?? new AudioStorageOptions());
 
         // On the local production run the base address is http and so is
         // storage, and upgrading every cover and recording request to https

@@ -293,8 +293,9 @@ object-src 'none'; upgrade-insecure-requests
 run (`http://localhost:5090`, storage on `http://localhost:9000`) it would rewrite every cover and
 recording request to an HTTPS address nothing answers, which is 005 R2's scheme trap again.
 
-The covers origin is the origin of `Covers:PublicBaseUrl`; the audio origin is the origin of
-`Audio:ServiceUrl`. In Development no content policy is sent (Vite's client injects scripts and
+The covers origin is the origin of `Covers:PublicBaseUrl`; the audio origin is the origin of an
+address the SDK signs for `Audio:ServiceUrl` (`StorageOrigin`), which with `ForcePathStyle=false`, as in
+production, carries the bucket in the host (`https://vox-lib-audio.<account>.r2.cloudflarestorage.com`). In Development no content policy is sent (Vite's client injects scripts and
 styles a policy would fight), which is why SC-009 runs the browser suite against the production host.
 
 **Rationale**:
@@ -335,9 +336,11 @@ temporary machine with the new image and the app's secrets, before any traffic m
 
 1. Validate production configuration (R14); exit `2` naming missing settings.
 2. `Database.MigrateAsync()`; exit `3` on failure.
-3. Validate and apply the catalogue synchronisation (R11); exit `4` on validation failure.
+3. Validate the catalogue synchronisation (R11); exit `4` on validation failure, nothing written.
 4. Store new or changed covers (R12); exit `5` if storage refuses.
 5. Check every declared recording exists (R13); exit `6` naming the missing ones.
+6. Apply the catalogue synchronisation (R11); exit `4` if the write fails. Last, so a release refused
+   at 3 to 5 has not changed what readers see.
 
 Any non-zero exit stops the deployment ("A non-zero exit status from this command will stop the
 deployment"), and the old machines keep serving. `release_command_timeout` is set to 10 minutes.

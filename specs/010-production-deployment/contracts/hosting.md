@@ -68,7 +68,8 @@ upgrade-insecure-requests          (only when App:BaseAddress is https)
 ```
 
 `{covers}` is the origin (scheme, host, port) of `Covers:PublicBaseUrl`; `{audio}` the origin of
-`Audio:ServiceUrl`. Both are read at start; an empty one is omitted from its directive. Development
+an address signed for `Audio:ServiceUrl` (`StorageOrigin`): with path style off, as in production, the
+bucket is part of the host. Both are read at start; an empty one is omitted from its directive. Development
 sends no `Content-Security-Policy` and no HSTS.
 
 ## 5. Indexing

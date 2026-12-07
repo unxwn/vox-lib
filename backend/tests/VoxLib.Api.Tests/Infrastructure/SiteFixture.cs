@@ -26,6 +26,9 @@ public class SiteFixture : ApiFixture
     public const string CoversOrigin = "https://covers.example.test";
     public const string AudioOrigin = "https://audio.example.test";
 
+    /// <summary>Where a recording is fetched from: path style is off, so the bucket is in the host.</summary>
+    public const string AudioMediaOrigin = "https://vox-lib-audio.audio.example.test";
+
     public static readonly string SiteRoot =
         Path.Combine(AppContext.BaseDirectory, "Infrastructure", "TestSite");
 
