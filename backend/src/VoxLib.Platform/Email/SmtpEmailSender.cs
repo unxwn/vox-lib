@@ -36,9 +36,11 @@ public sealed class SmtpEmailSender(IOptions<SmtpOptions> options) : IEmailSende
         mail.From.Add(new MailboxAddress(_options.FromName, _options.FromAddress));
         mail.To.Add(MailboxAddress.Parse(message.To));
 
-        if (message.ReplyTo is not null)
+        // TryParse: an address the platform's own parser accepts but this one
+        // does not must cost the owner a one-click reply, not the message.
+        if (message.ReplyTo is not null && MailboxAddress.TryParse(message.ReplyTo, out var replyTo))
         {
-            mail.ReplyTo.Add(MailboxAddress.Parse(message.ReplyTo));
+            mail.ReplyTo.Add(replyTo);
         }
 
         using var client = new SmtpClient();

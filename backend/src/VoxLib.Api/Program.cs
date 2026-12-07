@@ -7,6 +7,7 @@ using Microsoft.EntityFrameworkCore;
 using VoxLib.Api.Account;
 using VoxLib.Api.Author;
 using VoxLib.Api.Book;
+using VoxLib.Api.Feedback;
 using VoxLib.Api.Library;
 using VoxLib.Api.Listening;
 using VoxLib.Api.OpenApi;
@@ -27,6 +28,7 @@ using VoxLib.Model.Messaging;
 using VoxLib.Model.Storage;
 using VoxLib.Orchestrator.Account;
 using VoxLib.Orchestrator.Book;
+using VoxLib.Orchestrator.Feedback;
 using VoxLib.Orchestrator.Library;
 using VoxLib.Orchestrator.Listening;
 using VoxLib.Platform.Email;
@@ -94,6 +96,9 @@ builder.Services.AddScoped<IFeedbackStore, FeedbackStore>();
 // said, so it has to be impossible to miss.
 var feedbackRecipient = new FeedbackRecipient(builder.Configuration["Feedback:Recipient"]);
 builder.Services.AddSingleton(feedbackRecipient);
+builder.Services.AddSingleton<FeedbackMail>();
+builder.Services.AddScoped<FeedbackDelivery>();
+builder.Services.AddScoped<FeedbackIntake>();
 
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddHttpContextAccessor();
@@ -413,6 +418,7 @@ app.MapAccountEndpoints();
 app.MapSessionEndpoints();
 app.MapListeningEndpoints();
 app.MapLibraryEndpoints();
+app.MapFeedbackEndpoints();
 
 var summaries = new[]
 {
