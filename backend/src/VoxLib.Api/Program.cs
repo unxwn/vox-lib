@@ -3,28 +3,33 @@ using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using VoxLib.Api.Account;
 using VoxLib.Api.Author;
 using VoxLib.Api.Book;
+using VoxLib.Api.Feedback;
 using VoxLib.Api.Library;
 using VoxLib.Api.Listening;
 using VoxLib.Api.OpenApi;
 using VoxLib.Api.Search;
 using VoxLib.Dal.Account;
 using VoxLib.Dal.Book;
+using VoxLib.Dal.Feedback;
 using VoxLib.Dal.Library;
 using VoxLib.Dal.Listening;
 using VoxLib.Dal.Persistence;
 using VoxLib.Dal.Seed;
 using VoxLib.Model.Account;
 using VoxLib.Model.Book;
+using VoxLib.Model.Feedback;
 using VoxLib.Model.Library;
 using VoxLib.Model.Listening;
 using VoxLib.Model.Messaging;
 using VoxLib.Model.Storage;
 using VoxLib.Orchestrator.Account;
 using VoxLib.Orchestrator.Book;
+using VoxLib.Orchestrator.Feedback;
 using VoxLib.Orchestrator.Library;
 using VoxLib.Orchestrator.Listening;
 using VoxLib.Platform.Email;
@@ -85,6 +90,23 @@ builder.Services.AddScoped<IListeningPositionStore, ListeningPositionStore>();
 builder.Services.AddScoped<ListeningProgress>();
 builder.Services.AddScoped<ISavedBookStore, SavedBookStore>();
 builder.Services.AddScoped<PersonalLibrary>();
+builder.Services.AddScoped<IFeedbackStore, FeedbackStore>();
+
+// Where feedback goes, read once like the site address below. Without it the
+// messages are stored and wait: the warning at startup is the only place that is
+// said, so it has to be impossible to miss.
+var feedbackRecipient = new FeedbackRecipient(builder.Configuration["Feedback:Recipient"]);
+builder.Services.AddSingleton(feedbackRecipient);
+builder.Services.AddSingleton<FeedbackMail>();
+builder.Services.AddScoped<FeedbackDelivery>();
+builder.Services.AddScoped<FeedbackIntake>();
+
+// The API's first background service. Tests that are not about delivery switch
+// it off, so that no timer runs under a test that asserts a message is pending.
+if (builder.Configuration.GetValue("Feedback:DeliveryWorker:Enabled", true))
+{
+    builder.Services.AddHostedService<FeedbackDeliveryWorker>();
+}
 
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddHttpContextAccessor();
@@ -255,6 +277,13 @@ var requestsPerClientWindow = builder.Configuration.GetValue(
     "RateLimit:RequestsPerClientWindow",
     AccountDefaults.RequestsPerClientWindow);
 
+// Feedback has a budget of its own, counted apart from the account one above,
+// and configurable for the same reason: the browser suite sends more than ten
+// messages from one address.
+var feedbackPerClientWindow = builder.Configuration.GetValue(
+    "RateLimit:FeedbackPerClientWindow",
+    FeedbackDefaults.MessagesPerClientWindow);
+
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -270,8 +299,45 @@ builder.Services.AddRateLimiter(options =>
                 QueueLimit = 0,
             }));
 
+    options.AddPolicy(
+        FeedbackDefaults.ByClientPolicy,
+        context => RateLimitPartition.GetFixedWindowLimiter(
+            context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = feedbackPerClientWindow,
+                Window = FeedbackDefaults.ClientWindow,
+                QueueLimit = 0,
+            }));
+
     options.OnRejected = async (context, cancellationToken) =>
     {
+        // Feedback speaks for itself. The account answer below is deliberately
+        // alike for every refusal so that a limit never reveals a lockout; this
+        // one has nothing to hide, and a person writing to the owner is owed the
+        // real wait. Keyed on the policy that refused, and the account path
+        // beneath is left exactly as it was.
+        if (context.HttpContext.GetEndpoint()?.Metadata
+                .GetMetadata<EnableRateLimitingAttribute>()?.PolicyName
+            == FeedbackDefaults.ByClientPolicy)
+        {
+            var retryAfter = context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var left)
+                ? left
+                : FeedbackDefaults.ClientWindow;
+
+            NoStoreFilter.Apply(context.HttpContext.Response);
+            context.HttpContext.Response.Headers.RetryAfter =
+                Math.Max(1, (int)Math.Ceiling(retryAfter.TotalSeconds)).ToString();
+
+            await context.HttpContext.Response.WriteAsJsonAsync(
+                FeedbackProblems.TooManyMessages(retryAfter),
+                options: null,
+                contentType: "application/problem+json",
+                cancellationToken);
+
+            return;
+        }
+
         // The same shape a lockout produces, headers included, so that being
         // refused for trying too often never reveals which of the two happened.
         context.HttpContext.Response.Headers.RetryAfter =
@@ -316,6 +382,12 @@ builder.Services.AddCors(options =>
 });
 
 var app = builder.Build();
+
+if (!feedbackRecipient.IsConfigured)
+{
+    app.Logger.LogWarning(
+        "Feedback:Recipient is not configured; feedback is stored and not emailed.");
+}
 
 // Bring the schema up to date and populate an empty catalogue before serving.
 // Migrating at startup is convenient while one instance runs; it is normally
@@ -398,6 +470,7 @@ app.MapAccountEndpoints();
 app.MapSessionEndpoints();
 app.MapListeningEndpoints();
 app.MapLibraryEndpoints();
+app.MapFeedbackEndpoints();
 
 var summaries = new[]
 {

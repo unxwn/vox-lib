@@ -269,6 +269,14 @@ VoxLib.Model/Library/ISavedBookStore.cs
 VoxLib.Orchestrator/Library/PersonalLibrary.cs
 VoxLib.Dal/Library/SavedBookDao.cs
 VoxLib.Dal/Library/SavedBookStore.cs
+VoxLib.Api/Feedback/FeedbackEndpoints.cs
+VoxLib.Api/Feedback/FeedbackDeliveryWorker.cs
+VoxLib.Model/Feedback/FeedbackMessage.cs
+VoxLib.Model/Feedback/IFeedbackStore.cs
+VoxLib.Orchestrator/Feedback/FeedbackIntake.cs
+VoxLib.Orchestrator/Feedback/FeedbackDelivery.cs
+VoxLib.Dal/Feedback/FeedbackMessageDao.cs
+VoxLib.Dal/Feedback/FeedbackStore.cs
 ```
 
 Authors are a resource in their own right rather than a filter over books, so
@@ -289,6 +297,14 @@ deletion needs to do about a library: the rows go with the account, or with the 
 The collection of started books is not a table at all. It is `listening_positions`
 joined to the book, and the endpoint returns each position beside its full `BookDetail`,
 so a client can offer to resume from the list without a second request per book.
+
+Feedback (`Feedback/`) is the API's first background service. `FeedbackIntake` stores a message
+first and makes one bounded attempt to email it, so the visitor's confirmation never depends on
+mail; `FeedbackDeliveryWorker` then wakes once a minute, retries what is due on a schedule held in
+`DeliverySchedule`, and deletes messages after 90 days. It is a timer over the table rather than a
+queue because the table already is the queue and survives a restart: a claim is one
+`UPDATE ... FOR UPDATE SKIP LOCKED` that moves the next attempt a lease ahead, so two instances never
+send the same message twice (007 research R1 and R2).
 
 Folder names are singular and scoped by feature; contract folders are plural
 (`Requests/`, `Responses/`) with singular type names.

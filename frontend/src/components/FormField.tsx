@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from 'react'
+import { useId, type ReactNode, type Ref } from 'react'
 
 type FormFieldProps = {
   label: string
@@ -18,6 +18,11 @@ type FormFieldProps = {
   required?: boolean
   maxLength?: number
   autoFocus?: boolean
+  /** A `<textarea>` of this many rows in place of the single-line input. */
+  multiline?: boolean
+  rows?: number
+  /** For a page that has to move focus to this control, as to the first rejected one. */
+  inputRef?: Ref<HTMLInputElement | HTMLTextAreaElement>
 }
 
 /**
@@ -42,6 +47,9 @@ export function FormField({
   required = true,
   maxLength,
   autoFocus = false,
+  multiline = false,
+  rows,
+  inputRef,
 }: FormFieldProps) {
   const id = useId()
   const errorId = `${id}-error`
@@ -66,20 +74,39 @@ export function FormField({
         </div>
       )}
 
-      <input
-        className="field__input"
-        id={id}
-        name={name}
-        type={type}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        autoComplete={autoComplete}
-        aria-invalid={error !== undefined}
-        aria-describedby={describedBy}
-        required={required}
-        maxLength={maxLength}
-        autoFocus={autoFocus}
-      />
+      {multiline ? (
+        <textarea
+          className="field__input"
+          id={id}
+          name={name}
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          autoComplete={autoComplete}
+          aria-invalid={error !== undefined}
+          aria-describedby={describedBy}
+          required={required}
+          maxLength={maxLength}
+          autoFocus={autoFocus}
+          rows={rows}
+          ref={inputRef as Ref<HTMLTextAreaElement>}
+        />
+      ) : (
+        <input
+          className="field__input"
+          id={id}
+          name={name}
+          type={type}
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          autoComplete={autoComplete}
+          aria-invalid={error !== undefined}
+          aria-describedby={describedBy}
+          required={required}
+          maxLength={maxLength}
+          autoFocus={autoFocus}
+          ref={inputRef as Ref<HTMLInputElement>}
+        />
+      )}
 
       {error !== undefined && (
         <p className="field__error" id={errorId}>

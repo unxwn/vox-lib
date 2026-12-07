@@ -1,4 +1,4 @@
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
 import { SITE_NAME } from '../brand'
 
 /**
@@ -11,6 +11,14 @@ import { SITE_NAME } from '../brand'
  * file existing rather than on purpose (FR-003).
  */
 export function SiteFooter() {
+  // The page the person is on, so a bug report can say where it happened. Not
+  // the query: a search term is nothing the owner needs and may be personal.
+  const { pathname } = useLocation()
+  const reportBug =
+    pathname === '/feedback'
+      ? '/feedback?kind=bug'
+      : `/feedback?kind=bug&from=${encodeURIComponent(pathname)}`
+
   return (
     <footer className="site-footer">
       {/*
@@ -23,6 +31,12 @@ export function SiteFooter() {
         <ul>
           <li>
             <Link to="/about">Про проєкт</Link>
+          </li>
+          <li>
+            <Link to="/feedback">Написати нам</Link>
+          </li>
+          <li>
+            <Link to={reportBug}>Повідомити про помилку</Link>
           </li>
           <li>
             {/*

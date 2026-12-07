@@ -284,6 +284,31 @@ just added>`, and restart the dev server rather than hunting the CSS. Touching t
   first navigation and move it in steps of at most a minute: one jump past the fifteen-minute
   life of a recording address makes it look expired and starts a recovery mid-jump.
 
+- **Production must set `Feedback:Recipient`, or feedback is stored and never mailed.** The value is
+  empty in `appsettings.json` on purpose and `feedback@vox-lib.local`, which only Mailpit receives,
+  in the development file. Without it the API logs one warning at startup and one per message when
+  it arrives, every message waits `Pending` with no attempt counted (the worker's passes claim
+  nothing and log nothing), and the visitor still sees the confirmation, so nothing on the site
+  shows the owner is hearing nothing. `FeedbackDeliveryWorker` is the API's one background
+  service; it makes the retries and deletes messages after 90 days.
+
+- **Every test fixture that is not about delivery sets `Feedback:DeliveryWorker:Enabled=false`.**
+  `FeedbackApiFixture` does, and the fixtures built on it inherit it. A running timer would race a
+  test that asserts a message is still `Pending`. A test of delivery drives one pass itself through
+  `FeedbackDelivery.DeliverDueAsync`, and writes `next_attempt_at` into the past to make a row due.
+
+- **The feedback rate limit is in memory, counted apart from the account one, and raised in
+  development.** `RateLimit:FeedbackPerClientWindow` is 10 an hour in production and 100000 in
+  `appsettings.Development.json`, because the whole browser suite shares one client address. A
+  fixed window is spent for good, so `FeedbackRateLimitTests` builds one fixture per test. The
+  limiter forgets on an API restart, like the account one.
+
+- **A migration that lands on `main` while a feature branch holds its own is regenerated after the
+  rebase, never merged in the snapshot.** Delete the branch's migration and its change to
+  `VoxLibDbContextModelSnapshot.cs`, rebase, and run `dotnet ef migrations add` again (007 research
+  R13). Check `git log main --oneline backend/src/VoxLib.Dal/Persistence/Migrations` against
+  `git merge-base HEAD main` before opening the pull request.
+
 ## What this project is
 
 **vox-lib is an audiobook library website.** It is intended to grow into a real,

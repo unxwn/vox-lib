@@ -217,6 +217,16 @@ test.describe('the footer', () => {
     // 006 FR-039 and FR-046: the canvas's sentence, with the site's own name.
     await expect(footer.locator('p')).toHaveText('AUDIO library, бібліотека українських аудіокниг')
     await expect(footer.getByRole('link', { name: 'Про проєкт' })).toBeVisible()
+    // 007 FR-030: the way to write to the owner, from every page.
+    await expect(footer.getByRole('link', { name: 'Написати нам' })).toHaveAttribute(
+      'href',
+      '/feedback',
+    )
+    // 007 FR-030: and the way to report a fault, which names the page it is on.
+    await expect(footer.getByRole('link', { name: 'Повідомити про помилку' })).toHaveAttribute(
+      'href',
+      '/feedback?kind=bug&from=%2F',
+    )
 
     // FR-003. The licence ships with the site and was linked from nowhere at
     // all until now, which is an obligation met by accident of the file

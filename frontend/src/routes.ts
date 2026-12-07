@@ -34,6 +34,10 @@ export default [
   // The personal library (008) is the same kind of page: one person's own
   // books, not prerendered, served by the single-page fallback.
   route('library', 'routes/library.tsx'),
+  // The feedback form (007) is the same kind of page: a task rather than a
+  // place, not prerendered and absent from the sitemap, served by the
+  // single-page fallback.
+  route('feedback', 'routes/feedback.tsx'),
   // Anything else. A real route rather than an error boundary, so an address
   // that matches nothing still renders a page that says so and offers a way
   // back, per FR-011.

@@ -110,6 +110,12 @@ function SearchResults({ state }: { state: SearchState }) {
           <p>
             <Link to="/books">Переглянути весь каталог аудіокниг</Link>
           </p>
+          <p>
+            Не знайшли потрібну книжку?{' '}
+            <Link to={`/feedback?kind=book&title=${encodeURIComponent(term)}`}>
+              Попросіть її додати
+            </Link>
+          </p>
         </div>
       ) : (
         <BookList books={page.items} headingLevel={2} />

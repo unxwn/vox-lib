@@ -1,0 +1,106 @@
+/*
+ * The feedback page (007). The fields, the actions and the status line are the
+ * account screens' own, from account.css; this file adds only the kind group,
+ * which the account screens have no counterpart for.
+ *
+ * Nothing here is a colour or a size of its own: every value comes from
+ * tokens.css, and every fill behind text is the opaque page column, so axe can
+ * still read what is under the words.
+ */
+
+/* Grouped controls carry no border of their own: the legend and the options
+   inside are the whole of it, laid out like the fields around them. */
+.feedback__kind {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  /* A fieldset's default minimum width is its content's, which would let a long
+     label push the page wider than a 320px screen. */
+  min-inline-size: 0;
+}
+
+/* Set as a field label is, because that is what it is to the group. */
+.feedback__legend {
+  padding: 0;
+  margin-bottom: var(--space-1);
+  font-weight: 600;
+  color: var(--text);
+}
+
+/* The whole row is the target and the native radio is laid over all of it,
+   unpainted, as the player's settings choices do: it keeps the keyboard, the
+   announcement «1 of 3» and the hit area, and the mark beside it draws the
+   state. A radio of the browser's own size would be 20px, below the minimum. */
+.feedback__option {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--target-min);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.feedback__radio {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.feedback__mark {
+  flex: none;
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  box-sizing: border-box;
+  border: 2px solid var(--border-control);
+  border-radius: 50%;
+}
+
+/* A ring with a dot in it, so the checked option is told by shape and not by
+   colour alone. */
+.feedback__radio:checked + .feedback__mark {
+  background-color: var(--action);
+  border-color: var(--action);
+  box-shadow: inset 0 0 0 3px var(--surface);
+}
+
+/* The radio has no paint of its own, so its focus ring goes on the mark. */
+.feedback__radio:focus-visible + .feedback__mark {
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: var(--focus-offset);
+}
+
+@media (forced-colors: active) {
+  /* Fills and shadows are dropped here, so the checked option is a thick edge
+     in the system's highlight. */
+  .feedback__radio:checked + .feedback__mark {
+    border: 6px solid Highlight;
+  }
+}
+
+/* The textarea is a .field__input; it only has to stay inside its column. */
+.feedback__form textarea.field__input {
+  inline-size: 100%;
+  box-sizing: border-box;
+  resize: vertical;
+}
+
+/*
+ * The hidden field's wrapper (contracts/ui.md section 8). Moved off screen by
+ * position, one pixel tall with its overflow hidden, so it adds no scroll width
+ * at 320px. Never display: none, visibility: hidden or type="hidden": a script
+ * that fills forms commonly skips those, and would then not trip it.
+ */
+.feedback__extra {
+  position: absolute;
+  inset-inline-start: -10000px;
+  block-size: 1px;
+  overflow: hidden;
+}

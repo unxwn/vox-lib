@@ -17,6 +17,7 @@ feature. VoiceOver on iOS and TalkBack on Android, each journey recorded in that
 | 003 visual identity  | T025                                                                                         |
 | 005 audio playback   | T082 (the passes T078 wrote down)                                                            |
 | 006 site redesign    | no task yet: cards, book hero and progress, player settings sheet, avatar menu, phone search |
+| 007 feedback form    | `specs/007-feedback-form/manual-verification.md`: screen readers, a real reply, AutoFill     |
 | 008 personal library | `specs/008-personal-library/quickstart.md` "Manual pass": the save toggle, the library, home |
 | 009 sleep timer      | `specs/009-sleep-timer/manual-verification.md`: locked screen, then screen readers           |
 
@@ -40,8 +41,6 @@ feature. VoiceOver on iOS and TalkBack on Android, each journey recorded in that
 
 ## Product: next features
 
-- **007 feedback form**: idea, "I want this book", bug report; own backend, email to the owner,
-  anti-spam.
 - ~~**Personal library**: save a book, a "continue listening" list (005 kept the offer to continue on
   the book page only).~~ Done in 008.
 - **Library paging**: when a person's lists can exceed one page, page them as the catalogue is (008

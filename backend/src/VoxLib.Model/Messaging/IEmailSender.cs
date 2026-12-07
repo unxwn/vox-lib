@@ -11,6 +11,12 @@ public interface IEmailSender
 
 /// <summary>
 /// One message. Plain text as well as HTML, because a mail client that shows
-/// only the plain part must still carry a usable link.
+/// only the plain part must still carry a usable link. <paramref name="ReplyTo"/>
+/// is where an answer goes when it is not the sender's own address.
 /// </summary>
-public sealed record EmailMessage(string To, string Subject, string PlainTextBody, string HtmlBody);
+public sealed record EmailMessage(
+    string To,
+    string Subject,
+    string PlainTextBody,
+    string HtmlBody,
+    string? ReplyTo = null);
