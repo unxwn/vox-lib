@@ -152,6 +152,9 @@ test.describe('a person with nothing yet', () => {
 
       await expect(page.getByRole('heading', { level: 2 })).toHaveText([STARTED, SAVED])
       await expect(page.getByRole('alert')).toHaveCount(0)
+      // The button that was pressed is gone, so focus goes to the page's heading
+      // rather than to nothing.
+      await expect(page.getByRole('heading', { level: 1, name: 'Моя бібліотека' })).toBeFocused()
     }
   })
 
@@ -318,6 +321,37 @@ test.describe('a person with books started and saved', () => {
     await expect(button).toHaveAccessibleName(`Відтворити «${TITLE}»`)
   })
 
+  test('draws a focused button’s ring on the button and not around the card, in forced colours', async ({
+    page,
+  }) => {
+    // Forced colours replaces a transparent outline with a system colour, so a
+    // rule that hid the card's outline that way would draw it.
+    await page.emulateMedia({ forcedColors: 'active' })
+    await openLibrary(page)
+
+    const card = cardsIn(page, STARTED).first()
+    const button = card.locator('.continue__button')
+    const outline = (target: Locator) =>
+      target.evaluate((element) => {
+        const style = getComputedStyle(element)
+
+        // Drawn is a style other than none and a width above zero; a computed
+        // width can read as set while the style says nothing is drawn.
+        return style.outlineStyle !== 'none' && Number.parseFloat(style.outlineWidth) > 0
+      })
+
+    await button.focus()
+    await expect(button).toBeFocused()
+    expect(await button.evaluate((element) => element.matches(':focus-visible'))).toBe(true)
+
+    expect(await outline(button), 'the button draws its ring').toBe(true)
+    expect(await outline(card), 'the card is not outlined').toBe(false)
+
+    // The title link is the card's own stop, and then the card is outlined.
+    await card.getByRole('heading', { level: 3 }).getByRole('link').focus()
+    expect(await outline(card), 'the card is outlined for its link').toBe(true)
+  })
+
   test('fits at 320 px wide, which is what 400% zoom of 1280 px leaves', async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 900 })
     await openLibrary(page)
@@ -345,6 +379,48 @@ test.describe('a person with books started and saved', () => {
     )
 
     expect(overflowing, 'every card holds its own contents').toEqual([])
+  })
+})
+
+test.describe('a session that ended elsewhere', () => {
+  const STATE = 'test-results/library-ended-state.json'
+
+  test.beforeAll(async ({ browser }) => {
+    const context = await browser.newContext({ storageState: undefined })
+    await signIn(await context.newPage())
+    await context.storageState({ path: STATE })
+    await context.close()
+  })
+
+  test.use({ storageState: STATE })
+
+  test('shows the signed-out state, not a connection error', async ({ page, context }) => {
+    await page.goto('/books')
+    await waitForHydration(page)
+    await expect(page.locator('.session-menu__slot[data-session="signedIn"]')).toBeVisible()
+
+    // Signed out on the server only, as another tab or device would: this page
+    // still believes it is signed in.
+    await context.request.get('/api/account/antiforgery-token')
+
+    const cookie = (await context.cookies()).find((entry) => entry.name === 'XSRF-TOKEN')
+    const ended = await context.request.delete('/api/account/session', {
+      headers: { 'X-XSRF-TOKEN': decodeURIComponent(cookie?.value ?? '') },
+    })
+
+    expect(ended.status(), 'the session is ended on the server').toBe(204)
+
+    await openAccountPanel(page)
+    await page
+      .getByRole('navigation', { name: 'Обліковий запис' })
+      .getByRole('link', { name: 'Моя бібліотека' })
+      .click()
+
+    await expect(page).toHaveURL(/\/library$/)
+    await expect(page.getByRole('main')).toContainText('Тут будуть книжки')
+    await expect(page.getByRole('alert')).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Спробувати ще раз' })).toHaveCount(0)
+    await expect(page.locator('.session-menu__slot[data-session="anonymous"]')).toBeVisible()
   })
 })
 

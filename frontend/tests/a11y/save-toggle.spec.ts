@@ -394,6 +394,33 @@ test.describe('not signed in', () => {
     const otherEmail = await signIn(await other.newPage())
     await other.close()
 
+    // The second person's read of the book is held, so what the toggle shows
+    // while it is outstanding is the store's own, not an answer's. Nothing of
+    // the first person's save may be on screen then, which an answer arriving
+    // at once would hide (FR-030).
+    let release: () => void = () => undefined
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    let reached: () => void = () => undefined
+    const asked = new Promise<void>((resolve) => {
+      reached = resolve
+    })
+
+    await page.route(
+      (url) => url.pathname === SAVED(BOOK),
+      async (route: Route) => {
+        if (route.request().method() !== 'GET') {
+          await route.fallback()
+          return
+        }
+
+        reached()
+        await held
+        await route.continue()
+      },
+    )
+
     await heroToggle(page).click()
     await hero(page).locator('.save__explanation').getByRole('link', { name: 'Увійти' }).click()
     await page.getByLabel('Адреса електронної пошти').fill(otherEmail)
@@ -401,6 +428,11 @@ test.describe('not signed in', () => {
     await page.getByRole('button', { name: 'Увійти' }).click()
 
     await expect(page).toHaveURL(new RegExp(`/books/${BOOK}$`))
+    await asked
+    await expect(heroToggle(page)).not.toHaveAttribute('aria-pressed', 'true')
+
+    release()
+
     await expect(heroToggle(page)).toHaveAttribute('aria-pressed', 'false')
   })
 })
