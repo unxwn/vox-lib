@@ -60,6 +60,36 @@ public sealed class UploadRecordingsCommandTests : IDisposable
             .First(book => book!["slug"]!.GetValue<string>() == slug)!["chapters"]!.AsArray();
 
     [Fact]
+    public async Task Files_with_unpadded_numbers_are_taken_in_number_order_not_name_order()
+    {
+        // 1, 10, 11, 2 ... is the name order; chapter 2 must still get 2.mp3.
+        const int chapters = 11;
+        var books = Path.Combine(_directory, "eleven.json");
+        var declared = string.Join(
+            ",",
+            Enumerable.Range(1, chapters).Select(number =>
+                $$"""{"position":{{number}},"title":"Chapter {{number}}","runningTimeSeconds":60,"recordingKey":"recordings/k{{number}}.mp3"}"""));
+        File.WriteAllText(books, $$"""[{"slug":"eleven","chapters":[{{declared}}]}]""");
+
+        var folder = Directory.CreateDirectory(Path.Combine(_directory, "unpadded")).FullName;
+
+        for (var number = 1; number <= chapters; number++)
+        {
+            File.WriteAllBytes(Path.Combine(folder, $"{number}.mp3"), [(byte)number]);
+        }
+
+        var code = await UploadRecordingsCommand.RunAsync(
+            _storage, ["eleven", folder], books, new StringWriter());
+
+        Assert.Equal(0, code);
+
+        for (var number = 1; number <= chapters; number++)
+        {
+            Assert.Equal([(byte)number], _storage.Content($"recordings/k{number}.mp3"));
+        }
+    }
+
+    [Fact]
     public async Task A_count_that_differs_from_the_chapters_exits_1_and_changes_nothing()
     {
         var original = File.ReadAllText(_books);

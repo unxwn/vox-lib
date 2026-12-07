@@ -159,7 +159,7 @@ first release, or the release refuses and lists them.
    more than 1% longer or shorter than the catalogue says; stop and check you have the right file.
    Durations read `unknown` when `ffprobe` is not installed (the dev container has it).
 
-   The tool takes the `.mp3` files in name order as chapters 1 to N and stops, uploading nothing,
+   The tool takes the `.mp3` files in name order (numbers by value, so `2` comes before `10`) as chapters 1 to N and stops, uploading nothing,
    if their number is not the book's chapter count. It never replaces an object that is already
    stored unless you add `--replace` at the end, and it never deletes one. If it is interrupted,
    run it again: it skips what is stored.

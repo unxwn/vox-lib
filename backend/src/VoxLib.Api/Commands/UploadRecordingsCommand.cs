@@ -75,7 +75,7 @@ public static class UploadRecordingsCommand
         }
 
         var files = Directory.Exists(directory)
-            ? Directory.GetFiles(directory, "*.mp3").OrderBy(Path.GetFileName, StringComparer.Ordinal).ToArray()
+            ? Directory.GetFiles(directory, "*.mp3").OrderBy(Path.GetFileName, NaturalOrder.Instance).ToArray()
             : [];
 
         if (files.Length != chapters.Count)
