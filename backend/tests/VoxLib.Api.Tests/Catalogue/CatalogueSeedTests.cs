@@ -5,7 +5,9 @@ namespace VoxLib.Api.Tests.Catalogue;
 
 /// <summary>
 /// SC-028: the catalogue the API serves is the books the project actually holds,
-/// and none of the twenty-seven placeholders FR-064 removed.
+/// and none of the twenty-seven placeholders FR-064 removed. Start-up
+/// synchronises the repository's files into the database (CatalogueSyncTests
+/// covers how); these tests read what it left.
 /// </summary>
 [Collection(CatalogueCollection.Name)]
 public class CatalogueSeedTests(CatalogueApiFixture fixture)

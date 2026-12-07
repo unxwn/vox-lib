@@ -23,6 +23,7 @@ public static class ReleaseCommand
     public static async Task<int> RunAsync(
         IServiceProvider services,
         TextWriter output,
+        CatalogueSource? source = null,
         CancellationToken cancellationToken = default)
     {
         var missing = ProductionSettings.Missing(services.GetRequiredService<IConfiguration>());
@@ -63,9 +64,22 @@ public static class ReleaseCommand
 
         try
         {
-            await provider.GetRequiredService<CatalogueSeeder>().SeedAsync(cancellationToken);
+            var report = await provider
+                .GetRequiredService<CatalogueSync>()
+                .SyncAsync(source ?? CatalogueSource.Embedded(), cancellationToken);
 
-            output.WriteLine("release: catalogue ready (seeded when empty)");
+            output.WriteLine($"release: {report.Line}");
+        }
+        catch (CatalogueInvalid invalid)
+        {
+            output.WriteLine("release: the catalogue source is invalid, nothing was written:");
+
+            foreach (var problem in invalid.Problems)
+            {
+                output.WriteLine($"release:   {problem}");
+            }
+
+            return 4;
         }
         catch (Exception failure) when (failure is not OperationCanceledException)
         {
@@ -75,11 +89,11 @@ public static class ReleaseCommand
 
         try
         {
-            await provider
+            var covers = await provider
                 .GetRequiredService<CoverSeeder>()
                 .SeedAsync(failOnStorageError: true, cancellationToken);
 
-            output.WriteLine("release: covers stored");
+            output.WriteLine($"release: covers stored: {covers.Stored}, unchanged: {covers.Unchanged}");
         }
         catch (Exception failure) when (failure is not OperationCanceledException)
         {

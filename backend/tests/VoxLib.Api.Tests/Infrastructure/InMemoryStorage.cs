@@ -11,8 +11,17 @@ namespace VoxLib.Api.Tests.Infrastructure;
 public sealed class InMemoryAudioStorage : IAudioStorage
 {
     private readonly ConcurrentDictionary<string, byte[]> _stored = new();
+    private readonly ConcurrentDictionary<string, string> _contentTypes = new();
 
     public bool IsConfigured => true;
+
+    /// <summary>What a stored object holds, or null when there is none.</summary>
+    public byte[]? Content(string recordingKey) =>
+        _stored.TryGetValue(recordingKey, out var content) ? content : null;
+
+    /// <summary>The content type an object was stored with, or null.</summary>
+    public string? ContentTypeOf(string recordingKey) =>
+        _contentTypes.TryGetValue(recordingKey, out var type) ? type : null;
 
     public IReadOnlyCollection<string> Keys => [.. _stored.Keys];
 
@@ -38,6 +47,7 @@ public sealed class InMemoryAudioStorage : IAudioStorage
         using var copy = new MemoryStream();
         await content.CopyToAsync(copy, cancellationToken);
         _stored[recordingKey] = copy.ToArray();
+        _contentTypes[recordingKey] = contentType;
     }
 }
 
@@ -47,7 +57,7 @@ public sealed class InMemoryAudioStorage : IAudioStorage
 /// </summary>
 public sealed class InMemoryCoverStorage : ICoverStorage
 {
-    private readonly ConcurrentDictionary<string, byte[]> _stored = new();
+    private readonly ConcurrentDictionary<string, (byte[] Content, string Sha256)> _stored = new();
 
     /// <summary>When true, every write fails as an unreachable bucket would.</summary>
     public bool RefuseWrites { get; set; }
@@ -59,13 +69,25 @@ public sealed class InMemoryCoverStorage : ICoverStorage
     public Uri PublicUrl(string coverKey, int width) =>
         new($"https://covers.example.test/covers/{coverKey}-{width}.webp");
 
-    public Task<bool> ExistsAsync(string objectKey, CancellationToken cancellationToken) =>
-        Task.FromResult(_stored.ContainsKey(objectKey));
+    /// <summary>How many writes it has taken, which a test of "not stored again" reads.</summary>
+    public int Writes { get; private set; }
+
+    /// <summary>What a stored object holds, or null when there is none.</summary>
+    public (byte[] Content, string Sha256)? Stored(string objectKey) =>
+        _stored.TryGetValue(objectKey, out var stored) ? stored : null;
+
+    /// <summary>Overwrites a stored object, as an older cover would be.</summary>
+    public void Put(string objectKey, byte[] content, string sha256) =>
+        _stored[objectKey] = (content, sha256);
+
+    public Task<string?> StoredDigestAsync(string objectKey, CancellationToken cancellationToken) =>
+        Task.FromResult(_stored.TryGetValue(objectKey, out var stored) ? stored.Sha256 : null);
 
     public async Task PutAsync(
         string objectKey,
         Stream content,
         string contentType,
+        string sha256,
         CancellationToken cancellationToken)
     {
         if (RefuseWrites)
@@ -75,6 +97,7 @@ public sealed class InMemoryCoverStorage : ICoverStorage
 
         using var copy = new MemoryStream();
         await content.CopyToAsync(copy, cancellationToken);
-        _stored[objectKey] = copy.ToArray();
+        _stored[objectKey] = (copy.ToArray(), sha256);
+        Writes++;
     }
 }

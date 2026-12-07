@@ -93,3 +93,33 @@ kill $(cat /tmp/voxlib-prod.pid)
 
 The browser suite needs `.dev-recordings` at the repository root and Mailpit, SeaweedFS and PostgreSQL
 running. Rebuild the frontend after any change to it: the host serves the files, not the source.
+
+## Deviations in the second pass (phases 4 to 7)
+
+Written by the agent that did T038 to T051, T054, T055, T059 and T063 to T070. Nothing above is renamed.
+
+### Phase 4 (catalogue synchronisation, covers, recordings tool)
+
+1. **`CatalogueSource` carries the books and the people only.** The cover resource names are read by
+   `CatalogueSource.EmbeddedCovers()`, a static method, because a cover list on the record would have no
+   reader other than `CoverSeeder`, which reads the assembly anyway.
+2. **`ReleaseCommand.RunAsync` gained an optional `CatalogueSource? source` parameter** (before the
+   cancellation token) so T051 can hand it a source the committed files could never be. Release output now
+   reads `release: Catalogue synchronised: ...` and `release: covers stored: N, unchanged: M`; the old
+   `catalogue ready` and `covers stored` lines are gone. Exit 4 prints every problem, one line each.
+3. **`CoverSeeder.SeedAsync` returns a `Result(Stored, Unchanged)`** so the release can print its line.
+4. **The recording keys of a book the source no longer lists are nulled when another chapter claims the
+   key.** The task names only chapters being swapped or removed; a withdrawn book keeps its chapters, so a
+   key moving from it to a new book would have hit the unique index. `CatalogueSyncTests` covers it.
+5. **`upload-recordings` writes every key back into `books.json` even when an upload failed** (it then
+   exits 1). A rerun finds the object missing under that key and uploads it again, instead of minting a second
+   key. It takes `--replace` last: the host's command-line configuration provider would otherwise read the
+   next word as the switch's value.
+6. **T052 not done** (it restarts the development API on 5080, owned by another agent). Proved instead by the
+   backend tests, and by starting the API once on port 5090 against the shared development database in
+   Development mode, which logged `books 0 added, 0 updated, 0 withdrawn, 4 unchanged; people 0 added, 0
+   updated, 4 unchanged` and re-stored the covers with their digest (checked with `curl -I` on the
+   development bucket: `Cache-Control: public, max-age=86400` and `X-Amz-Meta-sha256` present). Nothing in
+   the database changed. The process was stopped by its pid.
+7. **No test of the `Cache-Control` header on a cover.** The in-memory `ICoverStorage` cannot see it, and
+   the backend CI job has no object storage. The 5090 run above is the only proof so far.

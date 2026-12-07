@@ -84,7 +84,7 @@ builder.Services.AddScoped<IBookCatalogue, BookCatalogue>();
 builder.Services.AddScoped<IAuthorRepository, AuthorRepository>();
 builder.Services.AddScoped<IAuthorCatalogue, AuthorCatalogue>();
 builder.Services.AddScoped<ICatalogueSuggestions, CatalogueSuggestions>();
-builder.Services.AddScoped<CatalogueSeeder>();
+builder.Services.AddScoped<CatalogueSync>();
 
 // Cover storage. Singleton because the S3 client is one connection pool, and
 // scoping it would build one per request.
@@ -539,7 +539,17 @@ static async Task<int?> PrepareAsync(WebApplication app, string[] args)
                 return await ReleaseCommand.RunAsync(app.Services, Console.Out);
             }
 
-            Console.Error.WriteLine($"Unknown command '{verb}'. The commands are: release.");
+            if (verb == "upload-recordings")
+            {
+                return await UploadRecordingsCommand.RunAsync(
+                    app.Services.GetRequiredService<IAudioStorage>(),
+                    args[1..],
+                    UploadRecordingsCommand.DefaultBooksPath,
+                    Console.Out);
+            }
+
+            Console.Error.WriteLine(
+                $"Unknown command '{verb}'. The commands are: release, upload-recordings.");
             return 1;
         }
 
@@ -547,11 +557,11 @@ static async Task<int?> PrepareAsync(WebApplication app, string[] args)
 
         if (app.Environment.IsDevelopment())
         {
-            // Bring the schema up to date and populate an empty catalogue before serving.
+            // Bring the schema up to date and make the catalogue match the repository before serving.
             await startup.ServiceProvider.GetRequiredService<VoxLibDbContext>().Database.MigrateAsync();
-            await startup.ServiceProvider.GetRequiredService<CatalogueSeeder>().SeedAsync();
+            await startup.ServiceProvider.GetRequiredService<CatalogueSync>().SyncAsync(CatalogueSource.Embedded());
 
-            // Beside the catalogue seeder, and guarded per object rather than per run:
+            // Beside the catalogue sync, and guarded per object rather than per run:
             // the bucket and the database are separate volumes with separate lifetimes.
             await startup.ServiceProvider.GetRequiredService<CoverSeeder>().SeedAsync();
 

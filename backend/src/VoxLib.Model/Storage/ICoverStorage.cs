@@ -34,17 +34,22 @@ public interface ICoverStorage
     Uri PublicUrl(string coverKey, int width);
 
     /// <summary>
-    /// Whether an object is already stored. Used by seeding, never by a read
-    /// path.
+    /// The SHA-256 (lower-case hex) recorded when the object was stored, or null
+    /// when there is no object or it carries none. For the release step, which
+    /// stores a cover again when this differs from the embedded file's; never for
+    /// a read path.
     /// </summary>
-    Task<bool> ExistsAsync(string objectKey, CancellationToken cancellationToken);
+    Task<string?> StoredDigestAsync(string objectKey, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Stores one prepared image. Used by seeding, never by a read path.
+    /// Stores one prepared image, recording <paramref name="sha256"/> (lower-case
+    /// hex) with it for <see cref="StoredDigestAsync"/>. For the release step,
+    /// never for a read path.
     /// </summary>
     Task PutAsync(
         string objectKey,
         Stream content,
         string contentType,
+        string sha256,
         CancellationToken cancellationToken);
 }
