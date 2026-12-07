@@ -1,20 +1,51 @@
-# Builds the production image and releases it to Fly.io. See
-# specs/010-production-deployment/contracts/workflows.md.
+# Builds the production image and releases it to Fly.io, then checks the live
+# site. See specs/010-production-deployment/contracts/workflows.md.
 #
-# Run by hand for now. The trigger on a green CI run, the queue, the check of the
-# live site after a release and rollback by revision arrive with the next story.
+# Starts by itself when CI has finished green on a push to main (a separate
+# workflow rather than a job in ci.yml, so the ruleset's job names stay as they
+# are and pull requests never deploy). Run by hand, it builds the ref it is run
+# on; with `revision` set it skips the build and deploys that existing image,
+# which is how a bad release is undone (research R16, R17).
 name: Deploy
 
 on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
+    inputs:
+      revision:
+        description: 'Deploy this existing image (a full sha) instead of building'
+        required: false
+
+# One release at a time, in the order of the merges, and never one cancelled
+# halfway: a newer one waits. GitHub keeps one run pending per group, so three
+# quick merges release the first and the third, and the third contains the second.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
 
 permissions:
   contents: read
+
+env:
+  # What this run releases: the commit CI checked, the revision asked for, or the
+  # commit a by-hand run was started on.
+  REVISION: ${{ github.event.workflow_run.head_sha || inputs.revision || github.sha }}
 
 jobs:
   build:
     name: build image
     runs-on: ubuntu-latest
+
+    # Only a green CI run on a push, never a pull request's, and not when an
+    # existing image was asked for.
+    if: >-
+      (github.event_name == 'workflow_run'
+      && github.event.workflow_run.conclusion == 'success'
+      && github.event.workflow_run.event == 'push')
+      || (github.event_name == 'workflow_dispatch' && inputs.revision == '')
 
     permissions:
       contents: read
@@ -39,14 +70,13 @@ jobs:
           --health-timeout 5s
           --health-retries 20
 
-    outputs:
-      image: ${{ steps.image.outputs.name }}
-
     env:
       VOXLIB_DB_CONNECTION: Host=localhost;Port=5432;Database=voxlib;Username=voxlib;Password=voxlib
 
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.REVISION }}
 
       - uses: actions/setup-dotnet@v6
         with:
@@ -75,7 +105,7 @@ jobs:
         id: image
         run: |
           repository="${GITHUB_REPOSITORY,,}"
-          echo "name=ghcr.io/${repository}:${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
+          echo "name=ghcr.io/${repository}:${REVISION}" >> "$GITHUB_OUTPUT"
 
       # The host network, so that `localhost:5080` inside the build is the API
       # started above (research R2). If the runner refuses that, the fallback is
@@ -85,7 +115,7 @@ jobs:
           docker build --network host
           --build-arg VOXLIB_API_ORIGIN=http://localhost:5080
           --build-arg VOXLIB_SITE_ORIGIN=${{ vars.SITE_ORIGIN }}
-          --build-arg SOURCE_REVISION=${{ github.sha }}
+          --build-arg SOURCE_REVISION=${{ env.REVISION }}
           --tag ${{ steps.image.outputs.name }}
           .
 
@@ -106,9 +136,27 @@ jobs:
     runs-on: ubuntu-latest
     environment: production
 
+    # After a build, or straight away when an existing image was asked for. Not
+    # after a build that was skipped because CI had not passed.
+    if: >-
+      ${{ !cancelled() && (needs.build.result == 'success'
+      || (github.event_name == 'workflow_dispatch' && inputs.revision != '')) }}
+
+    outputs:
+      image: ${{ steps.image.outputs.name }}
+
     steps:
       # flyctl reads fly.toml for the release command and the machine's shape.
+      # The revision's own, so a rollback runs with the configuration it had.
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.REVISION }}
+
+      - name: Name the image
+        id: image
+        run: |
+          repository="${GITHUB_REPOSITORY,,}"
+          echo "name=ghcr.io/${repository}:${REVISION}" >> "$GITHUB_OUTPUT"
 
       - uses: superfly/flyctl-actions/setup-flyctl@master
 
@@ -117,4 +165,61 @@ jobs:
       - name: Deploy the image
         env:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
-        run: flyctl deploy --image "${{ needs.build.outputs.image }}" --app "${{ vars.FLY_APP }}"
+        run: flyctl deploy --image "${{ steps.image.outputs.name }}" --app "${{ vars.FLY_APP }}"
+
+  # The release step proved the database and the catalogue; this proves the
+  # public address serves the new revision and that its pages hold their content.
+  verify:
+    name: verify
+    needs: deploy
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Wait for the new revision
+        env:
+          ORIGIN: ${{ vars.SITE_ORIGIN }}
+        run: |
+          while true; do
+            live=$(curl -fsS --max-time 10 "$ORIGIN/health" 2>/dev/null | jq -r .revision 2>/dev/null || true)
+            if [ "$live" = "$REVISION" ]; then
+              echo "$ORIGIN serves $REVISION"
+              break
+            fi
+            if [ "$SECONDS" -ge 300 ]; then
+              echo "After 5 minutes $ORIGIN still serves '${live:-nothing}', not $REVISION."
+              exit 1
+            fi
+            sleep 5
+          done
+
+      - name: Request the pages
+        env:
+          ORIGIN: ${{ vars.SITE_ORIGIN }}
+        run: |
+          fail() { echo "VERIFY FAILED: $1"; exit 1; }
+
+          # A document must be 200 and hold its generated heading, so a site that
+          # answers with an empty shell or an error page does not pass.
+          document() {
+            body=$(curl -sS --max-time 20 -w '\n%{http_code}' "$ORIGIN$1") || fail "$1 did not answer"
+            [ "${body##*$'\n'}" = 200 ] || fail "$1 answered ${body##*$'\n'}"
+            grep -q '<h1' <<< "$body" || fail "$1 has no heading"
+          }
+
+          # The first book address in the sitemap, so no slug is written here. Each
+          # answer is read into a variable first: with pipefail, a pipe ended early
+          # by `head` fails a check that matched.
+          sitemap=$(curl -fsS "$ORIGIN/sitemap.xml") || fail "/sitemap.xml did not answer"
+          book=$(grep -o '<loc>[^<]*/books/[^<]*</loc>' <<< "$sitemap" \
+            | { grep -v '/books/page/' || true; } \
+            | sed -n '1{s|<loc>[^/]*//[^/]*||;s|</loc>||;p}') || true
+          [ -n "$book" ] || fail "the sitemap lists no book"
+
+          document /
+          document /books
+          document "$book"
+
+          status=$(curl -sS -o /dev/null -w '%{http_code}' "$ORIGIN/api/books?page=1")
+          [ "$status" = 200 ] || fail "/api/books?page=1 answered $status"
+
+          echo "The live site serves $REVISION and its pages answer."

@@ -1,0 +1,57 @@
+# A daily copy of the production database, kept 30 days. See
+# specs/010-production-deployment/contracts/workflows.md and research R17.
+#
+# The provider's point-in-time restore covers the last 6 hours; this is the copy
+# for anything noticed later. Retention is the bucket's lifecycle rule, not this
+# workflow's. The connection string is a read-only role's (`pg_read_all_data`),
+# so the one production credential GitHub holds cannot change anything.
+name: Backup
+
+on:
+  schedule:
+    - cron: '30 2 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: backup
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    name: backup
+    runs-on: ubuntu-latest
+    environment: production
+
+    steps:
+      # The server's own major version of the tools, from the image rather than
+      # whatever the runner has installed.
+      - name: Dump the database
+        env:
+          BACKUP_DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+        run: |
+          docker run --rm --env BACKUP_DATABASE_URL --volume "$PWD:/work" --workdir /work postgres:18 \
+            pg_dump --format=custom --no-owner --no-privileges "$BACKUP_DATABASE_URL" --file voxlib.dump
+
+      # A dump that cannot be listed cannot be restored.
+      - name: Check that the copy can be read
+        run: |
+          docker run --rm --volume "$PWD:/work" --workdir /work postgres:18 \
+            pg_restore --list voxlib.dump > /dev/null
+
+      - name: Upload the copy
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.BACKUP_R2_ACCESS_KEY }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.BACKUP_R2_SECRET_KEY }}
+          AWS_DEFAULT_REGION: auto
+          # R2 does not take the checksums the newer AWS CLI adds by default.
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+          R2_ACCOUNT_ID: ${{ vars.R2_ACCOUNT_ID }}
+        run: |
+          key="daily/voxlib-$(date -u +%Y-%m-%dT%H%MZ).dump"
+          aws s3 cp voxlib.dump "s3://vox-lib-backups/$key" \
+            --endpoint-url "https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com"
+          echo "Stored $(du -h voxlib.dump | cut -f1) as vox-lib-backups/$key"

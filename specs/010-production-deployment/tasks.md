@@ -192,8 +192,8 @@ rollback is one action, and a daily copy of the database exists.
 **Independent Test**: Merge a harmless change and see `verify` confirm its revision; run the failed
 release drill, the rollback drill and the restore drill from the quickstart.
 
-- [ ] T054 [US3] Extend `.github/workflows/deploy.yml` to the full contract: the `workflow_run` trigger on CI with the `success` and `push` conditions and checkout of `head_sha`; `concurrency: deploy-production` without cancelling; the `revision` input that skips `build` and deploys `ghcr.io/…:<revision>`; the `verify` job (FR-022 to FR-025)
-- [ ] T055 [P] [US3] Create `.github/workflows/backup.yml` per contracts/workflows.md: daily at 02:30 UTC and by hand, `postgres:18` container, `pg_dump --format=custom`, `pg_restore --list` as a readability check, upload to `vox-lib-backups/daily/` with the backup token (FR-043)
+- [x] T054 [US3] Extend `.github/workflows/deploy.yml` to the full contract: the `workflow_run` trigger on CI with the `success` and `push` conditions and checkout of `head_sha`; `concurrency: deploy-production` without cancelling; the `revision` input that skips `build` and deploys `ghcr.io/…:<revision>`; the `verify` job (FR-022 to FR-025)
+- [x] T055 [P] [US3] Create `.github/workflows/backup.yml` per contracts/workflows.md: daily at 02:30 UTC and by hand, `postgres:18` container, `pg_dump --format=custom`, `pg_restore --list` as a readability check, upload to `vox-lib-backups/daily/` with the backup token (FR-043)
 - [ ] T056 [US3] [Owner] Run Backup by hand once, then the restore drill in [quickstart.md](./quickstart.md) ("Backups"), and one point-in-time restore into a new Neon branch that is then deleted (SC-013)
 - [ ] T057 [US3] Run the failed release drill and the rollback drill in [quickstart.md](./quickstart.md) ("Releasing") with the owner, timing the rollback (SC-003, SC-006)
 - [ ] T058 [US3] Record the merge-to-`verify` time of the first five automatic releases in `specs/010-production-deployment/manual-verification.md` (SC-002)
