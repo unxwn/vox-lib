@@ -81,8 +81,8 @@ test that a pass happens at start without advancing time.
 
 | Check                                                                                  | Result |
 | -------------------------------------------------------------------------------------- | ------ |
-| `grep -rn "BackgroundService" backend/src` on `main`: what it found, and the date      |        |
-| The worker's first pass moved ahead of its first wait, with its test (or "not needed") |        |
+| `grep -rn "BackgroundService" backend/src` on `main`: what it found, and the date      | `FeedbackDeliveryWorker` (007), 2026-12-07 |
+| The worker's first pass moved ahead of its first wait, with its test (or "not needed") | Done; `A_pass_happens_at_start_without_the_clock_advancing` covers it |
 
 ## 6. Idle and wake week (T061, SC-012)
 

@@ -3,7 +3,7 @@ using VoxLib.Orchestrator.Feedback;
 namespace VoxLib.Api.Feedback;
 
 /// <summary>
-/// Once a minute: makes the attempts that have come due, then deletes what has
+/// At start and then once a minute: makes the attempts that have come due, then deletes what has
 /// outlived the retention period. A timer over the table rather than a queue,
 /// because the table already is the queue and survives a restart (research R1).
 /// <para>
@@ -24,6 +24,10 @@ public sealed class FeedbackDeliveryWorker(
 
         try
         {
+            // One pass before the first wait, so a machine that wakes for a few
+            // minutes does its work in them rather than after the first minute.
+            await RunOnceAsync(stoppingToken);
+
             while (await timer.WaitForNextTickAsync(stoppingToken))
             {
                 await RunOnceAsync(stoppingToken);
