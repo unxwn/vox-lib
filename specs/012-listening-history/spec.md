@@ -28,6 +28,31 @@ keeps the intent and drops the checkpoints as rows: the position is already save
 (005), and a row every 30 seconds would make three hours of listening 360 rows that say nothing.
 Continuous listening becomes one entry, "listened from A to B", instead.
 
+## Clarifications
+
+### Session 2026-12-08
+
+- Q: Does the way back remember one place or a stack of them? → A: One level: the place just
+  before the latest jump, and after using it the way forward; older places are in the history
+  (recommended, to confirm with the owner).
+- Q: Are the previous and next chapter buttons, and the lock screen's previous and next track,
+  jumps? → A: Yes, with the cause «розділ»: they leave the place in the chapter as a chapter choice
+  does. Skipping forward past a chapter's end into the next one stays a skip (recommended, to
+  confirm with the owner).
+- Q: Which slider moves count as jumps? → A: Keyboard steps on the slider (arrows, Page Up, Page
+  Down) never do. Every other move (a drag, a click on the track, Home, End, the lock screen's
+  seek bar) does when it lands more than 30 seconds from where playback was (recommended, to
+  confirm with the owner).
+- Q: Does the way back survive reloading the page or reopening the site? → A: No. It lives in the
+  open page only; after a reload the history is where the previous place is found (recommended,
+  to confirm with the owner).
+- Q: Which place does «Слухати звідси» play on an entry that has two? → A: A listening segment
+  plays from where it ended, a jump from the place it left, a continuation from the place it
+  continued from; single-place entries from their place (recommended, to confirm with the owner).
+
+The other defaults the requirements checklist lists (two-minute pause merging, 90 days and 500
+entries, five entries on the book page) are kept as written, to confirm with the owner.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - A way back after a jump (Priority: P1)
@@ -136,8 +161,8 @@ both.
   jump is made, using the last known place. History entries made offline are kept on the device and
   sent when the connection returns, in the order they happened; none is lost or duplicated.
 - **The way back points into a recording that was replaced.** If the remembered place lies beyond
-  the chapter's end, going back starts at the chapter's end, as any out-of-range position does
-  (005). If the chapter no longer exists, the offer is not shown and the history entry keeps its
+  the chapter's end, going back starts that chapter from its beginning, as any out-of-range
+  position does (005). If the chapter no longer exists, the offer is not shown and the history entry keeps its
   text but offers no «Слухати звідси».
 - **Two devices playing the same book at once.** Each device's entries are kept and interleaved by
   time; neither overwrites the other. The way back is per device and never moves another device.
@@ -167,10 +192,11 @@ both.
 - **FR-001**: Before every jump the system MUST remember the place being left (chapter and moment).
   A jump is any move of playback within one book not made by plain playing: playing from a note,
   choosing a chapter in the player or on the book page, dragging the progress slider to a point
-  more than 30 seconds away, playing from a history entry, continuing from another device's newer
-  position, and going back or forward by the way back itself.
-- **FR-002**: The skip buttons, the slider's arrow keys and media keys that skip MUST NOT count as
-  jumps.
+  more than 30 seconds away, the previous and next chapter controls (in the player and on the lock
+  screen), playing from a history entry, continuing from another device's newer position, and
+  going back or forward by the way back itself.
+- **FR-002**: The skip buttons (also when a skip crosses into the next chapter), the slider's
+  keyboard steps (arrows, Page Up, Page Down) and media keys that skip MUST NOT count as jumps.
 - **FR-003**: After a jump the player MUST offer the way back as a visible control, in the bar and
   in the expanded view, naming the time and, when it differs, the chapter.
 - **FR-004**: Using the way back MUST return to the remembered place within one second of it and
@@ -194,7 +220,8 @@ both.
 - **FR-010**: The expanded player MUST offer a tab «Історія» beside «Розділи» and «Нотатки» showing
   the playing book's history newest first, grouped by day («Сьогодні», «Вчора», then dates).
 - **FR-011**: Every entry with a place that still exists MUST offer «Слухати звідси», which is a
-  jump (FR-001).
+  jump (FR-001). On an entry with two places it plays the end of a segment, the place a jump left,
+  and the place a continuation continued from.
 - **FR-012**: The book page MUST show a signed-in listener with history a section «Історія
   прослуховування» with the latest five entries and a control that shows the rest in place.
   Nothing of the history is shown to a visitor or rendered into the page's prerendered document.
@@ -246,6 +273,7 @@ both.
   behave as skips.
 - The way back keeps one level (the place just before the latest jump), plus the forward place
   after using it. A stack of several ways back is not offered; the history covers older places.
+- The way back lives in the open page only and does not survive a reload.
 - Device identity is a random identifier kept by the browser; clearing the browser makes a new
   device, which only affects the «на іншому пристрої» marking.
 - No account deletion exists yet; when it does, it removes the history with the account.
