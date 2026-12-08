@@ -730,6 +730,29 @@
 }
 
 /*
+ * The column is as wide as what it holds, never wider. Its fill is flat, so any
+ * width it has beyond its content shows as a band of plain ground with none of
+ * the gutters' decoration, which is what the front page and the account forms
+ * did at desktop width (a 960px panel in a 1240px column; a 594px form in the
+ * middle of one). The card pages fill the full column; the pages that sit in
+ * one panel narrow the column to that panel plus the trail's inset, so the
+ * decoration shows evenly on both sides of it.
+ *
+ * Keyed to the panel's own class, so a new page built on either panel gets the
+ * right column without being listed anywhere. Without `:has` the column stays
+ * wide, as before.
+ */
+.page-column:has(> .catalogue:not(.catalogue--cards)) {
+  /* A line of prose at its measure, the panel's padding and border, the inset. */
+  max-width: calc(var(--measure-prose) + 2 * var(--space-5) + 2px + 2 * var(--space-4));
+}
+
+.page-column:has(> .account) {
+  /* The form's own width (account.css), its padding and border, the inset. */
+  max-width: calc(34rem + 2 * var(--space-5) + 2px + 2 * var(--space-4));
+}
+
+/*
  * A route that draws its own band across the gutters (the book hero). The width
  * limit and the gap under the header go, and so does the fill: the route fills
  * its own regions instead (the hero full width, the body in the column's

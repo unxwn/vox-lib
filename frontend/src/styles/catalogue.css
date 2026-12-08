@@ -26,10 +26,13 @@
  * the middle, so its edge lines up under the breadcrumbs as the card pages'
  * headings do, and on a phone it keeps that inset instead of meeting the edge
  * of the screen. The radius is the «Деталі» panel's.
+ *
+ * It fills the column's width rather than stopping short of it, and the column
+ * narrows to a line of prose for a page in one panel (shell.css), so the text
+ * fills the panel and no band of plain ground is left beside it.
  */
 .catalogue {
   margin: var(--space-5) var(--space-4);
-  max-width: 60rem;
   padding: var(--space-5) var(--space-5) var(--space-8);
   background-color: var(--surface);
   border: 1px solid var(--border-structural);
