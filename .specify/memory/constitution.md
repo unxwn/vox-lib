@@ -1,27 +1,30 @@
 <!--
 Sync Impact Report
 ==================
-Version change: 1.0.0 → 1.1.0 (2026-12-05)
-Why MINOR: the rationale of a product decision and of one access rule changed
-materially; no principle was removed or redefined.
+Version change: 1.1.0 → 1.2.0 (2026-12-08)
+Why MINOR: Principle I gained a rule for decoration; nothing was removed or redefined.
 Modified principles:
-  - IV. Access Model: beneficiary verification no longer waits on an NGO. Registration
-    stays open; a future eligibility rule would still be an access rule in `.Model`.
-    Title unchanged.
+  - I. Accessibility Is the Product: states what contrast applies to (text and controls,
+    against what is actually behind them) and adds "Decoration", the category of features
+    with no limits on colour, light, texture or motion, under four conditions. Title
+    unchanged.
 Modified sections:
-  - Platform & Product Decisions: the PWA decision no longer rests on the Marrakesh VIP
-    Treaty or a future NGO. It stands on its product reasons: no app store review or
-    moderation, installs to the home screen, hosting moves without user updates.
+  - Governance, Constitution Check question 1: asks whether decoration meets those
+    conditions.
 Added sections: none
 Removed sections: none
-Principle I (Accessibility Is the Product) and every other principle: unchanged.
+Every other principle: unchanged.
 Templates reviewed (not modified by this command):
-  - .specify/templates/plan-template.md, spec-template.md, tasks-template.md: they do not
-    mention the treaty or an NGO; no edit required
+  - .specify/templates/plan-template.md, spec-template.md, tasks-template.md: the
+    Constitution Check is copied from this file; no edit required
 Sources of truth: CLAUDE.md, docs/ARCHITECTURE.md, .github/workflows/ci.yml
-Follow-up: docs/ARCHITECTURE.md was brought in line the same day, keeping a dated
-history note of the treaty in sections 1 and 8. specs/002-user-accounts/spec.md keeps
-its mention as written, as feature specs are a historical record.
+Follow-up: specs/011-site-redesign-2/spec.md FR-028 and SC-008 carry a dated note that the
+ground band no longer binds the decoration where no text sits. The band test in
+frontend/tests/a11y/contrast.spec.ts is narrowed to the regions under text when 014's
+worn ground is built (docs/BACKLOG.md), not before, since nothing leaves the band today.
+
+Previous amendment: 1.0.0 → 1.1.0 (2026-12-05), Principle IV and the PWA decision no
+longer rest on an NGO or the Marrakesh VIP Treaty.
 -->
 
 # vox-lib Constitution
@@ -46,6 +49,28 @@ that is not operable with a screen reader is not done.
   `aria-live="polite"` regions.
 - `navigator.mediaSession` is mandatory, so playback is controllable from lock screens
   and headphone buttons.
+- Text and controls MUST meet WCAG 2.2 AA contrast against what is actually behind them:
+  4.5:1 for text, 3:1 for large text, for controls and for graphics that carry state.
+
+**Decoration.** A feature that carries no information, such as a texture, a light, a glow,
+a watermark or ornamental motion, is decoration, and its spec says so next to the
+requirement. Decoration has no limits on colour, brightness, texture or animation, provided
+that it:
+
+1. never lies under text or a control: what is read sits on a surface that keeps its
+   contrast, and decoration shows only where nothing is to be read;
+2. is hidden from assistive technology and from selection;
+3. turns off or stands still under `prefers-reduced-motion`, `prefers-contrast: more`
+   and `forced-colors: active`;
+4. never flashes more than three times a second.
+
+Tests prove the text and the controls, not the decoration's colours. A site setting that
+turns decoration off may be offered for convenience; it never makes a weaker default page
+acceptable.
+
+Rationale: the people this library is for read through contrast and listen through
+assistive technology; neither is touched by how bold the decoration is, so long as it stays
+out from under what they read.
 
 ### II. The Dependency Rule
 
@@ -163,7 +188,8 @@ after Phase 1 design. A "no" blocks the plan until the design changes or the vio
 is justified in the Complexity Tracking table.
 
 1. Accessibility: is every UI story operable by screen reader and keyboard, with
-   announcements and media session covered wherever playback is involved?
+   announcements and media session covered wherever playback is involved, and does every
+   feature marked decoration meet the four conditions of Principle I?
 2. Dependency rule: does `.Model` stay free of outward references, and is every business
    rule outside the endpoint handlers?
 3. Audio and access: does any path move audio bytes through the API, hand out a
@@ -174,4 +200,4 @@ is justified in the Complexity Tracking table.
 6. Abstractions: is each deferred item from Principle VII that the plan adopts justified
    in Complexity Tracking?
 
-**Version**: 1.1.0 | **Ratified**: 2026-09-08 | **Last Amended**: 2026-12-05
+**Version**: 1.2.0 | **Ratified**: 2026-09-08 | **Last Amended**: 2026-12-08
