@@ -909,50 +909,86 @@
 }
 
 /*
- * The speed sheet (2026-12-08): 1× alone on the first row, centred and larger;
- * the two slower speeds and the four faster ones share the third row in equal
- * columns, under captions on the second. Six columns hold both, and 1× spans
- * the middle four.
+ * The speed sheet (2026-12-08): one row of seven equal segments, joined into a
+ * single control, 1× in bold with its caption under the figure. At 320px the
+ * sheet leaves 288px, so a segment is 41px wide: the figures are small and
+ * the check sits above them rather than beside them.
  */
 .chips--speed {
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  row-gap: var(--space-1);
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0;
 }
 
 .chips--speed .chip {
-  grid-row: 3;
+  margin-left: -1px;
 }
 
-.chips--speed .chip--default {
-  grid-row: 1;
-  grid-column: 2 / span 4;
-  min-height: 3.5rem;
-  margin-bottom: var(--space-3);
+.chips--speed .chip:first-child {
+  margin-left: 0;
 }
 
-.chip--default .chip__face {
+.chips--speed .chip__face {
   flex-direction: column;
   gap: 0;
-  font-size: var(--text-lg);
-  line-height: 1.1;
+  padding: 0;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  line-height: 1.15;
+  border-radius: 0;
 }
 
-/* At the narrowest phones six chips share a row: smaller figures, tighter gaps. */
+.chips--speed .chip:first-child .chip__face {
+  border-radius: 1.375rem 0 0 1.375rem;
+}
+
+.chips--speed .chip:last-child .chip__face {
+  border-radius: 0 1.375rem 1.375rem 0;
+}
+
+.chips--speed .chip--default .chip__face {
+  font-weight: 700;
+}
+
+/* A checked segment is above its neighbours, so its whole edge shows. */
+.chips--speed .chip:has(:checked),
+.chips--speed .chip:has(:focus-visible) {
+  z-index: 1;
+}
+
+/* The mark of the chosen speed, above its figure and not beside it, where
+   there is no room beside it. */
+.chips--speed .chip__check {
+  position: absolute;
+  top: 3px;
+  left: 50%;
+  width: 12px;
+  height: 12px;
+  transform: translateX(-50%);
+}
+
+.chips--speed .chip__face:has(.chip__check) {
+  padding-top: 10px;
+}
+
+/* At the narrowest phones the row borrows half the sheet's side padding, so a
+   segment is wide enough for «звичайна» under the 1×. */
 @media (max-width: 23.75em) {
   .chips--speed {
-    column-gap: var(--space-1);
+    margin-inline: calc(-1 * var(--space-2));
   }
 
-  .chips--speed .chip:not(.chip--default) .chip__face {
-    padding: 0;
+  .chips--speed .chip__face {
     font-size: var(--text-xs);
+  }
+
+  .chips--speed .chip--default .chip__note {
+    font-size: 0.5625rem;
   }
 }
 
-/* The check sits to the side of a stacked face, not on top of the figure. */
-.chip--default .chip__check {
-  position: absolute;
-  left: var(--space-4);
+.chips--speed .chip__note {
+  font-size: 0.625rem;
+  letter-spacing: 0;
 }
 
 .chip__note {
@@ -960,33 +996,16 @@
   font-weight: 400;
 }
 
-.chips__caption {
-  grid-row: 2;
-  font-size: var(--text-xs);
-  color: var(--text-muted);
-}
-
-.chips__caption--slower {
-  grid-column: 1 / span 2;
-}
-
-.chips__caption--faster {
-  grid-column: 3 / span 4;
-}
-
-/* A tip about the sheet rather than part of it: an info mark, quieter text and
-   its own tinted strip. */
+/* A tip about the sheet rather than part of it: an info mark and quiet text,
+   with no box of its own. */
 .sheet__tip {
   display: flex;
   align-items: flex-start;
   gap: var(--space-2);
-  margin: var(--space-4) 0 0;
-  padding: var(--space-2) var(--space-3);
+  margin: var(--space-3) 0 0;
   font-size: var(--text-xs);
   line-height: 1.45;
   color: var(--text-muted);
-  background-color: var(--surface-sunk);
-  border-radius: var(--radius-md);
 }
 
 .sheet__tip-icon {

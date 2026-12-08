@@ -119,16 +119,20 @@ test.describe('the dock and its sheets, signed in', () => {
     ])
     await expect(sheet.getByText("Запам'ятовується на цьому пристрої.")).toBeVisible()
 
-    // 1× alone on the first row, centred over the rest (2026-12-08).
+    // One compact row of equal segments, 1× in bold, and nothing else: no
+    // captions, and a tip that is plain text (2026-12-08).
     const boxes = await sheet
       .locator('.chip')
       .evaluateAll((chips) => chips.map((chip) => chip.getBoundingClientRect().toJSON()))
-    const [normal] = boxes.splice(2, 1)
-    const left = Math.min(...boxes.map((box) => box.left))
-    const right = Math.max(...boxes.map((box) => box.right))
 
-    expect(boxes.every((box) => box.top >= normal.bottom)).toBe(true)
-    expect(Math.abs(normal.left + normal.width / 2 - (left + right) / 2)).toBeLessThanOrEqual(2)
+    expect(new Set(boxes.map((box) => Math.round(box.top))).size, 'one row').toBe(1)
+    expect(
+      Math.max(...boxes.map((box) => box.width)) - Math.min(...boxes.map((box) => box.width)),
+    ).toBeLessThanOrEqual(1.5)
+    await expect(sheet.getByText('Повільніше')).toHaveCount(0)
+    await expect(sheet.getByText('Швидше', { exact: true })).toHaveCount(0)
+    await expect(sheet.locator('.chip--default .chip__face')).toHaveCSS('font-weight', '700')
+    await expect(sheet.locator('.sheet__tip')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
 
     // Focus is on the checked chip.
     await expect(sheet.getByRole('radio', { name: '1× звичайна', exact: true })).toBeFocused()
@@ -149,16 +153,20 @@ test.describe('the dock and its sheets, signed in', () => {
     await expect(sheet).toBeVisible()
     await expect(opener).toHaveAccessibleName('Швидкість: 1,5×')
 
-    // Enter commits: closed, focus back, the dock says the new speed.
+    // Enter chooses and stays, too: only the sheet's own ways close it.
     await page.keyboard.press('Enter')
+    await expect(sheet).toBeVisible()
+    await expect(sheet.getByRole('radio', { name: '1,5×', exact: true })).toBeFocused()
+    expect(await page.evaluate(() => localStorage.getItem('voxlib.playbackRate'))).toBe('1.5')
+
+    await page.keyboard.press('Escape')
     await expect(sheet).toHaveCount(0)
     await expect(opener).toBeFocused()
     await expect(opener).toHaveAttribute('aria-expanded', 'false')
     await expect(opener).toContainText('1,5×')
-    expect(await page.evaluate(() => localStorage.getItem('voxlib.playbackRate'))).toBe('1.5')
   })
 
-  test('speed: a press on a chip applies it and closes, and the bar offers the same sheet', async ({
+  test('speed: a press on a chip applies it and the sheet stays, and the bar offers the same sheet', async ({
     page,
   }) => {
     await startAndExpand(page)
@@ -166,10 +174,20 @@ test.describe('the dock and its sheets, signed in', () => {
 
     await opener.click()
     const sheet = page.getByRole('dialog', { name: 'Швидкість' })
-    await sheet.getByRole('radio', { name: '1,75×', exact: true }).click({ force: true })
+    const chosen = sheet.getByRole('radio', { name: '1,75×', exact: true })
+    await chosen.click({ force: true })
+    await expect(sheet).toBeVisible()
+    await expect(chosen).toBeChecked()
+    await expect(chosen).toBeFocused()
+    await expect(opener).toHaveAccessibleName('Швидкість: 1,75×')
+    await expect
+      .poll(() => page.evaluate(() => document.querySelector('audio')!.playbackRate))
+      .toBe(1.75)
+
+    // Its own close button closes it, and focus goes back.
+    await sheet.getByRole('button', { name: 'Закрити', exact: true }).click()
     await expect(sheet).toHaveCount(0)
     await expect(opener).toBeFocused()
-    await expect(opener).toHaveAccessibleName('Швидкість: 1,75×')
 
     // Collapsed, the bar's own button opens the same sheet, above itself.
     const toggle = player(page).getByRole('button', { name: 'Розгорнути програвач' })
@@ -189,6 +207,8 @@ test.describe('the dock and its sheets, signed in', () => {
     )
 
     await barSheet.getByRole('radio', { name: '0,75×', exact: true }).click({ force: true })
+    await expect(barSheet).toBeVisible()
+    await page.keyboard.press('Escape')
     await expect(barSheet).toHaveCount(0)
     await expect(barButton).toBeFocused()
     await expect(barButton).toHaveAccessibleName('Швидкість: 0,75×')
