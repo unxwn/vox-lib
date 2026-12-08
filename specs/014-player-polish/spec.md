@@ -232,7 +232,8 @@ any content.
 
 ### Measurable Outcomes
 
-- **SC-001**: Any of the seven presets is set in two presses from the bar (open the sheet, choose).
+- **SC-001**: Any of the seven presets is set in two presses from the full player's «Таймер» (open
+  the sheet, choose).
 - **SC-002**: Any custom time from 1 minute to 8 hours is set in under 15 seconds.
 - **SC-003**: From a book page, the full player is open and playing with one press.
 - **SC-004**: The owner approves the worn ground on the design canvas before it is built, and the
