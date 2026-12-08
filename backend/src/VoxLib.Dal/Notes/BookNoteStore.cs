@@ -1,0 +1,107 @@
+using Microsoft.EntityFrameworkCore;
+using VoxLib.Dal.Persistence;
+using VoxLib.Model.Notes;
+
+namespace VoxLib.Dal.Notes;
+
+/// <summary>
+/// Book notes in PostgreSQL, many rows per person per book.
+/// </summary>
+public sealed class BookNoteStore(VoxLibDbContext database) : INoteStore
+{
+    public async Task<IReadOnlyList<BookNote>> ListAsync(
+        Guid accountId,
+        Guid bookId,
+        CancellationToken cancellationToken)
+    {
+        // Book order needs the chapter's position, which the note does not
+        // carry, so the order is written here against the chapters table.
+        var rows = await database.BookNotes
+            .AsNoTracking()
+            .Where(note => note.AccountId == accountId && note.BookId == bookId)
+            .OrderBy(note => database.Chapters
+                .Where(chapter => chapter.Id == note.ChapterId)
+                .Select(chapter => chapter.Position)
+                .First())
+            .ThenBy(note => note.OffsetSeconds)
+            .ThenBy(note => note.CreatedAt)
+            .ThenBy(note => note.Id)
+            .ToListAsync(cancellationToken);
+
+        return [.. rows.Select(ToDomain)];
+    }
+
+    public async Task<BookNote?> FindAsync(Guid accountId, Guid noteId, CancellationToken cancellationToken)
+    {
+        var row = await database.BookNotes
+            .AsNoTracking()
+            .SingleOrDefaultAsync(note => note.AccountId == accountId && note.Id == noteId, cancellationToken);
+
+        return row is null ? null : ToDomain(row);
+    }
+
+    public Task<int> CountAsync(Guid accountId, Guid bookId, CancellationToken cancellationToken) =>
+        database.BookNotes.CountAsync(
+            note => note.AccountId == accountId && note.BookId == bookId,
+            cancellationToken);
+
+    public async Task AddAsync(BookNote note, CancellationToken cancellationToken)
+    {
+        database.BookNotes.Add(
+            new BookNoteDao
+            {
+                Id = note.Id,
+                AccountId = note.AccountId,
+                BookId = note.BookId,
+                ChapterId = note.ChapterId,
+                OffsetSeconds = note.OffsetSeconds,
+                Text = note.Text,
+                // timestamptz accepts only UTC values from Npgsql.
+                CreatedAt = note.CreatedAt.ToUniversalTime(),
+                UpdatedAt = note.UpdatedAt.ToUniversalTime(),
+            });
+
+        await database.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task<BookNote?> UpdateTextAsync(
+        Guid accountId,
+        Guid noteId,
+        string text,
+        DateTimeOffset updatedAt,
+        CancellationToken cancellationToken)
+    {
+        var row = await database.BookNotes
+            .SingleOrDefaultAsync(note => note.AccountId == accountId && note.Id == noteId, cancellationToken);
+
+        if (row is null)
+        {
+            return null;
+        }
+
+        row.Text = text;
+        row.UpdatedAt = updatedAt.ToUniversalTime();
+
+        await database.SaveChangesAsync(cancellationToken);
+
+        return ToDomain(row);
+    }
+
+    public Task RemoveAsync(Guid accountId, Guid bookId, Guid noteId, CancellationToken cancellationToken) =>
+        database.BookNotes
+            .Where(note => note.AccountId == accountId && note.BookId == bookId && note.Id == noteId)
+            .ExecuteDeleteAsync(cancellationToken);
+
+    private static BookNote ToDomain(BookNoteDao row) =>
+        new()
+        {
+            Id = row.Id,
+            AccountId = row.AccountId,
+            BookId = row.BookId,
+            ChapterId = row.ChapterId,
+            OffsetSeconds = row.OffsetSeconds,
+            Text = row.Text,
+            CreatedAt = row.CreatedAt,
+            UpdatedAt = row.UpdatedAt,
+        };
+}

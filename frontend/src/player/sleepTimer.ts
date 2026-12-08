@@ -11,7 +11,7 @@ import { clockTime, formFor } from './timeInWords.ts'
  * stripping runs its unit tests directly.
  */
 
-/** The choices the menu offers, in its order (FR-005). */
+/** The choices the timer offers, in its order (FR-005). */
 export const SLEEP_CHOICES = ['off', 15, 30, 45, 60, 'chapter'] as const
 
 export type SleepChoice = (typeof SLEEP_CHOICES)[number]
@@ -22,13 +22,15 @@ export const FADE_MS = 10_000
 /** How often a running timer is checked and its visible time refreshed (research R2). */
 export const TICK_MS = 250
 
-/** The menu's items, exactly as contracts/ui.md section 3 words them. */
-export const SLEEP_LABELS: Record<SleepChoice, string> = {
-  off: 'Вимкнено',
-  15: '15 хвилин',
-  30: '30 хвилин',
-  45: '45 хвилин',
-  60: '1 година',
+/**
+ * The sheet's chips, worded as contracts/ui.md of 011 words them. Without
+ * «off», which is not a choice of duration but the sheet's «Вимкнути» action.
+ */
+export const SLEEP_LABELS: Record<Exclude<SleepChoice, 'off'>, string> = {
+  15: '15 хв',
+  30: '30 хв',
+  45: '45 хв',
+  60: '1 год',
   chapter: 'До кінця розділу',
 }
 
@@ -43,7 +45,7 @@ export type SleepTimer =
 
 export const TIMER_OFF: SleepTimer = { kind: 'off' }
 
-/** A choice from the menu, applied. A time starts counting only if audio is playing. */
+/** A choice from the sheet, applied. A time starts counting only if audio is playing. */
 export function arm(choice: SleepChoice, playing: boolean, now: number): SleepTimer {
   if (choice === 'off') {
     return TIMER_OFF

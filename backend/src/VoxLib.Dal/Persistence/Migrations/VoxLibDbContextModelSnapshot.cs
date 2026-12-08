@@ -542,6 +542,54 @@ namespace VoxLib.Dal.Persistence.Migrations
                     b.ToTable("listening_positions", (string)null);
                 });
 
+            modelBuilder.Entity("VoxLib.Dal.Notes.BookNoteDao", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("account_id");
+
+                    b.Property<Guid>("BookId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("book_id");
+
+                    b.Property<Guid>("ChapterId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("chapter_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<int>("OffsetSeconds")
+                        .HasColumnType("integer")
+                        .HasColumnName("offset_seconds");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("text");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BookId");
+
+                    b.HasIndex("ChapterId");
+
+                    b.HasIndex("AccountId", "BookId")
+                        .HasDatabaseName("ix_book_notes_account_id_book_id");
+
+                    b.ToTable("book_notes", (string)null);
+                });
+
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserClaim<System.Guid>", b =>
                 {
                     b.HasOne("VoxLib.Dal.Account.AccountDao", null)
@@ -615,6 +663,27 @@ namespace VoxLib.Dal.Persistence.Migrations
                 });
 
             modelBuilder.Entity("VoxLib.Dal.Listening.ListeningPositionDao", b =>
+                {
+                    b.HasOne("VoxLib.Dal.Account.AccountDao", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("VoxLib.Dal.Book.BookDao", null)
+                        .WithMany()
+                        .HasForeignKey("BookId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("VoxLib.Dal.Book.ChapterDao", null)
+                        .WithMany()
+                        .HasForeignKey("ChapterId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("VoxLib.Dal.Notes.BookNoteDao", b =>
                 {
                     b.HasOne("VoxLib.Dal.Account.AccountDao", null)
                         .WithMany()

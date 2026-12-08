@@ -89,6 +89,11 @@ const CONTRAST_FLOORS = [
   // checks the rendered pair against these instead.
   ['--heading', '--surface-raised', 4.5, '006 FR-021, the skip number in the bar'],
   ['--heading', '--surface', 4.5, '006 FR-021, the skip number in the view or on hover'],
+
+  // 011: the themed scrollbar's thumb, on the ground in the gutter and on a
+  // region in a scrolling panel (FR-030).
+  ['--scroll-thumb', '--ground', 3, '011 FR-030, a scrollbar thumb in the gutter'],
+  ['--scroll-thumb', '--surface', 3, '011 FR-030, a scrollbar thumb in a panel'],
 ]
 
 /**

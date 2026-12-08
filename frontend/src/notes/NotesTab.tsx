@@ -1,0 +1,233 @@
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type Ref } from 'react'
+import type { BookDetail } from '../api/catalogue'
+import { NoteIcon } from '../components/icons'
+import { PlayerChapterList } from '../player/PlayerChapterList'
+import { clockTime } from '../player/timeInWords'
+import { useProgress } from '../player/usePlayer'
+import { NOTE_PROBLEMS } from './messages'
+import { useNoteComposer } from './NoteSheet'
+import { NoteList } from './NoteList'
+import { useBookNotes } from './NotesProvider'
+
+type Tab = 'chapters' | 'notes'
+
+const TABS: readonly Tab[] = ['chapters', 'notes']
+
+/**
+ * The panel beside the player's controls: the chapter list, and for a
+ * signed-in listener the tab bar «Розділи» / «Нотатки» over it (011 FR-009).
+ * Signed out there is no tab bar and no note control of any kind (FR-021), and
+ * the panel is the chapter list it always was. A note being written when the
+ * session ends is the one thing that keeps the tabs (`kept`): they go when it
+ * is closed, and focus, which the close would leave on nothing, comes to the
+ * panel.
+ */
+export function ChaptersAndNotes({
+  book,
+  current,
+  onStart,
+}: {
+  book: BookDetail
+  current: number
+  onStart: (position: number) => void
+}) {
+  const { signedIn, kept } = useBookNotes(book.slug, { refresh: false })
+  const tabbed = signedIn || kept
+  const panel = useRef<HTMLDivElement>(null)
+  const was = useRef(tabbed)
+
+  useEffect(() => {
+    if (was.current && !tabbed && document.activeElement === document.body) {
+      panel.current?.focus()
+    }
+
+    was.current = tabbed
+  })
+
+  return tabbed ? (
+    <TabbedPanel ref={panel} book={book} current={current} onStart={onStart} />
+  ) : (
+    <div ref={panel} className="player__chapters" tabIndex={-1}>
+      <PlayerChapterList book={book} current={current} onStart={onStart} />
+    </div>
+  )
+}
+
+/**
+ * The APG tabs pattern: one tab in the page's tab order (the selected one),
+ * the arrows, Home and End move between tabs and select as they go, and each
+ * panel is named by its tab. «Розділи» is selected whenever the view opens.
+ */
+function TabbedPanel({
+  book,
+  current,
+  onStart,
+  ref,
+}: {
+  book: BookDetail
+  current: number
+  onStart: (position: number) => void
+  ref: Ref<HTMLDivElement>
+}) {
+  const ids = useId()
+  const [selected, setSelected] = useState<Tab>('chapters')
+  const tabs = useRef<Record<Tab, HTMLButtonElement | null>>({ chapters: null, notes: null })
+  const { notes } = useBookNotes(book.slug)
+
+  function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    const at = TABS.indexOf(selected)
+    const target =
+      event.key === 'ArrowRight'
+        ? TABS[(at + 1) % TABS.length]
+        : event.key === 'ArrowLeft'
+          ? TABS[(at + TABS.length - 1) % TABS.length]
+          : event.key === 'Home'
+            ? TABS[0]
+            : event.key === 'End'
+              ? TABS[TABS.length - 1]
+              : undefined
+
+    if (target !== undefined) {
+      event.preventDefault()
+      setSelected(target)
+      tabs.current[target]?.focus()
+    }
+  }
+
+  const tabId = (tab: Tab) => `${ids}-tab-${tab}`
+  const panelId = (tab: Tab) => `${ids}-panel-${tab}`
+
+  return (
+    <div ref={ref} className="player__chapters" tabIndex={-1}>
+      <div
+        className="player-tabs"
+        role="tablist"
+        aria-label="Розділи і нотатки"
+        onKeyDown={onKeyDown}
+      >
+        <button
+          ref={(element) => {
+            tabs.current.chapters = element
+          }}
+          id={tabId('chapters')}
+          type="button"
+          role="tab"
+          className="player-tab"
+          aria-selected={selected === 'chapters'}
+          aria-controls={panelId('chapters')}
+          tabIndex={selected === 'chapters' ? 0 : -1}
+          onClick={() => setSelected('chapters')}
+        >
+          Розділи
+        </button>
+        <button
+          ref={(element) => {
+            tabs.current.notes = element
+          }}
+          id={tabId('notes')}
+          type="button"
+          role="tab"
+          className="player-tab"
+          aria-selected={selected === 'notes'}
+          aria-controls={panelId('notes')}
+          tabIndex={selected === 'notes' ? 0 : -1}
+          onClick={() => setSelected('notes')}
+        >
+          Нотатки
+          {notes.length > 0 && <span className="count">{notes.length}</span>}
+        </button>
+      </div>
+
+      <div
+        id={panelId('chapters')}
+        role="tabpanel"
+        aria-labelledby={tabId('chapters')}
+        hidden={selected !== 'chapters'}
+      >
+        {selected === 'chapters' && (
+          <PlayerChapterList book={book} current={current} onStart={onStart} heading={false} />
+        )}
+      </div>
+
+      <div
+        id={panelId('notes')}
+        role="tabpanel"
+        aria-labelledby={tabId('notes')}
+        hidden={selected !== 'notes'}
+      >
+        {selected === 'notes' && <NotesTab book={book} />}
+      </div>
+    </div>
+  )
+}
+
+/**
+ * The notes tab's content: the way to write one at this moment, and the notes
+ * in book order, or when there are none an explanation of what a note is
+ * (FR-018).
+ */
+function NotesTab({ book }: { book: BookDetail }) {
+  const { status, notes } = useBookNotes(book.slug, { refresh: false })
+  const add = useRef<HTMLButtonElement>(null)
+  const panel = useRef<HTMLDivElement>(null)
+  const { compose, sheet } = useNoteComposer(book)
+
+  if (notes.length === 0 && status !== 'ready') {
+    return (
+      <p className="notes-note" role={status === 'failed' ? 'alert' : undefined}>
+        {status === 'failed' ? NOTE_PROBLEMS.loadFailed : 'Завантажуємо нотатки…'}
+      </p>
+    )
+  }
+
+  return (
+    <div ref={panel} className="notes-tab" tabIndex={-1}>
+      {notes.length === 0 ? (
+        <div className="notes-empty">
+          <NoteIcon size={28} className="notes-empty__icon" />
+          <p className="notes-empty__text">
+            Запишіть думку, цитату чи завдання. Нотатка запам'ятає хвилину, і звідти можна буде
+            слухати знову.
+          </p>
+          <div className="notes-add">
+            <button
+              ref={add}
+              type="button"
+              className="sheet__button sheet__button--primary"
+              onClick={() => compose(add)}
+            >
+              Записати нотатку
+            </button>
+            <NoteMoment />
+          </div>
+        </div>
+      ) : (
+        <>
+          <div className="notes-add">
+            <button ref={add} type="button" className="sheet__button" onClick={() => compose(add)}>
+              <NoteIcon size={18} />
+              Записати нотатку
+            </button>
+            <NoteMoment />
+          </div>
+          <NoteList book={book} notes={notes} onEmpty={() => panel.current?.focus()} />
+        </>
+      )}
+
+      {sheet}
+    </div>
+  )
+}
+
+/**
+ * Where a note would be written, beside the button and not in it. The clock
+ * changes every second, and a name that changed that often would be said again
+ * by a screen reader each time (011 FR-024); as plain text outside the button
+ * it is read when somebody reads that far and not otherwise. Only this
+ * re-renders for it.
+ */
+function NoteMoment() {
+  const { elapsed } = useProgress()
+
+  return <span className="notes-add__moment">на {clockTime(elapsed)}</span>
+}

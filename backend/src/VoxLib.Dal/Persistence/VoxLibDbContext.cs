@@ -7,6 +7,7 @@ using VoxLib.Dal.Book;
 using VoxLib.Dal.Feedback;
 using VoxLib.Dal.Library;
 using VoxLib.Dal.Listening;
+using VoxLib.Dal.Notes;
 using VoxLib.Model.Book;
 
 namespace VoxLib.Dal.Persistence;
@@ -53,6 +54,8 @@ public sealed class VoxLibDbContext(DbContextOptions<VoxLibDbContext> options)
     public DbSet<ListeningPositionDao> ListeningPositions => Set<ListeningPositionDao>();
 
     public DbSet<SavedBookDao> SavedBooks => Set<SavedBookDao>();
+
+    public DbSet<BookNoteDao> BookNotes => Set<BookNoteDao>();
 
     public DbSet<FeedbackMessageDao> FeedbackMessages => Set<FeedbackMessageDao>();
 
@@ -292,6 +295,45 @@ public sealed class VoxLibDbContext(DbContextOptions<VoxLibDbContext> options)
                 .HasOne<BookDao>()
                 .WithMany()
                 .HasForeignKey(s => s.BookId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<BookNoteDao>(note =>
+        {
+            note.ToTable("book_notes");
+            note.HasKey(n => n.Id);
+            note.Property(n => n.Id).HasColumnName("id").ValueGeneratedNever();
+            note.Property(n => n.AccountId).HasColumnName("account_id");
+            note.Property(n => n.BookId).HasColumnName("book_id");
+            note.Property(n => n.ChapterId).HasColumnName("chapter_id");
+            note.Property(n => n.OffsetSeconds).HasColumnName("offset_seconds");
+            note.Property(n => n.Text).HasColumnName("text").HasMaxLength(2000).IsRequired();
+            note.Property(n => n.CreatedAt).HasColumnName("created_at");
+            note.Property(n => n.UpdatedAt).HasColumnName("updated_at");
+
+            // Every read is one person's notes on one book, and the count that
+            // enforces the cap is the same two columns.
+            note.HasIndex(n => new { n.AccountId, n.BookId }).HasDatabaseName("ix_book_notes_account_id_book_id");
+
+            // A note cannot outlive the person, the book or the chapter it
+            // names. The account cascade is the whole of account deletion's
+            // obligation here (011 FR-020), as for saved books.
+            note
+                .HasOne<AccountDao>()
+                .WithMany()
+                .HasForeignKey(n => n.AccountId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            note
+                .HasOne<BookDao>()
+                .WithMany()
+                .HasForeignKey(n => n.BookId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            note
+                .HasOne<ChapterDao>()
+                .WithMany()
+                .HasForeignKey(n => n.ChapterId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
 

@@ -266,11 +266,22 @@ just added>`, and restart the dev server rather than hunting the CSS. Touching t
   before the dialog is shown. Focus the element explicitly right after `showModal()`, as
   `PlayerSettings.tsx` does.
 
-- **The grain is held visible by a floor in `contrast.spec.ts`** ("the decorated ground at desktop
-  width": at least 1.08:1 between the 5th and 95th luminance percentile in the gutters, on the
-  catalogue and beside a book body). The tile is centred noise, dark and light specks that average
-  to `--ground`; raising the opacity of plain noise only lightens the ground, which the band in
-  `tokens.css` forbids.
+- **A `PlayerSheet` gives focus back to its opener as read when the sheet goes, not when it came,
+  and a name built from a visually hidden span gains a space.** The notes tab's «Нотатка на 33:12»
+  is a different button once the first note replaces the empty state, so an opener captured at
+  mount is disconnected by the time the sheet closes. And a hidden comma in a tab's content made
+  its name «Нотатки , 2», after which `label-content-name-mismatch` fired on an `aria-label` of
+  «Нотатки, 2»: let the content make the name, with the count as a visible badge, and never add an
+  `aria-label` that differs from what is drawn.
+
+- **The plate is held visible by a floor in `contrast.spec.ts`** ("the decorated ground at desktop
+  width": at least 1.09:1 between the 1st and 99th luminance percentile in the gutters, measured 1.135
+  on the catalogue and 1.131 beside a book body). Scratches are sparse, so the 5th and 95th percentile
+  both read the flat ground (1.05) and were the wrong statistic once the grain became a plate. The
+  texture is `frontend/src/assets/ground-plate.svg`, drawn by `scripts/generate-ground-texture.mjs`
+  in only the two band colours (`--ground-cut` and `--ground-grain-hi`), so it cannot leave the band
+  whatever its strokes' opacity; make it stronger by changing the generator's counts and rerunning it,
+  never by lowering the floor.
 
 - **Without scripts, `/search` is an empty page,** because it is not prerendered
   (`frontend/scripts/catalogue-paths.mjs`). The header's «Пошук» link and the search form both go

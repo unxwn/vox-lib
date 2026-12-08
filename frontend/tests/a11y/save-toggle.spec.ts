@@ -10,7 +10,7 @@ import {
 import { goodPassword } from './account-support'
 import { BOOK, COMPILED_BOOK, uncheckedContrast } from './pages'
 import { pressSignOut, signIn } from './session-fixture'
-import { waitForHydration } from './support'
+import { endSessionUnderPage, waitForHydration } from './support'
 
 /**
  * User Story 1 of 008: «Зберегти» in the book page's hero and in the expanded
@@ -42,7 +42,8 @@ function heroStatus(page: Page): Locator {
 }
 
 function expandedToggle(page: Page): Locator {
-  return page.locator(`${REGION} .player__actions`).getByRole('button', { name: NAME })
+  // Not by name: in the dock the name follows the word, «Збережено» once saved.
+  return page.locator(`${REGION} .player-dock .save__button`)
 }
 
 async function token(context: BrowserContext): Promise<string> {
@@ -173,7 +174,7 @@ test.describe('signed in', () => {
     await expect.poll(() => isSaved(context, COMPILED_BOOK)).toBe(true)
   })
 
-  test('the expanded player holds the same toggle last in its row, in step with the hero', async ({
+  test('the expanded player holds the same toggle in its dock, in step with the hero', async ({
     page,
     context,
   }) => {
@@ -184,14 +185,19 @@ test.describe('signed in', () => {
 
     await expect(toggle).toHaveText('Зберегти')
     await expect(toggle).toHaveAttribute('aria-pressed', 'false')
-    // The last control of the row, after the settings and the timer.
-    await expect(
-      page.locator(`${REGION} .player__actions > :last-child`).getByRole('button', { name: NAME }),
-    ).toHaveCount(1)
+    // An item of the dock after speed, the timer and the note, and before the skip step.
+    await expect(page.locator(`${REGION} .player-dock .dock-item`).nth(3)).toHaveAccessibleName(
+      NAME,
+    )
 
     await toggle.click()
 
     await expect(toggle).toHaveAttribute('aria-pressed', 'true')
+    // The dock tells the state in its word, as its other items do (011 FR-003),
+    // and the name still contains the word it shows.
+    await expect(toggle).toHaveText('Збережено')
+    await expect(toggle).toHaveAccessibleName('Збережено в моїй бібліотеці')
+    await expect(toggle.locator('path[fill="currentColor"]')).toHaveCount(1)
     // Only the pressed instance speaks; the hero changes state silently.
     await expect(toggle.locator('xpath=..').locator('.status')).toHaveText(
       'Додано до моєї бібліотеки',
@@ -208,7 +214,26 @@ test.describe('signed in', () => {
     await expect(heroToggle(page)).toHaveAttribute('aria-pressed', 'false')
     await page.getByRole('button', { name: 'Розгорнути програвач', exact: true }).click()
     await expect(expandedToggle(page)).toHaveAttribute('aria-pressed', 'false')
+    await expect(expandedToggle(page)).toHaveText('Зберегти')
+    await expect(expandedToggle(page)).toHaveAccessibleName(NAME)
     await expect(expandedToggle(page).locator('xpath=..').locator('.status')).toHaveText('')
+  })
+
+  test('the dock’s toggle claims no disclosure once the session has ended under the player', async ({
+    page,
+  }) => {
+    await openBook(page)
+    await playAndExpand(page)
+
+    // The session ends; the page learns it from the next refusal, which is a press.
+    await endSessionUnderPage(page)
+    await expandedToggle(page).click()
+
+    await expect(page.locator('.session-menu__slot[data-session="anonymous"]')).toBeAttached()
+    // The explanation belongs to the hero, which is behind the view; a dock item
+    // that pointed at it would name an element that is not there.
+    await expect(expandedToggle(page)).not.toHaveAttribute('aria-expanded', /.*/)
+    await expect(expandedToggle(page)).not.toHaveAttribute('aria-controls', /.*/)
   })
 
   test('three quick presses end in the third press’s state, on the server too', async ({

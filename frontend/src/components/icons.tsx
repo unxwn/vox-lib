@@ -157,7 +157,7 @@ export function CollapseIcon(props: StrokeIconProps) {
   )
 }
 
-/** Beside the speed control, which stays a native select (FR-024). */
+/** The gauge of the dock's speed item (011 contracts/ui.md). */
 export function SpeedIcon(props: StrokeIconProps) {
   return (
     <StrokeIcon {...props}>
@@ -167,12 +167,42 @@ export function SpeedIcon(props: StrokeIconProps) {
   )
 }
 
-/** Lucide "settings", as the canvas draws it. */
-export function SettingsIcon(props: StrokeIconProps) {
+/** The dock's skip-step item: two sliders, one per direction (011 canvas). */
+export function SkipStepIcon(props: StrokeIconProps) {
   return (
     <StrokeIcon {...props}>
-      <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" />
-      <circle cx="12" cy="12" r="3" />
+      <path d="M4 7h10M18 7h2M4 17h2M10 17h10" />
+      <circle cx="16" cy="7" r="2" />
+      <circle cx="8" cy="17" r="2" />
+    </StrokeIcon>
+  )
+}
+
+/** A sheet of paper with lines: the dock's «Нотатка» item and the notes tab's empty state. */
+export function NoteIcon(props: StrokeIconProps) {
+  return (
+    <StrokeIcon {...props}>
+      <path d="M5 4h10l4 4v12H5z" />
+      <path d="M9 12h6M9 16h4" />
+      <path d="M14 4v5h5" />
+    </StrokeIcon>
+  )
+}
+
+/** A pencil, from the canvas's note cards: «Змінити нотатку». */
+export function EditIcon(props: StrokeIconProps) {
+  return (
+    <StrokeIcon {...props}>
+      <path d="M4 20h4L19 9l-4-4L4 16z" />
+    </StrokeIcon>
+  )
+}
+
+/** A bin, from the canvas's note cards: «Видалити нотатку». */
+export function TrashIcon(props: StrokeIconProps) {
+  return (
+    <StrokeIcon {...props}>
+      <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" />
     </StrokeIcon>
   )
 }
@@ -216,6 +246,86 @@ export function ChapterListIcon(props: StrokeIconProps) {
 }
 
 // --- Site ------------------------------------------------------------------
+
+/** The phone header's «Меню» button. */
+export function MenuIcon(props: StrokeIconProps) {
+  return (
+    <StrokeIcon {...props}>
+      <path d="M4 7h16M4 12h16M4 17h16" />
+    </StrokeIcon>
+  )
+}
+
+/** The navigation drawer's «Каталог»: four tiles. */
+export function CatalogueIcon(props: StrokeIconProps) {
+  return (
+    <StrokeIcon {...props}>
+      <rect x="4" y="4" width="7" height="7" rx="1.5" />
+      <rect x="13" y="4" width="7" height="7" rx="1.5" />
+      <rect x="4" y="13" width="7" height="7" rx="1.5" />
+      <rect x="13" y="13" width="7" height="7" rx="1.5" />
+    </StrokeIcon>
+  )
+}
+
+/** The drawer's «Автори». */
+export function AuthorsIcon(props: StrokeIconProps) {
+  return (
+    <StrokeIcon {...props}>
+      <circle cx="12" cy="8" r="4" />
+      <path d="M4 21a8 8 0 0 1 16 0" />
+    </StrokeIcon>
+  )
+}
+
+/** The drawer's «Моя бібліотека»: three books on a shelf. */
+export function LibraryIcon(props: StrokeIconProps) {
+  return (
+    <StrokeIcon {...props}>
+      <path d="M5 4v16M10 4v16M15 5l4 15" />
+    </StrokeIcon>
+  )
+}
+
+/** The drawer's «Про проєкт». */
+export function AboutIcon(props: StrokeIconProps) {
+  return (
+    <StrokeIcon {...props}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 11v6M12 7.5v.5" />
+    </StrokeIcon>
+  )
+}
+
+/** The catalogue card's «Аудіо незабаром»: a clock, for audio that has not arrived. */
+export function ClockIcon(props: StrokeIconProps) {
+  return (
+    <StrokeIcon {...props}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7v5l3 2" />
+    </StrokeIcon>
+  )
+}
+
+/** The drawer's «Написати нам». */
+export function MailIcon(props: StrokeIconProps) {
+  return (
+    <StrokeIcon {...props}>
+      <rect x="3" y="5" width="18" height="14" rx="2" />
+      <path d="M3 7l9 6 9-6" />
+    </StrokeIcon>
+  )
+}
+
+/** The drawer's «Повідомити про помилку». */
+export function BugIcon(props: StrokeIconProps) {
+  return (
+    <StrokeIcon {...props}>
+      <rect x="7" y="8" width="10" height="12" rx="5" />
+      <path d="M12 8v12M4 13h3M17 13h3M5 7l3 2M19 7l-3 2M9 5l1 2M15 5l-1 2" />
+    </StrokeIcon>
+  )
+}
 
 export function SearchIcon(props: StrokeIconProps) {
   return (

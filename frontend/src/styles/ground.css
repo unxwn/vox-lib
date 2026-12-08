@@ -1,12 +1,14 @@
 /*
- * The two decorative layers, and the reason they are generated two different
- * ways rather than one.
+ * The two decorative layers, and the reason they are made two different ways
+ * rather than one.
  *
- * The grain is an feTurbulence rendered once into a 160 by 160 tile, inlined as
- * a data URI and repeated. Not a viewport-sized filter: a filter's result is
- * re-evaluated whenever its box changes, and on a mobile browser that includes
- * every collapse and expansion of the address bar, which would put a full-screen
- * turbulence pass on the scroll path.
+ * The plate is a scratched-iron texture drawn as an SVG tile by
+ * `scripts/generate-ground-texture.mjs` and committed as
+ * `src/assets/ground-plate.svg` (011 research R1). It is a background image,
+ * so Vite fingerprints it and every page after the first reads it from cache,
+ * and it is a vector, so it is as sharp at three device pixels as at one. It
+ * is a fixed layer, so scrolling never repaints it. It replaced an feTurbulence
+ * grain, which was noise and not scratches, and was what the owner disliked.
  *
  * The watermark cannot be done that way. An SVG referenced as an image renders
  * in an isolated document with no access to the page's webfonts, so a wordmark
@@ -44,40 +46,29 @@
      whole element can be dropped without anything underneath it changing. */
 }
 
-.ground__grain,
+.ground__plate,
 .ground__mark {
   position: absolute;
   inset: 0;
 }
 
-.ground__grain {
+.ground__plate {
   /*
-   * Fractal noise, tiled, as specks either side of the ground rather than a
-   * grey wash over it (006 FR-044). The noise value n picks the side: under
-   * the middle a speck is black, over it white (the discrete R, G and B
-   * functions), and its alpha grows with the distance from the middle (the A
-   * table, 1 at the dark end, 0 in the middle, 0.3 at the light end).
+   * Scratches, pits and a few faint horizontal lines, drawn only in two
+   * colours: the cut, --ground-cut, and the lip, --ground-grain-hi. Both are
+   * inside the band those two tokens declare and nothing else is drawn, so no
+   * pixel of the plate, whatever its opacity where strokes overlap, can leave
+   * the band; and with no layer opacity here, the band is not something this
+   * rule has to be tuned against. contrast.spec.ts still samples the rendered
+   * ground and fails if it leaves the band, because the "on ground, worst
+   * case" rows of the contrast matrix are computed against -hi.
    *
-   * Until 006 this was the raw noise at 1.8% opacity. Raw noise is light on
-   * average, so it could only lift the ground, and any opacity high enough to
-   * see turned the gutters a greyer, lighter navy than the opaque --ground
-   * column beside them; at 1.8% it moved no channel by more than one 8-bit
-   * step, which no display shows. Centred specks leave the mean where it was
-   * (R 7, G 13, B 34 to within a step) and move the blue channel by about five
-   * steps either way. The light end is held to 0.3 of the dark end because a
-   * light speck on a ground this dark is far easier to see than a dark one.
-   *
-   * The opacity is what keeps the composite inside the band --ground-grain-lo
-   * and --ground-grain-hi declare. At 0.45 the lightest speck measures a
-   * luminance of 0.0238 against the 0.0254 of -hi. contrast.spec.ts samples the
-   * rendered pixels and fails if it leaves the band, because the "on ground,
-   * worst case" rows of the contrast matrix are computed against -hi, and fails
-   * as well if the gutter goes flat again.
+   * The 768 pixel tile is the size the generator draws, so it repeats without
+   * a seam. The ground is dark enough that a tile this large shows no pattern.
    */
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='discrete' tableValues='0 1'/%3E%3CfeFuncG type='discrete' tableValues='0 1'/%3E%3CfeFuncB type='discrete' tableValues='0 1'/%3E%3CfeFuncA type='table' tableValues='1 0 0.3'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-image: url('../assets/ground-plate.svg');
   background-repeat: repeat;
-  background-size: 160px 160px;
-  opacity: 0.45;
+  background-size: 768px 768px;
 }
 
 .ground__mark {
@@ -85,43 +76,52 @@
   height: 100%;
 }
 
+/*
+ * The site name stamped into the plate (011 research R2): three copies of
+ * each text, drawn in this order by Ground.tsx. The cut, a dark edge above and
+ * to the left; the lip, a lit edge below and to the right; the face between
+ * them, a step above the ground. Together they read as letters pressed into
+ * the metal, and each is a colour from the band, so the stamp cannot leave it
+ * either: the cut at 90% and the lip at 95% over the ground, the face opaque.
+ *
+ * Smaller than any heading on any page. FR-003 of 003: the wordmark is texture,
+ * and texture that is the largest text on the page has stopped being texture
+ * and started competing with the thing a visitor came to read. Heavier than it
+ * was (700, not 600), because a stamped letter needs the body to hold three
+ * edges.
+ */
 .ground__wordmark {
   font-family: var(--font-display);
-
-  /*
-   * Smaller than any heading on any page. FR-003: the wordmark is texture, and
-   * texture that is the largest text on the page has stopped being texture and
-   * started competing with the thing a visitor came to read.
-   */
   font-size: var(--text-lg);
-  font-weight: 600;
+  font-weight: 700;
   letter-spacing: 0.28em;
+}
 
-  /*
-   * The ceiling of the band, laid over the ground at 65%: about R 20, G 31,
-   * B 69 against the ground's 7, 13, 34. Legible as a name on a close look and
-   * still darker than --surface, so it reads as texture rather than as a panel.
-   *
-   * Until 006 it was this fill at 90% with -hi only just above the ground, a
-   * difference of about five steps per channel, which is why nobody saw it.
-   * The watermark paints over the grain, and a mix of two colours that are
-   * each at or under the ceiling cannot pass it.
-   */
+.ground__wordmark--cut {
+  fill: var(--ground-cut);
+  fill-opacity: 0.9;
+}
+
+.ground__wordmark--lip {
   fill: var(--ground-grain-hi);
-  fill-opacity: 0.65;
+  fill-opacity: 0.95;
+}
+
+.ground__wordmark--face {
+  fill: var(--watermark-face);
 }
 
 /*
  * Three ways the decoration goes away, and one outcome.
  *
- * The whole container is dropped rather than the grain and the watermark
+ * The whole container is dropped rather than the plate and the watermark
  * separately, and that is the point rather than a shortcut: it makes the
  * deliberate case and the failure case identical. Asked for, forced, or simply
  * never rendered, what remains is the flat --ground fill on the document, so
  * there is one plain ground to have got right instead of three.
  *
  * forced-colors also silently discards most background-image declarations, so
- * the grain would half-vanish on its own and leave the watermark behind. It is
+ * the plate would half-vanish on its own and leave the watermark behind. It is
  * dropped explicitly rather than left to that.
  */
 @media (prefers-contrast: more) {

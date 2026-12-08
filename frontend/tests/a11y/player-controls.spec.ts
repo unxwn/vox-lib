@@ -167,6 +167,16 @@ async function recordAnnouncements(page: Page) {
   return () => page.evaluate(() => (window as unknown as { __said: string[] }).__said.slice())
 }
 
+/** Opens the bar's speed sheet, chooses one speed by pressing its chip, and so closes it. */
+async function chooseSpeed(page: Page, label: string) {
+  await player(page).locator('.player__bar .player__rate').click()
+  await page
+    .getByRole('dialog', { name: 'Швидкість' })
+    .getByRole('radio', { name: label, exact: true })
+    .click({ force: true })
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+}
+
 /** The controls in the region's accessibility tree, as role and name. */
 async function controlsInTree(page: Page): Promise<string[]> {
   const snapshot = await page.locator(REGION).ariaSnapshot()
@@ -215,25 +225,24 @@ test.describe('the player controls, signed in', () => {
     await expect(button(region, 'Назад на 10 секунд')).toHaveCount(1)
     await expect(button(region, 'Пауза')).toHaveCount(1)
     await expect(button(region, 'Вперед на 10 секунд')).toHaveCount(1)
-    const speed = region.getByLabel('Швидкість відтворення')
+    // Speed is one button, named for its state, that opens a sheet of seven
+    // choices (011 FR-008). There is no native list any more.
+    const speed = region.locator('.player__bar .player__rate')
     await expect(speed).toHaveCount(1)
-    await expect(speed.locator('option')).toHaveText([
-      '0,5×',
-      '0,75×',
-      '1×',
-      '1,25×',
-      '1,5×',
-      '1,75×',
-      '2×',
-      '2,25×',
-      '2,5×',
-      '2,75×',
-      '3×',
-    ])
+    await expect(speed).toHaveAccessibleName('Швидкість: 1×')
+    await expect(speed).toHaveAttribute('aria-haspopup', 'dialog')
+    await expect(region.getByRole('combobox')).toHaveCount(0)
+    await speed.click()
+    await expect(page.getByRole('dialog', { name: 'Швидкість' }).locator('.chip__face')).toHaveText(
+      ['0,5×', '0,75×', '1×', '1,25×', '1,5×', '1,75×', '2×'],
+    )
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('dialog')).toHaveCount(0)
     await expect(toggle(page)).toHaveAttribute('aria-expanded', 'false')
     await expect(await view(page)).toBeHidden()
-    // The settings sheet opens from the expanded view only (006 ui §8).
-    await expect(button(region, 'Налаштування програвача')).toHaveCount(0)
+    // The dock, with the skip step's sheet, is in the expanded view only
+    // (006 ui §8, 011 FR-001).
+    await expect(region.getByRole('group', { name: 'Дії програвача' })).toHaveCount(0)
     // The position is said in words by the slider in the view; the bar's
     // line and clock are for the eye only.
     await expect(region.getByRole('slider')).toHaveCount(0)
@@ -266,21 +275,37 @@ test.describe('the player controls, signed in', () => {
     await expect(button(expanded, 'Пауза')).toHaveCount(1)
     await expect(button(expanded, 'Вперед на 10 секунд')).toHaveCount(1)
     await expect(button(expanded, 'Наступний розділ: Частина 1, розділ 1')).toHaveCount(1)
-    await expect(expanded.getByLabel('Швидкість відтворення')).toHaveCount(1)
-    await expect(button(expanded, 'Налаштування програвача')).toHaveCount(1)
-    await expect(button(expanded, 'Налаштування програвача')).toHaveAttribute(
-      'aria-haspopup',
-      'dialog',
-    )
-
-    // Saving to the library (008): the last control of the row of actions,
-    // after the settings, and not in the bar.
-    const actions = expanded.locator('.player__actions')
-    await expect(button(actions, 'Зберегти в мою бібліотеку')).toHaveCount(1)
-    await expect(actions.getByRole('button').last()).toHaveAccessibleName(
+    // The dock (011 FR-001): one group of equal items under the transport, in
+    // this order, each named for its state. Saving to the library (008) is a
+    // toggle among them and is not in the bar.
+    const actions = expanded.getByRole('group', { name: 'Дії програвача' })
+    await expect(actions.getByRole('button')).toHaveCount(5)
+    await expect(actions.getByRole('button')).toHaveText([
+      '1×',
+      'Таймер',
+      'Нотатка',
+      'Зберегти',
+      'Крок',
+    ])
+    const names = [
+      'Швидкість: 1×',
+      'Таймер сну: вимкнено',
+      'Нотатка',
       'Зберегти в мою бібліотеку',
-    )
-    await expect(actions.getByRole('button', { name: 'Налаштування програвача' })).toHaveCount(1)
+      'Крок перемотки: назад 10 секунд, вперед 10 секунд',
+    ]
+    for (const [at, name] of names.entries()) {
+      await expect(actions.getByRole('button').nth(at)).toHaveAccessibleName(name)
+    }
+    for (const opens of [0, 1, 2, 4]) {
+      await expect(actions.getByRole('button').nth(opens)).toHaveAttribute(
+        'aria-haspopup',
+        'dialog',
+      )
+      await expect(actions.getByRole('button').nth(opens)).toHaveAttribute('aria-expanded', 'false')
+    }
+    await expect(actions.getByRole('button').nth(3)).toHaveAttribute('aria-pressed', 'false')
+    await expect(actions.getByRole('button').last()).toHaveAccessibleName(/^Крок перемотки/)
     await expect(
       region.locator('.player__bar').getByRole('button', { name: /збере/i }),
     ).toHaveCount(0)
@@ -295,7 +320,14 @@ test.describe('the player controls, signed in', () => {
       await expect(region.getByRole('menuitem', { name: later })).toHaveCount(0)
     }
 
-    await expect(expanded.getByRole('heading', { name: 'Розділи книжки' })).toBeVisible()
+    // Signed in, the chapter list sits under a tab bar (011 FR-009) and has no
+    // heading of its own; «Розділи» is the tab selected on opening.
+    await expect(expanded.getByRole('tablist', { name: 'Розділи і нотатки' })).toBeVisible()
+    await expect(expanded.getByRole('tab', { name: 'Розділи' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    )
+    await expect(expanded.getByRole('tabpanel', { name: 'Розділи' })).toBeVisible()
     for (const title of CHAPTERS) {
       await expect(button(expanded, title)).toHaveCount(1)
       await expect(button(expanded, title)).toHaveAccessibleDescription(/^\d+ (год|хв)/)
@@ -304,7 +336,7 @@ test.describe('the player controls, signed in', () => {
 
     // While expanded, the bar renders none of the transport or speed controls.
     await expect(region.locator('.player__bar button')).toHaveCount(1)
-    await expect(region.locator('.player__bar select')).toHaveCount(0)
+    await expect(region.locator('.player__bar .player__rate')).toHaveCount(0)
     expect(duplicates(await controlsInTree(page)), 'no control twice, expanded').toEqual([])
   })
 
@@ -356,7 +388,7 @@ test.describe('the player controls, signed in', () => {
     })
     expect(await drawn(button(bar, 'Пауза'))).toMatchObject({ shapes: PAUSE, size: '22' })
     expect(await drawn(toggle(page))).toMatchObject({ shapes: ['M6 15l6-6 6 6'], size: '22' })
-    expect(await drawn(bar.locator('.player__speed'))).toMatchObject({
+    expect(await drawn(bar.locator('.player__rate'))).toMatchObject({
       shapes: ['M4 17a8 8 0 1 1 16 0', 'M12 17l4-5'],
       size: '22',
     })
@@ -393,20 +425,28 @@ test.describe('the player controls, signed in', () => {
       shapes: ['M16 5h2v14h-2zM4 5v14l11-7z'],
       size: '26',
     })
-    expect(await drawn(expanded.locator('.player__speed'))).toMatchObject({ size: '22' })
+    const dock = expanded.getByRole('group', { name: 'Дії програвача' })
+    const speedItem = await drawn(dock.getByRole('button', { name: /^Швидкість: / }))
+    expect(speedItem).toMatchObject({
+      shapes: ['M4 17a8 8 0 1 1 16 0', 'M12 17l4-5'],
+      size: '22',
+    })
 
-    const settings = await drawn(button(expanded, 'Налаштування програвача'))
-    expect(settings.size).toBe('20')
-    expect(settings.shapes).toHaveLength(2)
-    expect(settings.shapes[0]).toMatch(/^M12\.22 2h-\.44a2 2 0 0 0-2 2v\.18/)
-    expect(settings.shapes[1]).toBe('circle 12 12 3')
+    const skipStep = await drawn(dock.getByRole('button', { name: /^Крок перемотки: / }))
+    expect(skipStep.size).toBe('22')
+    expect(skipStep.shapes).toEqual([
+      'M4 7h10M18 7h2M4 17h2M10 17h10',
+      'circle 16 7 2',
+      'circle 8 17 2',
+    ])
 
-    await button(expanded, 'Налаштування програвача').click()
-    const sheet = page.getByRole('dialog', { name: 'Налаштування програвача' })
-    expect(await drawn(button(sheet, 'Закрити налаштування'))).toMatchObject({
+    await dock.getByRole('button', { name: /^Крок перемотки: / }).click()
+    const sheet = page.getByRole('dialog', { name: 'Крок перемотки' })
+    expect(await drawn(button(sheet, 'Закрити'))).toMatchObject({
       shapes: ['M18 6 6 18', 'm6 6 12 12'],
       size: '20',
     })
+    await page.keyboard.press('Escape')
 
     // The number is set in the site's own face, not a fallback (FR-021).
     const face = await expanded
@@ -896,14 +936,14 @@ test.describe('the player controls, signed in', () => {
   }) => {
     await startChapter(page, 'Вступ')
 
-    await player(page).getByLabel('Швидкість відтворення').selectOption('2.5')
+    await chooseSpeed(page, '1,75×')
     await expect
       .poll(async () => {
         const { playbackRate, preservesPitch } = await audio(page)
         return { playbackRate, preservesPitch }
       })
-      .toEqual({ playbackRate: 2.5, preservesPitch: true })
-    expect(await page.evaluate(() => localStorage.getItem('voxlib.playbackRate'))).toBe('2.5')
+      .toEqual({ playbackRate: 1.75, preservesPitch: true })
+    expect(await page.evaluate(() => localStorage.getItem('voxlib.playbackRate'))).toBe('1.75')
 
     // A chapter change puts a new address on the element; the speed goes back on.
     const expanded = await expand(page)
@@ -912,26 +952,32 @@ test.describe('the player controls, signed in', () => {
     await expectNewChapterPlaying(page, starts)
     const changed = await audio(page)
     expect({ rate: changed.playbackRate, pitch: changed.preservesPitch }).toEqual({
-      rate: 2.5,
+      rate: 1.75,
       pitch: true,
     })
-    await expect(expanded.getByLabel('Швидкість відтворення')).toHaveValue('2.5')
+    await expect(
+      expanded.getByRole('group', { name: 'Дії програвача' }).getByRole('button', {
+        name: 'Швидкість: 1,75×',
+      }),
+    ).toBeVisible()
 
     // A reload, before the next start: remembered on this device.
     await page.reload()
     await waitForHydration(page)
     await expect(page.locator('.session-menu__slot[data-session="signedIn"]')).toBeVisible()
     await expect(player(page)).toHaveCount(0)
-    expect(await page.evaluate(() => localStorage.getItem('voxlib.playbackRate'))).toBe('2.5')
+    expect(await page.evaluate(() => localStorage.getItem('voxlib.playbackRate'))).toBe('1.75')
 
     await page.getByRole('main').locator('.listen__button').click()
     await expectPlaying(page)
     const reloaded = await audio(page)
     expect({ rate: reloaded.playbackRate, pitch: reloaded.preservesPitch }).toEqual({
-      rate: 2.5,
+      rate: 1.75,
       pitch: true,
     })
-    await expect(player(page).getByLabel('Швидкість відтворення')).toHaveValue('2.5')
+    await expect(player(page).locator('.player__bar .player__rate')).toHaveAccessibleName(
+      'Швидкість: 1,75×',
+    )
   })
 
   test("the view's chapter list starts a chapter from its beginning and stays open", async ({
@@ -981,9 +1027,12 @@ test.describe('the player controls, signed in', () => {
     const expanded = await expand(page)
 
     // With a sleep timer counting, as well (009 FR-024): choosing it and the
-    // pill's countdown say nothing.
+    // dock item's countdown say nothing.
     await expanded.getByRole('button', { name: /^Таймер сну: / }).click()
-    await expanded.getByRole('menuitemradio', { name: '15 хвилин', exact: true }).click()
+    await page
+      .getByRole('dialog', { name: 'Таймер сну' })
+      .getByRole('radio', { name: '15 хв', exact: true })
+      .click({ force: true })
     await expect(expanded.getByRole('button', { name: /^Таймер сну: ще/ })).toBeVisible()
 
     await expanded.getByRole('slider').focus()

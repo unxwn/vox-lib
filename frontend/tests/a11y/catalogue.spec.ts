@@ -157,10 +157,13 @@ test.describe('the catalogue list', () => {
       await expect(card.locator('.book-card__authors')).not.toBeEmpty()
       await expect(card.locator('.book-card__authors a')).toHaveCount(0)
 
-      await expect(card.locator('.book-card__meta')).toHaveText(/\d+ (год|хв)/)
+      // 011 FR-027: under the title only the running time remains.
+      await expect(card.locator('.book-card__meta')).toHaveText(/^\d+ (год|хв)/)
+      await expect(card.locator('.book-card__meta')).not.toContainText(/слухати|незабаром/)
 
-      // FR-006: exactly one mark, in words, and the right one. Only BOOK has a
-      // recording in the development catalogue.
+      // FR-006 and 011 FR-027: exactly one label, in words, and the right one,
+      // on the cover. Only BOOK has a recording in the development catalogue.
+      await expect(card.locator('.book-card__availability')).toHaveCount(1)
       const listen = card.getByText('Можна слухати', { exact: true })
       const soon = card.getByText('Аудіо незабаром', { exact: true })
 
@@ -173,6 +176,39 @@ test.describe('the catalogue list', () => {
       }
     }
   })
+
+  // SC-006: the label's corner is the same distance from its cover's corner on
+  // every card, at every width, whatever the cover looks like, and the label
+  // lies inside the cover.
+  for (const width of [1440, 390]) {
+    test(`every availability label sits at the same offset from its cover's corner at ${width} pixels`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 900 })
+      await page.goto('/books')
+      await waitForHydration(page)
+
+      const offsets = await page.locator('.book-card').evaluateAll((cards) =>
+        cards.map((card) => {
+          const cover = card.querySelector('.cover-frame')!.getBoundingClientRect()
+          const label = card.querySelector('.book-card__availability')!.getBoundingClientRect()
+
+          return {
+            left: Math.round((label.left - cover.left) * 10) / 10,
+            top: Math.round((label.top - cover.top) * 10) / 10,
+            inside: label.right <= cover.right && label.bottom <= cover.bottom,
+          }
+        }),
+      )
+
+      expect(offsets.length).toBeGreaterThan(1)
+      expect(new Set(offsets.map((offset) => `${offset.left} ${offset.top}`)).size).toBe(1)
+      expect(offsets.every((offset) => offset.inside)).toBe(true)
+      // The label sits inside the corner, not on it.
+      expect(offsets[0].left).toBeGreaterThan(0)
+      expect(offsets[0].top).toBeGreaterThan(0)
+    })
+  }
 
   test('a click on the credits opens the book, not the author', async ({ page }) => {
     await page.goto('/books')

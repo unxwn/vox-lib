@@ -1,5 +1,7 @@
 import { Link, useLocation } from 'react-router'
+import { useSession } from '../account/useSession'
 import { SITE_NAME } from '../brand'
+import { reportBugHref } from '../feedback/reportBug'
 
 /**
  * The contentinfo landmark, on every page.
@@ -9,15 +11,20 @@ import { SITE_NAME } from '../brand'
  * the licence file is served at /fonts/OFL.txt, and until now it was reachable
  * from nowhere at all — which is a licence obligation met by accident of the
  * file existing rather than on purpose (FR-003).
+ *
+ * It is also the site map (011 FR-025). The phone header's «Меню» is a link to
+ * `#site-map` until scripts run and the drawer takes over, so without scripts
+ * this list has to hold every destination the drawer does: the sections first,
+ * then the links it always had. «Моя бібліотека» is there for a signed-in
+ * person only. The drawer's account block is here too, «Увійти» and «Створити
+ * обліковий запис», for anyone not known to be signed in: a person is not known
+ * without scripts, which is also when the list is what they have, so the
+ * prerendered page is the signed-out one.
  */
 export function SiteFooter() {
-  // The page the person is on, so a bug report can say where it happened. Not
-  // the query: a search term is nothing the owner needs and may be personal.
   const { pathname } = useLocation()
-  const reportBug =
-    pathname === '/feedback'
-      ? '/feedback?kind=bug'
-      : `/feedback?kind=bug&from=${encodeURIComponent(pathname)}`
+  const { session } = useSession()
+  const reportBug = reportBugHref(pathname)
 
   return (
     <footer className="site-footer">
@@ -27,8 +34,19 @@ export function SiteFooter() {
         the canvas words it (006 FR-039).
       */}
       <p className="site-footer__about">{SITE_NAME}, бібліотека українських аудіокниг</p>
-      <nav className="site-footer__links" aria-label="Додаткові посилання">
+      <nav id="site-map" className="site-footer__links" aria-label="Додаткові посилання">
         <ul>
+          <li>
+            <Link to="/books">Каталог</Link>
+          </li>
+          <li>
+            <Link to="/authors">Автори</Link>
+          </li>
+          {session.state === 'signedIn' && (
+            <li>
+              <Link to="/library">Моя бібліотека</Link>
+            </li>
+          )}
           <li>
             <Link to="/about">Про проєкт</Link>
           </li>
@@ -38,6 +56,16 @@ export function SiteFooter() {
           <li>
             <Link to={reportBug}>Повідомити про помилку</Link>
           </li>
+          {session.state !== 'signedIn' && (
+            <>
+              <li>
+                <Link to="/sign-in">Увійти</Link>
+              </li>
+              <li>
+                <Link to="/register">Створити обліковий запис</Link>
+              </li>
+            </>
+          )}
           <li>
             {/*
               A plain anchor, not a Link: the licence is a static file the build

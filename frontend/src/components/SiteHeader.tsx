@@ -1,6 +1,8 @@
 import { Link, NavLink } from 'react-router'
 import { HeaderSearch } from './HeaderSearch'
+import { MenuButton } from './MenuButton'
 import { SessionMenu } from './SessionMenu'
+import { useSession } from '../account/useSession'
 import { SITE_NAME } from '../brand'
 
 /**
@@ -18,20 +20,26 @@ import { SITE_NAME } from '../brand'
  * having: without one, reaching the first word of a book's page costs the same
  * six or seven stops on every page a visitor opens (FR-007).
  *
- * There is no burger. Three destinations wrap onto a second line at 320
- * device-independent pixels perfectly well, and a menu that has to be opened
- * before it can be read is a worse answer than a bar that is one line taller
- * (FR-006, 006 FR-041). The one thing that folds on a phone is the search
- * field, behind «Пошук», and that is a link to the search page before it is
- * anything else (HeaderSearch).
+ * **On a phone the bar is one line (011 FR-022)**: the name, «Пошук» and «Меню».
+ * The navigation and the account are in the markup and hidden by the
+ * stylesheet below 40em, not removed, so there is one header and not two; what
+ * they held is in the drawer «Меню» opens (NavDrawer), and without scripts
+ * «Меню» is a link to the footer's site map. This reverses 006 FR-041's "no
+ * burger", by the owner's decision: three links on a line of their own and the
+ * account on a third made the bar taller than the first paragraph of the page.
  *
- * On a phone the bar keeps this order too, so what a keyboard walks is what the
- * eye reads: the wordmark, then the navigation, then a line holding «Пошук» and
- * the account, with the field between them when it is shown. Moving «Пошук» and
- * the account up beside the wordmark, as the canvas draws them, would put them
- * before the navigation on screen and after it in the tab ring (004 FR-010).
+ * The order is still the contract. «Меню» is rendered by HeaderSearch beside
+ * «Пошук», so on a phone the keyboard walks the name, «Пошук», «Меню», and then
+ * the field when it is open, on its own line below: the order it is read. On a
+ * wide screen «Меню» is not drawn and the order is the one above.
+ *
+ * «Моя бібліотека» is the last link of the navigation for a signed-in person
+ * (011 FR-026). Being last is what lets it arrive after the session is read
+ * without moving any link a visitor has already seen (R8).
  */
 export function SiteHeader() {
+  const { session } = useSession()
+
   return (
     <header className="site-header">
       <a className="skip-link" href="#main">
@@ -59,15 +67,20 @@ export function SiteHeader() {
           <li>
             <NavLink to="/about">Про проєкт</NavLink>
           </li>
+          {session.state === 'signedIn' && (
+            <li>
+              <NavLink to="/library">Моя бібліотека</NavLink>
+            </li>
+          )}
         </ul>
       </nav>
 
       {/*
-        No box of its own on a wide screen; on a phone it keeps «Пошук», the
-        field and the account together on one line, so they wrap as a group.
+        No box of its own on a wide screen; on a phone it holds «Пошук» and
+        «Меню» on the header's one line, with the field wrapping below them.
       */}
       <div className="site-header__tools">
-        <HeaderSearch />
+        <HeaderSearch beside={<MenuButton />} />
 
         <SessionMenu />
       </div>

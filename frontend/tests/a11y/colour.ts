@@ -4,10 +4,11 @@ import { inflateSync } from 'node:zlib'
  * Just enough PNG to read the pixels back out of a Playwright screenshot, and
  * the WCAG luminance arithmetic to say something about them.
  *
- * The ground's whole obligation is a claim about rendered pixels: the grain has
- * to stay inside a declared luminance band. That cannot be computed from the
- * tokens, because what the band contains is the composite of a filter, an
- * opacity and a repeat, so it has to be measured off the real thing. Playwright
+ * The ground's whole obligation is a claim about rendered pixels: the plate and
+ * the stamped name have to stay inside a declared luminance band. That cannot
+ * be computed from the tokens, because what the band contains is the composite
+ * of antialiased strokes, text and a repeat, so it has to be measured off the
+ * real thing. Playwright
  * hands back a PNG buffer and there is no image decoder in this project's
  * dependencies, so the decoder is here rather than a package: it reads exactly
  * the one shape Chromium emits, 8-bit non-interlaced RGB or RGBA, and refuses

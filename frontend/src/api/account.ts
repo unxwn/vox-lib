@@ -22,6 +22,8 @@ export type AccountFailure =
   | { ok: false; reason: 'linkExpired'; detail: string }
   /** The address names nothing the API has: a book no longer listed, for example. */
   | { ok: false; reason: 'notFound' }
+  /** The write collides with a limit the account has reached, such as 500 notes on a book. */
+  | { ok: false; reason: 'conflict' }
   /** The API could not be reached or did not answer properly. */
   | { ok: false; reason: 'unavailable' }
 
@@ -199,6 +201,8 @@ async function interpret<T>(response: Response): Promise<AccountResult<T>> {
       return { ok: false, reason: 'notConfirmed', detail }
     case 404:
       return { ok: false, reason: 'notFound' }
+    case 409:
+      return { ok: false, reason: 'conflict' }
     case 410:
       return { ok: false, reason: 'linkExpired', detail }
     case 429:

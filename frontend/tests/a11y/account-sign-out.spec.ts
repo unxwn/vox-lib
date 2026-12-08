@@ -53,7 +53,7 @@ test.describe('the account menu', () => {
     // Wait for the session to be known. Who is signed in is established after
     // the page loads, by design, so tabbing before it lands measures the empty
     // landmark rather than the menu.
-    await expect(page.getByRole('link', { name: 'Увійти' })).toBeVisible()
+    await expect(page.getByRole('banner').getByRole('link', { name: 'Увійти' })).toBeVisible()
 
     await page.evaluate(() => document.body.focus())
 
