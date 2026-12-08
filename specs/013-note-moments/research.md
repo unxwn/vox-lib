@@ -80,7 +80,9 @@ At 40em and wider, `PlayerSheet` already stands above its opener and is centred 
 the viewport when there is less than `SHEET_ROOM` above), which is the popover the owner described;
 below 40em it rises from the bottom, which is the sheet the spec asks for on a phone. In the note
 sheet it is a second modal `<dialog>` over the first; on the book page, in a note's edit, it is the
-only one. Escape closes only the topmost modal dialog (its `cancel`), and `PlayerSheet` gives focus
+only one. Escape fires `cancel` on the topmost modal dialog only, but React bubbles its synthetic
+`cancel` through the component tree, so `PlayerSheet`'s `onCancel` ignores a `cancel` whose target is
+not its own dialog; otherwise one Escape would close the editor and the note sheet. `PlayerSheet` gives focus
 back to its opener, the moment button, when it unmounts (FR-006).
 
 **Why**: one dialog component, already tested for focus return, Escape, backdrop presses and
@@ -192,6 +194,11 @@ email of the store's account when the failure happened (`latest.account` in `Not
 is kept while `kept`). On any change of the signed-in account to a non-null one, drafts of every
 other account are removed before anything renders them (`NotesProvider`'s account effect).
 
+**A tab opened from this one** (Chrome and Firefox copy `sessionStorage` into a tab opened by a
+link or `window.open`) starts with a copy of the draft. Both tabs may then restore it; the second
+save makes a second note with the same text, which the person sees in the list and can delete. Not
+guarded against: it needs a session that ended, a draft, and a tab opened from the page in between.
+
 **Why per tab**: the spec's assumption: a shared device does not keep somebody's note after the
 tab is closed. `localStorage` would outlive the tab, and sync across devices is out of scope.
 
@@ -205,7 +212,7 @@ an expiry (outlives the tab, which the spec rules out).
 the draft, closes the sheet or edit **without** resuming playback, and follows the link. The
 sign-in page already returns to `returnTo` with `state: { focus: 'listen' }` (002 FR-009,
 `frontend/src/routes/sign-in.tsx`), and the book route already moves focus to the listening control
-on that state. The book page mounts `NoteDraftRestore`, which restores when all of these hold: the
+on that state. The book page calls `useNoteDraftRestore` (`frontend/src/notes/NoteDraftRestore.tsx`), which restores when all of these hold: the
 session is signed in as the draft's account, a draft exists for this book, the book's notes have
 been read (`status === 'ready'`), and nothing is being written (`NotesProvider`'s hold count is 0).
 

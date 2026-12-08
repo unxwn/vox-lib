@@ -92,18 +92,19 @@ frontend/src/
 ├── api/schema.d.ts                ChangeNoteRequest regenerated
 ├── player/preview.ts              PreviewPlayer (new)
 ├── player/PlayerProvider.tsx      second <audio>, preview, stopPreview
+├── player/PlayerSheet.tsx         a nested sheet's cancel does not close the outer one
 ├── notes/moment.ts                parseClock, clamp, nudge, slider keys (new, pure)
 ├── notes/noteDraft.ts             sessionStorage drafts (new, pure with injected storage)
 ├── notes/MomentButton.tsx         the moment button (new)
 ├── notes/MomentEditor.tsx         the editor sheet (new)
 ├── notes/SessionEnded.tsx         the session-ended message with its two actions (new)
-├── notes/NoteDraftRestore.tsx     restores a draft on the book page (new)
+├── notes/NoteDraftRestore.tsx     useNoteDraftRestore: restores a draft on the book page (new)
 ├── notes/NoteSheet.tsx            moment state, editor, draft, compose(opener, draft)
 ├── notes/NoteList.tsx             edit with moment, draft, restore of an edit
 ├── notes/NotesProvider.tsx        change(fields), re-sort, writing, account, dropOtherAccounts
 ├── notes/BookNotes.tsx            passes the edit draft to the list
 ├── notes/messages.ts              every new sentence
-├── routes/book.tsx                mounts NoteDraftRestore
+├── routes/book.tsx                calls useNoteDraftRestore, passes the edit draft to BookNotes
 └── styles/player.css              moment button, editor, session-ended message
 frontend/tests/
 ├── unit/noteMoment.test.ts        (new)

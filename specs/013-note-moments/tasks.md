@@ -157,7 +157,11 @@ and the note lists and plays from the new moment.
   9. nudging at 0:00 stays at 0:00 and still announces (FR-003);
   10. axe (wcag2a, wcag2aa, wcag21aa) on the open editor at 1280 and at 375 pixels: no violations;
       at 375 the dialog's bottom touches the viewport's bottom; at 1280 it does not; every
-      interactive element in the dialog is at least 44 by 44 (the rule of `target-size.spec.ts`).
+      interactive element in the dialog is at least 44 by 44 (the rule of `target-size.spec.ts`);
+  11. with the preview's grant answered 503 (`page.route` on
+      `/api/books/*/chapters/*/recording`, set up after the sheet is open so the player's own load
+      is untouched), «Прослухати» shows «Аудіо зараз недоступне. Спробуйте пізніше.» beside it and
+      nothing plays.
   Run it: it fails
 
 ### Implementation for User Story 1
@@ -216,8 +220,12 @@ and the note lists and plays from the new moment.
 - [ ] T019 [US1] In `frontend/src/notes/NoteSheet.tsx`: hold the note's moment in state,
   initialised from `hold`; replace the `.note-where` paragraph with `MomentButton`; open
   `MomentEditor` from it (state `editing`), `onDone` sets the moment, both ends close the editor;
-  `save()` creates with the moment from state. The sheet's Escape must not close while the editor
-  is open (the editor is the top modal dialog, so its `cancel` fires first; verify)
+  `save()` creates with the moment from state. **Nested sheets**: React bubbles synthetic events
+  through the component tree, so the editor's `cancel` (Escape) would also reach the note sheet's
+  `onCancel` and close both. In `frontend/src/player/PlayerSheet.tsx`, make `onCancel` return
+  without closing when `event.target !== event.currentTarget` (after `preventDefault`), and do the
+  same in the close button's and backdrop's paths if a test shows them reaching the outer sheet;
+  comment why. T013 case 7 (Escape leaves the note sheet open) proves it
 - [ ] T020 [US1] Style in `frontend/src/styles/player.css`: `.note-moment` (the button: the
   moment line's look from 011 plus a visible boundary and a focus ring, 44px tall), `.moment-editor`
   and its parts (readout, full-width slider with a thumb in `--action`, nudge row, time field row,
@@ -253,7 +261,9 @@ through the action, the note is restored and saves; with another account nothing
   1. composer open, text typed, `endSessionUnderPage(page)`, «Зберегти нотатку»: an alert with
      «Сеанс завершився, тож нотатку не збережено. Текст лишився на цьому пристрої.» has focus, and
      a link «Увійти і зберегти» with `href` `/sign-in?returnTo=/books/{BOOK}` and a button
-     «Скопіювати текст» are in it; the text and moment are still in the sheet (US4 scenario 1);
+     «Скопіювати текст» are in it; the text and moment are still in the sheet; with clipboard
+     permissions granted and a sentinel written to the clipboard before the save, the clipboard
+     still holds the sentinel after the failure (US4 scenario 1, FR-014);
   2. «Скопіювати текст» with clipboard permissions granted
      (`context.grantPermissions(['clipboard-read', 'clipboard-write'])`): the clipboard holds the
      text and «Текст скопійовано» is shown; in a context without the permission and with
@@ -300,34 +310,37 @@ through the action, the note is restored and saves; with another account nothing
 - [ ] T027 [US4] In `frontend/src/notes/NotesProvider.tsx`, in the account effect, call
   `dropOtherAccounts(account)` whenever `account` becomes non-null, before `switchTo` (FR-012)
 - [ ] T028 [US4] In `frontend/src/notes/NoteSheet.tsx`: on a `signedOut` save, `keepDraft` with
-  the store's `account` from `useBookNotes`, `noteId` null (or the draft's `noteId` when the sheet
-  was opened from an edit's restore, T031), the moment and the text, set a `sessionEnded` flag,
+  the store's `account` from `useBookNotes`, `noteId` null (a sheet is always a new note, a
+  restored edit of a deleted note included), the moment and the text, set a `sessionEnded` flag,
   render `SessionEnded` above the field and focus its message; while the flag is set rewrite the
   draft on every change of the text or the moment; a successful save `dropDraft(book.slug)`;
   «Скасувати», Escape, «Закрити» and the backdrop `dropDraft`. Change `useNoteComposer`: `compose(
-  opener, restored?: { chapterPosition; offsetSeconds; text; noteId: string | null; line: string
-  })` seeds the moment, the text and a line shown under the field and referenced by its
+  opener, restored?: { chapterPosition; offsetSeconds; text; line: string })` seeds the moment, the text and a line shown under the field and referenced by its
   `aria-describedby`; `onClose({ resume })`, where the effect's cleanup calls
   `resumeAfterNote(hold)` only when `resume` was not `false`; `SessionEnded`'s `onLeave` writes
   the draft and closes with `{ resume: false }` (research R8)
 - [ ] T029 [US4] In `frontend/src/notes/NoteList.tsx` do the same for an edit: on `signedOut`,
   `keepDraft` with `noteId: note.id`, show `SessionEnded` in the edit, rewrite on change, drop on
   save and on «Скасувати»; `onLeave` ends the edit. Add an optional prop `restore?: NoteDraft` to
-  `NoteList`, passed to the `NoteItem` whose `note.id` equals `restore.noteId`, which then starts
-  in `editing` with the draft's text (and, from US3 on, its moment), the restored line shown and
-  described by the field, and focus in the field
+  `NoteList`, passed to the `NoteItem` whose `note.id` equals `restore.noteId`. The prop can
+  arrive after the item has mounted, so `NoteItem` enters `editing` in an effect the first time
+  `restore?.noteId === note.id` holds (a ref makes it once per mount), with the draft's text (and,
+  from US3 on, its moment), the restored line shown and described by the field, and focus in the
+  field
 - [ ] T030 [US4] In `frontend/src/notes/BookNotes.tsx` accept `restore?: NoteDraft` and pass it to
   `NoteList` (only this list restores an edit; the player's tab never does)
-- [ ] T031 [US4] Create `frontend/src/notes/NoteDraftRestore.tsx` per research R8: props `book`,
-  `opener` (a ref); reads `useBookNotes(book.slug)` (`signedIn`, `account`, `status`, `notes`,
-  `writing`) and `readDraft`; once per mount, when the account matches, `status === 'ready'` and
-  `writing` is false: a draft with `noteId === null` calls `compose(opener, { …draft, line:
-  restored })`; a draft whose note is listed returns it for `BookNotes` to restore (render-prop or
-  returned value, whichever keeps `book.tsx` simplest); a draft whose note is not listed calls
-  `compose` with `noteId: null` and the `restoredAsNew` line. Renders the composer's `sheet`
-- [ ] T032 [US4] In `frontend/src/routes/book.tsx` mount the restore: give it `listenRef` (falling
-  back to `headingRef` when the book has no recording) as the opener and pass the edit draft to
-  `BookNotes`. Leave the existing sign-in focus effect as it is (the dialog makes the page inert;
+- [ ] T031 [US4] Create `frontend/src/notes/NoteDraftRestore.tsx` exporting the hook
+  `useNoteDraftRestore(book: BookDetail, opener: RefObject<HTMLElement | null>): { sheet:
+  ReactNode; editDraft: NoteDraft | undefined }`, per research R8. It calls `useNoteComposer(book)`
+  and `useBookNotes(book.slug)` (`account`, `status`, `notes`, `writing`) and `readDraft`. Once per
+  mount (a ref), when the session's account equals the draft's, `status === 'ready'` and `writing`
+  is false: a draft with `noteId === null` calls `compose(opener, { chapterPosition,
+  offsetSeconds, text, line: restored })`; a draft whose `noteId` is among `notes` becomes
+  `editDraft` (state), which `BookNotes` passes to its list; a draft whose note is not listed calls
+  `compose` with the `restoredAsNew` line. It returns the composer's `sheet` to render
+- [ ] T032 [US4] In `frontend/src/routes/book.tsx`, in `Book`: `const { sheet, editDraft } =
+  useNoteDraftRestore(book, book.hasRecording ? listenRef : headingRef)`, render `{sheet}` at the
+  end of the page's root element, and pass `restore={editDraft}` to `<BookNotes>`. Leave the existing sign-in focus effect as it is (the dialog makes the page inert;
   the sheet's own focus wins)
 - [ ] T033 [US4] Style `SessionEnded` and the restored line in `frontend/src/styles/player.css`
   (the problem style of 011's `.note-problem`, a warning icon, actions on one row that wrap on a
@@ -388,9 +401,10 @@ saves and is announced.
   and the moment button; changing only the moment and pressing «Зберегти» announces «Нотатку
   змінено» in the player's region, the note moves to its new place, and focus is on that note's
   «Змінити» (US3 scenarios 1 and 2); changing only the text keeps the moment; both together; the
-  same on the book page under «Мої нотатки»; with another book playing (start the second seeded
-  book with recordings, or the first if only one exists, and edit a note of the other), «Прослухати»
-  on the book page pauses the playing book, plays three seconds of this book's chapter, and the
+  same on the book page under «Мої нотатки»; with another book playing (only one catalogue book
+  has recordings, so seed a second with `frontend/tests/a11y/single-chapter-fixture.ts` for this
+  one test and clear it straight after, as that file's comment requires; play it, then open the
+  real book's page and edit a note there), «Прослухати» on the book page pauses the playing book, plays three seconds of this book's chapter, and the
   playing book stays paused afterwards with its `currentTime` unchanged (US3 scenario 3, C1); a PUT
   answered 400 naming `chapterPosition` (`page.route`) shows the `noChapter` sentence. Run it: the
   new cases fail
