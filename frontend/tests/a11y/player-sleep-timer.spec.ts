@@ -977,10 +977,19 @@ test.describe('the sleep timer, signed in', () => {
     await expect(pill(page)).toHaveAccessibleName('Таймер сну: вимкнено')
     expect(await volume(page)).toBe(1)
     // Two announcements in one handler leave the live region only the second,
-    // so the one text carries both.
-    await expect.poll(said).toEqual([`${OFF} Розділ: Частина 1, розділ 1`])
+    // so the one text carries both. The next chapter is a jump (012), so the
+    // way back follows the chapter, in the same text.
+    const together = [
+      expect.stringMatching(
+        new RegExp(
+          `^${OFF} Розділ: Частина 1, розділ 1\\. Можна повернутися до \\d+:\\d\\d, розділ 1\\.$`,
+        ),
+      ),
+    ]
+
+    await expect.poll(said).toEqual(together)
     await page.waitForTimeout(500)
-    expect(await said()).toEqual([`${OFF} Розділ: Частина 1, розділ 1`])
+    expect(await said()).toEqual(together)
   })
 
   test('says it too when a skip forward crosses the end of the chapter (FR-022, FR-024)', async ({
@@ -1016,7 +1025,15 @@ test.describe('the sleep timer, signed in', () => {
 
     await expanded.getByRole('button', { name: /^Наступний розділ: / }).click()
 
-    await expect.poll(said).toEqual([OFF, 'Розділ: Частина 1, розділ 1'])
+    // The next chapter is a jump (012): the way back is said with the chapter.
+    await expect
+      .poll(said)
+      .toEqual([
+        OFF,
+        expect.stringMatching(
+          /^Розділ: Частина 1, розділ 1\. Можна повернутися до \d+:\d\d, розділ 1\.$/,
+        ),
+      ])
   })
 
   test('choosing another time during the fade restores the volume and says nothing', async ({

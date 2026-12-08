@@ -22,11 +22,11 @@ have no React import, so `node --test` runs them (as `frontend/src/player/sleepT
 
 ## Phase 1: Setup
 
-- [ ] T001 Read `CLAUDE.md` (Gotchas in full), `.specify/memory/constitution.md`, and every
+- [X] T001 Read `CLAUDE.md` (Gotchas in full), `.specify/memory/constitution.md`, and every
   document in `specs/012-listening-history/`. Run `pnpm --filter frontend test:unit` and
   `dotnet test backend/VoxLib.slnx` once and note any failure that exists before this feature, so
   it is not mistaken for one this feature causes
-- [ ] T002 Make sure the dev servers serve the current build: `curl -s localhost:5080/health`
+- [X] T002 Make sure the dev servers serve the current build: `curl -s localhost:5080/health`
   answers and port 5173 serves; otherwise start `pnpm dev` detached as CLAUDE.md describes (kill
   stale servers by PID, check 5080 is free, wait for /health, then warm the web server with one
   visit)
@@ -43,7 +43,7 @@ returns within a second, and that skips and slider keys offer nothing (quickstar
 
 ### Tests for User Story 1
 
-- [ ] T003 [P] [US1] Write `frontend/tests/unit/wayBack.test.ts` (node:test, as
+- [X] T003 [P] [US1] Write `frontend/tests/unit/wayBack.test.ts` (node:test, as
   `frontend/tests/unit/sleepTimer.test.ts`) for the pure modules of T004 and T005:
   `isJump(from, to)` is true for another chapter at any offsets, true for the same chapter 31
   seconds apart, false at 30 and at 0 apart; `jumped` from `none` gives `offered back` with
@@ -55,17 +55,17 @@ returns within a second, and that skips and slider keys offer nothing (quickstar
   «Повернутися до 27:10, розділ 4» when the chapters differ and «Повернутися до 27:10» when they are
   the same, using `clockTime` (so 185 s is «3:05» and 3723 s is «1:02:03»); `offerSentence` adds
   «Можна » and a full stop: «Можна повернутися до 27:10, розділ 4.». Run: fails
-- [ ] T004 [P] [US1] Create `frontend/src/history/places.ts`: `export type Place = {
+- [X] T004 [P] [US1] Create `frontend/src/history/places.ts`: `export type Place = {
   chapterPosition: number; offsetSeconds: number }`, `JUMP_THRESHOLD_SECONDS = 30`,
   `isJump(from, to)`, `samePlace(a, b, toleranceSeconds)` (same chapter and within tolerance, used
   by the recorder later), and `export type JumpCause = 'note' | 'chapter' | 'slider' | 'history' |
   'back' | 'forward'` (research R1)
-- [ ] T005 [US1] Create `frontend/src/history/wayBack.ts` with the type and pure transitions of
+- [X] T005 [US1] Create `frontend/src/history/wayBack.ts` with the type and pure transitions of
   research R2 and data-model.md ("Way back state transitions"): `WAY_BACK_NONE`, `jumped(state,
   from, to)`, `used(state, placeLeft)`, `heard(state, deltaMs)`, `cleared()`,
   `HEARD_LIMIT_MS = 60_000`, `HEARD_STEP_CAP_MS = 2_000`, `wayBackText`, `offerSentence`
   (importing `clockTime` from `../player/timeInWords.ts`). Run T003: passes
-- [ ] T006 [US1] Write `frontend/tests/a11y/way-back.spec.ts` (serial; sign in once and save state
+- [X] T006 [US1] Write `frontend/tests/a11y/way-back.spec.ts` (serial; sign in once and save state
   to `test-results/way-back-state.json`, reusing the helpers' pattern of `notes.spec.ts`: `player`,
   `expand`, `playFrom`, `writeNote`, `antiforgeryHeader`; the player's announcements are
   `body > [role="status"]`). Locate the control by role and exact name
@@ -107,14 +107,14 @@ returns within a second, and that skips and slider keys offer nothing (quickstar
 
 ### Implementation for User Story 1
 
-- [ ] T007 [US1] `frontend/src/player/PositionSlider.tsx`: `onSeek(seconds, kind)` where `kind` is
+- [X] T007 [US1] `frontend/src/player/PositionSlider.tsx`: `onSeek(seconds, kind)` where `kind` is
   `'step'` from `onKeyDown` and `'move'` from the native `change` listener; update the doc comment
   (a step never offers a way back, a move may, research R1)
-- [ ] T008 [US1] `frontend/src/player/mediaSession.ts`: no change of shape. Update the doc comment
+- [X] T008 [US1] `frontend/src/player/mediaSession.ts`: no change of shape. Update the doc comment
   of `handle` to say that `seekto` is a slider move (a jump past 30 seconds), `previoustrack` and
   `nexttrack` are chapter jumps, and `seekbackward` and `seekforward` are skips (clarifications Q2
   and Q3); the registration itself changes in T010
-- [ ] T009 [US1] `frontend/src/player/PlayerProvider.tsx`, the jump rule (research R1). Add
+- [X] T009 [US1] `frontend/src/player/PlayerProvider.tsx`, the jump rule (research R1). Add
   `type MoveOptions = { cause?: JumpCause; savedBy?: string | null }` and change the context
   signatures: `start(book, chapterPosition, options?)`, `resume(book, chapterPosition,
   offsetSeconds, options?)`, `seek(seconds, options?: { fast?: boolean; cause?: JumpCause })`.
@@ -126,7 +126,7 @@ returns within a second, and that skips and slider keys offer nothing (quickstar
   the target book is the loaded one; `previous` and `next` (and so the lock screen's tracks) pass
   `chapter`; `seek` passes its cause. Do not add a cause to `skip`, `play` on a finished book,
   auto-advance in `onEnded`, recovery, or the sleep timer's chapter hold
-- [ ] T010 [US1] In `frontend/src/player/PlayerProvider.tsx` add a `WayBackStore` class beside
+- [X] T010 [US1] In `frontend/src/player/PlayerProvider.tsx` add a `WayBackStore` class beside
   `SleepTimerStore` (`read`, `subscribe`, notifies only when the offer appears, changes direction or
   target, or goes) holding the `wayBack.ts` state. Feed `heard` from the existing `onTimeUpdate`
   handler: when the element is not paused, add `performance.now()` minus the previous
@@ -137,36 +137,36 @@ returns within a second, and that skips and slider keys offer nothing (quickstar
   direction })` when the target is in another chapter or `seekTo` within the chapter. A target whose
   chapter is not in `book.chapters` is never offered. Register the media session's `seek` as
   `actSeek(seconds, { fast, cause: 'slider' })`
-- [ ] T011 [US1] Announcements (research R4, contracts/ui.md §1 "Announcements") in
+- [X] T011 [US1] Announcements (research R4, contracts/ui.md §1 "Announcements") in
   `frontend/src/player/PlayerProvider.tsx`: add `ANNOUNCEMENTS.wayBack(text)` returning the
   `offerSentence`; keep a `wayBackPending` ref like `offPending`; `switchTo` appends it after
   «Розділ: …» in the same `announce` call; a jump within the chapter announces it from a
   `queueMicrotask` if `switchTo` has not taken it; the sleep timer's «Таймер сну вимкнено.» prefix
   still comes first. The offer going says nothing
-- [ ] T012 [US1] Add `useWayBack()` to `frontend/src/player/usePlayer.ts` (a
+- [X] T012 [US1] Add `useWayBack()` to `frontend/src/player/usePlayer.ts` (a
   `useSyncExternalStore` over `wayBack`, returning `{ direction, text } | null`, `text` from
   `wayBackText` with the chapter number taken from `state.book.chapters` index + 1)
-- [ ] T013 [P] [US1] Add `WayBackIcon` to `frontend/src/components/icons.tsx` (curved arrow back,
+- [X] T013 [P] [US1] Add `WayBackIcon` to `frontend/src/components/icons.tsx` (curved arrow back,
   the skip icons' stroke, `aria-hidden`, a `size` prop like its neighbours); a `direction` prop
   mirrors it for forward
-- [ ] T014 [US1] Create `frontend/src/player/WayBackControl.tsx`: renders nothing when
+- [X] T014 [US1] Create `frontend/src/player/WayBackControl.tsx`: renders nothing when
   `useWayBack()` is null; otherwise `<button type="button" className="way-back"
   data-direction={direction} onClick={takeWayBack}>` with the icon and the text, no `aria-label`
   (contracts/ui.md §1). Prop `fallback: RefObject<HTMLButtonElement | null>` (the play button of
   its region): when the offer goes while this button has focus, focus `fallback` after the render
   (an effect that remembers whether it had focus, as `ChaptersAndNotes` does for its panel)
-- [ ] T015 [US1] `frontend/src/player/Player.tsx`: give both play buttons refs; render
+- [X] T015 [US1] `frontend/src/player/Player.tsx`: give both play buttons refs; render
   `<WayBackControl>` immediately after the bar's play button inside `.player__transport` (view
   closed) and immediately after the view's play button inside `.player__transport--large`; set
   `data-way-back="true"` on the section while `useWayBack()` is not null; `ViewPosition` passes
   `seek(seconds, kind === 'move' ? { cause: 'slider' } : undefined)`; the chapter list's `onStart`
   passes `{ cause: 'chapter' }`. Update the component's doc comment (no control exists twice still
   holds)
-- [ ] T016 [P] [US1] Pass causes from the other callers: `frontend/src/notes/NoteList.tsx` resumes
+- [X] T016 [P] [US1] Pass causes from the other callers: `frontend/src/notes/NoteList.tsx` resumes
   with `{ cause: 'note' }`; `frontend/src/components/ChapterList.tsx` (book page) starts with
   `{ cause: 'chapter' }` (it becomes a jump only when that book is loaded, which the provider
   decides)
-- [ ] T017 [US1] Styles in `frontend/src/styles/player.css` (contracts/ui.md §1 "Placement" and
+- [X] T017 [US1] Styles in `frontend/src/styles/player.css` (contracts/ui.md §1 "Placement" and
   research R3): `.player[data-way-back] .player__bar` wraps with `height: auto` and
   `min-height: var(--player-bar)`; `.player[data-way-back] .player__bar .player__transport` is
   `display: contents` (only while offered, so nothing else moves when there is no offer);
@@ -174,19 +174,19 @@ returns within a second, and that skips and slider keys offer nothing (quickstar
   icon then text, `flex-basis: 100%`, `order: 1`; at `(min-width: 40em)` centred with `max-width:
   32rem` in the bar and `24rem` in the view; forced colours keep a `ButtonText` border; the
   existing focus ring applies. Check the bar's existing gap rules still hold on line 1
-- [ ] T018 [US1] Extend `frontend/tests/a11y/player-layout.spec.ts`: with a way back offered, at 320,
+- [X] T018 [US1] Extend `frontend/tests/a11y/player-layout.spec.ts`: with a way back offered, at 320,
   390, 768 and 1440 px the control is below every other bar control (its top ≥ their bottom), fits
   inside the bar without horizontal overflow, the page's bottom padding equals the bar's height,
   and the last element of the page can be scrolled fully above the bar; the expanded view shows it
   between the transport and the dock. Extend `frontend/tests/a11y/target-size.spec.ts` so the way
   back is measured (≥ 44 px tall)
-- [ ] T019 [US1] Run `pnpm --filter frontend test:unit` and `pnpm --filter frontend exec playwright
+- [X] T019 [US1] Run `pnpm --filter frontend test:unit` and `pnpm --filter frontend exec playwright
   test tests/a11y/way-back.spec.ts tests/a11y/player-layout.spec.ts tests/a11y/target-size.spec.ts
   tests/a11y/player-controls.spec.ts tests/a11y/player-media-session.spec.ts tests/a11y/notes.spec.ts`;
   fix until green (restart the dev server first if styles look stale: CLAUDE.md, critical.css)
-- [ ] T020 [US1] `pnpm format:check && pnpm lint && pnpm build`; fix
-- [ ] T021 [US1] Commit (`feat(web): offer a way back after a jump in the player`)
-- [ ] T022 [US1] Agent A hand-over: run the whole `pnpm --filter frontend test:a11y` once; report
+- [X] T020 [US1] `pnpm format:check && pnpm lint && pnpm build`; fix
+- [X] T021 [US1] Commit (`feat(web): offer a way back after a jump in the player`)
+- [X] T022 [US1] Agent A hand-over: run the whole `pnpm --filter frontend test:a11y` once; report
   what changed, test counts, and anything left
 
 **Checkpoint**: US1 complete and shippable on its own.
