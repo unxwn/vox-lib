@@ -742,14 +742,11 @@
  * right column without being listed anywhere. Without `:has` the column stays
  * wide, as before.
  */
-.page-column:has(> .catalogue:not(.catalogue--cards)) {
-  /* A line of prose at its measure, the panel's padding and border, the inset. */
-  max-width: calc(var(--measure-prose) + 2 * var(--space-5) + 2px + 2 * var(--space-4));
-}
-
+.page-column:has(> .catalogue:not(.catalogue--cards)),
 .page-column:has(> .account) {
-  /* The form's own width (account.css), its padding and border, the inset. */
-  max-width: calc(34rem + 2 * var(--space-5) + 2px + 2 * var(--space-4));
+  /* A line of prose at its measure, the panel's padding and border, the inset:
+     one width for every page in one panel, forms included. */
+  max-width: calc(var(--measure-prose) + 2 * var(--space-5) + 2px + 2 * var(--space-4));
 }
 
 /*

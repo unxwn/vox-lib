@@ -18,9 +18,13 @@
 .account {
   box-sizing: border-box;
   margin: var(--space-5) auto;
-  /* 34rem of form, as before, and never closer to the screen's edge than the
-     trail's inset (006): on a phone the panel used to meet both edges. */
-  max-width: min(calc(34rem + 2 * var(--space-5) + 2px), calc(100% - 2 * var(--space-4)));
+  /* A line of prose wide, as every page in one panel is (2026-12-08: 34rem
+     looked cramped beside the others), and never closer to the screen's edge
+     than the trail's inset (006): on a phone the panel used to meet both edges. */
+  max-width: min(
+    calc(var(--measure-prose) + 2 * var(--space-5) + 2px),
+    calc(100% - 2 * var(--space-4))
+  );
   padding: var(--space-5) var(--space-5) var(--space-8);
   background-color: var(--surface);
   border: 1px solid var(--border-structural);

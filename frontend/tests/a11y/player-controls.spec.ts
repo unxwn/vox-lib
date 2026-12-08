@@ -234,7 +234,7 @@ test.describe('the player controls, signed in', () => {
     await expect(region.getByRole('combobox')).toHaveCount(0)
     await speed.click()
     await expect(page.getByRole('dialog', { name: 'Швидкість' }).locator('.chip__face')).toHaveText(
-      ['0,5×', '0,75×', '1×', '1,25×', '1,5×', '1,75×', '2×'],
+      ['0,5×', '0,75×', '1× звичайна', '1,25×', '1,5×', '1,75×', '2×'],
     )
     await page.keyboard.press('Escape')
     await expect(page.getByRole('dialog')).toHaveCount(0)

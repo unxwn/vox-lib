@@ -177,9 +177,9 @@ test.describe('signed in', () => {
     expect(await tabStopsInMain(page)).toEqual([
       'Переглянути каталог',
       'Про проєкт',
+      'Уся моя бібліотека',
       TITLE,
       `Продовжити «${TITLE}»: ${LONG_CHAPTER.title}, 10 хвилин`,
-      'Уся моя бібліотека',
     ])
   })
 

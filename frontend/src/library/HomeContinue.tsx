@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { useSession } from '../account/useSession'
 import type { ListeningPositionEntry } from '../api/listening'
 import { readListeningPositions } from '../api/library'
+import { PaginationNextIcon } from '../components/icons'
 import { ContinueListening } from './ContinueListening'
 
 /** How many books the home page offers; the library page has the rest. */
@@ -49,11 +50,16 @@ function Started() {
 
   return (
     <section className="landing__continue">
-      <h2>Продовжити слухати</h2>
+      {/* The way to the rest beside the heading it continues, as a button-shaped
+          link, so it reads as the next step and not as a footnote (2026-12-08). */}
+      <div className="landing__continue-head">
+        <h2>Продовжити слухати</h2>
+        <Link className="pill-link" to="/library">
+          Уся моя бібліотека
+          <PaginationNextIcon size={16} className="pill-link__icon" />
+        </Link>
+      </div>
       <ContinueListening entries={entries} headingLevel={3} />
-      <p>
-        <Link to="/library">Уся моя бібліотека</Link>
-      </p>
     </section>
   )
 }

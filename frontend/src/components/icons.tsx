@@ -225,6 +225,17 @@ export function MoonIcon(props: StrokeIconProps) {
   )
 }
 
+/** Lucide "info": marks a line of text as a tip rather than as content. */
+export function InfoIcon(props: StrokeIconProps) {
+  return (
+    <StrokeIcon {...props}>
+      <circle cx="12" cy="12" r="10" />
+      <path d="M12 16v-4" />
+      <path d="M12 8h.01" />
+    </StrokeIcon>
+  )
+}
+
 /** Lucide "check", the family the settings icon comes from: marks the chosen menu item. */
 export function CheckIcon(props: StrokeIconProps) {
   return (

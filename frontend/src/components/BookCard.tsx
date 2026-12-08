@@ -1,10 +1,11 @@
-import type { ReactNode } from 'react'
+import { useId, useRef, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import type { BookSummary } from '../api/catalogue'
 import { bookHref } from '../catalogue/book'
 import { formatRunningTime } from '../catalogue/runningTime'
 import { AuthorNames } from './AuthorLink'
 import { CoverFrame } from './CoverFrame'
+import { usePlayer } from '../player/usePlayer'
 import { ClockIcon, PlaySmallIcon } from './icons'
 
 type BookCardProps = {
@@ -49,32 +50,80 @@ const COVER_WIDTH = 270
  *
  * The title carries no `lang`: a summary does not say what language the book
  * is in, and guessing would be worse than inheriting the page's.
+ *
+ * The label explains itself (2026-12-08): pointing at it, or focusing the
+ * card, shows a sentence saying what it means, and the same sentence is the
+ * title link's description, so a screen reader hears it with the card. A click
+ * on the label opens the book, as a click anywhere else on the card does.
+ *
+ * The book loaded in the player is marked on every page that lists it: the
+ * card is ringed and its label says «Зараз звучить» or «На паузі» instead.
  */
 export function BookCard({ book, headingLevel, className, children }: BookCardProps) {
   const Heading = headingLevel === 2 ? 'h2' : 'h3'
+  const link = useRef<HTMLAnchorElement>(null)
+  const hintId = useId()
+  const { state } = usePlayer()
+  const loaded = state.book?.slug === book.slug
+  const label = availability(book.hasRecording, loaded, state.playing)
+  const classes = ['book-card', loaded ? 'book-card--now' : null, className].filter(Boolean)
 
   return (
-    <li className={className === undefined ? 'book-card' : `book-card ${className}`}>
+    <li className={classes.join(' ')}>
       <CoverFrame cover={book.cover} width={COVER_WIDTH} />
       <Heading className="book-card__title">
-        <Link to={bookHref(book.slug)}>{book.title}</Link>
+        <Link ref={link} to={bookHref(book.slug)} aria-describedby={hintId}>
+          {book.title}
+        </Link>
       </Heading>
       <p className="book-card__authors">
         <AuthorNames authors={book.authors} />
       </p>
       <p className="book-card__meta">{formatRunningTime(book.totalRunningTimeSeconds)}</p>
-      {book.hasRecording ? (
-        <p className="book-card__availability book-card__availability--listen">
-          <PlaySmallIcon size={12} className="book-card__availability-icon" />
-          Можна слухати
-        </p>
-      ) : (
-        <p className="book-card__availability book-card__availability--soon">
+      {/* Pointer only: the keyboard reaches the book through the title link. */}
+      <p
+        className={`book-card__availability book-card__availability--${label.kind}`}
+        onClick={() => link.current?.click()}
+      >
+        {label.kind === 'soon' ? (
           <ClockIcon size={12} className="book-card__availability-icon" />
-          Аудіо незабаром
-        </p>
-      )}
+        ) : label.kind === 'now' ? (
+          <span className="book-card__bars" aria-hidden="true" data-playing={state.playing}>
+            <span />
+            <span />
+            <span />
+          </span>
+        ) : (
+          <PlaySmallIcon size={12} className="book-card__availability-icon" />
+        )}
+        <span>{label.text}</span>
+        <span className="book-card__hint" id={hintId} role="tooltip">
+          {label.hint}
+        </span>
+      </p>
       {children}
     </li>
   )
+}
+
+type Availability = { kind: 'listen' | 'soon' | 'now'; text: string; hint: string }
+
+function availability(hasRecording: boolean, loaded: boolean, playing: boolean): Availability {
+  if (loaded) {
+    return playing
+      ? { kind: 'now', text: 'Зараз звучить', hint: 'Ця книжка зараз грає у програвачі.' }
+      : { kind: 'now', text: 'На паузі', hint: 'Ця книжка у програвачі, на паузі.' }
+  }
+
+  return hasRecording
+    ? {
+        kind: 'listen',
+        text: 'Можна слухати',
+        hint: 'Запис уже готовий: відкрийте книжку і слухайте з будь-якого розділу.',
+      }
+    : {
+        kind: 'soon',
+        text: 'Аудіо незабаром',
+        hint: 'Книжка вже в каталозі, запис ще готується. Збережіть її, щоб не загубити.',
+      }
 }
