@@ -506,6 +506,86 @@
   height: var(--player-play-large);
 }
 
+/* --- The way back (012) ---------------------------------------------------- */
+
+/*
+ * One pill under the transport, offered after a jump (contracts/ui.md section
+ * 1). It is the next element after play in the document so one Tab reaches it,
+ * and drawn on a line of its own.
+ *
+ * In the bar, while it is offered, the bar may wrap and be taller than its one
+ * height: the transport stops being a box (`display: contents`), so its
+ * buttons are the bar's own items on the first line, and the pill, which takes
+ * the whole line and comes last (`order`), wraps under them. The titles'
+ * basis is 0 meanwhile, because a wrapping row counts an item at its basis and
+ * a long title would otherwise push everything after it onto lines of its own.
+ * Only while offered, so nothing else moves when there is no offer. The body's
+ * bottom padding follows the taller bar through Player.tsx's ResizeObserver.
+ */
+.player[data-way-back] .player__bar {
+  flex-wrap: wrap;
+  height: auto;
+  min-height: var(--player-bar);
+}
+
+.player[data-way-back] .player__bar .player__transport {
+  display: contents;
+}
+
+.player[data-way-back] .player__bar .player__titles {
+  flex-basis: 0;
+}
+
+.way-back {
+  display: inline-flex;
+  flex: 1 1 100%;
+  order: 1;
+  box-sizing: border-box;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--target-min);
+  padding: var(--space-2) var(--space-4);
+  color: var(--text);
+  font-size: var(--text-sm);
+  line-height: 1.3;
+  text-align: start;
+  background-color: var(--surface-sunk);
+  border: 1px solid var(--border-control);
+  border-radius: calc(var(--target-min) / 2);
+  cursor: pointer;
+}
+
+.way-back:hover {
+  background-color: var(--surface);
+}
+
+.way-back__icon {
+  flex: 0 0 auto;
+}
+
+/*
+ * Narrower than its line on a wide screen, and centred, by margins and not by
+ * a `max-width`: a wrapping row counts an item at its basis clamped by its
+ * max-width, so a pill capped at 32rem would fit beside the controls on the
+ * first line. With the whole line as its basis it always wraps, and the
+ * margins, which count in that size too, shrink it to the width wanted.
+ */
+@media (min-width: 40em) {
+  .player__bar .way-back {
+    margin-inline: max(0px, calc((100% - 32rem) / 2));
+  }
+}
+
+.player__transport--large .way-back {
+  margin-inline: max(0px, calc((100% - 24rem) / 2));
+}
+
+@media (forced-colors: active) {
+  .way-back {
+    border-color: ButtonText;
+  }
+}
+
 /* --- The dock ------------------------------------------------------------- */
 
 /*

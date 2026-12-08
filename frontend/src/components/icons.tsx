@@ -141,6 +141,33 @@ export function SkipIcon({ direction, seconds, className, ...props }: SkipIconPr
   )
 }
 
+/**
+ * The way back's glyph: the skip icons' curved arrow, without the number, with
+ * the head pointing back. `direction="forward"` mirrors it for the way forward
+ * (012 contracts/ui.md section 1).
+ */
+export function WayBackIcon({
+  direction = 'back',
+  className,
+  ...props
+}: StrokeIconProps & { direction?: 'back' | 'forward' }) {
+  return (
+    <StrokeIcon className={className} {...props}>
+      {direction === 'back' ? (
+        <>
+          <path d="M3 12a9 9 0 1 0 3-6.7" />
+          <path d="M3 4v5h5" />
+        </>
+      ) : (
+        <>
+          <path d="M21 12a9 9 0 1 1-3-6.7" />
+          <path d="M21 4v5h-5" />
+        </>
+      )}
+    </StrokeIcon>
+  )
+}
+
 export function ExpandIcon(props: StrokeIconProps) {
   return (
     <StrokeIcon {...props}>

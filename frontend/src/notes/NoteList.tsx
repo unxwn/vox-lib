@@ -197,7 +197,7 @@ function NoteItem({
           onClick={() => {
             // First, inside the gesture, as everywhere playback starts.
             unlock()
-            resume(book, note.chapterPosition, note.offsetSeconds)
+            resume(book, note.chapterPosition, note.offsetSeconds, { cause: 'note' })
           }}
         >
           <PlaySmallIcon size={14} />

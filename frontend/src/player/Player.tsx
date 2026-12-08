@@ -18,7 +18,8 @@ import { SleepTimerControl } from './SleepTimerControl'
 import { SkipButton } from './SkipButton'
 import { SpeedControl } from './SpeedSheet'
 import { clockTime } from './timeInWords'
-import { usePlayer, useProgress } from './usePlayer'
+import { usePlayer, useProgress, useWayBack } from './usePlayer'
+import { WayBackControl } from './WayBackControl'
 
 /**
  * The player region: contracts/player.md section 2, as amended on 2026-12-05.
@@ -33,7 +34,10 @@ import { usePlayer, useProgress } from './usePlayer'
  * **No control exists twice.** While the view is open the bar renders none of
  * its transport or speed controls, because the view has them; below `40em` the
  * bar's skip forward, clock and speed are hidden, because the view has those
- * too. Every button is an icon with its name in `aria-label`, and the names
+ * too. The way back (012) follows the same rule: it is the next control after
+ * the play button, in the bar's transport or the view's, whichever is drawn,
+ * and the section says `data-way-back` while it is offered so the bar can make
+ * room for its second line. Every button is an icon with its name in `aria-label`, and the names
  * are the contract's. Every icon is the canvas's own, from icons.tsx, at the
  * size contracts/icons.md gives for where it sits (006 FR-020).
  */
@@ -43,10 +47,13 @@ export function Player() {
   const { pathname, search } = useLocation()
   const region = useRef<HTMLElement>(null)
   const toggleButton = useRef<HTMLButtonElement>(null)
+  const barPlay = useRef<HTMLButtonElement>(null)
+  const viewPlay = useRef<HTMLButtonElement>(null)
   const view = useRef<HTMLDivElement>(null)
   const viewId = useId()
   const [expanded, setExpanded] = useState(false)
   const short = useShortViewport()
+  const wayBackOffered = useWayBack() !== null
 
   const book = state.book
 
@@ -133,6 +140,7 @@ export function Player() {
       ref={region}
       className="player"
       data-expanded={expanded ? 'true' : undefined}
+      data-way-back={wayBackOffered ? 'true' : undefined}
       aria-label="Програвач"
       onKeyDown={onKeyDown}
     >
@@ -196,6 +204,7 @@ export function Player() {
               strokeWidth={2}
             />
             <button
+              ref={barPlay}
               type="button"
               className="player__button player__button--play"
               aria-label={playName}
@@ -203,6 +212,7 @@ export function Player() {
             >
               {playIcon(22)}
             </button>
+            <WayBackControl fallback={barPlay} />
             <SkipButton
               direction="forward"
               seconds={skipIntervals.forward}
@@ -302,6 +312,7 @@ export function Player() {
                         strokeWidth={1.8}
                       />
                       <button
+                        ref={viewPlay}
                         type="button"
                         className="player__button player__button--play"
                         aria-label={playName}
@@ -309,6 +320,7 @@ export function Player() {
                       >
                         {playIcon(32)}
                       </button>
+                      <WayBackControl fallback={viewPlay} />
                       <SkipButton
                         direction="forward"
                         seconds={skipIntervals.forward}
@@ -344,7 +356,7 @@ export function Player() {
                 <ChaptersAndNotes
                   book={book}
                   current={state.chapterPosition}
-                  onStart={(position) => player.start(book, position)}
+                  onStart={(position) => player.start(book, position, { cause: 'chapter' })}
                 />
               </div>
             </div>
@@ -421,7 +433,7 @@ function ViewPosition({
       elapsed={elapsed}
       duration={duration}
       chapterOf={`Розділ ${chapterNumber} з ${chapterCount}`}
-      onSeek={seek}
+      onSeek={(seconds, kind) => seek(seconds, kind === 'move' ? { cause: 'slider' } : undefined)}
     />
   )
 }

@@ -369,7 +369,11 @@ test.describe('the lock screen and media keys, signed in', () => {
     await expectNewChapterPlaying(page, starts)
     expect((await audio(page)).currentTime).toBeLessThan(5)
     await expect(player(page)).toContainText('Частина 1, розділ 2')
-    await expect(announcements(page)).toHaveText('Розділ: Частина 1, розділ 2')
+    // The lock screen's tracks are chapter jumps (012 clarification Q2), so the
+    // chapter is announced with the way back to where it was.
+    await expect(announcements(page)).toHaveText(
+      /^Розділ: Частина 1, розділ 2\. Можна повернутися до \d+:\d\d, розділ 2\.$/,
+    )
 
     await playFrom(page, 60)
     starts = await chapterStarts(page)
@@ -377,7 +381,9 @@ test.describe('the lock screen and media keys, signed in', () => {
     await expectNewChapterPlaying(page, starts)
     expect((await audio(page)).currentTime).toBeLessThan(5)
     await expect(player(page)).toContainText('Частина 1, розділ 1')
-    await expect(announcements(page)).toHaveText('Розділ: Частина 1, розділ 1')
+    await expect(announcements(page)).toHaveText(
+      /^Розділ: Частина 1, розділ 1\. Можна повернутися до \d+:\d\d, розділ 3\.$/,
+    )
 
     // On the first chapter, previous restarts it.
     starts = await chapterStarts(page)

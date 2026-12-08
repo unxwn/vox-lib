@@ -6,8 +6,16 @@ type PositionSliderProps = {
   duration: number
   /** «Розділ {n} з {count}», shown between the two times. */
   chapterOf: string
-  onSeek: (seconds: number) => void
+  onSeek: (seconds: number, kind: SeekKind) => void
 }
+
+/**
+ * How the position was moved. A `step` is one of the keys' own moves and never
+ * offers a way back, because the key that made it is its own way back; a
+ * `move` is a drag's release, a click on the track, `Home` or `End`, and offers
+ * one when it lands far enough away (012 research R1).
+ */
+export type SeekKind = 'step' | 'move'
 
 /** What the arrows move by: also what a screen reader's increment and decrement move by. */
 const STEP_SECONDS = 10
@@ -36,7 +44,9 @@ const KEY_SECONDS: Partial<Record<string, number>> = {
  * exact end. The arrows are handled, to move exactly 10 seconds from where
  * playback is rather than to the next mark on the grid; the page keys move 60.
  * The seek happens on `change`, not on every `input`: a drag would otherwise
- * ask storage for a new range at every pixel.
+ * ask storage for a new range at every pixel. The arrows and page keys seek as
+ * a `step` and everything else as a `move`, which is what lets the player offer
+ * a way back after the second and not after the first.
  *
  * `aria-valuetext` and the clock come from the real position, which is what is
  * announced and read. The knob can only sit on the grid, so it may be up to 5
@@ -79,7 +89,7 @@ export function PositionSlider({ elapsed, duration, chapterOf, onSeek }: Positio
     }
 
     const onChange = () => {
-      seekRef.current(Math.min(Number(element.value), endRef.current))
+      seekRef.current(Math.min(Number(element.value), endRef.current), 'move')
 
       // A pointer can move it without focusing it, in some browsers; then
       // nothing would ever release the held value.
@@ -104,7 +114,7 @@ export function PositionSlider({ elapsed, duration, chapterOf, onSeek }: Positio
     const target = Math.min(Math.max(shown + seconds, 0), end)
 
     setHeld(target)
-    onSeek(target)
+    onSeek(target, 'step')
   }
 
   return (
