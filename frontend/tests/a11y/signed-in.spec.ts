@@ -189,7 +189,11 @@ test.describe('while signed in', () => {
     // «Моя бібліотека» is the next stop (008), and «Вийти» the one after it, so
     // the way out is two Tabs from the avatar.
     await page.keyboard.press('Tab')
-    await expect(page.getByRole('link', { name: 'Моя бібліотека' })).toBeFocused()
+    await expect(
+      page
+        .getByRole('navigation', { name: 'Обліковий запис' })
+        .getByRole('link', { name: 'Моя бібліотека' }),
+    ).toBeFocused()
     await page.keyboard.press('Tab')
     await expect(page.getByRole('button', { name: 'Вийти' })).toBeFocused()
 
@@ -323,7 +327,7 @@ test.describe('while signed in', () => {
     }
   })
 
-  test('the main navigation is the same three links as when signed out (FR-011)', async ({
+  test('the main navigation ends with «Моя бібліотека» for somebody signed in (011 FR-026)', async ({
     page,
   }) => {
     await page.goto('/books')
@@ -331,7 +335,51 @@ test.describe('while signed in', () => {
 
     const links = page.getByRole('navigation', { name: 'Основна навігація' }).getByRole('link')
 
-    await expect(links).toHaveText(['Каталог', 'Автори', 'Про проєкт'])
+    await expect(links).toHaveText(['Каталог', 'Автори', 'Про проєкт', 'Моя бібліотека'])
+  })
+
+  test('«Моя бібліотека» is marked current on the library page, like the other links', async ({
+    page,
+  }) => {
+    await page.goto('/library')
+    await waitForHydration(page)
+
+    const nav = page.getByRole('navigation', { name: 'Основна навігація' })
+
+    await expect(nav.getByRole('link', { name: 'Моя бібліотека' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    )
+    await expect(nav.locator('a[aria-current="page"]')).toHaveCount(1)
+  })
+
+  test('its arrival moves no other link in the bar (011 FR-026)', async ({ page }) => {
+    // The session read held back, so the bar can be measured before the answer
+    // arrives and again after it: «Моя бібліотека» is the one thing that appears.
+    let release: () => void = () => {}
+    const held = new Promise<void>((resolve) => (release = resolve))
+
+    await page.route('**/api/account/session', async (route) => {
+      await held
+      await route.continue()
+    })
+
+    await page.goto('/books')
+
+    const nav = page.getByRole('navigation', { name: 'Основна навігація' })
+    const others = ['Каталог', 'Автори', 'Про проєкт']
+    const measure = () =>
+      Promise.all(others.map(async (name) => nav.getByRole('link', { name }).boundingBox()))
+
+    await expect(nav.getByRole('link', { name: 'Каталог' })).toBeVisible()
+    await expect(nav.getByRole('link', { name: 'Моя бібліотека' })).toHaveCount(0)
+
+    const before = await measure()
+
+    release()
+    await expect(nav.getByRole('link', { name: 'Моя бібліотека' })).toBeVisible()
+
+    expect(await measure(), 'the three links did not move or resize').toEqual(before)
   })
 
   test('the panel offers «Моя бібліотека» between the address and «Вийти», and closes on following it', async ({

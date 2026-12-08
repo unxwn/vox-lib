@@ -53,6 +53,20 @@ feature. VoiceOver on iOS and TalkBack on Android, each journey recorded in that
 - ~~**Sleep timer**: drawn on the design canvas, left out of 006.~~ Done in 009.
 - **Narrator data**: the details panel already shows «Озвучує» once a book records one.
 - **Catalogue sorting, filters, layout and page size choice**: per the canvas comment, together.
+- **Volume control in the player, on computers only** (owner, 2026-12-08): design and build a
+  control that changes the book's volume. Phones have none: their hardware buttons do it, and iOS
+  and iPadOS Safari ignore writes to `HTMLMediaElement.volume` anyway (the sleep timer's fade
+  already meets this). Open questions: where it sits in the bar and the expanded player, slider or
+  steps, whether it is remembered per device, and what decides "a computer" (a fine pointer and
+  hover, not the width).
+- **Closing the current book** (owner, 2026-12-08): design the control and the process that ends
+  listening to the current book and takes the player off the screen. Open questions: whether the
+  position is saved first, whether the book stays in «Продовжити слухати», and how a closed player
+  is brought back.
+- **API versioning** (owner asked, 2026-12-08): no version in the address while the only client is
+  the site, which is built and deployed with the API. Introduce it with the first client that is
+  not (a mobile app, a partner): unversioned `/api/...` stays as v1, breaking changes go to
+  `/api/v2/...`.
 - **Final brand name**: switch `SITE_NAME` in `frontend/src/brand.ts` and `Brand.cs`.
 - **Later**: speed and skip intervals synced across devices, offline downloads (V2), HLS (V2),
   recommendations (V4); see `docs/ARCHITECTURE.md` section 6.

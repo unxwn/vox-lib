@@ -7,16 +7,16 @@ import {
   PauseIcon,
   PlayIcon,
   PreviousChapterIcon,
-  SpeedIcon,
 } from '../components/icons'
-import { PLAYBACK_RATES, rateLabel } from './playbackRate'
 import { SaveToggle } from '../library/SaveToggle'
-import { PlayerChapterList } from './PlayerChapterList'
+import { NoteDockItem } from '../notes/NoteSheet'
+import { ChaptersAndNotes } from '../notes/NotesTab'
 import { ANNOUNCEMENTS, problemText } from './PlayerProvider'
-import { PlayerSettings } from './PlayerSettings'
+import { SkipStepControl } from './PlayerSettings'
 import { PositionSlider } from './PositionSlider'
 import { SleepTimerControl } from './SleepTimerControl'
 import { SkipButton } from './SkipButton'
+import { SpeedControl } from './SpeedSheet'
 import { clockTime } from './timeInWords'
 import { usePlayer, useProgress } from './usePlayer'
 
@@ -39,7 +39,7 @@ import { usePlayer, useProgress } from './usePlayer'
  */
 export function Player() {
   const player = usePlayer()
-  const { state, toggle, skipBack, skipForward, skipIntervals, previous, next, setRate } = player
+  const { state, toggle, skipBack, skipForward, skipIntervals, previous, next } = player
   const { pathname, search } = useLocation()
   const region = useRef<HTMLElement>(null)
   const toggleButton = useRef<HTMLButtonElement>(null)
@@ -218,7 +218,7 @@ export function Player() {
           {!expanded && (
             <>
               <BarClock />
-              <SpeedControl rate={state.rate} onChange={setRate} className="player__wide-only" />
+              <SpeedControl variant="bar" />
             </>
           )}
 
@@ -324,19 +324,24 @@ export function Player() {
                       />
                     </div>
 
-                    {/* «Ще дії», drawn on the canvas beside these, is still a
-                        later feature and is not rendered in any form (006
-                        FR-032). Saving to the library is 008's and goes last. */}
-                    <div className="player__actions">
-                      <SpeedControl rate={state.rate} onChange={setRate} />
-                      <PlayerSettings />
+                    {/*
+                      The dock (011 research R6): one row of equal items, each
+                      an icon above the word that says its state. Speed, timer
+                      and skip step open a sheet of one shape; Save is a toggle.
+                      The note item is there for a signed-in listener only (FR-021),
+                      between the timer and Save.
+                    */}
+                    <div className="player-dock" role="group" aria-label="Дії програвача">
+                      <SpeedControl variant="dock" />
                       <SleepTimerControl />
-                      <SaveToggle slug={book.slug} variant="player" />
+                      <NoteDockItem book={book} fallback={toggleButton} />
+                      <SaveToggle slug={book.slug} variant="dock" />
+                      <SkipStepControl />
                     </div>
                   </div>
                 </div>
 
-                <PlayerChapterList
+                <ChaptersAndNotes
                   book={book}
                   current={state.chapterPosition}
                   onStart={(position) => player.start(book, position)}
@@ -376,40 +381,6 @@ function ChapterButton({
     >
       {icon}
     </button>
-  )
-}
-
-/** Speed: a native select, styled as a pill with a gauge icon (research R14, amended). */
-function SpeedControl({
-  rate,
-  onChange,
-  className,
-}: {
-  rate: number
-  onChange: (rate: number) => void
-  className?: string
-}) {
-  const id = useId()
-
-  return (
-    <div className={className === undefined ? 'player__speed' : `player__speed ${className}`}>
-      <label className="visually-hidden" htmlFor={id}>
-        Швидкість відтворення
-      </label>
-      <SpeedIcon size={22} className="player__icon" />
-      <select
-        id={id}
-        className="player__pill player__speed-select"
-        value={String(rate)}
-        onChange={(event) => onChange(Number(event.target.value))}
-      >
-        {PLAYBACK_RATES.map((option) => (
-          <option key={option} value={String(option)}>
-            {rateLabel(option)}
-          </option>
-        ))}
-      </select>
-    </div>
   )
 }
 

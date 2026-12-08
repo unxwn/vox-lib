@@ -1,0 +1,278 @@
+import {
+  useEffect,
+  useId,
+  useRef,
+  type KeyboardEvent,
+  type MouseEvent,
+  type PointerEvent,
+  type ReactNode,
+  type RefObject,
+} from 'react'
+import { CheckIcon, CloseIcon } from '../components/icons'
+
+/**
+ * The one sheet every player action opens: speed, sleep timer, skip step and,
+ * later, the note (011 research R4). A title, a close button and whatever the
+ * action needs, in one shape, because the owner's complaint was exactly that
+ * the actions looked and behaved differently.
+ *
+ * A native `<dialog>` opened with `showModal()`, so the focus containment, the
+ * inert page behind and Escape (its `cancel`) come from the platform with no
+ * hand-written trapping. It is rendered only while open: a caller mounts it
+ * and unmounts it, so nothing in it is counted or reached while it is shut.
+ *
+ * **Closing, whichever way it happens, ends in the same place.** Escape, the
+ * close button, a press on the backdrop and a caller that simply stops
+ * rendering the sheet (a choice that applies and closes) all unmount it, and
+ * the unmount gives focus back to `opener`. That is done in a passive effect's
+ * cleanup, which runs after the dialog has left the document: focusing while
+ * the dialog is still the modal one would be refused, the opener being inert.
+ *
+ * **Placement.** From 40em the sheet stands above its opener, centred on it
+ * and kept inside the viewport by CSS, which is given only the two numbers it
+ * cannot know: where the opener's centre is and how far its top is from the
+ * viewport's bottom (`--sheet-anchor-x`, `--sheet-anchor-bottom`). Below 40em
+ * it rises from the bottom and ignores both. The numbers are measured on open
+ * and again on resize. When the opener has too little room above it, the sheet
+ * is centred in the viewport instead (`data-centered`).
+ *
+ * The dialog is opaque (`--surface`), as every region that holds text must be
+ * (CLAUDE.md, axe stops at the first background it cannot read).
+ */
+/**
+ * The height, in pixels, a sheet needs above its opener to stand there: the
+ * note's composer is the tallest. Less than this and it is centred instead.
+ */
+const SHEET_ROOM = 440
+
+export function PlayerSheet({
+  title,
+  opener,
+  onClose,
+  initialFocus,
+  children,
+}: {
+  title: string
+  /** The element that opened the sheet, and the one that gets focus back. */
+  opener: RefObject<HTMLElement | null>
+  /** The sheet has closed itself (Escape, the close button, the backdrop): stop rendering it. */
+  onClose: () => void
+  /**
+   * What takes focus once the sheet is shown, inside it. Without one, the
+   * browser's own choice stands: the first focusable element, the close button.
+   */
+  initialFocus?: RefObject<HTMLElement | null>
+  children: ReactNode
+}) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const titleId = useId()
+  // The press that started on the backdrop, so a drag that began inside the
+  // sheet (selecting text in the note's field) and ended outside it is not
+  // taken for a press on the backdrop.
+  const pressedBackdrop = useRef(false)
+
+  // Shown here and not with `open`, and focused here and not with `autoFocus`:
+  // React focuses an `autoFocus` element itself, while the dialog is not yet
+  // shown and nothing inside it can take focus (CLAUDE.md).
+  useEffect(() => {
+    const element = dialog.current
+
+    if (element === null) {
+      return
+    }
+
+    element.showModal()
+    initialFocus?.current?.focus()
+    // The initial focus is a one-time choice for this mount.
+    // oxlint-disable-next-line react/exhaustive-deps
+  }, [])
+
+  // Hand focus back once the dialog is gone, however it went (see above). The
+  // opener is read when the sheet goes and not when it came: the note's button
+  // on the empty tab is replaced by another as the first note is saved, and the
+  // ref then names the one that is on the page.
+  useEffect(
+    () => () => {
+      const anchor = opener.current
+
+      if (anchor?.isConnected) {
+        anchor.focus()
+      }
+    },
+    [opener],
+  )
+
+  // Where the opener is, for the wide placement.
+  useEffect(() => {
+    const element = dialog.current
+    const anchor = opener.current
+
+    if (element === null || anchor === null) {
+      return
+    }
+
+    function place() {
+      const box = anchor?.getBoundingClientRect()
+
+      if (box === undefined || element === null) {
+        return
+      }
+
+      element.style.setProperty('--sheet-anchor-x', `${box.left + box.width / 2}px`)
+      element.style.setProperty('--sheet-anchor-bottom', `${window.innerHeight - box.top}px`)
+      // An opener near the top of the screen (the notes tab's button) leaves no
+      // room above it for a sheet; the sheet is centred in the viewport then.
+      element.toggleAttribute('data-centered', box.top < SHEET_ROOM)
+    }
+
+    place()
+    window.addEventListener('resize', place)
+
+    return () => window.removeEventListener('resize', place)
+  }, [opener])
+
+  // Escape is the dialog's own `cancel`, which closes it. The player region
+  // also collapses the expanded view on Escape, and must not see this one, or
+  // a single key would close the sheet and the view behind it together.
+  function onKeyDown(event: KeyboardEvent<HTMLDialogElement>) {
+    if (event.key === 'Escape') {
+      event.stopPropagation()
+    }
+  }
+
+  // The backdrop belongs to the dialog element itself, so a press whose target
+  // is the dialog and whose point is outside its box is a press on the backdrop.
+  function outside(event: PointerEvent<HTMLDialogElement> | MouseEvent<HTMLDialogElement>) {
+    const box = event.currentTarget.getBoundingClientRect()
+
+    return (
+      event.target === event.currentTarget &&
+      (event.clientX < box.left ||
+        event.clientX > box.right ||
+        event.clientY < box.top ||
+        event.clientY > box.bottom)
+    )
+  }
+
+  return (
+    <dialog
+      ref={dialog}
+      className="sheet"
+      aria-labelledby={titleId}
+      onKeyDown={onKeyDown}
+      onCancel={(event) => {
+        // Closed by unmounting, so the element is not closed twice.
+        event.preventDefault()
+        onClose()
+      }}
+      onPointerDown={(event) => {
+        pressedBackdrop.current = outside(event)
+      }}
+      onClick={(event) => {
+        if (pressedBackdrop.current && outside(event)) {
+          onClose()
+        }
+
+        pressedBackdrop.current = false
+      }}
+    >
+      {/* Decorative: the sheet rises from the bottom on a phone. */}
+      <span className="sheet__grabber" aria-hidden="true" />
+
+      <div className="sheet__header">
+        <h2 id={titleId} className="sheet__title">
+          {title}
+        </h2>
+        <button type="button" className="player__button" aria-label="Закрити" onClick={onClose}>
+          <CloseIcon size={20} className="player__icon" />
+        </button>
+      </div>
+
+      {children}
+    </dialog>
+  )
+}
+
+/**
+ * Whether the click now being handled came from a key that only changes the
+ * value. An arrow key's click arrives inside its keydown, and Space's on its
+ * keyup, so the flag is set on keydown and cleared by the click or by a
+ * pointer press. It is shared by every chip and not kept in each, because the
+ * keydown happens on the chip that had focus and the click on the one that
+ * has it now: an arrow moves the check to the next radio, and the click goes
+ * there.
+ */
+let keyChange = false
+
+/**
+ * One choice of a sheet: a native radio inside a label, drawn as a chip
+ * (011 research R5). The platform gives the announcement («1,25×, перемикач,
+ * 4 з 7, вибрано») and the arrow keys, and nothing here re-implements either.
+ *
+ * `onSelect` is called when the radio becomes checked, by any means, so an
+ * arrow key is a live preview. `onCommit`, when the sheet closes on a choice
+ * (speed and timer), is called for a press, a tap or Enter, and not for the
+ * arrow keys or Space, which only change the value: closing under the arrows
+ * would leave nobody the chance to hear the next speed. A checked chip pressed
+ * again is a commit too, which is how the same timer is started over.
+ *
+ * The chip is checked by its fill and by a check mark, so the state is not
+ * told by colour alone.
+ */
+export function ChoiceChip({
+  name,
+  label,
+  checked,
+  onSelect,
+  onCommit,
+  radio,
+}: {
+  name: string
+  label: string
+  checked: boolean
+  onSelect: () => void
+  onCommit?: () => void
+  /** The radio itself, for the sheet that wants focus on its checked one. */
+  radio?: RefObject<HTMLInputElement | null>
+}) {
+  function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.key === 'Enter' && onCommit !== undefined) {
+      event.preventDefault()
+      onSelect()
+      onCommit()
+      return
+    }
+
+    keyChange = event.key.startsWith('Arrow') || event.key === ' '
+  }
+
+  return (
+    <label className="chip">
+      <input
+        ref={radio}
+        type="radio"
+        className="chip__radio"
+        name={name}
+        checked={checked}
+        onChange={onSelect}
+        onKeyDown={onKeyDown}
+        onPointerDown={() => {
+          keyChange = false
+        }}
+        onClick={() => {
+          const key = keyChange
+
+          keyChange = false
+
+          if (!key) {
+            onCommit?.()
+          }
+        }}
+      />
+      <span className="chip__face">
+        {checked && <CheckIcon size={16} className="chip__check" />}
+        {label}
+      </span>
+    </label>
+  )
+}

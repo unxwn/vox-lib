@@ -7,8 +7,8 @@ import { useSavedBook } from './useSavedBook'
 
 type SaveToggleProps = {
   slug: string
-  /** The book page's hero, or the expanded player's row of actions. */
-  variant: 'hero' | 'player'
+  /** The book page's hero, or an item of the expanded player's dock. */
+  variant: 'hero' | 'dock'
 }
 
 /**
@@ -32,6 +32,20 @@ type SaveToggleProps = {
  * Never `disabled` or `aria-disabled`. Focus is never moved by this control.
  * What happened is said by this instance's own polite region, and only when
  * this instance was the one pressed.
+ *
+ * In the player's dock (011 research R6) it is one item of a row of equal
+ * ones: the same classes as the other items, and its word says the state, as
+ * the dock's items do (FR-003): «Зберегти», then «Збережено» with the filled
+ * bookmark. The name changes with it, because it has to contain the visible
+ * word (WCAG 2.5.3, axe's `label-content-name-mismatch`), and `aria-pressed`
+ * stays. The hero keeps one name for both states, for the reason above; the
+ * dock's word is the one place the state is told in words to the eye.
+ * The wrapper is `display: contents`, so the button is a cell of the dock and
+ * the polite region a row under it that takes no height until it has
+ * something to say. There is no explanation for a visitor: the player exists
+ * only for someone signed in, and the one that outlives its session (the
+ * session ended while the player stayed) has nothing to disclose, so the dock
+ * item is never a disclosure.
  */
 export function SaveToggle({ slug, variant }: SaveToggleProps) {
   const { session } = useSession()
@@ -42,6 +56,8 @@ export function SaveToggle({ slug, variant }: SaveToggleProps) {
 
   const signedIn = session.state === 'signedIn'
   const known = signedIn && saved.status === 'known'
+  const dock = variant === 'dock'
+  const isSaved = known && saved.saved
 
   async function activate() {
     if (session.state === 'signedIn') {
@@ -70,24 +86,28 @@ export function SaveToggle({ slug, variant }: SaveToggleProps) {
     <div className={`save save--${variant}`}>
       <button
         type="button"
-        className={variant === 'player' ? 'save__button player__pill' : 'save__button'}
-        aria-label="Зберегти в мою бібліотеку"
+        className={variant === 'dock' ? 'save__button dock-item' : 'save__button'}
+        aria-label={dock && isSaved ? 'Збережено в моїй бібліотеці' : 'Зберегти в мою бібліотеку'}
         aria-pressed={known ? saved.saved : undefined}
-        aria-expanded={signedIn ? undefined : open}
-        aria-controls={signedIn ? undefined : explanationId}
+        aria-expanded={signedIn || dock ? undefined : open}
+        aria-controls={signedIn || dock ? undefined : explanationId}
         onClick={() => void activate()}
       >
         {/* Decorative: the text beside it says what it does. */}
         <BookmarkIcon
           size={variant === 'hero' ? 20 : 22}
-          filled={known && saved.saved}
-          className="save__icon"
+          filled={isSaved}
+          className={variant === 'dock' ? 'save__icon dock-item__icon' : 'save__icon'}
         />
-        Зберегти
+        {dock ? (
+          <span className="dock-item__word">{isSaved ? 'Збережено' : 'Зберегти'}</span>
+        ) : (
+          'Зберегти'
+        )}
       </button>
 
       {/* Directly after the button, so the next Tab reaches its links. */}
-      {!signedIn && (
+      {!signedIn && variant === 'hero' && (
         <div id={explanationId} className="save__explanation" hidden={!open}>
           <p>Щоб зберігати книжки, увійдіть або створіть обліковий запис.</p>
           <p className="save__links">

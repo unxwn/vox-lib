@@ -90,16 +90,13 @@ test.describe('the book page for anybody', () => {
       'href',
       '/authors/dzhoko-villink',
     )
+    // 011 FR-028: one comma-joined line, the language lowercased, no eyebrow
+    // above the title and no separator glyphs to hide from a reader.
     await expect(hero(page).locator('.book-hero__facts')).toHaveText(
-      /^12 год 18 хв\s*·\s*8 розділів\s*·\s*Українська$/,
+      '12 год 18 хв, 8 розділів, українська',
     )
-
-    // The separators are drawn, not read.
-    for (const separator of await hero(page)
-      .locator('.book-hero__facts span', { hasText: '·' })
-      .all()) {
-      await expect(separator).toHaveAttribute('aria-hidden', 'true')
-    }
+    await expect(hero(page).locator('.book-hero__kind')).toHaveCount(0)
+    await expect(hero(page).getByText('Аудіокнига', { exact: true })).toHaveCount(0)
 
     // The trail is drawn once, inside the hero.
     await expect(page.getByRole('navigation', { name: 'Навігаційний ланцюжок' })).toHaveCount(1)

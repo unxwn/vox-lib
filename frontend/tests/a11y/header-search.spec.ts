@@ -316,12 +316,22 @@ test.describe('on a phone', () => {
     await footer.evaluate((element) => element.scrollIntoView({ block: 'center' }))
     const before = await page.evaluate(() => window.scrollY)
     expect(before, 'the page is scrolled down to begin with').toBeGreaterThan(100)
+    const top = (await footer.boundingBox())!.y
 
     await footer.click()
 
     await expect(field(page)).toBeHidden()
     await expect(toggle(page)).toBeFocused()
-    expect(await page.evaluate(() => window.scrollY), 'the page did not jump').toBe(before)
+
+    // 011: the field now opens on a line of its own, so folding it makes the
+    // banner shorter and the document's scroll offset can legitimately change
+    // by that much. What must not change is where the text the person is
+    // reading is on the screen: the browser keeps it there by anchoring, and
+    // nothing here may scroll to «Пошук» in the banner instead.
+    expect(
+      Math.abs((await footer.boundingBox())!.y - top),
+      'the text the person clicked did not move on screen',
+    ).toBeLessThanOrEqual(1)
   })
 
   test('«Пошук» leaves a modified click to the browser', async ({ page }) => {
@@ -345,14 +355,17 @@ test.describe('on a phone', () => {
     await expect(field(page)).toBeVisible()
   })
 
-  test('the navigation stays in view beside it', async ({ page }) => {
+  test('«Пошук» and «Меню» stay in view beside the name', async ({ page }) => {
     await page.goto('/books')
+    await waitForHydration(page)
 
-    const nav = page.getByRole('navigation', { name: 'Основна навігація' })
-
-    for (const name of ['Каталог', 'Автори', 'Про проєкт']) {
-      await expect(nav.getByRole('link', { name, exact: true })).toBeVisible()
-    }
+    // 011 FR-022: the navigation is in the drawer on a phone, so what stays in
+    // view in the bar is the way to it and the way to the search.
+    await expect(toggle(page)).toBeVisible()
+    await expect(
+      page.locator('.site-header').getByRole('button', { name: 'Меню', exact: true }),
+    ).toBeVisible()
+    await expect(page.getByRole('navigation', { name: 'Основна навігація' })).toBeHidden()
 
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),

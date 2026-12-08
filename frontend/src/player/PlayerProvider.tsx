@@ -138,6 +138,19 @@ class SleepTimerStore implements SleepTimerSource {
   }
 }
 
+/**
+ * What opening the note sheet took from the player (011 FR-011): the moment the
+ * note belongs to, and what is needed to give playback back afterwards.
+ */
+export type NoteHold = {
+  chapterPosition: number
+  offsetSeconds: number
+  /** True when audio was meant to be playing as the sheet opened. */
+  wasPlaying: boolean
+  /** Which stretch of playback decisions the hold was made in; see `noteEpoch`. */
+  epoch: number
+}
+
 export type PlayerContextValue = {
   state: PlayerState
   /** Loads a chapter from its beginning and plays it. Only ever from a person's action. */
@@ -186,6 +199,19 @@ export type PlayerContextValue = {
    * time again starts over.
    */
   setSleepTimer: (choice: SleepChoice) => void
+  /**
+   * Pauses for the note sheet, if audio was playing, and says where it is: the
+   * chapter and the whole second the note will belong to.
+   */
+  pauseForNote: () => NoteHold
+  /**
+   * Plays on after the note sheet closes, but only if audio was playing when it
+   * opened and nothing has decided otherwise meanwhile: another chapter loaded,
+   * a failure, or a person pressing play themselves.
+   */
+  resumeAfterNote: (hold: NoteHold) => void
+  /** Says something politely, in the one status region (FR-017 of 011). */
+  announce: (text: string) => void
   /** Pauses and saves the position, with anything still queued. For before signing out. */
   pauseAndSave: () => Promise<void>
   /**
@@ -341,6 +367,12 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const loaded = useRef<Loaded | null>(null)
   /** The person's intent, mirrored from `state.playing` for the same reason. */
   const wantsToPlay = useRef(false)
+  /**
+   * Bumped by whatever decides what plays: loading a chapter, a stop on a
+   * problem, a play, clearing the player. A note sheet's pause belongs to the
+   * epoch it was made in, and its resume is dropped in any other.
+   */
+  const noteEpoch = useRef(0)
   const lastKnownTime = useRef(0)
   /** True once the last chapter has played to its end, until anything moves the position. */
   const finished = useRef(false)
@@ -391,6 +423,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         return
       }
 
+      noteEpoch.current++
       wantsToPlay.current = false
       audioRef.current?.pause()
 
@@ -498,6 +531,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       return
     }
 
+    noteEpoch.current++
     wantsToPlay.current = true
     addresses.resetRecovery()
     setState((previous) => ({ ...previous, playing: true, problem: null }))
@@ -719,6 +753,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
       startedOnce.current = true
       loaded.current = target
+      noteEpoch.current++
       wantsToPlay.current = play
       lastKnownTime.current = resumeAt ?? 0
       startOnMetadata.current = resumeAt ?? null
@@ -1032,6 +1067,33 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     [interrupt, resume],
   )
 
+  const pauseForNote = useCallback((): NoteHold => {
+    const wasPlaying = wantsToPlay.current
+    const hold = {
+      chapterPosition: loaded.current?.position ?? 1,
+      // The second the clock shows, which is also the one the dock's name says.
+      offsetSeconds: progress.read().elapsed,
+      wasPlaying,
+    }
+
+    if (wasPlaying) {
+      interrupt()
+      pause()
+    }
+
+    // After the pause, which is not a decision that cancels the resume.
+    return { ...hold, epoch: noteEpoch.current }
+  }, [interrupt, pause, progress])
+
+  const resumeAfterNote = useCallback(
+    (hold: NoteHold) => {
+      if (hold.wasPlaying && hold.epoch === noteEpoch.current && !wantsToPlay.current) {
+        playOn()
+      }
+    },
+    [playOn],
+  )
+
   const pauseAndSave = useCallback(async () => {
     if (loaded.current !== null) {
       pause()
@@ -1045,6 +1107,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     const audio = audioRef.current
 
     loadToken.current++
+    noteEpoch.current++
     loaded.current = null
     switching.current = false
     wantsToPlay.current = false
@@ -1414,6 +1477,9 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         progress,
         sleepTimer: sleep,
         setSleepTimer,
+        pauseForNote,
+        resumeAfterNote,
+        announce,
         pauseAndSave,
         clear,
       }}

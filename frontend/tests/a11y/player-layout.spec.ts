@@ -32,26 +32,26 @@ const PAGES = [
 ] as const
 
 /**
- * What the sleep timer shows in the expanded view (009): `menu` has its menu
- * open, and `longest` has the pill wearing its longest face, «Таймер: до кінця
- * розділу», which is the widest the row ever gets.
+ * What the sleep timer shows in the expanded view (009, 011): `sheet` has its
+ * sheet open, and `longest` has the dock item wearing its longest word, the
+ * generated «До кінця», which is the widest the row ever gets.
  */
-type TimerState = 'menu' | 'longest'
+type TimerState = 'sheet' | 'longest'
 
 /**
  * Each page with the bar alone, then with the expanded view open over it: the
  * view brings controls, text and a blurred backdrop the bar does not have, so
  * every check that applies to both runs on both. The expanded view is also
- * checked with the timer menu open and with the timer's longest face, because
- * the pill and its menu are controls like any other in it.
+ * checked with the timer sheet open and with the timer's longest word, because
+ * the dock item and its sheet are controls like any other in it.
  */
 const STATES: { name: string; path: string; expanded: boolean; timer?: TimerState }[] =
   PAGES.flatMap(({ name, path }) => [
     { name, path, expanded: false },
     { name: `${name}, with the view expanded`, path, expanded: true },
-    { name: `${name}, with the timer menu open`, path, expanded: true, timer: 'menu' },
+    { name: `${name}, with the timer sheet open`, path, expanded: true, timer: 'sheet' },
     {
-      name: `${name}, with the timer showing its longest face`,
+      name: `${name}, with the timer showing its longest word`,
       path,
       expanded: true,
       timer: 'longest',
@@ -61,7 +61,9 @@ const STATES: { name: string; path: string; expanded: boolean; timer?: TimerStat
 async function startPlayback(page: Page, path: string, expanded = false, timer?: TimerState) {
   await page.goto(`/books/${BOOK}`)
   await waitForHydration(page)
-  await expect(page.locator('.session-menu__slot[data-session="signedIn"]')).toBeVisible()
+  // Attached, not visible: below 40em the account slot is in the page and not
+  // drawn (011 FR-022), and this is only waiting for the session to resolve.
+  await expect(page.locator('.session-menu__slot[data-session="signedIn"]')).toBeAttached()
 
   await page.getByRole('main').locator('.listen__button').click()
   await expect(page.locator(REGION)).toBeVisible()
@@ -90,15 +92,16 @@ async function startPlayback(page: Page, path: string, expanded = false, timer?:
   if (timer !== undefined) {
     await page
       .locator(REGION)
+      .getByRole('group', { name: 'Дії програвача' })
       .getByRole('button', { name: /^Таймер сну: / })
       .click()
-    await expect(page.locator(REGION).getByRole('menu', { name: 'Таймер сну' })).toBeVisible()
+    await expect(page.getByRole('dialog', { name: 'Таймер сну' })).toBeVisible()
 
     if (timer === 'longest') {
       await page
-        .locator(REGION)
-        .getByRole('menuitemradio', { name: 'До кінця розділу', exact: true })
-        .click()
+        .getByRole('dialog', { name: 'Таймер сну' })
+        .getByRole('radio', { name: 'До кінця розділу', exact: true })
+        .click({ force: true })
       await expect(
         page.locator(REGION).getByRole('button', { name: 'Таймер сну: до кінця розділу' }),
       ).toBeVisible()
@@ -156,35 +159,35 @@ function tokenHeight(page: Page) {
  * text floor. Any other incomplete still fails, the skip numbers included if
  * axe gives any other reason.
  *
- * With the timer menu open, text the menu covers is reported as "bgOverlap"
+ * With the timer sheet open, text the sheet covers is reported as "bgOverlap"
  * (and the separator left in a covered line as "shortTextContent"): it is
  * partly hidden behind an opaque panel, which axe cannot see through.
- * Those nodes, and only those the menu's box actually covers, are taken out
- * when `menuOpen` is set; the closed states measure the same text, and every
- * item in the menu is still measured, with no exemption of its own.
+ * Those nodes, and only those the sheet's box actually covers, are taken out
+ * when `sheetOpen` is set; the closed states measure the same text, and every
+ * item in the sheet is still measured, with no exemption of its own.
  */
-async function contrastInRegion(page: Page, menuOpen = false) {
+async function contrastInRegion(page: Page, sheetOpen = false) {
   const { violations, incomplete } = await new AxeBuilder({ page })
     .include(REGION)
     .withRules(['color-contrast'])
     .analyze()
 
   const nodes = incomplete.flatMap((result) => result.nodes)
-  const coveredByMenu = menuOpen
+  const coveredBySheet = sheetOpen
     ? await page.evaluate(
         (targets) => {
-          const menu = document.querySelector('.sleep-timer__menu')?.getBoundingClientRect()
+          const sheet = document.querySelector('.sheet')?.getBoundingClientRect()
 
           return targets.map((target) => {
             const box = document.querySelector(target)?.getBoundingClientRect()
 
             return (
-              menu !== undefined &&
+              sheet !== undefined &&
               box !== undefined &&
-              box.left < menu.right &&
-              box.right > menu.left &&
-              box.top < menu.bottom &&
-              box.bottom > menu.top
+              box.left < sheet.right &&
+              box.right > sheet.left &&
+              box.top < sheet.bottom &&
+              box.bottom > sheet.top
             )
           })
         },
@@ -202,7 +205,7 @@ async function contrastInRegion(page: Page, menuOpen = false) {
         (node, index) =>
           !inSvg(node) &&
           !(
-            coveredByMenu[index] &&
+            coveredBySheet[index] &&
             node.any.some((check) =>
               ['bgOverlap', 'shortTextContent'].includes(check.data?.messageKey),
             )
@@ -294,7 +297,7 @@ test.describe('the player region', () => {
       // Zero incompletes as well as zero violations: a translucent bar over the
       // decorated ground would turn every result here into an incomplete, and a
       // count of violations alone would stay green while checking nothing.
-      expect(await contrastInRegion(page, timer === 'menu')).toEqual({
+      expect(await contrastInRegion(page, timer === 'sheet')).toEqual({
         violations: [],
         incomplete: [],
         skipNumbers: [],
@@ -332,6 +335,26 @@ test.describe('the player region', () => {
           continue
         }
 
+        // Under the open sheet, a button the sheet's box covers cannot be
+        // seen, and its screenshot is the sheet. Every other icon is checked,
+        // and so is every one inside the sheet.
+        const covered = await button.evaluate((element) => {
+          const sheet = document.querySelector('.sheet')
+
+          if (sheet === null || sheet.contains(element)) {
+            return false
+          }
+
+          const a = element.getBoundingClientRect()
+          const b = sheet.getBoundingClientRect()
+
+          return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top
+        })
+
+        if (covered) {
+          continue
+        }
+
         const pixels = decodePng(await icon.screenshot())
         const lums = new Set<number>()
 
@@ -349,7 +372,7 @@ test.describe('the player region', () => {
 
       // Contrast is proved where axe and the browser agree on the colours.
       await page.emulateMedia({ forcedColors: 'none', contrast: 'more' })
-      expect(await contrastInRegion(page, timer === 'menu')).toEqual({
+      expect(await contrastInRegion(page, timer === 'sheet')).toEqual({
         violations: [],
         incomplete: [],
         skipNumbers: [],
@@ -376,20 +399,71 @@ test.describe('the player region', () => {
 
         expect(scroller.scrollWidth).toBeLessThanOrEqual(scroller.width)
 
-        // The row of actions wraps rather than overflows, and «Зберегти»
-        // keeps a full target on whichever line it lands (008 ui section 2).
-        const save = await page
-          .locator(`${REGION} .player__actions .save__button`)
-          .evaluate((element) => {
-            const box = element.getBoundingClientRect()
+        // The dock is one row that fits inside the screen, and every item in
+        // it keeps a full target (SC-001; 008 ui section 2 for «Зберегти»).
+        const items = await page
+          .locator(`${REGION} .player-dock .dock-item`)
+          .evaluateAll((elements) =>
+            elements.map((element) => {
+              const box = element.getBoundingClientRect()
 
-            return { height: box.height, left: box.left, right: box.right }
-          })
+              return { height: box.height, left: box.left, right: box.right }
+            }),
+          )
+        const viewport = await page.evaluate(() => window.innerWidth)
 
-        expect(save.height).toBeGreaterThanOrEqual(MINIMUM)
-        expect(save.left).toBeGreaterThanOrEqual(0)
-        expect(save.right).toBeLessThanOrEqual(await page.evaluate(() => window.innerWidth))
+        expect(items.length).toBe(5)
+        for (const item of items) {
+          expect(item.height).toBeGreaterThanOrEqual(MINIMUM)
+          expect(item.left).toBeGreaterThanOrEqual(0)
+          expect(item.right).toBeLessThanOrEqual(viewport)
+        }
       }
+    })
+  }
+
+  // SC-001: the dock is one row of equal items at every width the site is
+  // designed for, whatever its items say.
+  for (const width of [320, 390, 768, 1440]) {
+    test(`keeps the dock to one row of equal items, none overflowing, at ${width} pixels`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 900 })
+      await startPlayback(page, `/books/${BOOK}`, true, 'longest')
+
+      const dock = await page.locator(`${REGION} .player-dock`).evaluate((element) => {
+        const items = [...element.querySelectorAll<HTMLElement>('.dock-item')]
+        const inner = element.getBoundingClientRect()
+
+        return {
+          count: items.length,
+          tops: new Set(items.map((item) => Math.round(item.getBoundingClientRect().top))).size,
+          heights: new Set(items.map((item) => Math.round(item.getBoundingClientRect().height)))
+            .size,
+          widths: items.map((item) => item.getBoundingClientRect().width),
+          // The word fits its item, and the item fits the dock.
+          clipped: items
+            .filter((item) => {
+              const word = item.querySelector<HTMLElement>('.dock-item__word')!
+              const box = item.getBoundingClientRect()
+
+              return (
+                word.scrollWidth > word.clientWidth ||
+                box.left < inner.left ||
+                box.right > inner.right
+              )
+            })
+            .map((item) => item.getAttribute('aria-label')),
+          inViewport: inner.left >= 0 && inner.right <= window.innerWidth,
+        }
+      })
+
+      expect(dock.count).toBe(5)
+      expect(dock.tops, 'one row').toBe(1)
+      expect(dock.heights, 'one height').toBe(1)
+      expect(Math.max(...dock.widths) - Math.min(...dock.widths), 'equal widths').toBeLessThan(1.5)
+      expect(dock.clipped).toEqual([])
+      expect(dock.inViewport).toBe(true)
     })
   }
 

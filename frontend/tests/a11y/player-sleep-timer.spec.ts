@@ -6,8 +6,8 @@ import { clearSingleChapterBook, seedSingleChapterBook } from './single-chapter-
 import { expectListenName, waitForHydration } from './support'
 
 /**
- * The sleep timer (009), against the real stack: the pill and menu in the
- * expanded player, the countdown that runs only while audio plays, and the stop.
+ * The sleep timer (009), against the real stack, as 011 re-drew it: the dock
+ * item and the sheet in the expanded player, the countdown that runs only while audio plays, and the stop.
  *
  * Specs that move time install `page.clock` before the first navigation, then
  * pause it once audio plays, so a minute is exactly a minute however slowly the
@@ -32,8 +32,8 @@ const LAST_CHAPTER = 'Частина 2, розділ 4'
 /** BOOK's title, which every listening button's name ends with. */
 const TITLE = 'Стратегія і тактика лідерства'
 
-/** The menu's items in order, as contracts/ui.md section 3 words them. */
-const ITEMS = ['Вимкнено', '15 хвилин', '30 хвилин', '45 хвилин', '1 година', 'До кінця розділу']
+/** The sheet's chips in order, as 011 contracts/ui.md words them. */
+const CHIPS = ['15 хв', '30 хв', '45 хв', '1 год', 'До кінця розділу']
 
 function player(page: Page) {
   return page.getByRole('region', { name: 'Програвач' })
@@ -58,17 +58,19 @@ async function expand(page: Page): Promise<Locator> {
   return expanded
 }
 
-/** The pill, found by the name it always begins with, whatever its state. */
+/** The dock item, found by the name it always begins with, whatever its state. */
 function pill(page: Page) {
-  return player(page).getByRole('button', { name: /^Таймер сну: / })
+  return player(page)
+    .getByRole('group', { name: 'Дії програвача' })
+    .getByRole('button', { name: /^Таймер сну: / })
 }
 
-function menu(page: Page) {
-  return player(page).getByRole('menu', { name: 'Таймер сну' })
+function sheet(page: Page) {
+  return page.getByRole('dialog', { name: 'Таймер сну' })
 }
 
-function item(page: Page, name: string) {
-  return menu(page).getByRole('menuitemradio', { name, exact: true })
+function chip(page: Page, name: string) {
+  return sheet(page).getByRole('radio', { name, exact: true })
 }
 
 async function audio(page: Page) {
@@ -138,14 +140,14 @@ async function recordAnnouncements(page: Page) {
 }
 
 /**
- * What the pill shows: its text and the value drawn after it from
- * `data-value`, which is not text to a screen reader or to axe (see
- * SleepTimerControl), so `toHaveText` cannot see it.
+ * What the dock item shows: «Таймер», or, while a timer runs, the value drawn
+ * from `data-value` instead, which is not text to a screen reader or to axe
+ * (see SleepTimerControl), so `toHaveText` cannot see it: «15:00», «До кінця».
  */
 function shownFace(page: Page): Promise<string> {
   return pill(page)
-    .locator('.sleep-timer__face')
-    .evaluate((face) => `${face.textContent}${face.getAttribute('data-value')}`)
+    .locator('.dock-item__word')
+    .evaluate((word) => word.getAttribute('data-value') ?? word.textContent ?? '')
 }
 
 async function expectFace(page: Page, face: string | RegExp) {
@@ -170,14 +172,23 @@ async function playUnderFrozenClock(page: Page, chapter = 'Вступ') {
   return expanded
 }
 
-/** Chooses a menu item with the keyboard from the pill, whatever is checked now. */
+/**
+ * Chooses a chip with the keyboard from the dock item, whatever is chosen now,
+ * which closes the sheet; «Вимкнути» is the button that stops a timer.
+ */
 async function choose(page: Page, name: string) {
   await pill(page).focus()
   await page.keyboard.press('Enter')
-  await expect(menu(page)).toBeVisible()
-  await item(page, name).focus()
+  await expect(sheet(page)).toBeVisible()
+
+  if (name === 'Вимкнути') {
+    await sheet(page).getByRole('button', { name, exact: true }).focus()
+  } else {
+    await chip(page, name).focus()
+  }
+
   await page.keyboard.press('Enter')
-  await expect(menu(page)).toHaveCount(0)
+  await expect(sheet(page)).toHaveCount(0)
   await expect(pill(page)).toBeFocused()
 }
 
@@ -305,15 +316,16 @@ test.describe('the sleep timer, signed in', () => {
 
   test.use({ storageState: STATE })
 
-  test('sits after the settings button in the expanded view only, named and collapsed', async ({
+  test('is the second item of the dock, in the expanded view only, named and closed', async ({
     page,
   }) => {
     await startChapter(page, 'Вступ')
 
     // Nothing in the compact bar, at a desktop width or a phone's (FR-001).
-    await expect(player(page).locator('.sleep-timer')).toHaveCount(0)
+    await expect(player(page).getByRole('group', { name: 'Дії програвача' })).toHaveCount(0)
+    await expect(pill(page)).toHaveCount(0)
     await page.setViewportSize({ width: 375, height: 667 })
-    await expect(player(page).locator('.sleep-timer')).toHaveCount(0)
+    await expect(pill(page)).toHaveCount(0)
     await page.setViewportSize({ width: 1440, height: 900 })
 
     const expanded = await expand(page)
@@ -322,102 +334,101 @@ test.describe('the sleep timer, signed in', () => {
     await expect(timer).toHaveCount(1)
     await expect(timer).toHaveAccessibleName('Таймер сну: вимкнено')
     await expectFace(page, 'Таймер')
-    await expect(timer).toHaveAttribute('aria-haspopup', 'menu')
+    await expect(timer).toHaveAttribute('aria-haspopup', 'dialog')
     await expect(timer).toHaveAttribute('aria-expanded', 'false')
-    await expect(timer).not.toHaveAttribute('aria-controls')
-    await expect(menu(page)).toHaveCount(0)
+    await expect(sheet(page)).toHaveCount(0)
 
-    // Speed, then the settings button, then the timer: its place in the row,
-    // and then 008's «Зберегти», which goes last.
-    const actions = expanded.locator('.player__actions > *')
+    // Speed, then the timer, the note, 008's «Зберегти», then the skip step:
+    // the dock's order (011 FR-001).
+    const dock = expanded.getByRole('group', { name: 'Дії програвача' }).getByRole('button')
 
-    await expect(actions).toHaveCount(4)
-    await expect(actions.nth(0).getByLabel('Швидкість відтворення')).toHaveCount(1)
-    await expect(actions.nth(1)).toHaveAccessibleName('Налаштування програвача')
-    await expect(actions.nth(2).getByRole('button', { name: /^Таймер сну: / })).toHaveCount(1)
-    await expect(
-      actions.nth(3).getByRole('button', { name: 'Зберегти в мою бібліотеку' }),
-    ).toHaveCount(1)
+    await expect(dock).toHaveCount(5)
+    await expect(dock.nth(0)).toHaveAccessibleName(/^Швидкість: /)
+    await expect(dock.nth(1)).toHaveAccessibleName(/^Таймер сну: /)
+    await expect(dock.nth(2)).toHaveAccessibleName('Нотатка')
+    await expect(dock.nth(3)).toHaveAccessibleName('Зберегти в мою бібліотеку')
+    await expect(dock.nth(4)).toHaveAccessibleName(/^Крок перемотки: /)
 
     // Nothing about it is live (FR-024). The one live region left in the
-    // player is «Зберегти»'s own, which speaks only when it is pressed.
-    await expect(
-      player(page).locator('.sleep-timer').locator('[role="timer"], [aria-live]'),
-    ).toHaveCount(0)
+    // dock is «Зберегти»'s own, which speaks only when it is pressed.
     await expect(player(page).locator('[role="timer"]')).toHaveCount(0)
     await expect(player(page).locator('[aria-live]:not(.save .status)')).toHaveCount(0)
   })
 
-  test('opens, moves and closes by keyboard and pointer as contracts/ui.md section 4 says', async ({
+  test('opens, moves and closes by keyboard and pointer, as every player sheet does', async ({
     page,
   }) => {
     await startChapter(page, 'Вступ')
     const expanded = await expand(page)
     const timer = pill(page)
 
-    // Every way of opening lands focus on the checked item.
-    for (const key of ['Enter', 'Space', 'ArrowDown', 'ArrowUp']) {
+    // Enter and Space both open it, and Escape closes it, gives focus back
+    // and leaves the view expanded.
+    for (const key of ['Enter', 'Space']) {
       await timer.focus()
       await page.keyboard.press(key)
-      await expect(menu(page)).toBeVisible()
+      await expect(sheet(page)).toBeVisible()
       await expect(timer).toHaveAttribute('aria-expanded', 'true')
-      await expect(timer).toHaveAttribute('aria-controls', (await menu(page).getAttribute('id'))!)
-      await expect(item(page, 'Вимкнено')).toBeFocused()
+      // With no timer nothing is chosen, and focus is on the first chip.
+      await expect(chip(page, '15 хв')).toBeFocused()
 
-      // Escape closes, refocuses the pill and leaves the view expanded.
       await page.keyboard.press('Escape')
-      await expect(menu(page)).toHaveCount(0)
+      await expect(sheet(page)).toHaveCount(0)
       await expect(timer).toBeFocused()
       await expect(timer).toHaveAttribute('aria-expanded', 'false')
       await expect(toggle(page)).toHaveAttribute('aria-expanded', 'true')
     }
 
-    // Six single-choice items, in order, exactly one checked.
+    // Five single-choice chips, in order, none chosen while there is no timer.
     await timer.focus()
     await page.keyboard.press('Enter')
-    await expect(menu(page).getByRole('menuitemradio')).toHaveText(ITEMS)
-    await expect(menu(page).getByRole('menuitemradio', { checked: true })).toHaveCount(1)
-    await expect(menu(page).getByRole('menuitemradio', { checked: true })).toHaveText('Вимкнено')
+    await expect(sheet(page).getByRole('radio')).toHaveCount(5)
+    await expect(sheet(page).locator('.chip__face')).toHaveText(CHIPS)
+    await expect(sheet(page).getByRole('radio', { checked: true })).toHaveCount(0)
+    await expect(sheet(page).getByRole('button', { name: 'Вимкнути' })).toHaveCount(0)
 
-    // The arrows wrap, Home and End go to the ends.
+    // The arrows wrap, and choosing starts the timer with the sheet still open.
     await page.keyboard.press('ArrowUp')
-    await expect(item(page, 'До кінця розділу')).toBeFocused()
+    await expect(chip(page, 'До кінця розділу')).toBeFocused()
+    await expect(chip(page, 'До кінця розділу')).toBeChecked()
     await page.keyboard.press('ArrowDown')
-    await expect(item(page, 'Вимкнено')).toBeFocused()
-    await page.keyboard.press('ArrowDown')
-    await expect(item(page, '15 хвилин')).toBeFocused()
-    await page.keyboard.press('End')
-    await expect(item(page, 'До кінця розділу')).toBeFocused()
-    await page.keyboard.press('Home')
-    await expect(item(page, 'Вимкнено')).toBeFocused()
+    await expect(chip(page, '15 хв')).toBeFocused()
+    await expect(chip(page, '15 хв')).toBeChecked()
+    await expect(sheet(page).getByRole('button', { name: 'Вимкнути' })).toBeVisible()
 
-    // Tab closes and moves on; Shift+Tab lands on the pill.
-    await page.keyboard.press('Tab')
-    await expect(menu(page)).toHaveCount(0)
-    await expect(timer).not.toBeFocused()
-    expect(await page.evaluate(() => document.activeElement === document.body)).toBe(false)
+    // Tab never reaches the page behind the sheet, which is modal: round the
+    // ring, focus is in the sheet or has left the document for the browser's
+    // own controls, and never on the bar, the dock or the page.
+    for (let step = 0; step < 8; step++) {
+      await page.keyboard.press('Tab')
+      expect(
+        await sheet(page).evaluate(
+          (e) => document.activeElement === document.body || e.contains(document.activeElement),
+        ),
+      ).toBe(true)
+    }
 
-    await timer.focus()
-    await page.keyboard.press('Enter')
-    await expect(item(page, 'Вимкнено')).toBeFocused()
-    await page.keyboard.press('Shift+Tab')
-    await expect(menu(page)).toHaveCount(0)
+    // The close button.
+    await sheet(page).getByRole('button', { name: 'Закрити', exact: true }).click()
+    await expect(sheet(page)).toHaveCount(0)
     await expect(timer).toBeFocused()
 
-    // A press outside closes it, and focus is not stolen from where it went.
-    await page.keyboard.press('Enter')
-    await expect(menu(page)).toBeVisible()
-    await expanded.getByRole('heading', { name: 'Розділи книжки' }).click()
-    await expect(menu(page)).toHaveCount(0)
+    // A press on the dimmed page closes it too, and the view stays.
+    await timer.click()
+    await expect(sheet(page)).toBeVisible()
+    await page.mouse.click(8, 8)
+    await expect(sheet(page)).toHaveCount(0)
+    await expect(timer).toBeFocused()
     await expect(toggle(page)).toHaveAttribute('aria-expanded', 'true')
 
-    // The pill again with the menu shut: Escape is 005's and collapses the view.
+    // The item again with the sheet shut: Escape is 005's and collapses the view.
     await timer.focus()
     await page.keyboard.press('Escape')
     await expect(toggle(page)).toHaveAttribute('aria-expanded', 'false')
+    await expect(expanded).toBeHidden()
   })
 
-  test('choosing a time by keyboard closes the menu, refocuses the pill and says nothing', async ({
+  test('choosing a time by keyboard closes the sheet, refocuses the item and says nothing', async ({
     page,
   }) => {
     await startChapter(page, 'Вступ')
@@ -427,59 +438,56 @@ test.describe('the sleep timer, signed in', () => {
     await pill(page).focus()
     await page.keyboard.press('Enter')
     await page.keyboard.press('ArrowDown')
-    await page.keyboard.press('ArrowDown')
-    await expect(item(page, '30 хвилин')).toBeFocused()
+    await expect(chip(page, '30 хв')).toBeFocused()
     await page.keyboard.press('Enter')
 
-    await expect(menu(page)).toHaveCount(0)
+    await expect(sheet(page)).toHaveCount(0)
     await expect(pill(page)).toBeFocused()
-    await expectFace(page, /^Таймер (30:00|29:5\d)$/)
+    await expectFace(page, /^(30:00|29:5\d)$/)
     await expect(pill(page)).toHaveAccessibleName('Таймер сну: ще 30 хвилин')
 
-    // The menu now shows the choice.
+    // The sheet now shows the choice, and what is left.
     await page.keyboard.press('Enter')
-    await expect(item(page, '30 хвилин')).toHaveAttribute('aria-checked', 'true')
-    await expect(item(page, '30 хвилин')).toBeFocused()
+    await expect(chip(page, '30 хв')).toBeChecked()
+    await expect(chip(page, '30 хв')).toBeFocused()
+    await expect(sheet(page).getByText('Зупиниться через')).toBeVisible()
     await page.keyboard.press('Escape')
 
     // Neither the choosing nor the countdown is announced.
     await page.waitForTimeout(1500)
     expect(await said()).toEqual([])
-    await choose(page, 'Вимкнено')
+    await choose(page, 'Вимкнути')
   })
 
   test('reaches every choice in five keystrokes or fewer (SC-001)', async ({ page }) => {
     await startChapter(page, 'Вступ')
     await expand(page)
 
+    // From the dock item: open, arrows, Enter. Nothing is chosen at first, so
+    // the first chip has focus and each arrow moves one chip on.
     const cases: [string, string[], RegExp][] = [
-      [
-        '45 хвилин',
-        ['Enter', 'ArrowDown', 'ArrowDown', 'ArrowDown', 'Enter'],
-        /^Таймер сну: ще (45|44) хвилин/,
-      ],
-      ['1 година', ['Enter', 'End', 'ArrowUp', 'Enter'], /^Таймер сну: ще (60|59) хвилин/],
-      ['До кінця розділу', ['Enter', 'End', 'Enter'], /^Таймер сну: до кінця розділу$/],
+      ['45 хв', ['Enter', 'ArrowDown', 'ArrowDown', 'Enter'], /^Таймер сну: ще (45|44) хвилин/],
+      ['1 год', ['Enter', 'ArrowUp', 'ArrowUp', 'Enter'], /^Таймер сну: ще (60|59) хвилин/],
+      ['До кінця розділу', ['Enter', 'ArrowUp', 'Enter'], /^Таймер сну: до кінця розділу$/],
     ]
 
     for (const [label, keys, name] of cases) {
       expect(keys.length, `«${label}» takes five keystrokes or fewer`).toBeLessThanOrEqual(5)
-      await choose(page, 'Вимкнено')
-      await expect(pill(page)).toHaveAccessibleName('Таймер сну: вимкнено')
-
       await pill(page).focus()
       for (const key of keys) {
         await page.keyboard.press(key)
       }
 
-      await expect(menu(page)).toHaveCount(0)
+      await expect(sheet(page)).toHaveCount(0)
       await expect(pill(page)).toHaveAccessibleName(name)
+      await choose(page, 'Вимкнути')
+      await expect(pill(page)).toHaveAccessibleName('Таймер сну: вимкнено')
     }
-
-    await choose(page, 'Вимкнено')
   })
 
-  test('passes axe with the menu closed and open, in every state of the pill', async ({ page }) => {
+  test('passes axe with the sheet closed and open, in every state of the item', async ({
+    page,
+  }) => {
     await startChapter(page, 'Вступ')
     await expand(page)
 
@@ -488,17 +496,17 @@ test.describe('the sleep timer, signed in', () => {
         .filter((violation) => violation.impact === 'critical' || violation.impact === 'serious')
         .map((violation) => violation.id)
 
-    expect(await serious(), 'off, menu closed').toEqual([])
+    expect(await serious(), 'off, sheet closed').toEqual([])
 
     await pill(page).click()
-    await expect(menu(page)).toBeVisible()
-    expect(await serious(), 'off, menu open').toEqual([])
+    await expect(sheet(page)).toBeVisible()
+    expect(await serious(), 'off, sheet open').toEqual([])
     await page.keyboard.press('Escape')
 
-    // The visible face must be in the name in every state (WCAG 2.5.3).
-    for (const choice of ['15 хвилин', 'До кінця розділу', 'Вимкнено']) {
+    // The visible word must be in the name in every state (WCAG 2.5.3).
+    for (const choice of ['15 хв', 'До кінця розділу', 'Вимкнути']) {
       await choose(page, choice)
-      expect(await serious(), `${choice}, menu closed`).toEqual([])
+      expect(await serious(), `${choice}, sheet closed`).toEqual([])
     }
   })
 
@@ -509,29 +517,29 @@ test.describe('the sleep timer, signed in', () => {
     await playUnderFrozenClock(page)
     const said = await recordAnnouncements(page)
 
-    await choose(page, '15 хвилин')
-    await expectFace(page, 'Таймер 15:00')
+    await choose(page, '15 хв')
+    await expectFace(page, '15:00')
 
     await page.clock.runFor(60_000)
-    await expectFace(page, 'Таймер 14:00')
+    await expectFace(page, '14:00')
     await expect(pill(page)).toHaveAccessibleName('Таймер сну: ще 14 хвилин')
 
     // Pausing holds the face and the name for however long it stays paused.
     await player(page).getByRole('button', { name: 'Пауза' }).first().click()
     await expect.poll(async () => (await audio(page)).paused).toBe(true)
     await runFor(page, 5 * 60_000)
-    await expectFace(page, 'Таймер 14:00')
+    await expectFace(page, '14:00')
     await expect(pill(page)).toHaveAccessibleName('Таймер сну: ще 14 хвилин')
 
     // Playing counts on from where it was held.
     await player(page).getByRole('button', { name: 'Відтворити' }).first().click()
     await expectPlaying(page)
     await page.clock.runFor(30_000)
-    await expectFace(page, 'Таймер 13:30')
+    await expectFace(page, '13:30')
 
     // Fourteen minutes and a half more is 14:59 of playing: still playing.
     await runFor(page, 13 * 60_000 + 29_000)
-    await expectFace(page, 'Таймер 0:01')
+    await expectFace(page, '0:01')
     await expect(pill(page)).toHaveAccessibleName('Таймер сну: менше хвилини')
     expect((await audio(page)).paused).toBe(false)
 
@@ -575,44 +583,45 @@ test.describe('the sleep timer, signed in', () => {
     const expanded = await playUnderFrozenClock(page)
 
     // Choosing the same time again starts it over.
-    await choose(page, '15 хвилин')
+    await choose(page, '15 хв')
     await runFor(page, 5 * 60_000)
-    await expectFace(page, 'Таймер 10:00')
-    await choose(page, '15 хвилин')
-    await expectFace(page, 'Таймер 15:00')
+    await expectFace(page, '10:00')
+    await choose(page, '15 хв')
+    await expectFace(page, '15:00')
 
     // A chapter change keeps what is left.
     await runFor(page, 60_000)
     await expanded.getByRole('button', { name: /^Наступний розділ: / }).click()
     await expectPlaying(page)
     await expect(player(page)).toContainText('Частина 1, розділ 1')
-    await expectFace(page, 'Таймер 14:00')
+    await expectFace(page, '14:00')
     await page.clock.runFor(60_000)
-    await expectFace(page, 'Таймер 13:00')
+    await expectFace(page, '13:00')
 
     // Off lets playback run on past the old due time.
-    await choose(page, 'Вимкнено')
+    await choose(page, 'Вимкнути')
     await runFor(page, 20 * 60_000)
     expect((await audio(page)).paused).toBe(false)
     await expect(pill(page)).toHaveAccessibleName('Таймер сну: вимкнено')
   })
 
-  test('keeps a stop that lands while the menu is open from moving focus', async ({ page }) => {
+  test('keeps a stop that lands while the sheet is open from moving focus', async ({ page }) => {
     await page.clock.install()
     await playUnderFrozenClock(page)
 
-    await choose(page, '15 хвилин')
+    await choose(page, '15 хв')
     await runFor(page, 14 * 60_000)
     await pill(page).focus()
     await page.keyboard.press('Enter')
-    await expect(item(page, '15 хвилин')).toBeFocused()
+    await expect(chip(page, '15 хв')).toBeFocused()
 
     await runFor(page, 61_000)
 
     await expect.poll(async () => (await audio(page)).paused).toBe(true)
-    await expect(menu(page)).toBeVisible()
-    await expect(item(page, 'Вимкнено')).toHaveAttribute('aria-checked', 'true')
-    await expect(item(page, '15 хвилин')).toBeFocused()
+    await expect(sheet(page)).toBeVisible()
+    await expect(chip(page, '15 хв')).not.toBeChecked()
+    await expect(sheet(page).getByText('Зупиниться через')).toHaveCount(0)
+    await expect(chip(page, '15 хв')).toBeFocused()
     await page.keyboard.press('Escape')
     await expect(pill(page)).toBeFocused()
   })
@@ -622,9 +631,9 @@ test.describe('the sleep timer, signed in', () => {
     await playUnderFrozenClock(page)
     const said = await recordAnnouncements(page)
 
-    await choose(page, '15 хвилин')
+    await choose(page, '15 хв')
     await page.clock.runFor(60_000)
-    await expectFace(page, 'Таймер 14:00')
+    await expectFace(page, '14:00')
     expect((await audio(page)).paused, 'audio is playing when the session ends').toBe(false)
 
     // The recovery grant of a lapsed address is refused as an ended session
@@ -644,10 +653,10 @@ test.describe('the sleep timer, signed in', () => {
 
     await expect.poll(async () => (await audio(page)).paused).toBe(true)
     await expect.poll(said).toContain('Сеанс завершився. Увійдіть, щоб слухати далі.')
-    await expectFace(page, 'Таймер 14:00')
+    await expectFace(page, '14:00')
 
     await runFor(page, 5 * 60_000)
-    await expectFace(page, 'Таймер 14:00')
+    await expectFace(page, '14:00')
     await expect(pill(page)).toHaveAccessibleName(/^Таймер сну: ще 1[34] хвилин/)
     expect(await said()).not.toContain(STOPPED)
     await page.unroute(GRANT)
@@ -656,7 +665,7 @@ test.describe('the sleep timer, signed in', () => {
   test('keeps the remaining time through ten in-site navigations (SC-007)', async ({ page }) => {
     await startChapter(page, 'Вступ')
     await expand(page)
-    await choose(page, '15 хвилин')
+    await choose(page, '15 хв')
     const armedAt = Date.now()
 
     // The expanded view makes the page behind it inert; the timer outlives it.
@@ -674,7 +683,7 @@ test.describe('the sleep timer, signed in', () => {
     await expect(player(page)).toBeVisible()
     await expand(page)
 
-    const face = (await shownFace(page)).replace('Таймер ', '')
+    const face = await shownFace(page)
     const [minutes, seconds] = face.split(':').map(Number)
     const shown = minutes * 60 + seconds
     const expected = 900 - (Date.now() - armedAt) / 1000
@@ -682,13 +691,13 @@ test.describe('the sleep timer, signed in', () => {
     expect(shown).toBeGreaterThanOrEqual(expected - 1)
     expect(shown).toBeLessThanOrEqual(expected + 1.5)
     expect((await audio(page)).paused).toBe(false)
-    await choose(page, 'Вимкнено')
+    await choose(page, 'Вимкнути')
   })
 
   test('keeps a timer through starting another book (FR-011)', async ({ page }) => {
     await startChapter(page, 'Вступ')
     await expand(page)
-    await choose(page, '15 хвилин')
+    await choose(page, '15 хв')
     await expect(pill(page)).toHaveAccessibleName(/^Таймер сну: ще (15|14) хвилин/)
     await toggle(page).click()
     await expect(toggle(page)).toHaveAttribute('aria-expanded', 'false')
@@ -725,7 +734,7 @@ test.describe('the sleep timer, signed in', () => {
   }) => {
     await startChapter(page, LAST_CHAPTER)
     await expand(page)
-    await choose(page, '15 хвилин')
+    await choose(page, '15 хв')
     const said = await recordAnnouncements(page)
 
     await playNearTheEnd(page, 3)
@@ -743,7 +752,7 @@ test.describe('the sleep timer, signed in', () => {
     await startChapter(page, 'Вступ')
     await expand(page)
     await choose(page, 'До кінця розділу')
-    await expectFace(page, 'Таймер: до кінця розділу')
+    await expectFace(page, 'До кінця')
     await expect(pill(page)).toHaveAccessibleName('Таймер сну: до кінця розділу')
 
     const said = await recordAnnouncements(page)
@@ -835,7 +844,7 @@ test.describe('the sleep timer, signed in', () => {
     await playUnderFrozenClock(page)
     const said = await recordAnnouncements(page)
 
-    await choose(page, '15 хвилин')
+    await choose(page, '15 хв')
     await runUntilLeft(page, 11)
     expect(await volume(page)).toBe(1)
 
@@ -868,7 +877,7 @@ test.describe('the sleep timer, signed in', () => {
     await page.clock.install()
     await playUnderFrozenClock(page)
 
-    await choose(page, '15 хвилин')
+    await choose(page, '15 хв')
     await runUntilLeft(page, 5)
     expect(await volume(page)).toBeCloseTo(0.25, 1)
   })
@@ -895,7 +904,7 @@ test.describe('the sleep timer, signed in', () => {
     const expanded = await view(page)
     const said = await recordAnnouncements(page)
 
-    await choose(page, '15 хвилин')
+    await choose(page, '15 хв')
     await runUntilLeft(page, 5)
     expect(await volume(page)).toBeLessThan(0.5)
     const before = await audio(page)
@@ -920,7 +929,7 @@ test.describe('the sleep timer, signed in', () => {
     await playUnderFrozenClock(page)
     const said = await recordAnnouncements(page)
 
-    await choose(page, '15 хвилин')
+    await choose(page, '15 хв')
     await runUntilLeft(page, 14 * 60)
 
     // Outside the fade a skip, a pause and a play leave the timer and the volume alone.
@@ -940,7 +949,7 @@ test.describe('the sleep timer, signed in', () => {
     await playUnderFrozenClock(page)
     const said = await recordAnnouncements(page)
 
-    await choose(page, '15 хвилин')
+    await choose(page, '15 хв')
     await runUntilLeft(page, 5)
     expect(await volume(page)).toBeLessThan(0.5)
 
@@ -1000,7 +1009,7 @@ test.describe('the sleep timer, signed in', () => {
     const expanded = await view(page)
     const said = await recordAnnouncements(page)
 
-    await choose(page, '15 хвилин')
+    await choose(page, '15 хв')
     await runUntilLeft(page, 5)
     await expanded.getByRole('button', { name: /^Назад на \d+ секунд/ }).click()
     await expect.poll(said).toEqual([OFF])
@@ -1017,14 +1026,14 @@ test.describe('the sleep timer, signed in', () => {
     await playUnderFrozenClock(page)
     const said = await recordAnnouncements(page)
 
-    await choose(page, '15 хвилин')
+    await choose(page, '15 хв')
     await runUntilLeft(page, 5)
     expect(await volume(page)).toBeLessThan(0.5)
 
-    await choose(page, '30 хвилин')
+    await choose(page, '30 хв')
 
     expect(await volume(page)).toBe(1)
-    await expectFace(page, 'Таймер 30:00')
+    await expectFace(page, '30:00')
     expect(await said()).toEqual([])
   })
 
@@ -1035,7 +1044,7 @@ test.describe('the sleep timer, signed in', () => {
     await playUnderFrozenClock(page)
     const said = await recordAnnouncements(page)
 
-    await choose(page, '15 хвилин')
+    await choose(page, '15 хв')
     await runUntilLeft(page, 5)
     expect(await volume(page)).toBeLessThan(0.5)
 
@@ -1044,7 +1053,7 @@ test.describe('the sleep timer, signed in', () => {
     await expect.poll(() => volume(page)).toBe(1)
     await expect(pill(page)).toHaveAccessibleName('Таймер сну: менше хвилини')
     await runFor(page, 60_000)
-    await expectFace(page, 'Таймер 0:05')
+    await expectFace(page, '0:05')
     expect(await said()).toEqual([])
   })
 
@@ -1088,7 +1097,7 @@ test.describe('the sleep timer, signed in', () => {
     const writes = () =>
       page.evaluate(() => (window as unknown as { __writes: number[] }).__writes.length)
 
-    await choose(page, '15 хвилин')
+    await choose(page, '15 хв')
     const before = await writes()
     await runUntilLeft(page, 3)
     expect(await volume(page)).toBe(1)
@@ -1114,7 +1123,7 @@ test.describe('the sleep timer, signed in', () => {
     const keys = () => page.evaluate(() => Object.keys(localStorage).sort())
     const before = await keys()
 
-    await choose(page, '30 хвилин')
+    await choose(page, '30 хв')
     await expect(pill(page)).toHaveAccessibleName('Таймер сну: ще 30 хвилин')
     expect(await keys()).toEqual(before)
 
@@ -1137,7 +1146,7 @@ test.describe('the sleep timer and signing out', () => {
 
       await startChapter(page, 'Вступ')
       await expand(page)
-      await choose(page, '45 хвилин')
+      await choose(page, '45 хв')
       await expect(pill(page)).toHaveAccessibleName(/^Таймер сну: ще (45|44) хвилин/)
 
       await toggle(page).click()

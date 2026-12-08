@@ -1,12 +1,8 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { Link, NavLink, useLocation } from 'react-router'
 import { StatusRegion } from './StatusRegion'
-import { signOut as endSession } from '../api/account'
 import { useSession } from '../account/useSession'
-import { usePlayer } from '../player/usePlayer'
-
-/** How long signing out waits for the position to be saved (contracts/player.md section 6). */
-const SAVE_BEFORE_SIGN_OUT_MS = 2_000
+import { useSignOut } from '../account/useSignOut'
 
 /**
  * The banner's account slot: who is signed in, on every page.
@@ -36,8 +32,8 @@ const SAVE_BEFORE_SIGN_OUT_MS = 2_000
  * a change of state a screen reader announces, about nothing.
  */
 export function SessionMenu() {
-  const { session, refresh } = useSession()
-  const { state, pauseAndSave, toggle, clear } = usePlayer()
+  const { session } = useSession()
+  const endSession = useSignOut()
   const [signedOut, setSignedOut] = useState(false)
   const [open, setOpen] = useState(false)
   const container = useRef<HTMLElement>(null)
@@ -122,35 +118,15 @@ export function SessionMenu() {
   }, [open])
 
   async function signOut() {
-    const wasPlaying = state.playing
-
-    // The position is saved while the session still lets it be, but a slow
-    // network never holds the person on a device they want to leave.
-    await Promise.race([
-      pauseAndSave(),
-      new Promise<void>((resolve) => window.setTimeout(resolve, SAVE_BEFORE_SIGN_OUT_MS)),
-    ])
-
     const ended = await endSession()
 
-    // Playback stops and the player region goes with the session, so a shared
-    // device is not left playing somebody else's book, and nothing of theirs
-    // stays queued to be sent later. Only when the session did go: a failed
-    // request leaves the person signed in, and listening if they were.
-    if (ended.ok) {
-      clear()
-    } else if (wasPlaying) {
-      toggle()
-    }
-
-    await refresh()
     setSignedOut(true)
 
     // Closes after «Вийти» either way. Signed out, the avatar has gone with the
     // session; still signed in, focus goes back to it rather than to the body.
     setOpen(false)
 
-    if (!ended.ok) {
+    if (!ended) {
       avatar.current?.focus()
     }
   }

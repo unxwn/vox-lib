@@ -79,6 +79,49 @@
   background-color: var(--ground);
 }
 
+/*
+ * Scrollbars (011 FR-030, research R10): thin, a thumb in --scroll-thumb on no
+ * track, so a scrolling panel is not fitted with the platform's wide light bar
+ * on a dark page. One rule on every element rather than one per panel, so the
+ * player's scroller, the sheets, the navigation drawer and the page itself are
+ * all drawn the same way and a new scrolling region is covered by default.
+ *
+ * `scrollbar-width` is not inherited, hence the universal selector;
+ * `scrollbar-color` is, and is set with it for the same reason. Chromium 121+
+ * and Firefox use these two. The ::-webkit-scrollbar rules are for the Safari
+ * versions that do not, and Chromium ignores them while the standard
+ * properties are set, which is also why the hover colour lives only there: the
+ * standard properties have no hover state.
+ *
+ * The thumb clears 3:1 against both --ground and --surface (a lint floor in
+ * check-design-tokens.mjs), so it is a visible control and not decoration. Under
+ * forced colours the platform draws the bar itself and these are ignored.
+ */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--scroll-thumb) transparent;
+}
+
+::-webkit-scrollbar {
+  width: 12px;
+  height: 12px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background-color: var(--scroll-thumb);
+  background-clip: content-box;
+  border: 3px solid transparent;
+  border-radius: 6px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: var(--border-control);
+}
+
 body {
   margin: 0;
 

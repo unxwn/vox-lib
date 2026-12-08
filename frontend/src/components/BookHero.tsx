@@ -76,12 +76,6 @@ export function BookHero({ book, saved, progress, headingRef, listenRef }: BookH
           </div>
 
           <div className="book-hero__text">
-            {/* What the canvas labels the page with. Every book here is one, so
-                it is decoration rather than information, and is not read. */}
-            <p className="book-hero__kind" aria-hidden="true">
-              Аудіокнига
-            </p>
-
             <h1 ref={headingRef} tabIndex={-1} className="book-hero__title" lang={book.language}>
               {book.title}
             </h1>
@@ -90,10 +84,13 @@ export function BookHero({ book, saved, progress, headingRef, listenRef }: BookH
               <AuthorLinks authors={book.authors} lang={book.language} />
             </p>
 
+            {/* One sentence-like line, read as written: «12 год 18 хв, 8 розділів,
+                українська». The language is lowercased because it is mid-line
+                here, where the details panel's value stands alone (011 FR-028). */}
             <p className="book-hero__facts">
-              <span>{formatRunningTime(book.totalRunningTimeSeconds)}</span>{' '}
-              <span aria-hidden="true">·</span> <span>{chaptersInWords(book.chapterCount)}</span>{' '}
-              <span aria-hidden="true">·</span> <span>{languageName(book.language)}</span>
+              {formatRunningTime(book.totalRunningTimeSeconds)},{' '}
+              {chaptersInWords(book.chapterCount)},{' '}
+              {languageName(book.language).toLocaleLowerCase('uk')}
             </p>
 
             {/*

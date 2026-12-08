@@ -11,6 +11,7 @@ using VoxLib.Api.Book;
 using VoxLib.Api.Feedback;
 using VoxLib.Api.Library;
 using VoxLib.Api.Listening;
+using VoxLib.Api.Notes;
 using VoxLib.Api.OpenApi;
 using VoxLib.Api.Search;
 using VoxLib.Dal.Account;
@@ -18,6 +19,7 @@ using VoxLib.Dal.Book;
 using VoxLib.Dal.Feedback;
 using VoxLib.Dal.Library;
 using VoxLib.Dal.Listening;
+using VoxLib.Dal.Notes;
 using VoxLib.Dal.Persistence;
 using VoxLib.Dal.Seed;
 using VoxLib.Model.Account;
@@ -26,12 +28,14 @@ using VoxLib.Model.Feedback;
 using VoxLib.Model.Library;
 using VoxLib.Model.Listening;
 using VoxLib.Model.Messaging;
+using VoxLib.Model.Notes;
 using VoxLib.Model.Storage;
 using VoxLib.Orchestrator.Account;
 using VoxLib.Orchestrator.Book;
 using VoxLib.Orchestrator.Feedback;
 using VoxLib.Orchestrator.Library;
 using VoxLib.Orchestrator.Listening;
+using VoxLib.Orchestrator.Notes;
 using VoxLib.Platform.Email;
 using VoxLib.Platform.Storage;
 
@@ -90,6 +94,8 @@ builder.Services.AddScoped<IListeningPositionStore, ListeningPositionStore>();
 builder.Services.AddScoped<ListeningProgress>();
 builder.Services.AddScoped<ISavedBookStore, SavedBookStore>();
 builder.Services.AddScoped<PersonalLibrary>();
+builder.Services.AddScoped<INoteStore, BookNoteStore>();
+builder.Services.AddScoped<BookNotes>();
 builder.Services.AddScoped<IFeedbackStore, FeedbackStore>();
 
 // Where feedback goes, read once like the site address below. Without it the
@@ -470,28 +476,10 @@ app.MapAccountEndpoints();
 app.MapSessionEndpoints();
 app.MapListeningEndpoints();
 app.MapLibraryEndpoints();
+app.MapNotesEndpoints();
 app.MapFeedbackEndpoints();
 
-var summaries = new[]
-{
-    "Freezing", "Bracing", "Chilly", "Cool", "Mild", "Warm", "Balmy", "Hot", "Sweltering", "Scorching"
-};
-
-app.MapGet("/api/weatherforecast", () =>
-        Enumerable.Range(1, 5).Select(index =>
-            new WeatherForecast(
-                DateOnly.FromDateTime(DateTime.Now.AddDays(index)),
-                Random.Shared.Next(-20, 55),
-                summaries[Random.Shared.Next(summaries.Length)]))
-            .ToArray())
-   .WithName("GetWeatherForecast");
-
 app.Run();
-
-record WeatherForecast(DateOnly Date, int TemperatureC, string? Summary)
-{
-    public int TemperatureF => 32 + (int)(TemperatureC / 0.5556);
-}
 
 // Exposes the implicit Program class generated from top-level statements so that
 // WebApplicationFactory<Program> in the test project can boot the real app.

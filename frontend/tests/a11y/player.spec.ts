@@ -639,7 +639,7 @@ test.describe('the listening area, signed out', () => {
 
     // The next Tab reaches the way in.
     await page.keyboard.press('Tab')
-    await expect(page.getByRole('link', { name: 'Увійти' }).last()).toBeFocused()
+    await expect(page.getByRole('main').getByRole('link', { name: 'Увійти' })).toBeFocused()
     await expect(page.getByRole('main').getByRole('link', { name: 'Увійти' })).toHaveAttribute(
       'href',
       `/sign-in?returnTo=/books/${BOOK}`,

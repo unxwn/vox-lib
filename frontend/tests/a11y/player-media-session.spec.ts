@@ -351,7 +351,11 @@ test.describe('the lock screen and media keys, signed in', () => {
     await expect(player(page)).toContainText('Частина 1, розділ 1')
 
     // A speed change is reported to the lock screen too.
-    await player(page).getByLabel('Швидкість відтворення').selectOption('1.5')
+    await player(page).locator('.player__bar .player__rate').click()
+    await page
+      .getByRole('dialog', { name: 'Швидкість' })
+      .getByRole('radio', { name: '1,5×', exact: true })
+      .click({ force: true })
     await expect.poll(async () => (await lastPosition(page))?.playbackRate).toBe(1.5)
   })
 

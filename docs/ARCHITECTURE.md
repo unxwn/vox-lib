@@ -269,6 +269,12 @@ VoxLib.Model/Library/ISavedBookStore.cs
 VoxLib.Orchestrator/Library/PersonalLibrary.cs
 VoxLib.Dal/Library/SavedBookDao.cs
 VoxLib.Dal/Library/SavedBookStore.cs
+VoxLib.Api/Notes/NotesEndpoints.cs
+VoxLib.Model/Notes/BookNote.cs
+VoxLib.Model/Notes/INoteStore.cs
+VoxLib.Orchestrator/Notes/BookNotes.cs
+VoxLib.Dal/Notes/BookNoteDao.cs
+VoxLib.Dal/Notes/BookNoteStore.cs
 VoxLib.Api/Feedback/FeedbackEndpoints.cs
 VoxLib.Api/Feedback/FeedbackDeliveryWorker.cs
 VoxLib.Model/Feedback/FeedbackMessage.cs
@@ -297,6 +303,16 @@ deletion needs to do about a library: the rows go with the account, or with the 
 The collection of started books is not a table at all. It is `listening_positions`
 joined to the book, and the endpoint returns each position beside its full `BookDetail`,
 so a client can offer to resume from the list without a second request per book.
+
+A person's notes on a book (`Notes/`, 011) are the other half of that library: many rows per
+account and book, in `book_notes`, each naming the chapter and the second it was written at. The
+rules live in the orchestrator (`BookNotes`): only a listed book and one of its chapters take a
+note, the text is trimmed to 1 to 2000 characters, and an account holds at most 500 notes on a
+book (a 409, counted before the insert, so two tabs racing at the limit may end one over). A note
+is reached only through the session's account: another account's note answers 404 on a change and
+is never removed by a delete, which still answers 204. Like the library, the endpoints sit outside
+the account rate limit, every answer is `no-store`, and all three foreign keys cascade, so
+removing an account, a book or a chapter removes its notes.
 
 Feedback (`Feedback/`) is the API's first background service. `FeedbackIntake` stores a message
 first and makes one bounded attempt to email it, so the visitor's confirmation never depends on

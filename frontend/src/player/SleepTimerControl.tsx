@@ -1,209 +1,138 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
-import { CheckIcon, MoonIcon } from '../components/icons'
+import { useId, useRef, useState } from 'react'
+import { MoonIcon } from '../components/icons'
+import { DockItem } from './DockItem'
+import { ChoiceChip, PlayerSheet } from './PlayerSheet'
 import { FACE_LABEL, SLEEP_CHOICES, SLEEP_LABELS, type SleepChoice } from './sleepTimer'
 import { usePlayer, useSleepTimer } from './usePlayer'
 
 /**
- * «Таймер»: the pill in the expanded view's row of actions and the menu it
- * opens (009 contracts/ui.md sections 2 to 4, research R7 to R9).
+ * «Таймер»: the dock's sleep timer item and the sheet it opens (011 FR-006;
+ * 009 contracts/ui.md, which the menu this replaces was built to).
  *
- * The WAI-ARIA menu button pattern built from native buttons: six
- * `menuitemradio` items, one checked, so a screen reader says «1 з 6, вибрано»
- * and the arrow keys are what the menu answers to (FR-006, FR-007). Choosing
- * applies, closes and puts focus back on the pill in one step, which is also
- * what lets the same time be chosen again to start over, as a native select
- * could not. No type-ahead and no single-key shortcuts (005 FR-032).
+ * The item's word is «Таймер» while there is no timer, and the countdown
+ * («23:41») or «До кінця» while there is one. Its name is its `aria-label`,
+ * 009's wording, and changes once a minute; its visible word changes once a
+ * second. Nothing about it is live (FR-024 of 009): the countdown and the
+ * choosing are never announced, and focus returning to the item reads the new
+ * name.
  *
- * The pill's name is its `aria-label` and changes once a minute; its visible
- * face changes once a second. Nothing about it is live (FR-024): the countdown
- * and the choosing are never announced, focus returning to the pill reads the
- * new name. The menu is rendered only while open, so nothing in it is counted or
- * reached while it is shut, and it is opaque so axe can measure every item.
+ * Only «Таймер» is ever text. WCAG 2.5.3 asks the name to contain the visible
+ * label, and axe reads every visible text node as the label: with the clock in
+ * the text the name would have to carry it too, and change every second (009
+ * research R8). So while a timer runs the text node is still «Таймер», drawn
+ * at no size, and the clock beside it is generated content from `data-value`,
+ * which is neither text to axe nor part of the name.
  *
- * Escape inside the menu stops there, as in `PlayerSettings`, so the player
- * region's own Escape does not collapse the expanded view behind it (FR-008).
+ * The sheet holds five chips, native radios (R5), and, with a timer running,
+ * the time left and «Вимкнути». A chip applies and closes in the way the
+ * speed's does, and pressing the chip that is already chosen starts the timer
+ * over, as the menu did.
  */
 export function SleepTimerControl() {
-  const { setSleepTimer } = usePlayer()
   const { choice, face, name } = useSleepTimer()
   const [open, setOpen] = useState(false)
-  const [below, setBelow] = useState(false)
-  const container = useRef<HTMLSpanElement>(null)
-  const pill = useRef<HTMLButtonElement>(null)
-  const menu = useRef<HTMLUListElement>(null)
-  const menuId = useId()
+  const opener = useRef<HTMLButtonElement>(null)
 
-  const items = () =>
-    Array.from(menu.current?.querySelectorAll<HTMLElement>('[role="menuitemradio"]') ?? [])
+  const running = choice !== 'off'
+  // «Таймер 23:41» and «Таймер: до кінця розділу» are the pill's old faces;
+  // the dock has room for the clock and for «До кінця», and for nothing more.
+  const shown = choice === 'chapter' ? 'До кінця' : face.slice(FACE_LABEL.length + 1)
 
-  // Opening decides which side the menu takes, before it is painted: above the
-  // pill, unless the room up to the top of the scrolling view is shorter than
-  // the menu (research R9). Content overflowing the top of that scroller is
-  // clipped and cannot be scrolled to. Then focus lands on the checked item,
-  // done here rather than with `autoFocus` for the reason `PlayerSettings` gives.
-  useLayoutEffect(() => {
-    const element = menu.current
-    const opener = pill.current
-
-    if (!open || element === null || opener === null) {
-      return
-    }
-
-    const top = opener.closest('.player__scroller')?.getBoundingClientRect().top ?? 0
-    const room = opener.getBoundingClientRect().top - Math.max(top, 0)
-
-    setBelow(room < element.offsetHeight + 8)
-    element.querySelector<HTMLElement>('[aria-checked="true"]')?.focus()
-  }, [open])
-
-  // A press elsewhere closes the menu. Focus is given back to the pill only
-  // when it was inside the menu and would otherwise fall to the page: a press
-  // on a link or field must land there. The check waits a turn, because the
-  // browser moves focus for a press after the pointerdown that reports it.
-  useEffect(() => {
-    if (!open) {
-      return
-    }
-
-    function onPointerDown(event: PointerEvent) {
-      if (container.current?.contains(event.target as Node)) {
-        return
-      }
-
-      const hadFocus = container.current?.contains(document.activeElement) ?? false
-
-      setOpen(false)
-
-      if (hadFocus) {
-        window.setTimeout(() => {
-          const active = document.activeElement
-
-          if (active === null || active === document.body) {
-            pill.current?.focus({ preventScroll: true })
-          }
-        })
-      }
-    }
-
-    document.addEventListener('pointerdown', onPointerDown)
-
-    return () => document.removeEventListener('pointerdown', onPointerDown)
-  }, [open])
-
-  function close() {
-    setOpen(false)
-    pill.current?.focus()
-  }
-
-  function choose(value: SleepChoice) {
-    setSleepTimer(value)
-    close()
-  }
-
-  function onPillKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
-    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-      event.preventDefault()
-      setOpen(true)
-    }
-  }
-
-  function onMenuKeyDown(event: KeyboardEvent<HTMLUListElement>) {
-    const all = items()
-    const at = all.indexOf(document.activeElement as HTMLElement)
-
-    switch (event.key) {
-      case 'ArrowDown':
-        event.preventDefault()
-        all[(at + 1) % all.length]?.focus()
-        return
-      case 'ArrowUp':
-        event.preventDefault()
-        all[(at - 1 + all.length) % all.length]?.focus()
-        return
-      case 'Home':
-        event.preventDefault()
-        all[0]?.focus()
-        return
-      case 'End':
-        event.preventDefault()
-        all[all.length - 1]?.focus()
-        return
-      case 'Escape':
-        // The view behind must not see this one (FR-008).
-        event.stopPropagation()
-        event.preventDefault()
-        close()
-        return
-      case 'Tab':
-        // The menu goes, and focus goes where Tab would have taken it from the
-        // pill, which is where it would have gone from an item too, since the
-        // items are not tab stops. Shift+Tab lands on the pill itself.
-        pill.current?.focus()
-
-        if (event.shiftKey) {
-          event.preventDefault()
+  return (
+    <>
+      <DockItem
+        buttonRef={opener}
+        icon={<MoonIcon size={22} className="dock-item__icon" />}
+        word={
+          <span
+            className={running ? 'dock-item__word dock-item__word--counting' : 'dock-item__word'}
+            data-value={running ? shown : undefined}
+          >
+            {FACE_LABEL}
+          </span>
         }
+        name={name}
+        on={running}
+        opens
+        expanded={open}
+        onClick={() => setOpen(true)}
+      />
 
-        setOpen(false)
-    }
+      {open && <TimerSheet opener={opener} onClose={() => setOpen(false)} />}
+    </>
+  )
+}
+
+function TimerSheet({
+  opener,
+  onClose,
+}: {
+  opener: React.RefObject<HTMLElement | null>
+  onClose: () => void
+}) {
+  const { setSleepTimer } = usePlayer()
+  const { choice, face } = useSleepTimer()
+  const group = useId()
+  const checked = useRef<HTMLInputElement>(null)
+  const firstChip = useRef<HTMLInputElement>(null)
+  const running = choice !== 'off'
+
+  const durations = SLEEP_CHOICES.filter(
+    (value): value is Exclude<SleepChoice, 'off'> => value !== 'off',
+  )
+
+  // The first chip when none is chosen, so the first arrow key already moves
+  // within the group; the chosen one otherwise (R5).
+  const initialFocus = running ? checked : firstChip
+
+  function choose(value: Exclude<SleepChoice, 'off'>) {
+    setSleepTimer(value)
   }
 
   return (
-    <span ref={container} className="sleep-timer">
-      <button
-        ref={pill}
-        type="button"
-        className="player__pill sleep-timer__button"
-        aria-label={name}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-controls={open ? menuId : undefined}
-        onClick={() => setOpen((value) => !value)}
-        onKeyDown={onPillKeyDown}
-      >
-        <MoonIcon size={20} className="player__icon" />
-        {/*
-          Only «Таймер» is text. What follows it, the clock or «: до кінця
-          розділу», is drawn from `data-value` by the stylesheet. WCAG 2.5.3
-          asks the name to contain the visible label, and axe reads every
-          visible text node as the label, the clock included: with the clock in
-          the text the name would have to carry it too, and change every second
-          (research R8). Generated content is neither text to axe nor part of
-          the name, which is `aria-label` and says the same in words.
-        */}
-        <span className="sleep-timer__face" data-value={face.slice(FACE_LABEL.length)}>
-          {FACE_LABEL}
-        </span>
-      </button>
-
-      {open && (
-        <ul
-          ref={menu}
-          id={menuId}
-          role="menu"
-          aria-label="Таймер сну"
-          className={below ? 'sleep-timer__menu sleep-timer__menu--below' : 'sleep-timer__menu'}
-          onKeyDown={onMenuKeyDown}
-        >
-          {SLEEP_CHOICES.map((value) => (
-            <li key={value} role="none">
-              <button
-                type="button"
-                role="menuitemradio"
-                aria-checked={value === choice}
-                tabIndex={-1}
-                className="sleep-timer__item"
-                onClick={() => choose(value)}
-              >
-                <span className="sleep-timer__check">
-                  {value === choice && <CheckIcon size={18} />}
-                </span>
-                {SLEEP_LABELS[value]}
-              </button>
-            </li>
-          ))}
-        </ul>
+    <PlayerSheet title="Таймер сну" opener={opener} onClose={onClose} initialFocus={initialFocus}>
+      {running && (
+        <div className="sheet__status">
+          <div>
+            <p className="sheet__status-label">
+              {choice === 'chapter' ? 'Зупиниться' : 'Зупиниться через'}
+            </p>
+            <p className="sheet__status-value">
+              {choice === 'chapter' ? 'в кінці розділу' : face.slice(FACE_LABEL.length + 1)}
+            </p>
+          </div>
+          <button
+            type="button"
+            className="sheet__button"
+            onClick={() => {
+              setSleepTimer('off')
+              onClose()
+            }}
+          >
+            Вимкнути
+          </button>
+        </div>
       )}
-    </span>
+
+      <fieldset className="sheet__group">
+        <legend className="visually-hidden">Зупинити через</legend>
+        <div className="chips chips--timer">
+          {durations.map((value, index) => (
+            <ChoiceChip
+              key={value}
+              name={group}
+              label={SLEEP_LABELS[value]}
+              checked={value === choice}
+              radio={value === choice ? checked : index === 0 ? firstChip : undefined}
+              onSelect={() => choose(value)}
+              onCommit={() => {
+                choose(value)
+                onClose()
+              }}
+            />
+          ))}
+        </div>
+      </fieldset>
+    </PlayerSheet>
   )
 }

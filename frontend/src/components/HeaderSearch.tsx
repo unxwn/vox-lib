@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
 import { Form, useLocation, useSearchParams } from 'react-router'
 import { SearchIcon } from './icons'
 import { useSuggestions } from '../search/useSuggestions'
@@ -56,8 +57,15 @@ const FORM_ID = 'site-search'
  * - it never starts at all under `prefers-reduced-motion: reduce`;
  * - it falls back to a fixed neutral phrase when the catalogue offers nothing,
  *   so the field is never bare.
+ *
+ * `beside` is what stands next to «Пошук» on a phone: the header's «Меню»
+ * (011 FR-022). It is rendered between «Пошук» and the field, so that on a
+ * phone the two controls of the first line come before the field, which opens
+ * on a line of its own below them: what a keyboard walks is then what the eye
+ * reads, top to bottom, with no `order` to part the two. On a wide screen
+ * it draws nothing, and the tab ring is what it was.
  */
-export function HeaderSearch() {
+export function HeaderSearch({ beside }: { beside?: ReactNode }) {
   const [parameters] = useSearchParams()
   const suggestions = useSuggestions()
   const [index, setIndex] = useState(0)
@@ -227,6 +235,7 @@ export function HeaderSearch() {
       >
         <SearchIcon size={22} />
       </a>
+      {beside}
       <Form
         id={FORM_ID}
         className="site-search"

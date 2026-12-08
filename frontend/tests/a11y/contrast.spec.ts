@@ -66,9 +66,9 @@ for (const { name, path, settled } of PAGES_IN_SCOPE) {
 /**
  * The ground's own obligation, measured rather than computed.
  *
- * The grain is a filter composited at low alpha over a fill and repeated, and
- * the watermark sits on top of it. What that adds up to on screen cannot be
- * derived from the tokens, so it is sampled off a real screenshot with the
+ * The plate is a tile of scratches drawn in the band's two colours, repeated,
+ * and the stamped watermark sits on top of it. What that adds up to on screen
+ * cannot be derived from the tokens, so it is sampled off a real screenshot with the
  * content hidden. Both tokens are a declaration of a limit: the composite may
  * move between them and nowhere else. Below --ground-grain-lo the texture eats
  * the fill; above --ground-grain-hi the "on ground worst case" rows of the
@@ -108,7 +108,7 @@ test.describe('the decorated ground', () => {
     let lightest = Number.NEGATIVE_INFINITY
     let sampled = 0
 
-    // A grid rather than a block: the grain is a repeated 160 pixel tile and
+    // A grid rather than a block: the plate is a repeated 768 pixel tile and
     // the watermark is on a -24 degree rotation, so a single region would miss
     // whichever of the two it did not land on.
     for (let y = 0; y < pixels.height; y += 7) {
@@ -127,7 +127,7 @@ test.describe('the decorated ground', () => {
     expect(
       darkest,
       `the ground reaches a luminance of ${darkest.toFixed(5)}, darker than ` +
-        `--ground-grain-lo (${band.lo}, ${lo.toFixed(5)}). The grain is eating the fill.`,
+        `--ground-grain-lo (${band.lo}, ${lo.toFixed(5)}). The plate is eating the fill.`,
     ).toBeGreaterThanOrEqual(lo - step)
 
     expect(
@@ -151,11 +151,19 @@ test.describe('the decorated ground', () => {
  * gutters either side of the content column, where the decoration is meant to
  * show, and asks how far apart the light and the dark pixels there are.
  *
- * The spread is the contrast ratio between the 95th and the 5th percentile of
- * luminance, so a few stray antialiased pixels cannot carry it. Measured on the
- * catalogue at 1440 px: 1.014 with the values before 006, 1.151 with the current
- * ones. The floor sits between them, so the texture cannot fade back to
- * invisible without this failing, and the band test still stops it growing.
+ * The spread is the contrast ratio between the 99th and the 1st percentile of
+ * luminance, so a few stray antialiased pixels cannot carry it. It was the 95th
+ * and the 5th until 011, which assumed an even texture: scratches are sparse,
+ * under 5% of the gutter's pixels carry a mark, so those two percentiles are
+ * both the flat ground and read 1.05:1 on the new plate (the stamped letters
+ * carry the rest), where the 1st and the 99th see the marks (011 research R3).
+ *
+ * Measured at 1440 px with the plate and the stamped site name: 1.135 on the
+ * catalogue (1.05 at 5/95, 1.08 at 2/98) and 1.131 beside a book body. The
+ * floor sits 4% under those, and a flat ground reads 1.0, so the decoration
+ * cannot fade back to invisible without this failing, and the band test still
+ * stops it growing. Before 006 it was 1.014 at 5/95, the value that was never
+ * seen.
  */
 test.describe('the decorated ground at desktop width', () => {
   test.use({ viewport: { width: 1440, height: 900 } })
@@ -203,16 +211,17 @@ test.describe('the decorated ground at desktop width', () => {
     ).toBeGreaterThan(10000)
 
     values.sort((a, b) => a - b)
-    const dark = values[Math.floor(values.length * 0.05)]
-    const light = values[Math.floor(values.length * 0.95)]
+    const dark = values[Math.floor(values.length * 0.01)]
+    const light = values[Math.floor(values.length * 0.99)]
     const spread = (light + 0.05) / (dark + 0.05)
 
     expect(
       spread,
-      `the gutter's light and dark pixels are only ${spread.toFixed(3)}:1 apart. The grain ` +
-        'and the watermark have faded below what a display shows, which is where they sat ' +
-        'before 006 (1.014:1). Raise the grain opacity or the watermark fill, not this floor.',
-    ).toBeGreaterThanOrEqual(1.08)
+      `the gutter's light and dark pixels are only ${spread.toFixed(3)}:1 apart (the 1st and ` +
+        'the 99th percentile). The plate and the stamped name have faded below what a display ' +
+        'shows; measured 1.135 when this floor was set. Strengthen the plate or the stamp, not ' +
+        'this floor.',
+    ).toBeGreaterThanOrEqual(1.09)
   })
 
   /*
@@ -260,15 +269,16 @@ test.describe('the decorated ground at desktop width', () => {
     )
 
     values.sort((a, b) => a - b)
-    const dark = values[Math.floor(values.length * 0.05)]
-    const light = values[Math.floor(values.length * 0.95)]
+    const dark = values[Math.floor(values.length * 0.01)]
+    const light = values[Math.floor(values.length * 0.99)]
     const spread = (light + 0.05) / (dark + 0.05)
 
     expect(
       spread,
-      `the gutters beside the book body are only ${spread.toFixed(3)}:1 apart: the page ` +
-        'column is filled across them again, or the decoration has faded.',
-    ).toBeGreaterThanOrEqual(1.08)
+      `the gutters beside the book body are only ${spread.toFixed(3)}:1 apart (the 1st and ` +
+        'the 99th percentile; measured 1.131 when this floor was set): the page column is ' +
+        'filled across them again, or the decoration has faded.',
+    ).toBeGreaterThanOrEqual(1.09)
   })
 })
 

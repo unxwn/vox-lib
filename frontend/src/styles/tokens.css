@@ -33,6 +33,19 @@
   --ground-grain-lo: #03061a;
   --ground-grain-hi: #1c2958;
 
+  /* The dark side of a scratch and of the stamped site name (011 research R1,
+     R2): -lo, lightened one step. The rendered minimum of the plate fell 0.0003
+     below -lo's luminance on the canvas render, because antialiased stroke
+     edges composite and round; drawing the cut in this colour keeps every pixel
+     inside the band without anyone having to trust the rounding. The lip, the
+     lit side of the same marks, is -hi itself. */
+  --ground-cut: #04081c;
+
+  /* The face of the stamped letters, between the cut and the lip (011 R2): a
+     step above the ground, so a letter reads as pressed into the plate rather
+     than painted on it. Inside the band like everything else drawn on it. */
+  --watermark-face: #0a1230;
+
   /* Regions. Fully opaque, and that is load-bearing rather than aesthetic:
      axe resolves what is behind a text node by walking the stack of elements
      covering it and stopping at the first opaque one, treating a
@@ -140,9 +153,17 @@
      hero-contrast.spec.ts samples the rendered pixels instead. */
   --hero-scrim: rgb(7 13 34 / 60%);
 
-  /* Behind the player settings sheet (006 ui §10): the ground at 60%, dimming
-     the expanded view while the sheet is open. Drawn by ::backdrop, which
-     carries no text and is not under the contrast lint. */
+  /* A scrollbar's thumb (011 R10), on the page and in every scrolling panel.
+     A thumb is a non-text boundary, so it is held at 3:1 against both fills it
+     can sit on, --ground in the gutter and --surface in a panel;
+     check-design-tokens.mjs enforces both. Measured 4.21:1 on --ground and
+     3.16:1 on --surface; the first value tried, #5b6aa8, was 2.81:1 on
+     --surface and failed. It lightens to --border-control on hover. */
+  --scroll-thumb: #6272b4;
+
+  /* Behind a player sheet, and behind the navigation drawer (006 ui §10, 011):
+     the ground at 60%, dimming what the sheet covers while it is open. Drawn
+     by ::backdrop, which carries no text and is not under the contrast lint. */
   --sheet-backdrop: rgb(7 13 34 / 60%);
 
   /* --- Spacing scale ----------------------------------------------------- */
@@ -234,6 +255,25 @@
      R5): blurred and darkened enough to read as the cover's colour rather
      than as a second picture of it. Nothing textual sits over it. */
   --cover-fill: blur(22px) brightness(55%) saturate(120%);
+
+  /* The player sheet's width on a screen wide enough for it to stand above its
+     opener (011 research R4): room for four chips of «1,75×» with their check
+     marks in a row. Below 40em the sheet is as wide as the screen. */
+  --sheet-width: 23rem;
+
+  /* The phone navigation drawer's width (011 research R7), which the stylesheet
+     caps at 85% of the screen so a sliver of the page stays to press on. */
+  --drawer-width: 20rem;
+
+  /* Where the sheet's opener is, measured and set on the dialog by
+     PlayerSheet.tsx each time it opens and on resize: the x of its centre and
+     the distance from its top to the bottom of the viewport. They are inputs
+     written by script, not decisions, and these are the values the sheet has
+     for the instant before the script has run: the middle of the screen, a
+     little above the bottom. Declared here only because every custom property
+     a stylesheet reads has to be (check-design-tokens.mjs, check 5). */
+  --sheet-anchor-x: 50vw;
+  --sheet-anchor-bottom: 4rem;
 
   /* --- Thresholds -------------------------------------------------------- */
 

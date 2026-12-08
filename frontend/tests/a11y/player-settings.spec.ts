@@ -5,9 +5,10 @@ import { signIn } from './session-fixture'
 import { waitForHydration } from './support'
 
 /**
- * User Story 3 of 006: the skip intervals the listener chooses in the player
- * settings sheet (ui §9 and §10, research R7 to R9, FR-021 to FR-030). The
- * sheet's structure and keyboard path, the buttons' names and numbers, the
+ * User Story 3 of 006: the skip intervals the listener chooses in the skip-step
+ * sheet (ui §9 and §10, research R7 to R9, FR-021 to FR-030), which 011 moved
+ * from a gear beside the speed select to the dock's «Крок» item and gave the
+ * shape every player sheet has. The sheet's structure and keyboard path, the buttons' names and numbers, the
  * jumps from the page and the lock screen, the device memory, the rising
  * confirmation and its absence under reduced motion, and axe with the sheet
  * open.
@@ -32,12 +33,15 @@ function toggle(page: Page) {
   return player(page).getByRole('button', { name: 'Розгорнути програвач', exact: true })
 }
 
+/** The dock's skip-step item, which is named for both steps. */
 function settingsButton(page: Page) {
-  return player(page).getByRole('button', { name: 'Налаштування програвача', exact: true })
+  return player(page)
+    .getByRole('group', { name: 'Дії програвача' })
+    .getByRole('button', { name: /^Крок перемотки: / })
 }
 
 function sheet(page: Page) {
-  return page.getByRole('dialog', { name: 'Налаштування програвача' })
+  return page.getByRole('dialog', { name: 'Крок перемотки' })
 }
 
 function button(scope: Locator, name: string) {
@@ -55,7 +59,9 @@ async function audio(page: Page) {
 async function openBook(page: Page) {
   await page.goto(BOOK_PATH)
   await waitForHydration(page)
-  await expect(page.locator('.session-menu__slot[data-session="signedIn"]')).toBeVisible()
+  // Attached, not visible: below 40em the account slot is in the page and not
+  // drawn (011 FR-022), and this is only waiting for the session to resolve.
+  await expect(page.locator('.session-menu__slot[data-session="signedIn"]')).toBeAttached()
 }
 
 /** Remembers a pair on this device as the sheet would, then loads the book page afresh. */
@@ -142,7 +148,7 @@ test.describe('choosing the skip intervals, signed in', () => {
 
   test.use({ storageState: STATE })
 
-  test('opens from beside the speed, holds two groups of four, and nothing about speed', async ({
+  test('opens from the dock, holds two groups of four, and nothing about speed', async ({
     page,
   }) => {
     await openBook(page)
@@ -154,27 +160,27 @@ test.describe('choosing the skip intervals, signed in', () => {
     const view = await expand(page)
     const opener = settingsButton(page)
     await expect(opener).toHaveCount(1)
+    await expect(opener).toHaveAccessibleName('Крок перемотки: назад 10 секунд, вперед 10 секунд')
     await expect(opener).toHaveAttribute('aria-haspopup', 'dialog')
     await expect(opener).toHaveAttribute('aria-expanded', 'false')
 
-    // Immediately after the speed control, in source order and so in the tab order.
-    const follows = await view.evaluate((element) => {
-      const speed = element.querySelector('select')!
-      const controls = [...element.querySelectorAll('button, select, input, a[href]')]
+    // The last item of the dock, after «Зберегти» and so last in the tab order.
+    const last = await view.evaluate((element) => {
+      const items = [...element.querySelectorAll('.player-dock button')]
 
-      return controls[controls.indexOf(speed) + 1]?.getAttribute('aria-label')
+      return items[items.length - 1]?.getAttribute('aria-label')
     })
-    expect(follows).toBe('Налаштування програвача')
+    expect(last).toBe('Крок перемотки: назад 10 секунд, вперед 10 секунд')
 
     await opener.click()
     const dialog = sheet(page)
     await expect(dialog).toBeVisible()
     await expect(opener).toHaveAttribute('aria-expanded', 'true')
-    await expect(dialog.getByRole('heading', { name: 'Налаштування програвача' })).toBeVisible()
-    await expect(button(dialog, 'Закрити налаштування')).toBeVisible()
+    await expect(dialog.getByRole('heading', { name: 'Крок перемотки' })).toBeVisible()
+    await expect(button(dialog, 'Закрити')).toBeVisible()
 
-    const back = dialog.getByRole('group', { name: 'Крок перемотки назад' })
-    const forward = dialog.getByRole('group', { name: 'Крок перемотки вперед' })
+    const back = dialog.getByRole('group', { name: 'Назад' })
+    const forward = dialog.getByRole('group', { name: 'Вперед' })
     await expect(dialog.getByRole('group')).toHaveCount(2)
 
     for (const group of [back, forward]) {
@@ -193,7 +199,7 @@ test.describe('choosing the skip intervals, signed in', () => {
     await expect(dialog.getByText(/швидк/i)).toHaveCount(0)
 
     // The close button closes it and returns focus to the opener.
-    await button(dialog, 'Закрити налаштування').click()
+    await button(dialog, 'Закрити').click()
     await expect(dialog).toHaveCount(0)
     await expect(opener).toBeFocused()
     await expect(opener).toHaveAttribute('aria-expanded', 'false')
@@ -209,7 +215,7 @@ test.describe('choosing the skip intervals, signed in', () => {
 
     await settingsButton(page).focus()
 
-    // SC-007, from the settings button at the default 10 and 10.
+    // 006 SC-007, from the dock item at the default 10 and 10.
     const keys = ['Enter', 'ArrowRight', 'Tab', 'ArrowRight', 'ArrowRight']
     for (const key of keys) {
       await page.keyboard.press(key)
@@ -220,12 +226,12 @@ test.describe('choosing the skip intervals, signed in', () => {
     await expect(dialog).toBeVisible()
     await expect(
       dialog
-        .getByRole('group', { name: 'Крок перемотки назад' })
+        .getByRole('group', { name: 'Назад' })
         .getByRole('radio', { name: '15 с', exact: true }),
     ).toBeChecked()
     await expect(
       dialog
-        .getByRole('group', { name: 'Крок перемотки вперед' })
+        .getByRole('group', { name: 'Вперед' })
         .getByRole('radio', { name: '30 с', exact: true }),
     ).toBeChecked()
 
@@ -262,7 +268,7 @@ test.describe('choosing the skip intervals, signed in', () => {
     await settingsButton(page).click()
     await expect(
       sheet(page)
-        .getByRole('group', { name: 'Крок перемотки назад' })
+        .getByRole('group', { name: 'Назад' })
         .getByRole('radio', { name: '15 с', exact: true }),
     ).toBeFocused()
     await page.keyboard.press('Escape')
@@ -394,7 +400,7 @@ test.describe('choosing the skip intervals, signed in', () => {
         .map((violation) => `${violation.id}: ${violation.help}`),
     ).toEqual([])
 
-    const inSheet = await new AxeBuilder({ page }).include('.player-settings').analyze()
+    const inSheet = await new AxeBuilder({ page }).include('.sheet').analyze()
     expect(inSheet.violations.map((violation) => violation.id)).toEqual([])
     expect(
       inSheet.incomplete
@@ -402,10 +408,10 @@ test.describe('choosing the skip intervals, signed in', () => {
         .flatMap((result) => result.nodes.map((node) => node.html.slice(0, 100))),
     ).toEqual([])
 
-    // The focus ring is drawn on the pill of the focused radio.
+    // The focus ring is drawn on the face of the focused radio.
     await page.keyboard.press('ArrowRight')
     const ring = await sheet(page)
-      .locator('.player-settings__radio:focus-visible + .player-settings__pill')
+      .locator('.chip__radio:focus-visible + .chip__face')
       .evaluate((pill) => getComputedStyle(pill).outlineStyle)
     expect(ring).toBe('solid')
   })
@@ -421,10 +427,10 @@ test.describe('choosing the skip intervals, signed in', () => {
     const dialog = sheet(page)
     await expect(dialog).toBeVisible()
 
-    for (const name of ['Крок перемотки назад', 'Крок перемотки вперед']) {
+    for (const name of ['Назад', 'Вперед']) {
       const boxes = await dialog
         .getByRole('group', { name })
-        .locator('.player-settings__choice')
+        .locator('.chip')
         .evaluateAll((labels) =>
           labels.map((label) => {
             const box = label.getBoundingClientRect()
@@ -448,10 +454,10 @@ test.describe('choosing the skip intervals, signed in', () => {
     // Forced colours drop the fill, so the checked pill keeps a heavier edge.
     await page.emulateMedia({ forcedColors: 'active' })
     const edges = await dialog
-      .getByRole('group', { name: 'Крок перемотки назад' })
-      .locator('.player-settings__pill')
-      .evaluateAll((pills) =>
-        pills.map((pill) => parseFloat(getComputedStyle(pill).borderTopWidth)),
+      .getByRole('group', { name: 'Назад' })
+      .locator('.chip__face')
+      .evaluateAll((faces) =>
+        faces.map((face) => parseFloat(getComputedStyle(face).borderTopWidth)),
       )
     expect(edges).toEqual([1, 3, 1, 1])
   })

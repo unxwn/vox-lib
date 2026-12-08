@@ -7,6 +7,11 @@ type PlayerChapterListProps = {
   /** The chapter loaded in the player. */
   current: number
   onStart: (position: number) => void
+  /**
+   * Whether the list has a heading of its own. Not when a tab names it: the
+   * tab bar over the panel (011 FR-009) says «Розділи» already.
+   */
+  heading?: boolean
 }
 
 /**
@@ -17,14 +22,20 @@ type PlayerChapterListProps = {
  * description and the number is the list's own, so a screen reader hears
  * «Вступ, кнопка, 28 хв» rather than a run of digits first. The loaded one says
  * so with `aria-current`. Starting one plays it from its beginning, and the
- * view stays open: nothing here moves focus (FR-031).
+ * view stays open: nothing here moves focus (FR-031). The panel that holds it,
+ * `.player__chapters`, is the caller's (`ChaptersAndNotes`).
  */
-export function PlayerChapterList({ book, current, onStart }: PlayerChapterListProps) {
+export function PlayerChapterList({
+  book,
+  current,
+  onStart,
+  heading = true,
+}: PlayerChapterListProps) {
   const id = useId()
 
   return (
-    <div className="player__chapters">
-      <h2 className="player__chapters-heading">Розділи книжки</h2>
+    <>
+      {heading && <h2 className="player__chapters-heading">Розділи книжки</h2>}
       <ol className="player__chapter-list">
         {book.chapters.map((chapter, index) => (
           <li key={chapter.position}>
@@ -52,6 +63,6 @@ export function PlayerChapterList({ book, current, onStart }: PlayerChapterListP
           </li>
         ))}
       </ol>
-    </div>
+    </>
   )
 }

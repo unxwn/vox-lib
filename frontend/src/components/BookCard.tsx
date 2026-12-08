@@ -5,7 +5,7 @@ import { bookHref } from '../catalogue/book'
 import { formatRunningTime } from '../catalogue/runningTime'
 import { AuthorNames } from './AuthorLink'
 import { CoverFrame } from './CoverFrame'
-import { PlaySmallIcon } from './icons'
+import { ClockIcon, PlaySmallIcon } from './icons'
 
 type BookCardProps = {
   book: BookSummary
@@ -37,8 +37,15 @@ const COVER_WIDTH = 270
  * it opens the book (FR-004, research R6). Wrapping the card in the link instead
  * would make its name the whole card's text. Everything else is plain text read
  * after the title: the credits (FR-005, no second link inside the first), the
- * running time and the availability mark, which says in words what it means
+ * running time and the availability label, which says in words what it means
  * rather than leaving it to the colour or the icon (FR-006).
+ *
+ * The label is drawn over the cover's top-left corner (011 FR-027, research
+ * R9) and is last in reading order, after the running time, so a screen reader
+ * hears the title, the authors, the running time and the availability, once
+ * each. It is in the DOM after the meta line and not inside the cover's frame
+ * for that reason, and is placed by the stylesheet at the same offset from the
+ * cover's corner on every card, whatever the cover looks like.
  *
  * The title carries no `lang`: a summary does not say what language the book
  * is in, and guessing would be worse than inheriting the page's.
@@ -55,17 +62,18 @@ export function BookCard({ book, headingLevel, className, children }: BookCardPr
       <p className="book-card__authors">
         <AuthorNames authors={book.authors} />
       </p>
-      <p className="book-card__meta">
-        <span>{formatRunningTime(book.totalRunningTimeSeconds)}</span>
-        {book.hasRecording ? (
-          <span className="mark mark--listen">
-            <PlaySmallIcon size={12} className="mark__icon" />
-            Можна слухати
-          </span>
-        ) : (
-          <span className="mark mark--soon">Аудіо незабаром</span>
-        )}
-      </p>
+      <p className="book-card__meta">{formatRunningTime(book.totalRunningTimeSeconds)}</p>
+      {book.hasRecording ? (
+        <p className="book-card__availability book-card__availability--listen">
+          <PlaySmallIcon size={12} className="book-card__availability-icon" />
+          Можна слухати
+        </p>
+      ) : (
+        <p className="book-card__availability book-card__availability--soon">
+          <ClockIcon size={12} className="book-card__availability-icon" />
+          Аудіо незабаром
+        </p>
+      )}
       {children}
     </li>
   )

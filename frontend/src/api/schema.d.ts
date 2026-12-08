@@ -40,9 +40,6 @@ export interface paths {
     /** Send a message to the library's owner */
     post: operations["SendFeedback"];
   };
-  "/api/weatherforecast": {
-    get: operations["GetWeatherForecast"];
-  };
   "/api/account/antiforgery-token": {
     /** Obtain the antiforgery token for this browser */
     get: operations["GetAntiforgeryToken"];
@@ -96,6 +93,18 @@ export interface paths {
     put: operations["PutSavedBook"];
     /** Remove one book from the caller's library */
     delete: operations["DeleteSavedBook"];
+  };
+  "/api/account/notes/{bookSlug}": {
+    /** List the caller's notes on one book, in book order */
+    get: operations["ListBookNotes"];
+    /** Write a note at a chapter and moment of one book */
+    post: operations["CreateBookNote"];
+  };
+  "/api/account/notes/{bookSlug}/{noteId}": {
+    /** Change the text of one of the caller's notes */
+    put: operations["ChangeBookNote"];
+    /** Remove one of the caller's notes */
+    delete: operations["DeleteBookNote"];
   };
 }
 
@@ -154,6 +163,9 @@ export interface components {
       totalRunningTimeSeconds: number;
       hasRecording: boolean;
     };
+    ChangeNoteRequest: {
+      text: null | string;
+    };
     Chapter: {
       /** Format: int32 */
       position: number;
@@ -171,6 +183,13 @@ export interface components {
       url: string;
       /** Format: int32 */
       width: number;
+    };
+    CreateNoteRequest: {
+      /** Format: int32 */
+      chapterPosition: null | number;
+      /** Format: int32 */
+      offsetSeconds: null | number;
+      text: null | string;
     };
     /** @enum {unknown} */
     CreditRole: "author" | "compiler";
@@ -221,6 +240,23 @@ export interface components {
       finished: null | boolean;
       /** Format: date-time */
       updatedAt: null | string;
+    };
+    Note: {
+      /** Format: uuid */
+      id: string;
+      /** Format: int32 */
+      chapterPosition: number;
+      chapterTitle: string;
+      /** Format: int32 */
+      offsetSeconds: number;
+      text: string;
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: date-time */
+      updatedAt: string;
+    };
+    Notes: {
+      items: components["schemas"]["Note"][];
     };
     PagedBooks: {
       items: components["schemas"]["BookSummary"][];
@@ -294,15 +330,6 @@ export interface components {
       /** Format: uuid */
       accountId: string;
       token: null | string;
-    };
-    WeatherForecast: {
-      /** Format: date */
-      date: string;
-      /** Format: int32 */
-      temperatureC: number;
-      summary: null | string;
-      /** Format: int32 */
-      temperatureF?: number;
     };
   };
   responses: never;
@@ -503,16 +530,6 @@ export interface operations {
       429: {
         content: {
           "application/problem+json": components["schemas"]["ProblemDetails"];
-        };
-      };
-    };
-  };
-  GetWeatherForecast: {
-    responses: {
-      /** @description OK */
-      200: {
-        content: {
-          "application/json": components["schemas"]["WeatherForecast"][];
         };
       };
     };
@@ -848,6 +865,138 @@ export interface operations {
     parameters: {
       path: {
         bookSlug: string;
+      };
+    };
+    responses: {
+      /** @description No Content */
+      204: {
+        content: never;
+      };
+      /** @description Bad Request */
+      400: {
+        content: {
+          "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        content: never;
+      };
+    };
+  };
+  /** List the caller's notes on one book, in book order */
+  ListBookNotes: {
+    parameters: {
+      path: {
+        bookSlug: string;
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["Notes"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        content: never;
+      };
+      /** @description Not Found */
+      404: {
+        content: {
+          "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+    };
+  };
+  /** Write a note at a chapter and moment of one book */
+  CreateBookNote: {
+    parameters: {
+      path: {
+        bookSlug: string;
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CreateNoteRequest"];
+      };
+    };
+    responses: {
+      /** @description Created */
+      201: {
+        content: {
+          "application/json": components["schemas"]["Note"];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        content: {
+          "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        content: never;
+      };
+      /** @description Not Found */
+      404: {
+        content: {
+          "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        content: {
+          "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+    };
+  };
+  /** Change the text of one of the caller's notes */
+  ChangeBookNote: {
+    parameters: {
+      path: {
+        bookSlug: string;
+        noteId: string;
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ChangeNoteRequest"];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["Note"];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        content: {
+          "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        content: never;
+      };
+      /** @description Not Found */
+      404: {
+        content: {
+          "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+    };
+  };
+  /** Remove one of the caller's notes */
+  DeleteBookNote: {
+    parameters: {
+      path: {
+        bookSlug: string;
+        noteId: string;
       };
     };
     responses: {

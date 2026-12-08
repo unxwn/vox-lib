@@ -32,3 +32,21 @@ export async function expectListenName(button: Locator, text: string, bookTitle:
   await expect(button).toHaveText(text)
   await expect(button).toHaveAccessibleName(`${text} «${bookTitle}»`)
 }
+
+/**
+ * Ends the session under a page that is already open: every account call but
+ * the antiforgery token is answered 401 from here on.
+ *
+ * Not by clearing the cookie, which is what a real expiry looks like but races:
+ * any authenticated response still in flight (the notes read, a position save)
+ * renews the session cookie as it lands and puts it back.
+ */
+export async function endSessionUnderPage(page: Page) {
+  await page.route(/\/api\/account\/(?!antiforgery-token)/, (route) =>
+    route.fulfill({
+      status: 401,
+      contentType: 'application/problem+json',
+      body: JSON.stringify({ title: 'Сеанс завершився', status: 401 }),
+    }),
+  )
+}
