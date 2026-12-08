@@ -328,6 +328,8 @@ cards; look at the gutters; scroll a long chapter list; open a book page.
   the existing diagonal as if stamped into it. It MUST stay inside the existing ground luminance
   band, stay hidden from assistive technology and from selection, show only outside the opaque
   regions, and disappear under increased contrast and forced colours.
+  _Amended 2026-12-08 (constitution 1.2.0, Decoration):_ the band binds the ground only where text
+  or a control sits on it. Outside the opaque regions the decoration may leave it.
 - **FR-029**: The decoration's texture MUST add no more than 120 KB to a first page load and MUST
   NOT repaint on scroll.
 - **FR-030**: Page and panel scrollbars MUST be thin and themed, with a thumb that stands out from
@@ -371,7 +373,7 @@ cards; look at the gutters; scroll a long chapter list; open a book page.
   the notes lists.
 - **SC-008**: The decoration stays visible: in the desktop gutters the lightest and darkest few
   per cent of pixels differ measurably from the flat ground, while every pixel stays inside the
-  ground band.
+  ground band. _Amended 2026-12-08:_ the band part holds under text and controls only (FR-028).
 - **SC-009**: The decoration adds at most 120 KB to the first page load.
 
 ## Assumptions

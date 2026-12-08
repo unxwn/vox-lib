@@ -71,8 +71,9 @@ feature. VoiceOver on iOS and TalkBack on Android, each journey recorded in that
   owner chose variant 2, medium wear, on the canvas page «Потерте тло (014)», with changes before it
   is built: the grain a little coarser but sparser; the scratches a little more visible; and the
   light seen only through the scratches, cuts and defects, not over the whole worn surface, in a
-  yellow, post-apocalyptic tone. The yellow is outside the ground band that 011 and 014 R7 keep, so
-  the contrast and band tests need revisiting with it. Preview code is commit `daa2157` on
+  yellow, post-apocalyptic tone. The yellow leaves the ground band, which constitution 1.2.0
+  (Decoration) allows where nothing is read: when it is built, narrow the band test in
+  `contrast.spec.ts` to the regions under text, and revise 014's clarification 5 and R7. Preview code is commit `daa2157` on
   `feature/player-polish`; nothing is built until the reworked variant is approved.
 - **Final brand name**: switch `SITE_NAME` in `frontend/src/brand.ts` and `Brand.cs`.
 - **Later**: speed and skip intervals synced across devices, offline downloads (V2), HLS (V2),
