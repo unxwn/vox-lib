@@ -196,7 +196,8 @@ public sealed class ListeningProgress(
             offset,
             isFinished,
             reportedAt,
-            clock.GetUtcNow());
+            clock.GetUtcNow(),
+            null);
 
         await positions.SaveIfNewerAsync(position, cancellationToken);
 

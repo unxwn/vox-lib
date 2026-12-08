@@ -480,6 +480,105 @@ namespace VoxLib.Dal.Persistence.Migrations
                     b.ToTable("feedback_messages", (string)null);
                 });
 
+            modelBuilder.Entity("VoxLib.Dal.History.ListeningEventDao", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("account_id");
+
+                    b.Property<Guid>("BookId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("book_id");
+
+                    b.Property<string>("Cause")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("cause");
+
+                    b.Property<Guid>("DeviceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("device_id");
+
+                    b.Property<int?>("DurationSeconds")
+                        .HasColumnType("integer")
+                        .HasColumnName("duration_seconds");
+
+                    b.Property<DateTimeOffset>("EndedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ended_at");
+
+                    b.Property<int?>("FromChapter")
+                        .HasColumnType("integer")
+                        .HasColumnName("from_chapter");
+
+                    b.Property<int?>("FromOffset")
+                        .HasColumnType("integer")
+                        .HasColumnName("from_offset");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("kind");
+
+                    b.Property<DateTimeOffset>("OccurredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("occurred_at");
+
+                    b.Property<DateTimeOffset>("ReceivedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("received_at");
+
+                    b.Property<int>("Revision")
+                        .HasColumnType("integer")
+                        .HasColumnName("revision");
+
+                    b.Property<int>("ToChapter")
+                        .HasColumnType("integer")
+                        .HasColumnName("to_chapter");
+
+                    b.Property<int>("ToOffset")
+                        .HasColumnType("integer")
+                        .HasColumnName("to_offset");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BookId");
+
+                    b.HasIndex("EndedAt")
+                        .HasDatabaseName("ix_listening_events_ended_at");
+
+                    b.HasIndex("AccountId", "BookId", "EndedAt")
+                        .HasDatabaseName("ix_listening_events_account_id_book_id_ended_at");
+
+                    b.ToTable("listening_events", (string)null);
+                });
+
+            modelBuilder.Entity("VoxLib.Dal.History.ListeningHistoryClearDao", b =>
+                {
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("account_id");
+
+                    b.Property<Guid>("BookId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("book_id");
+
+                    b.Property<DateTimeOffset>("ClearedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("cleared_at");
+
+                    b.HasKey("AccountId", "BookId");
+
+                    b.HasIndex("BookId");
+
+                    b.ToTable("listening_history_clears", (string)null);
+                });
+
             modelBuilder.Entity("VoxLib.Dal.Library.SavedBookDao", b =>
                 {
                     b.Property<Guid>("AccountId")
@@ -514,6 +613,10 @@ namespace VoxLib.Dal.Persistence.Migrations
                     b.Property<Guid>("ChapterId")
                         .HasColumnType("uuid")
                         .HasColumnName("chapter_id");
+
+                    b.Property<Guid?>("DeviceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("device_id");
 
                     b.Property<bool>("IsFinished")
                         .ValueGeneratedOnAdd()
@@ -645,6 +748,36 @@ namespace VoxLib.Dal.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("Book");
+                });
+
+            modelBuilder.Entity("VoxLib.Dal.History.ListeningEventDao", b =>
+                {
+                    b.HasOne("VoxLib.Dal.Account.AccountDao", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("VoxLib.Dal.Book.BookDao", null)
+                        .WithMany()
+                        .HasForeignKey("BookId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("VoxLib.Dal.History.ListeningHistoryClearDao", b =>
+                {
+                    b.HasOne("VoxLib.Dal.Account.AccountDao", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("VoxLib.Dal.Book.BookDao", null)
+                        .WithMany()
+                        .HasForeignKey("BookId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("VoxLib.Dal.Library.SavedBookDao", b =>

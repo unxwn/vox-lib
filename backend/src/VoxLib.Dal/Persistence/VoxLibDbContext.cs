@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using VoxLib.Dal.Account;
 using VoxLib.Dal.Book;
 using VoxLib.Dal.Feedback;
+using VoxLib.Dal.History;
 using VoxLib.Dal.Library;
 using VoxLib.Dal.Listening;
 using VoxLib.Dal.Notes;
@@ -56,6 +57,10 @@ public sealed class VoxLibDbContext(DbContextOptions<VoxLibDbContext> options)
     public DbSet<SavedBookDao> SavedBooks => Set<SavedBookDao>();
 
     public DbSet<BookNoteDao> BookNotes => Set<BookNoteDao>();
+
+    public DbSet<ListeningEventDao> ListeningEvents => Set<ListeningEventDao>();
+
+    public DbSet<ListeningHistoryClearDao> ListeningHistoryClears => Set<ListeningHistoryClearDao>();
 
     public DbSet<FeedbackMessageDao> FeedbackMessages => Set<FeedbackMessageDao>();
 
@@ -244,6 +249,10 @@ public sealed class VoxLibDbContext(DbContextOptions<VoxLibDbContext> options)
             position.Property(p => p.UpdatedAt).HasColumnName("updated_at");
             position.Property(p => p.ReceivedAt).HasColumnName("received_at");
 
+            // Which device saved it (012 research R10). Null for rows saved
+            // before 012; not a key to anything, devices are not rows.
+            position.Property(p => p.DeviceId).HasColumnName("device_id");
+
             // A position cannot outlive the person, the book or the chapter it
             // names. The chapter cascade is the spec's edge case of a saved
             // position in a chapter that no longer exists: the row goes, and
@@ -334,6 +343,80 @@ public sealed class VoxLibDbContext(DbContextOptions<VoxLibDbContext> options)
                 .HasOne<ChapterDao>()
                 .WithMany()
                 .HasForeignKey(n => n.ChapterId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<ListeningEventDao>(history =>
+        {
+            history.ToTable("listening_events");
+
+            // The id is made by the client (012 research R7), so a delivery can
+            // be repeated and the upsert conflicts on the key alone.
+            history.HasKey(e => e.Id);
+            history.Property(e => e.Id).HasColumnName("id").ValueGeneratedNever();
+            history.Property(e => e.AccountId).HasColumnName("account_id");
+            history.Property(e => e.BookId).HasColumnName("book_id");
+            history.Property(e => e.DeviceId).HasColumnName("device_id");
+            history.Property(e => e.Kind).HasColumnName("kind").HasMaxLength(16).IsRequired();
+            history.Property(e => e.Cause).HasColumnName("cause").HasMaxLength(16);
+
+            // Places are chapter positions with no key to chapters, so an
+            // entry outlives a replaced chapter and keeps its text (012 R8).
+            history.Property(e => e.FromChapter).HasColumnName("from_chapter");
+            history.Property(e => e.FromOffset).HasColumnName("from_offset");
+            history.Property(e => e.ToChapter).HasColumnName("to_chapter");
+            history.Property(e => e.ToOffset).HasColumnName("to_offset");
+            history.Property(e => e.OccurredAt).HasColumnName("occurred_at");
+            history.Property(e => e.EndedAt).HasColumnName("ended_at");
+            history.Property(e => e.DurationSeconds).HasColumnName("duration_seconds");
+            history.Property(e => e.Revision).HasColumnName("revision");
+            history.Property(e => e.ReceivedAt).HasColumnName("received_at");
+
+            // The read and the cap are one person's events on one book by time.
+            history
+                .HasIndex(e => new { e.AccountId, e.BookId, e.EndedAt })
+                .HasDatabaseName("ix_listening_events_account_id_book_id_ended_at");
+
+            // The pruning pass deletes by age across every account.
+            history.HasIndex(e => e.EndedAt).HasDatabaseName("ix_listening_events_ended_at");
+
+            // An event cannot outlive the person or the book it names. The
+            // account cascade is the whole of account deletion's obligation
+            // here, as for notes.
+            history
+                .HasOne<AccountDao>()
+                .WithMany()
+                .HasForeignKey(e => e.AccountId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            history
+                .HasOne<BookDao>()
+                .WithMany()
+                .HasForeignKey(e => e.BookId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<ListeningHistoryClearDao>(clear =>
+        {
+            clear.ToTable("listening_history_clears");
+
+            // One row per person per book; the key is what the upsert of a
+            // later clear conflicts on.
+            clear.HasKey(c => new { c.AccountId, c.BookId });
+            clear.Property(c => c.AccountId).HasColumnName("account_id");
+            clear.Property(c => c.BookId).HasColumnName("book_id");
+            clear.Property(c => c.ClearedAt).HasColumnName("cleared_at");
+
+            clear
+                .HasOne<AccountDao>()
+                .WithMany()
+                .HasForeignKey(c => c.AccountId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            clear
+                .HasOne<BookDao>()
+                .WithMany()
+                .HasForeignKey(c => c.BookId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
 

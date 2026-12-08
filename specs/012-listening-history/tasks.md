@@ -198,30 +198,30 @@ returns within a second, and that skips and slider keys offer nothing (quickstar
 **Purpose**: the whole database change of the feature in one migration (plan.md "Order and
 agents"), so no story regenerates it.
 
-- [ ] T023 Create `backend/src/VoxLib.Model/History/Place.cs` (`readonly record struct
+- [X] T023 Create `backend/src/VoxLib.Model/History/Place.cs` (`readonly record struct
   Place(int ChapterPosition, int OffsetSeconds)`), `ListeningEventKind.cs`, `JumpCause.cs` (members
   in data-model.md, PascalCase), `HistoryLimits.cs` (`RetentionDays = 90`, `MaxPerBook = 500`,
   `MaxPerBatch = 100`, `MaxSegmentSeconds = 604800`), and `ListeningEvent.cs` with the `required`
   init properties of data-model.md "Domain" (the `Record` factory comes in T033). XML doc comments
   in the style of `backend/src/VoxLib.Model/Notes/BookNote.cs`
-- [ ] T024 Add `DeviceId` (`Guid?`, doc: the device whose save is stored, null before 012) to
+- [X] T024 Add `DeviceId` (`Guid?`, doc: the device whose save is stored, null before 012) to
   `backend/src/VoxLib.Model/Listening/ListeningPosition.cs` as an init property and a `Guid?
   deviceId` parameter of `Record(...)`; pass `null` from the one existing caller in
   `backend/src/VoxLib.Orchestrator/Listening/ListeningProgress.cs` for now (US3 passes the real one)
-- [ ] T025 Create `backend/src/VoxLib.Dal/History/ListeningEventDao.cs` and
+- [X] T025 Create `backend/src/VoxLib.Dal/History/ListeningEventDao.cs` and
   `ListeningHistoryClearDao.cs` (one property per column of data-model.md; `Kind` and `Cause` as
   strings), add `DeviceId` (`Guid?`) to `backend/src/VoxLib.Dal/Listening/ListeningPositionDao.cs`
-- [ ] T026 Configure them in `backend/src/VoxLib.Dal/Persistence/VoxLibDbContext.cs`: DbSets
+- [X] T026 Configure them in `backend/src/VoxLib.Dal/Persistence/VoxLibDbContext.cs`: DbSets
   `ListeningEvents` and `ListeningHistoryClears`; tables, snake_case column names, `id` with
   `ValueGeneratedNever`, `kind` and `cause` `varchar(16)`, FKs to `accounts` and `books` with
   cascade, composite key for the clears table, the indexes named
   `ix_listening_events_account_id_book_id_ended_at` and `ix_listening_events_ended_at`; and the
   `device_id` column on `listening_positions`. Follow the `BookNoteDao` block's style and comments
-- [ ] T027 Migration: `dotnet tool restore`, then `dotnet ef migrations add ListeningHistory
+- [X] T027 Migration: `dotnet tool restore`, then `dotnet ef migrations add ListeningHistory
   --project backend/src/VoxLib.Dal` (no `--startup-project`, CLAUDE.md). Read the generated file:
   two `CreateTable`, one `AddColumn` on `listening_positions`, the indexes, nothing else. Apply it
   with `dotnet ef database update --project backend/src/VoxLib.Dal`
-- [ ] T028 `dotnet build backend/VoxLib.slnx` and `dotnet test backend/VoxLib.slnx` green (nothing
+- [X] T028 `dotnet build backend/VoxLib.slnx` and `dotnet test backend/VoxLib.slnx` green (nothing
   uses the new tables yet); `dotnet format backend/VoxLib.slnx`
 
 **Checkpoint**: the schema exists; US2 can start.
@@ -240,14 +240,14 @@ event is there once, in order, with its place; «Слухати звідси» w
 
 ### Server tests for User Story 2
 
-- [ ] T029 [US2] Create `backend/tests/VoxLib.Api.Tests/History/History.cs`, helpers in the style of
+- [X] T029 [US2] Create `backend/tests/VoxLib.Api.Tests/History/History.cs`, helpers in the style of
   `backend/tests/VoxLib.Api.Tests/Notes/Notes.cs`: `CollectionFor(slug)`, `EventsFor(slug)`,
   `PostEventsAsync(client, slug, Guid deviceId, params object[] events)` and a raw variant taking
   any body, `ListAsync(client, slug)` returning typed items, builders `Segment(id, from, to,
   occurredAt, endedAt, durationSeconds, revision)`, `Pause(...)`, `Jump(..., cause)`,
   `ChapterAdvanced(...)`, `TimerStop(...)`, `Continued(...)` producing anonymous objects with the
   wire names of contracts/listening-history.md, and a direct-to-database insert for the limits tests
-- [ ] T030 [US2] Write `backend/tests/VoxLib.Api.Tests/History/ListeningHistoryApiTests.cs`
+- [X] T030 [US2] Write `backend/tests/VoxLib.Api.Tests/History/ListeningHistoryApiTests.cs`
   (`[Collection(AccountCollection.Name)]`, `AccountApiFixture`, books from
   `Positions.CreateBookAsync`, accounts from `Accounts.SignedInAsync`), one `[Fact]` each:
   every kind round-trips with every field and the poster's `deviceId`; the list is newest first by
@@ -264,31 +264,31 @@ event is there once, in order, with its place; «Слухати звідси» w
   `Cache-Control: no-store`; every 200 carries `no-store` and `X-Robots-Tag: noindex`; POST without
   the antiforgery header answers 400; unknown book: GET and POST answer 404. Run: fails (404s,
   the routes do not exist)
-- [ ] T031 [US2] Write `backend/tests/VoxLib.Api.Tests/History/ListeningHistoryLimitsTests.cs`:
+- [X] T031 [US2] Write `backend/tests/VoxLib.Api.Tests/History/ListeningHistoryLimitsTests.cs`:
   with 500 events already stored for one account and book (inserted directly), posting one newer
   event leaves 500 with the oldest gone and another book's events untouched; an event whose
   `endedAt` is 91 days old (inserted directly) is not listed; posting an event with `occurredAt`
   91 days ago answers 200, not rejected, and stores nothing; `ListeningHistory.ForgetExpiredAsync`
   resolved from a scope of the fixture's services deletes the 91-day-old rows of every account and
   keeps the 89-day-old ones. Run: fails
-- [ ] T032 [US2] In `backend/tests/VoxLib.Api.Tests/Infrastructure/ApiFixture.cs`, next to the other
+- [X] T032 [US2] In `backend/tests/VoxLib.Api.Tests/Infrastructure/ApiFixture.cs`, next to the other
   `UseSetting` calls, set `ListeningHistory:PruningWorker:Enabled` to `false` with a comment saying
   why (a timer must not delete rows under a test; CLAUDE.md on the feedback worker)
 
 ### Server implementation for User Story 2
 
-- [ ] T033 [US2] `ListeningEvent.Record(...)` in `backend/src/VoxLib.Model/History/ListeningEvent.cs`
+- [X] T033 [US2] `ListeningEvent.Record(...)` in `backend/src/VoxLib.Model/History/ListeningEvent.cs`
   with every rule of data-model.md "Domain", returning null when a rule is broken and capping times
   at `now` (as `ListeningPosition.Record` does); `IListeningHistoryStore.cs` with the four methods
   of data-model.md
-- [ ] T034 [US2] `backend/src/VoxLib.Orchestrator/History/ListeningHistory.cs`: the outcomes
+- [X] T034 [US2] `backend/src/VoxLib.Orchestrator/History/ListeningHistory.cs`: the outcomes
   (`ListHistoryOutcome`, `RecordEventsOutcome`, `ClearHistoryOutcome`, sealed records as in
   `BookNotes.cs`), `IncomingEvent` (id, parsed kind and cause or null when unknown, places,
   times, duration, revision), `ListAsync`, `RecordAsync` (books through `IBookRepository`; each
   incoming event through `Record`, collecting rejected ids; events older than `RetentionDays`
   dropped silently; then one `store.RecordAsync`), `ForgetExpiredAsync`. `ClearAsync` comes in US3.
   Register it in `backend/src/VoxLib.Api/Program.cs` next to `BookNotes`
-- [ ] T035 [US2] `backend/src/VoxLib.Dal/History/ListeningHistoryStore.cs` implementing
+- [X] T035 [US2] `backend/src/VoxLib.Dal/History/ListeningHistoryStore.cs` implementing
   `IListeningHistoryStore` (register next to `BookNoteStore`): `ListAsync` with `AsNoTracking`,
   the `since` filter, order by `EndedAt` desc then `Id` desc, `Take(MaxPerBook)`; `RecordAsync` in
   one transaction: read the book's `cleared_at`, then per event one
@@ -300,12 +300,12 @@ event is there once, in order, with its place; «Слухати звідси» w
   Comment why it is raw SQL, citing `ListeningPositionStore.SaveIfNewerAsync`.
   `ForgetOlderThanAsync` with `ExecuteDeleteAsync`. Times to UTC before Npgsql. `ClearAsync` throws
   `NotImplementedException` until T060
-- [ ] T036 [US2] `backend/src/VoxLib.Api/History/Contracts/Requests/RecordEventsRequest.cs`,
+- [X] T036 [US2] `backend/src/VoxLib.Api/History/Contracts/Requests/RecordEventsRequest.cs`,
   `ListeningEventRequest.cs` (`Kind` and `Cause` as `string?`, every field nullable so a missing one
   is a rejection), `PlaceRequest.cs`; `Contracts/Responses/ListeningHistory.cs`
   (`Items`), `ListeningEvent.cs` (with `DeviceId`, enums for kind and cause), `Place.cs`,
   `RecordEventsResult.cs` (`Rejected`)
-- [ ] T037 [US2] `backend/src/VoxLib.Api/History/ListeningHistoryEndpoints.cs`:
+- [X] T037 [US2] `backend/src/VoxLib.Api/History/ListeningHistoryEndpoints.cs`:
   `MapListeningHistoryEndpoints` with a group on `/api/account/listening-history/{bookSlug}`,
   `RequireAuthorization(AccountDefaults.SignedInPolicy)`, `NoStoreFilter`; `GET ""` and
   `POST "/events"` (with `AntiforgeryGuard`), names `ListListeningHistory` and
@@ -313,12 +313,12 @@ event is there once, in order, with its place; «Слухати звідси» w
   naming `deviceId` or `events`), parsing strings into the domain enums (camel case, unknown →
   null), mapping domain to response once. Map it in `Program.cs` after `MapNotesEndpoints`. The
   class doc says why it is outside the account rate limit
-- [ ] T038 [US2] `backend/src/VoxLib.Api/History/ListeningHistoryPruningWorker.cs`, modelled on
+- [X] T038 [US2] `backend/src/VoxLib.Api/History/ListeningHistoryPruningWorker.cs`, modelled on
   `FeedbackDeliveryWorker.cs`: hourly `PeriodicTimer`, a scope, `ForgetExpiredAsync`, a failed pass
   logged and retried next tick; registered in `Program.cs` only when
   `ListeningHistory:PruningWorker:Enabled` is true (default true), with a comment like the
   feedback worker's
-- [ ] T039 [US2] `dotnet test backend/VoxLib.slnx` (T030 and T031 green, nothing else broken) and
+- [X] T039 [US2] `dotnet test backend/VoxLib.slnx` (T030 and T031 green, nothing else broken) and
   `dotnet format backend/VoxLib.slnx`
 
 ### Client tests for User Story 2
