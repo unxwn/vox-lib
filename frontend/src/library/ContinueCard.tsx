@@ -4,8 +4,18 @@ import { BookProgress } from '../components/BookProgress'
 import { PauseIcon, PlayIcon } from '../components/icons'
 import { nameWithBook } from '../components/ListenControl'
 import { useBookProgress, type SavedPosition } from '../catalogue/useSavedPosition'
+import { listen, listenKind, type ListenKind } from './listenAction'
 import { elapsedInWords } from '../player/timeInWords'
 import { usePlayer } from '../player/usePlayer'
+
+/** The card has room for the whole phrase; the badge on other cards does not. */
+const KIND_TEXT: Record<ListenKind, string> = {
+  pause: 'Пауза',
+  play: 'Відтворити',
+  again: 'Слухати знову з початку',
+  continue: 'Продовжити',
+  start: 'Слухати',
+}
 
 type ContinueCardProps = {
   entry: ListeningPositionEntry
@@ -44,16 +54,8 @@ export function ContinueCard({ entry, headingLevel }: ContinueCardProps) {
   const chapterPosition = loadedHere ? player.state.chapterPosition : position.chapterPosition
   const chapterTitle = book.chapters.find((chapter) => chapter.position === chapterPosition)?.title
 
-  const finishedHere = loadedHere ? player.state.status === 'finished' : position.finished
-  const text = loadedHere
-    ? player.state.playing
-      ? 'Пауза'
-      : finishedHere
-        ? 'Слухати знову з початку'
-        : 'Відтворити'
-    : finishedHere
-      ? 'Слухати знову з початку'
-      : 'Продовжити'
+  const kind = listenKind(loadedHere, player.state, position)
+  const text = KIND_TEXT[kind]
 
   const name =
     text === 'Продовжити' && chapterTitle !== undefined
@@ -61,21 +63,11 @@ export function ContinueCard({ entry, headingLevel }: ContinueCardProps) {
       : nameWithBook(text, book)
 
   function press() {
-    // First, inside the gesture: nothing below waits, but the order is the
-    // rule everywhere playback starts.
-    player.unlock()
-
-    if (loadedHere) {
-      player.toggle()
-    } else if (position.finished) {
-      player.start(book, book.chapters[0].position)
-    } else {
-      player.resume(book, position.chapterPosition, position.offsetSeconds)
-    }
+    listen(player, book, loadedHere, position)
   }
 
   return (
-    <BookCard book={book} headingLevel={headingLevel} className="book-card--continue">
+    <BookCard book={book} headingLevel={headingLevel} className="book-card--continue" badge="label">
       <div className="continue">
         <BookProgress progress={progress} />
 

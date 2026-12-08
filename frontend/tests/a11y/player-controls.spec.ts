@@ -174,6 +174,9 @@ async function chooseSpeed(page: Page, label: string) {
     .getByRole('dialog', { name: 'Швидкість' })
     .getByRole('radio', { name: label, exact: true })
     .click({ force: true })
+  // A choice applies at once and the sheet stays (2026-12-08); Escape closes it.
+  await expect(page.getByRole('dialog', { name: 'Швидкість' })).toBeVisible()
+  await page.keyboard.press('Escape')
   await expect(page.getByRole('dialog')).toHaveCount(0)
 }
 

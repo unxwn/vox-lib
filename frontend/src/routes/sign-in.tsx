@@ -111,7 +111,7 @@ export default function SignInRoute() {
     <div className="account">
       <h1 className="account__heading">Вхід</h1>
 
-      <form className="account__form" onSubmit={submit} noValidate>
+      <form className="account__form account__form--pair" onSubmit={submit} noValidate>
         <FormField
           label="Адреса електронної пошти"
           type="email"

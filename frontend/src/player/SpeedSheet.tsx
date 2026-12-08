@@ -9,11 +9,12 @@ import { usePlayer } from './usePlayer'
  * «Швидкість»: the dock's speed item and the bar's speed button, and the one
  * sheet either of them opens (011 FR-004, FR-005, FR-008).
  *
- * Seven chips, 0,5× to 2×, native radios so the arrows are a live preview of
- * each speed. A press, a tap or Enter on a chip applies it and closes the
- * sheet; the arrow keys and Space only change the value, and the sheet stays
- * for as long as the listener is still choosing. The speed is remembered on
- * this device by the provider, as it always was.
+ * Seven segments, 0,5× to 2×, native radios so the arrows are a live preview
+ * of each speed. Any choice applies at once and the sheet stays, with focus on
+ * the chosen segment, so a listener can try a speed and another without
+ * reopening it (2026-12-08). It closes with its close button, Escape or a
+ * press outside, and never on a choice, unlike the sleep timer's. The speed is
+ * remembered on this device by the provider, as it always was.
  */
 export function SpeedControl({ variant }: { variant: 'dock' | 'bar' }) {
   const { state } = usePlayer()
@@ -74,19 +75,11 @@ function SpeedSheet({
       <fieldset className="sheet__group">
         <legend className="visually-hidden">Швидкість відтворення</legend>
         {/*
-          1× on a row of its own, centred and larger, because it is where every
-          listener starts and comes back to (2026-12-08); the slower and the
-          faster speeds share the row below, captioned. The radios stay in
-          ascending order in the document, so the arrow keys walk the speeds
-          in order and the grid only places them.
+          One row of equal segments, one per speed, in ascending order, so the
+          arrow keys walk the speeds in order. 1× is the bold one, captioned,
+          because it is where every listener starts and comes back to.
         */}
         <div className="chips chips--speed">
-          <span className="chips__caption chips__caption--slower" aria-hidden="true">
-            Повільніше
-          </span>
-          <span className="chips__caption chips__caption--faster" aria-hidden="true">
-            Швидше
-          </span>
           {PLAYBACK_RATES.map((rate) => (
             <ChoiceChip
               key={rate}
@@ -97,7 +90,6 @@ function SpeedSheet({
               checked={rate === state.rate}
               radio={rate === state.rate ? checked : undefined}
               onSelect={() => setRate(rate)}
-              onCommit={onClose}
             />
           ))}
         </div>

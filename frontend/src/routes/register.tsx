@@ -120,7 +120,7 @@ export default function RegisterRoute() {
         Обліковий запис потрібен, щоб слухати аудіокниги. Каталог можна переглядати й без нього.
       </p>
 
-      <form className="account__form" onSubmit={submit} noValidate>
+      <form className="account__form account__form--pair" onSubmit={submit} noValidate>
         <FormField
           label="Адреса електронної пошти"
           type="email"

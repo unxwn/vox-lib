@@ -17,14 +17,9 @@
  */
 .account {
   box-sizing: border-box;
-  margin: var(--space-5) auto;
-  /* A line of prose wide, as every page in one panel is (2026-12-08: 34rem
-     looked cramped beside the others), and never closer to the screen's edge
-     than the trail's inset (006): on a phone the panel used to meet both edges. */
-  max-width: min(
-    calc(var(--measure-prose) + 2 * var(--space-5) + 2px),
-    calc(100% - 2 * var(--space-4))
-  );
+  /* The catalogue's panel and every other is as wide as the column, and keeps
+     the trail's inset from the screen's edge (006). */
+  margin: var(--space-5) var(--space-4);
   padding: var(--space-5) var(--space-5) var(--space-8);
   background-color: var(--surface);
   border: 1px solid var(--border-structural);
@@ -47,6 +42,21 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-5);
+}
+
+/* Two fields side by side where the panel is wide enough for two, so a long
+   panel is not one long input. The actions go under both. */
+@media (min-width: 48em) {
+  .account__form--pair {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    column-gap: var(--space-6);
+  }
+
+  .account__form--pair .account__actions {
+    grid-column: 1 / -1;
+  }
 }
 
 .account__actions {
@@ -96,6 +106,10 @@
 }
 
 .field__input {
+  /* The field fills its panel: a bare input keeps its own width, even as a
+     stretched flex item. */
+  inline-size: 100%;
+  box-sizing: border-box;
   /* Never below 16px: iOS zooms the page when a smaller field takes focus and
      leaves a screen magnifier user somewhere they did not ask to be. */
   font-size: var(--text-base);

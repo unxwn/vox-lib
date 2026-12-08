@@ -15,12 +15,13 @@ import { PAGES_IN_SCOPE } from './pages'
  * inset (`--space-4`, 16px). The trail itself is exempt: it is text on the
  * column's fill, not a region.
  *
- * And a panel of text is no wider than a line of prose (`--measure-prose`,
- * 45rem), because the prose inside it stops there: a wider panel is the same
- * empty band, moved inside the panel.
+ * And the text of a panel fills it (2026-12-08: the panels are as wide as the
+ * catalogue's, the whole column). A paragraph capped narrower than its panel is
+ * the same empty band, moved inside the panel, so each paragraph's box has to
+ * reach the panel's content width.
  */
 const INSET = 16
-const MEASURE = 720
+const FILL_TOLERANCE = 2
 const WIDTHS = [1440, 1024, 390]
 
 for (const width of WIDTHS) {
@@ -30,7 +31,7 @@ for (const width of WIDTHS) {
       await page.goto(path)
       await expect(page.locator(settled).first()).toBeVisible()
 
-      const gaps = await page.evaluate(() => {
+      const gaps = await page.evaluate((tolerance) => {
         const column = document.querySelector('.page-column')
 
         if (column === null) {
@@ -47,23 +48,45 @@ for (const width of WIDTHS) {
             const content =
               child.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
 
+            const textPanel = child.matches('.catalogue:not(.catalogue--cards), .account')
+            // Prose only: a paragraph in a flex or grid cell is sized by its
+            // cell, and a status or a list of links by what it holds.
+            const narrow = textPanel
+              ? [...child.querySelectorAll('p')]
+                  .filter((paragraph) => {
+                    const parent = getComputedStyle(paragraph.parentElement!).display
+
+                    return (
+                      parent === 'block' &&
+                      paragraph.closest('.status, .account__links, .field') === null
+                    )
+                  })
+                  .map((paragraph) => ({
+                    text: (paragraph.textContent ?? '').slice(0, 30),
+                    width: Math.round(paragraph.getBoundingClientRect().width),
+                  }))
+                  .filter((paragraph) => paragraph.width < Math.round(content) - tolerance)
+              : []
+
             return {
               region: child.className,
-              textPanel: child.matches('.catalogue:not(.catalogue--cards), .account'),
+              textPanel,
+              narrow,
               content: Math.round(content),
               left: Math.round(inner.left - outer.left),
               right: Math.round(outer.right - inner.right),
             }
           })
-      })
+      }, FILL_TOLERANCE)
 
       for (const gap of gaps) {
         expect(gap.left, `${gap.region}: plain ground to its left`).toBeLessThanOrEqual(INSET)
         expect(gap.right, `${gap.region}: plain ground to its right`).toBeLessThanOrEqual(INSET)
 
-        if (gap.textPanel) {
-          expect(gap.content, `${gap.region}: wider than its text`).toBeLessThanOrEqual(MEASURE)
-        }
+        expect(
+          gap.narrow,
+          `${gap.region}: a paragraph stops short of the panel's ${gap.content}px`,
+        ).toEqual([])
       }
     })
   }

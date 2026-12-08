@@ -105,7 +105,7 @@ test.describe('the catalogue list', () => {
     expect(missingOutline, 'every focused card shows a focus indicator around it').toEqual([])
   })
 
-  test('each card is exactly one tab stop', async ({ page }) => {
+  test('each card is two tab stops, its title and its badge', async ({ page }) => {
     await page.goto('/books')
     await waitForHydration(page)
 
@@ -113,16 +113,18 @@ test.describe('the catalogue list', () => {
     const cardCount = await cards.count()
     expect(cardCount, 'the catalogue lists its books').toBeGreaterThan(0)
 
-    // SC-002: the stops between the header and the pagination are the books and
-    // nothing else. Starting from the page heading skips the trail, which sits
-    // above the heading and is not part of the list; from there every Tab has to
-    // land on the next card, and the one after the last card has to leave the
-    // grid.
+    // SC-002, as amended on 2026-12-08 when the availability badge became a
+    // button: the stops between the header and the pagination are the books and
+    // their badges and nothing else. Starting from the page heading skips the
+    // trail, which sits above the heading and is not part of the list; from
+    // there every Tab has to land on a card's title and then its badge, and the
+    // one after the last card has to leave the grid.
+    await expect(page.locator('button.book-card__button')).toHaveCount(cardCount)
     await page.getByRole('heading', { level: 1 }).focus()
 
     const visited: number[] = []
 
-    for (let step = 0; step <= cardCount; step++) {
+    for (let step = 0; step <= cardCount * 2; step++) {
       await page.keyboard.press('Tab')
       visited.push(
         await page.evaluate(() => {
@@ -132,8 +134,8 @@ test.describe('the catalogue list', () => {
       )
     }
 
-    expect(visited, 'one stop per card, in order, then out of the grid').toEqual([
-      ...Array.from({ length: cardCount }, (_, index) => index),
+    expect(visited, 'a title and a badge per card, in order, then out of the grid').toEqual([
+      ...Array.from({ length: cardCount }, (_, index) => [index, index]).flat(),
       -1,
     ])
   })
@@ -265,9 +267,13 @@ test.describe('the catalogue list', () => {
     await expect(page.locator('.book-card').first()).toBeVisible()
 
     // FR-007. The canvas has no chips; nothing in the catalogue's body is a
-    // control other than the cards and the pages.
+    // control other than the cards (their badges) and the pages.
     await expect(
-      page.locator('main').locator('button, input, select, [role="checkbox"], [aria-pressed]'),
+      page
+        .locator('main')
+        .locator(
+          'button:not(.book-card__button), input, select, [role="checkbox"], [aria-pressed]',
+        ),
     ).toHaveCount(0)
 
     // The count is still announced (004 FR-014), so the status region is there,

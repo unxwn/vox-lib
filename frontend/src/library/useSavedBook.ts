@@ -22,6 +22,11 @@ export type SavedBook = {
   press: (account: string) => void
   /** The sentence for this toggle's own status region, or empty. */
   message: string
+  /**
+   * Reads the stored state for the signed-in `account` if it has not been
+   * read. For a toggle that asked to read `lazy`, when a person shows interest.
+   */
+  load: (account: string) => void
 }
 
 /**
@@ -29,9 +34,13 @@ export type SavedBook = {
  * the toggle mounts for a signed-in person: always, for the book page's, which
  * makes a save from another device show on the next visit; only when still
  * unknown, for the player's, which never needs to ask about a book a page has
- * already shown.
+ * already shown. A `lazy` toggle never reads on its own, for a card among
+ * twenty that most people will not touch: it reads when asked to `load`.
  */
-export function useSavedBook(slug: string, { refresh }: { refresh: boolean }): SavedBook {
+export function useSavedBook(
+  slug: string,
+  { refresh, lazy = false }: { refresh: boolean; lazy?: boolean },
+): SavedBook {
   const context = useContext(SavedBooksContext)
   const { session } = useSession()
   const instance = useId()
@@ -48,7 +57,7 @@ export function useSavedBook(slug: string, { refresh }: { refresh: boolean }): S
   const unknown = entry.status === 'unknown'
 
   useEffect(() => {
-    if (email !== null && (refresh || unknown)) {
+    if (!lazy && email !== null && (refresh || unknown)) {
       read(slug, email)
     }
     // Once per mount and book, not once per answer: a read that fails leaves the
@@ -63,5 +72,10 @@ export function useSavedBook(slug: string, { refresh }: { refresh: boolean }): S
     saved: entry.intended,
     press: (account) => press(slug, instance, account),
     message: said?.by === instance ? SAVED_MESSAGES[said.message] : '',
+    load: (account) => {
+      if (unknown) {
+        read(slug, account)
+      }
+    },
   }
 }
