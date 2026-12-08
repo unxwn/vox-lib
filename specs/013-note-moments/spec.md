@@ -27,6 +27,42 @@ page write the clipboard only right after the person presses something, and Safa
 the save has waited for the server; overwriting what somebody copied themselves is also unkind. The
 text is kept on the device instead, and copying is a button the person presses.
 
+## Clarifications
+
+### Session 2026-12-08
+
+The owner asked for planning without questions, so these are the recommended answers, chosen by the
+author and each to be confirmed with the owner in review.
+
+- Q: What happens to playback around a preview, when the book is playing or another book is loaded
+  (US3 scenario 3), and does the sleep timer see the preview? → A: The preview plays on an audio
+  element of its own and never moves the player. If the player is playing when «Прослухати» is
+  pressed, it is paused first and stays paused afterwards: nothing resumes on its own. The sleep
+  timer counts only the player's own playback, so a preview neither counts toward it nor is stopped
+  by it, and the paused player holds it. (recommended, to confirm with the owner)
+- Q: Which chapters can a note move to, given that a book's recording is all or nothing (005
+  research R6)? → A: Every chapter of a book that has a recording. A book without one (its recording
+  withdrawn after the notes were written) keeps each note in its chapter: the chapter list is shown
+  and cannot be changed, the time can still be set over the catalogue's running time, and
+  «Прослухати» is unavailable and says why. (recommended, to confirm with the owner)
+- Q: Where and when is a kept draft restored, and what ends it? → A: On the book's page, whenever
+  the draft's own account is signed in in this tab, however the person signed in: a new note in the
+  note sheet, an edit on its note under «Мої нотатки», or as a new note in the sheet when that note
+  has since been deleted. «Увійти і зберегти» signs in and returns to that page. A draft ends when
+  its note is saved, when the person presses «Скасувати» (or Escape, or closes the sheet), when
+  another account signs in, or when the tab closes. (recommended, to confirm with the owner)
+- Q: A moment past the end of a chapter (its recording replaced by a shorter one): what does the
+  editor show and where does it play? → A: The editor shows it at the chapter's end and keeps the
+  stored value until the person changes it; playing from it behaves as any saved point past the end
+  does today (005 edge cases: the chapter starts from its beginning). The earlier wording "plays
+  from the chapter's end" was wrong about today's behaviour. (recommended, to confirm with the
+  owner)
+- Q: FR-005 asks for every change of the moment to be announced: is the slider announced twice? →
+  A: No. The slider's own value text is what a screen reader says as it moves, so slider keys add
+  no announcement of their own. The nudge buttons, the time field, the chapter choice and «Поточна
+  позиція» change the moment without moving focus to the slider, and each of those announces the
+  new value once through the polite status region. (recommended, to confirm with the owner)
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Fix the moment while writing (Priority: P1)
@@ -143,12 +179,15 @@ nothing is restored.
 ### Edge Cases
 
 - **The chapter's recording was replaced by a shorter one** between choosing and saving: a moment
-  beyond the end is saved as chosen and plays from the chapter's end (005, 011).
-- **The note's chapter is removed** while the editor is open: saving is refused in words and the
-  editor offers the remaining chapters.
+  beyond the end is saved as chosen; the editor shows it at the chapter's end, and playing from it
+  starts the chapter from its beginning, as any saved point past the end does (005).
+- **The note's chapter is removed** while the editor is open: saving is refused in words, the
+  text and the time stay, and the editor's chapter list is read again so it offers the remaining
+  chapters.
 - **Preview while the player is loading or failed**: «Прослухати» is unavailable and says why; the
   moment can still be set.
-- **The sleep timer ends during a preview**: the preview stops as any playback would.
+- **The sleep timer and a preview**: the player is paused while a preview plays, which holds the
+  timer; the preview is neither counted nor stopped by it (Clarifications).
 - **Nudging past the chapter's start or end** stops at 0:00 or at the end; it never crosses into the
   next chapter.
 - **A very long chapter** (hours): the slider's arrow step stays 5 seconds; the time field accepts
@@ -173,13 +212,16 @@ nothing is restored.
   «Прослухати»; «Готово» and «Скасувати».
 - **FR-003**: Nudging and the slider MUST stay within the chosen chapter.
 - **FR-004**: «Прослухати» MUST play three seconds from the chosen moment and stop, without
-  changing the book's saved position, the way back (012) or what was playing before.
-- **FR-005**: Every change of the moment MUST be announced politely with the new value; a refused
-  time MUST be explained next to the field.
+  changing the book's saved position, the way back (012), or the chapter and place the player holds.
+  A player that is playing is paused first and is not resumed by the preview (Clarifications).
+- **FR-005**: Every change of the moment MUST be announced politely with the new value, once: the
+  slider through its own value text, every other control through the status region; a refused time
+  MUST be explained next to the field.
 - **FR-006**: «Скасувати» and Escape MUST restore the moment from before the editor opened, and
   return focus to the moment button.
 - **FR-007**: A note MUST be movable to any chapter of its book that has a recording; chapters
-  without one are listed and not choosable.
+  without one are listed and not choosable. Recording is all or nothing per book (005 R6), so in
+  practice either every chapter is choosable or the chapter is fixed (Clarifications).
 
 **Changing a saved note**
 
