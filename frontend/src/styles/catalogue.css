@@ -33,11 +33,17 @@
  */
 .catalogue {
   margin: var(--space-5) var(--space-4);
-  padding: var(--space-5) var(--space-5) var(--space-8);
+  padding: var(--space-5);
   background-color: var(--surface);
   border: 1px solid var(--border-structural);
   border-radius: 1rem;
   box-shadow: var(--shadow-region);
+}
+
+/* The panel's padding is its whole frame; the last block's own margin would
+   add an empty band under it. */
+.catalogue > :last-child {
+  margin-bottom: 0;
 }
 
 .catalogue__heading {
