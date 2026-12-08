@@ -111,7 +111,7 @@ test.describe('the dock and its sheets, signed in', () => {
     await expect(sheet.locator('.chip__face')).toHaveText([
       '0,5×',
       '0,75×',
-      '1×',
+      '1× звичайна',
       '1,25×',
       '1,5×',
       '1,75×',
@@ -119,9 +119,20 @@ test.describe('the dock and its sheets, signed in', () => {
     ])
     await expect(sheet.getByText("Запам'ятовується на цьому пристрої.")).toBeVisible()
 
+    // 1× alone on the first row, centred over the rest (2026-12-08).
+    const boxes = await sheet
+      .locator('.chip')
+      .evaluateAll((chips) => chips.map((chip) => chip.getBoundingClientRect().toJSON()))
+    const [normal] = boxes.splice(2, 1)
+    const left = Math.min(...boxes.map((box) => box.left))
+    const right = Math.max(...boxes.map((box) => box.right))
+
+    expect(boxes.every((box) => box.top >= normal.bottom)).toBe(true)
+    expect(Math.abs(normal.left + normal.width / 2 - (left + right) / 2)).toBeLessThanOrEqual(2)
+
     // Focus is on the checked chip.
-    await expect(sheet.getByRole('radio', { name: '1×', exact: true })).toBeFocused()
-    await expect(sheet.getByRole('radio', { name: '1×', exact: true })).toBeChecked()
+    await expect(sheet.getByRole('radio', { name: '1× звичайна', exact: true })).toBeFocused()
+    await expect(sheet.getByRole('radio', { name: '1× звичайна', exact: true })).toBeChecked()
 
     // An arrow previews: the speed changes, the sheet stays, the dock follows.
     await page.keyboard.press('ArrowRight')

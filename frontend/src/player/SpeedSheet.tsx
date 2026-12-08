@@ -1,8 +1,8 @@
 import { useId, useRef, useState } from 'react'
-import { SpeedIcon } from '../components/icons'
+import { InfoIcon, SpeedIcon } from '../components/icons'
 import { DockItem } from './DockItem'
 import { ChoiceChip, PlayerSheet } from './PlayerSheet'
-import { PLAYBACK_RATES, rateLabel } from './playbackRate'
+import { DEFAULT_RATE, PLAYBACK_RATES, rateLabel } from './playbackRate'
 import { usePlayer } from './usePlayer'
 
 /**
@@ -73,12 +73,27 @@ function SpeedSheet({
     <PlayerSheet title="Швидкість" opener={opener} onClose={onClose} initialFocus={checked}>
       <fieldset className="sheet__group">
         <legend className="visually-hidden">Швидкість відтворення</legend>
-        <div className="chips">
+        {/*
+          1× on a row of its own, centred and larger, because it is where every
+          listener starts and comes back to (2026-12-08); the slower and the
+          faster speeds share the row below, captioned. The radios stay in
+          ascending order in the document, so the arrow keys walk the speeds
+          in order and the grid only places them.
+        */}
+        <div className="chips chips--speed">
+          <span className="chips__caption chips__caption--slower" aria-hidden="true">
+            Повільніше
+          </span>
+          <span className="chips__caption chips__caption--faster" aria-hidden="true">
+            Швидше
+          </span>
           {PLAYBACK_RATES.map((rate) => (
             <ChoiceChip
               key={rate}
               name={group}
               label={rateLabel(rate)}
+              note={rate === DEFAULT_RATE ? 'звичайна' : undefined}
+              className={rate === DEFAULT_RATE ? 'chip--default' : undefined}
               checked={rate === state.rate}
               radio={rate === state.rate ? checked : undefined}
               onSelect={() => setRate(rate)}
@@ -87,7 +102,10 @@ function SpeedSheet({
           ))}
         </div>
       </fieldset>
-      <p className="sheet__hint">Запам'ятовується на цьому пристрої.</p>
+      <p className="sheet__tip">
+        <InfoIcon size={16} className="sheet__tip-icon" />
+        Запам'ятовується на цьому пристрої.
+      </p>
     </PlayerSheet>
   )
 }

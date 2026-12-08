@@ -226,9 +226,15 @@ export function ChoiceChip({
   onSelect,
   onCommit,
   radio,
+  note,
+  className,
 }: {
   name: string
   label: string
+  /** A second, smaller line on the face, read as part of the name. */
+  note?: string
+  /** Extra class on the chip, for a sheet that places or sizes one of them. */
+  className?: string
   checked: boolean
   onSelect: () => void
   onCommit?: () => void
@@ -247,7 +253,7 @@ export function ChoiceChip({
   }
 
   return (
-    <label className="chip">
+    <label className={className === undefined ? 'chip' : `chip ${className}`}>
       <input
         ref={radio}
         type="radio"
@@ -272,6 +278,12 @@ export function ChoiceChip({
       <span className="chip__face">
         {checked && <CheckIcon size={16} className="chip__check" />}
         {label}
+        {note !== undefined && (
+          <>
+            {' '}
+            <span className="chip__note">{note}</span>
+          </>
+        )}
       </span>
     </label>
   )
