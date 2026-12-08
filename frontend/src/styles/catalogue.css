@@ -27,9 +27,9 @@
  * headings do, and on a phone it keeps that inset instead of meeting the edge
  * of the screen. The radius is the «Деталі» panel's.
  *
- * It fills the column's width rather than stopping short of it, and the column
- * narrows to a line of prose for a page in one panel (shell.css), so the text
- * fills the panel and no band of plain ground is left beside it.
+ * It is as wide as the column, as the card pages are (2026-12-08), and the text
+ * inside fills it: nothing in a panel is capped at a line of prose, because a
+ * cap leaves an empty band inside the panel instead of beside it.
  */
 .catalogue {
   margin: var(--space-5) var(--space-4);
@@ -1532,9 +1532,10 @@
  * harder rather than easier.
  */
 .authors__list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
+  /* Columns, so a wide panel is not one short list down its left edge. */
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+  gap: var(--space-3) var(--space-6);
   margin: var(--space-5) 0;
   padding: 0;
   list-style: none;
@@ -1581,7 +1582,6 @@
 /* --- The landing page ---------------------------------------------------- */
 
 .landing__lead {
-  max-width: var(--measure-prose);
   font-size: var(--text-lg);
   line-height: 1.5;
 }
@@ -1604,7 +1604,6 @@
  * distinguish the two greys.
  */
 .about__example {
-  max-width: var(--measure-prose);
   margin: var(--space-3) 0 0;
   color: var(--text-muted);
   line-height: 1.6;
