@@ -108,10 +108,12 @@
  * The focus indicator surrounds the card rather than the title (FR-008). The
  * link keeps its outline width and only its colour goes transparent:
  * outline: none is what check-design-tokens.mjs rejects, and the width is what
- * tells a test that something is drawn. A continue card is left out: its button
- * has a ring of its own (008 ui section 4).
+ * tells a test that something is drawn. Only the title link draws it, not
+ * `:focus-within`: a card holds buttons of its own (the badge, a continue
+ * card's), each with a ring of its own, and the card must not look focused
+ * for them (008 ui section 4).
  */
-.book-card:not(.book-card--continue):focus-within {
+.book-card:has(.book-card__title a:focus-visible) {
   outline: var(--focus-width) solid var(--focus);
   outline-offset: var(--focus-offset);
 }
@@ -212,18 +214,51 @@
  * click anywhere else on the card does. The hint also shows while the card's
  * title link has keyboard focus, and is that link's description.
  */
-.book-card__availability {
+.book-card__badge {
   position: absolute;
   top: calc(var(--space-2) + var(--space-2));
   left: calc(var(--space-2) + var(--space-2));
   z-index: 1;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
+  max-width: calc(100% - 2 * (var(--space-2) + var(--space-2)));
+}
+
+/*
+ * The button is the hit area and the pill inside it is what is drawn: the pill
+ * is 24 pixels tall and the button around it 44, which is the target the site
+ * asks of everything (SC-006). The fill is on a real element and not on the
+ * button's pseudo-element, which axe cannot see (CLAUDE.md). The negative
+ * margin gives the padding back, so the pill sits where the label always did.
+ */
+.book-card__button {
+  display: block;
   box-sizing: border-box;
+  min-width: var(--target-min);
+  min-height: var(--target-min);
+  margin: -10px;
+  padding: 10px;
+  font: inherit;
+  color: inherit;
+  text-align: start;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.book-card__static {
+  display: block;
+}
+
+.book-card__availability {
+  display: inline-grid;
+  grid-auto-flow: column;
+  align-items: center;
+  column-gap: var(--space-1);
+  box-sizing: border-box;
+  max-width: 100%;
   height: 1.5rem;
   margin: 0;
   padding: 0 9px 0 7px;
+  font: inherit;
   font-size: var(--text-xs);
   font-weight: 600;
   line-height: 1;
@@ -251,18 +286,71 @@
   flex: 0 0 auto;
 }
 
+/*
+ * The badge as a button (2026-12-08). The status and the action are two
+ * words in one grid cell, so the badge is as wide as the longer of the two and
+ * does not change width under the pointer, which would take it from under the
+ * pointer and flicker. The one not drawn is `visibility: hidden`, which keeps
+ * it out of the button's name: the name is always the word on it.
+ * The action shows on hover and on keyboard focus, and from the start on a
+ * screen that cannot hover, where it must not be a surprise on the tap.
+ */
+.book-card__status,
+.book-card__action {
+  grid-area: 1 / 2;
+  justify-self: center;
+}
+
+.book-card__action {
+  visibility: hidden;
+}
+
+.book-card__button:hover .book-card__status,
+.book-card__button:focus-visible .book-card__status {
+  visibility: hidden;
+}
+
+.book-card__button:hover .book-card__action,
+.book-card__button:focus-visible .book-card__action {
+  visibility: visible;
+}
+
+@media (hover: none) {
+  .book-card__button .book-card__status {
+    visibility: hidden;
+  }
+
+  .book-card__button .book-card__action {
+    visibility: visible;
+  }
+}
+
+/* The ring is drawn round the pill, the part that is seen. The button keeps its
+   outline width and loses only the colour, as the title link does. */
+.book-card__button:focus-visible {
+  outline-color: transparent;
+}
+
+.book-card__button:focus-visible .book-card__availability {
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: var(--focus-offset);
+}
+
 @media (hover: hover) {
-  .book-card__availability--listen:hover,
-  .book-card__availability--now:hover {
+  .book-card__button:hover .book-card__availability--listen,
+  .book-card__button:hover .book-card__availability--now,
+  .book-card__static:hover .book-card__availability--listen,
+  .book-card__static:hover .book-card__availability--now {
     filter: brightness(1.12);
   }
 
-  .book-card__availability--soon:hover {
+  .book-card__button:hover .book-card__availability--soon,
+  .book-card__static:hover .book-card__availability--soon {
     color: var(--text);
     border-color: var(--border-control);
   }
 
-  .book-card__availability:hover .book-card__hint {
+  .book-card__badge:hover .book-card__hint {
     display: block;
   }
 }
@@ -273,7 +361,7 @@
  */
 .book-card__hint {
   position: absolute;
-  top: calc(100% + var(--space-2));
+  top: calc(100% + 12px);
   left: 0;
   display: none;
   width: max-content;
@@ -291,7 +379,8 @@
   cursor: default;
 }
 
-.book-card:has(.book-card__title a:focus-visible) .book-card__hint {
+.book-card:has(.book-card__title a:focus-visible) .book-card__hint,
+.book-card__badge:has(button:focus-visible) .book-card__hint {
   display: block;
 }
 
@@ -372,12 +461,16 @@
 }
 
 @media (forced-colors: active) {
-  .book-card:not(.book-card--continue):focus-within {
+  .book-card:has(.book-card__title a:focus-visible) {
     outline-color: Highlight;
   }
 
   .book-card__availability-icon {
     forced-color-adjust: auto;
+  }
+
+  .book-card__button:focus-visible .book-card__availability {
+    outline-color: Highlight;
   }
 }
 
@@ -455,16 +548,7 @@
   flex: 0 0 auto;
 }
 
-.book-card--continue:has(.book-card__title a:focus-visible) {
-  outline: var(--focus-width) solid var(--focus);
-  outline-offset: var(--focus-offset);
-}
-
 @media (forced-colors: active) {
-  .book-card--continue:has(.book-card__title a:focus-visible) {
-    outline-color: Highlight;
-  }
-
   .continue__button:focus-visible {
     outline-color: Highlight;
   }
@@ -490,9 +574,13 @@
      the cover's corner (SC-006). Two columns at 320px leave a cover 132px
      wide, which «Аудіо незабаром» at the desktop size (135px) overflowed, so
      the label is a step smaller and nearer the corner on a phone. */
-  .book-card__availability {
+  .book-card__badge {
     top: calc(var(--space-1) + var(--space-1));
     left: calc(var(--space-1) + var(--space-1));
+    max-width: calc(100% - 2 * (var(--space-1) + var(--space-1)));
+  }
+
+  .book-card__availability {
     padding: 0 7px 0 5px;
     font-size: 0.6875rem;
     letter-spacing: 0;
