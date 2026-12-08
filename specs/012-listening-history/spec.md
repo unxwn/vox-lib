@@ -75,7 +75,7 @@ and returns to the place within a second of where the jump left it.
    expanded view, and pressing it resumes chapter 4 at 27:10.
 2. **Given** a way back is offered, **When** the listener presses it, **Then** the player offers
    the way forward («Повернутися до 03:05, розділ 2») in the same place, and pressing that returns
-   to the note's moment.
+   to the place the way back left (the note's moment when it was pressed at once).
 3. **Given** a jump within the same chapter, **When** the way back is offered, **Then** it names
    only the time («Повернутися до 27:10»).
 4. **Given** a way back is offered, **When** the listener keeps listening from the new place for one
@@ -119,7 +119,8 @@ itself be undone.
 5. **Given** the sleep timer stopped playback, **When** they open the history, **Then** the entry
    says so with the place («Таймер сну зупинив: розділ 3, 18:45»).
 6. **Given** a chapter ended and the next started on its own, **When** they open the history,
-   **Then** that is marked between the listening on either side of it.
+   **Then** the start of the next chapter is marked at the moment it happened, and the listening
+   across it stays one entry (SC-003).
 7. **Given** any entry with a place, **When** the listener presses «Слухати звідси», **Then**
    playback moves there and the way back is offered, as after any jump.
 8. **Given** a history of several days, **When** it is shown, **Then** entries are grouped under
@@ -278,6 +279,8 @@ both.
   device, which only affects the «на іншому пристрої» marking.
 - No account deletion exists yet; when it does, it removes the history with the account.
 - The 90-day and 500-entry limits are defaults the owner can change later.
+- Times in the examples are illustrative; the player's own clock format applies («3:05», «0:00»,
+  «1:02:03»), as in note moments.
 
 ## Out of Scope
 

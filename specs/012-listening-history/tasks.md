@@ -95,7 +95,12 @@ returns within a second, and that skips and slider keys offer nothing (quickstar
      play button
   9. Changing book (open the compiled book `COMPILED_BOOK` from `pages.ts` and press «Слухати»):
      no offer
-  10. axe (`AxeBuilder`, the same options the other player specs use) with the offer in the bar
+  10. Signing out while it is offered (`pressSignOut` from `session-fixture.ts`, in a context made
+      for this case so the saved state stays valid): the player and the offer are gone (FR-005)
+  11. With the book loaded, choosing another chapter on the book page (`Слухати розділ …` in
+      `#main`) offers a way back (FR-001); for this case and cases 3 and 5, pressing the way back
+      returns within 1 s of the place left (SC-001)
+  12. axe (`AxeBuilder`, the same options the other player specs use) with the offer in the bar
       at 390 and 1440 px and in the expanded view: no violations, and zero `color-contrast`
       incompletes inside `.way-back`
   Run: fails
@@ -326,6 +331,7 @@ event is there once, in order, with its place; «Слухати звідси» w
   chapter auto-advances for three simulated hours with a `progress` call every 15 s emits one
   segment id (many revisions, the last with `to` in the third chapter and `durationSeconds` 10 800)
   plus two `chapterAdvanced` (SC-003); each `progress` raises `revision` by 1 and keeps the id;
+  `playing` while a segment is already open (recovery, a new address) changes nothing;
   pause then play at the same place 90 s later continues the same segment and emits no pause
   (FR-009, scenario 2); pause then play after 121 s emits a `pause` with `occurredAt` = the pause
   time and opens a new segment; pause then play 40 s away emits the pause at once; `tick()` after
@@ -413,7 +419,8 @@ event is there once, in order, with its place; «Слухати звідси» w
   offline (`context.setOffline(true)`): play and jump, the entries appear in the open tab at once;
   back online, the API holds each exactly once (SC-005, FR-016); signing out with entries still
   queued leaves `voxlib.pendingHistory` without this account's entries (FR-017); axe with the tab
-  selected (empty state and with entries), no violations and zero `color-contrast` incompletes.
+  selected (empty state and with entries), no violations and zero `color-contrast` incompletes;
+  every «Слухати звідси» and «Очистити історію цієї книжки» is at least 44 px tall (FR-018).
   Run: fails (no «Історія» tab yet)
 - [ ] T053 [US2] `frontend/src/history/HistoryList.tsx`: day sections with `<h3>` headings and an
   `<ol>` each (contracts/ui.md §2 "The list"), entry sentence with the arrow `aria-hidden` plus a

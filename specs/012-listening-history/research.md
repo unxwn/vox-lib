@@ -254,7 +254,10 @@ guessed from another account changes nothing.
 - **Clearing.** `DELETE /api/account/listening-history/{bookSlug}` deletes the rows and upserts a
   row in `listening_history_clears (account_id, book_id, cleared_at)`. Events whose `occurredAt` is
   at or before `cleared_at` are accepted and not stored, so a device that was offline during the
-  clear cannot bring the old history back (FR-013, "gone on every device"). Clearing never touches
+  clear cannot bring the old history back (FR-013, "gone on every device"). The comparison is of
+  the client's clock with the server's, so a device whose clock is behind by a few minutes may
+  lose events made in those minutes after a clear; accepted, as positions accept the same skew
+  (005 R7). Clearing never touches
   `listening_positions`, `book_notes` or `saved_books`.
 - **Chapters.** Places are stored as chapter positions (integers), with no foreign key to
   `chapters`, so an entry survives a chapter being replaced and keeps its text (spec edge case).
