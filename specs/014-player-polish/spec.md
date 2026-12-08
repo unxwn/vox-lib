@@ -27,6 +27,36 @@ all three are about how the site feels rather than what it can do.
   rather than as a worn surface, and asks for wear: uneven tone, grime, rubbed patches. The light
   under the pointer is a flourish, offered only where it cannot hurt anybody.
 
+## Clarifications
+
+### Session 2026-12-08
+
+- Q: Which of the book page's controls open the full player, given that the first button reads
+  «Пауза» or «Відтворити» once this book is loaded? → A: Every control on the book page whose press
+  starts or resumes playback of this book: «Слухати», «Продовжити: …», «Слухати знову з початку»,
+  «Слухати з початку», «Відтворити» (this book loaded and paused) and a chapter's play control in
+  the chapter list. «Пауза» pauses and opens nothing, and for a person who is not signed in the
+  first button stays the disclosure it is today. The notes on the book page are not start controls.
+  (recommended, to confirm with the owner)
+- Q: How do «−» and «+» behave on a typed value that is not a multiple of 5, and what may be typed?
+  → A: Digits only, read as minutes. «+» moves to the next multiple of 5 and «−» to the previous one
+  (23 becomes 25 or 20), so the value is back on the step after one press. The arrow keys in the
+  field do the same, and Page Up and Page Down move by an hour. (recommended, to confirm with the
+  owner)
+- Q: When is a custom time remembered, and how is it marked among the presets? → A: When
+  «Запустити» starts it, not while it is only typed. It joins the presets in order of length with
+  the small word «свій» under the value, and it is not added when it equals a preset. Only the last
+  one is kept. (recommended, to confirm with the owner)
+- Q: How far can a running timer be extended? → A: A timer of minutes by «+5 хв» and «+15 хв» as
+  often as wanted, up to 8 hours left, where it stops growing and the sheet says so. «До кінця
+  розділу» once, to «До кінця наступного розділу», and not at all on the book's last chapter.
+  (recommended, to confirm with the owner)
+- Q: How bright may the light under the pointer be? → A: No lighter than the ground's band already
+  allows (`--ground-grain-hi`): the light reveals the worn places in the lit colour the texture
+  already uses, so every contrast figure computed against the band stays true with the light on. A
+  brighter lamp would widen the band, which is a change to 006's contrast matrix and not part of
+  this feature. (recommended, to confirm with the owner)
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Set the timer in one press, or to any time in a few (Priority: P1)
@@ -76,8 +106,9 @@ confirm the full player opens with focus inside, and that closing returns focus 
    playback starts and the full player opens with focus on its heading.
 2. **Given** the full player opened that way, **When** they close it, **Then** the bar remains,
    playback continues, and focus returns to «Слухати».
-3. **Given** this book is already playing in the bar, **When** they press «Слухати», **Then** the
-   full player opens without restarting anything.
+3. **Given** this book is already loaded in the bar and paused, **When** they press «Відтворити»,
+   **Then** it plays on from where it was and the full player opens without restarting anything;
+   «Пауза» on the same button pauses and opens nothing.
 4. **Given** a different book is playing, **When** they press «Слухати» here, **Then** this book
    starts (as today) and the full player opens for it.
 5. **Given** playback is started from anywhere else (the bar, the catalogue's «Продовжити слухати»,
@@ -158,20 +189,22 @@ any content.
 
 - **FR-001**: The timer sheet MUST offer one-press choices of 10, 15, 20, 30, 45 minutes, 1 hour
   and «До кінця розділу», plus the listener's last custom time when it is not one of them.
-- **FR-002**: The sheet MUST offer «Свій час»: a value in minutes, changed with «−» and «+» by 5
-  minutes or typed, between 1 minute and 8 hours, shown in hours and minutes, started with
-  «Запустити». Its default is 25 minutes, or the last custom time.
+- **FR-002**: The sheet MUST offer «Свій час»: a value in minutes, changed with «−» and «+» to the
+  previous or next multiple of 5 minutes or typed as digits, between 1 minute and 8 hours, shown in
+  hours and minutes, started with «Запустити». Its default is 25 minutes, or the last custom time.
 - **FR-003**: While a timer of minutes runs, the sheet MUST offer «+5 хв» and «+15 хв», which extend
-  it without closing the sheet and announce the new remaining time. While «До кінця розділу» runs,
-  it MUST offer «До кінця наступного розділу».
-- **FR-004**: The last custom time MUST be remembered on the device.
+  it without closing the sheet and announce the new remaining time, up to 8 hours left. While «До
+  кінця розділу» runs and the current chapter is not the last, it MUST offer «До кінця наступного
+  розділу», once.
+- **FR-004**: The last custom time started with «Запустити» MUST be remembered on the device.
 - **FR-005**: Everything 009 decided about how a timer runs (the fade, what stops or keeps it, the
   bar's indication, the announcements) MUST hold unchanged.
 
 **The full player on «Слухати»**
 
-- **FR-006**: The book page's start controls («Слухати», «Продовжити», a chapter's play control)
-  MUST open the full player as playback starts, with focus inside it.
+- **FR-006**: The book page's start controls («Слухати», «Продовжити: …», «Слухати знову з
+  початку», «Слухати з початку», «Відтворити», a chapter's play control) MUST open the full player
+  as playback starts, with focus inside it. «Пауза» MUST NOT open it.
 - **FR-007**: Closing the full player opened this way MUST return focus to the control that opened
   it.
 - **FR-008**: No other way of starting playback MUST change whether the player is open.
@@ -187,8 +220,9 @@ any content.
   under the pointer, strongest where the decoration is most worn, only over the gutters.
 - **FR-012**: The light MUST be absent with touch input, reduced motion, more contrast, forced
   colours and in print, and MUST NOT redraw anything while the pointer is still.
-- **FR-013**: The light MUST NOT lower the contrast of any text or control, and MUST be dropped for
-  the visit on a device that cannot draw it smoothly.
+- **FR-013**: The light MUST NOT lower the contrast of any text or control, MUST stay inside the
+  ground's band (no lighter than `--ground-grain-hi`), and MUST be dropped for the visit on a device
+  that cannot draw it smoothly.
 
 **Throughout**
 
