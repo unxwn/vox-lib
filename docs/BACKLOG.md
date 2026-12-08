@@ -68,8 +68,7 @@ feature. VoiceOver on iOS and TalkBack on Android, each journey recorded in that
   place of `'unsafe-inline'` scripts; `404` rather than the not-found page with `200` for catalogue
   addresses the build did not emit; rate limiting IPv6 visitors by prefix rather than by whole
   address; protecting the data protection key ring with a certificate; shipping logs beyond the
-  platform's 7 days; removing the template `/api/weatherforecast` endpoint, which is public in
-  production.
+  platform's 7 days.
 
 ## Operations
 
