@@ -8,6 +8,7 @@ import { formatRunningTime } from '../catalogue/runningTime'
 import { listen, listenKind, type ListenKind } from '../library/listenAction'
 import { useSavedBook } from '../library/useSavedBook'
 import { usePlayer } from '../player/usePlayer'
+import { useFinePointer } from '../useFinePointer'
 import { useHydrated } from '../useHydrated'
 import { AuthorNames } from './AuthorLink'
 import { CoverFrame } from './CoverFrame'
@@ -71,7 +72,11 @@ const COVER_WIDTH = 270
  * done in the mini player without leaving the page. On a screen with no hover
  * the action is drawn from the start, because a tap must not be a surprise.
  * Both words are in the DOM and the stylesheet draws one, so the button's name
- * is always the word on it. Before scripts have run it is a label, as it was.
+ * is always the word on it. Before scripts have run it is a label, as it was,
+ * and so it is on a touch screen (owner, 2026-12-08): decided by the
+ * `(hover: hover) and (pointer: fine)` media query and never by user agent,
+ * where the badge has no action and no tooltip, a tap opens the book like the
+ * rest of the card, and the sentence stays the title link's description.
  *
  * The book loaded in the player is marked on every page that lists it: the
  * card is ringed and its label says «Зараз звучить» or «На паузі» instead.
@@ -92,7 +97,8 @@ export function BookCard({
   const action = useBadgeAction(book, loaded)
   const hydrated = useHydrated()
   const link = useRef<HTMLAnchorElement>(null)
-  const interactive = badge === 'action' && hydrated
+  const finePointer = useFinePointer()
+  const interactive = badge === 'action' && hydrated && finePointer
 
   const badgeClass = `book-card__availability book-card__availability--${label.kind}`
   const pill = (
@@ -114,7 +120,11 @@ export function BookCard({
   )
 
   return (
-    <li className={classes.join(' ')} onPointerEnter={action.warm} onFocus={action.warm}>
+    <li
+      className={classes.join(' ')}
+      onPointerEnter={interactive ? action.warm : undefined}
+      onFocus={interactive ? action.warm : undefined}
+    >
       <CoverFrame cover={book.cover} width={COVER_WIDTH} />
       <Heading className="book-card__title">
         <Link ref={link} to={bookHref(book.slug)} aria-describedby={hintId}>

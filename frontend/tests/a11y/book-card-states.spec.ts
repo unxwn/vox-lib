@@ -137,17 +137,42 @@ test.describe('a signed-out visitor', () => {
   })
 })
 
-test.describe('on a screen that cannot hover', () => {
+test.describe('on a touch screen', () => {
   test.use({ hasTouch: true, isMobile: true })
 
-  test('the action is drawn before the tap, with the hint as its description', async ({ page }) => {
+  test('the badge is the plain status label, with no action and no tooltip', async ({ page }) => {
     await page.goto('/books')
     await waitForHydration(page)
 
-    await expect(badge(page, TITLE)).toHaveAccessibleName('Слухати')
-    await expect(badge(page, TITLE)).toHaveAccessibleDescription(LISTEN_HINT)
-    await expect(badge(page, SOON_TITLE)).toHaveAccessibleName('Зберегти')
-    await expect(badge(page, SOON_TITLE).locator('svg')).toBeVisible()
+    // Chosen by the media query, so the label is what a touch screen gets.
+    expect(
+      await page.evaluate(() => matchMedia('(hover: hover) and (pointer: fine)').matches),
+    ).toBe(false)
+    await expect(page.locator('.book-card__button')).toHaveCount(0)
+    await expect(page.locator('.book-card__availability button')).toHaveCount(0)
+
+    await expect(card(page, TITLE).locator('.book-card__availability')).toHaveText('Можна слухати')
+    await expect(card(page, SOON_TITLE).locator('.book-card__availability')).toHaveText(
+      'Аудіо незабаром',
+    )
+    await expect(card(page, TITLE).getByRole('tooltip')).toBeHidden()
+    // The sentence is still what the title link is described by.
+    await expect(card(page, TITLE).getByRole('link', { name: TITLE })).toHaveAccessibleDescription(
+      LISTEN_HINT,
+    )
+    await expect(
+      card(page, SOON_TITLE).getByRole('link', { name: SOON_TITLE }),
+    ).toHaveAccessibleDescription(SOON_HINT)
+  })
+
+  test('a tap on the badge opens the book, as a tap on the rest of the card does', async ({
+    page,
+  }) => {
+    await page.goto('/books')
+    await waitForHydration(page)
+
+    await card(page, TITLE).locator('.book-card__availability').tap()
+    await expect(page).toHaveURL(new RegExp(`/books/${BOOK}$`))
   })
 })
 

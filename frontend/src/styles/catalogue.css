@@ -292,8 +292,9 @@
  * does not change width under the pointer, which would take it from under the
  * pointer and flicker. The one not drawn is `visibility: hidden`, which keeps
  * it out of the button's name: the name is always the word on it.
- * The action shows on hover and on keyboard focus, and from the start on a
- * screen that cannot hover, where it must not be a surprise on the tap.
+ * The action shows on hover and on keyboard focus. Only where there is a fine
+ * pointer and hover is the badge a button at all (BookCard): on a touch screen
+ * it is the plain label, and a tap on it opens the book like the rest of the card.
  */
 .book-card__status,
 .book-card__action {
@@ -315,16 +316,6 @@
   visibility: visible;
 }
 
-@media (hover: none) {
-  .book-card__button .book-card__status {
-    visibility: hidden;
-  }
-
-  .book-card__button .book-card__action {
-    visibility: visible;
-  }
-}
-
 /* The ring is drawn round the pill, the part that is seen. The button keeps its
    outline width and loses only the colour, as the title link does. */
 .book-card__button:focus-visible {
@@ -336,7 +327,7 @@
   outline-offset: var(--focus-offset);
 }
 
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .book-card__button:hover .book-card__availability--listen,
   .book-card__button:hover .book-card__availability--now,
   .book-card__static:hover .book-card__availability--listen,
@@ -379,9 +370,13 @@
   cursor: default;
 }
 
-.book-card:has(.book-card__title a:focus-visible) .book-card__hint,
-.book-card__badge:has(button:focus-visible) .book-card__hint {
-  display: block;
+/* Only where there is a fine pointer and hover, as the action is: elsewhere
+   the badge is a plain label and the hint is only the title link's description. */
+@media (hover: hover) and (pointer: fine) {
+  .book-card:has(.book-card__title a:focus-visible) .book-card__hint,
+  .book-card__badge:has(button:focus-visible) .book-card__hint {
+    display: block;
+  }
 }
 
 /* A hint reaches past its card, so the card it belongs to is drawn above its
