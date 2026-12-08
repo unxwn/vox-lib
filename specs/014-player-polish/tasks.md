@@ -79,7 +79,10 @@ running timer (FR-001 to FR-005).
   розділу», and the field's default is 95; a remembered 30 adds no chip;
   (e) with a 20 minute timer running, «+15 хв» keeps the sheet open, keeps focus on the button, and
   the status region (`[role="status"]` outside the player) reads `/^Таймер сну: ще (34|35)
-  хвилин/`; «20 хв» stays the checked chip;
+  хвилин/` (select the provider's region, the `.visually-hidden[role="status"]` that is a sibling
+  of `.player`, not any `[role="status"]`); «20 хв» stays the checked chip; with 470 minutes left
+  (a 480 minute custom timer moved 10 minutes on `page.clock`), «+15 хв» has
+  `aria-disabled="true"` and the status shows «Не більше 8 годин.»;
   (f) spinbutton keys: from 23, ArrowUp → 25, ArrowDown → 20, PageUp → 80, Home → 1, End → 480;
   «−» at 1 and «+» at 480 have `aria-disabled="true"` and stay focusable;
   (g) layout: at 390 × 640 with a timer running and a remembered 95, the dialog's
@@ -134,7 +137,9 @@ running timer (FR-001 to FR-005).
   comment's placement paragraph true
 - [ ] T012 [US1] Rebuild `TimerSheet` in `frontend/src/player/SleepTimerControl.tsx` to
   contracts/ui.md section 1: the status block with «Вимкнути» and the extension buttons (from
-  `ends`, `canAdd5`, `canAdd15`, and the last-chapter check from `usePlayer().state`); the presets
+  `ends`, `canAdd5`, `canAdd15`, and the last-chapter check from `usePlayer().state`; a button
+  that would pass 8 hours gets `aria-disabled="true"` and the status adds «Не більше 8 годин.»); the
+  presets
   from `presetsWith(readCustomMinutes())` as `ChoiceChip`s, the remembered one with `note="свій"` and
   `className="chip--own"`; a second `<fieldset>` with a visible `<legend className="sheet__legend">`
   «Свій час» holding the row: «−» button (`MinusIcon`, `aria-label` «Менше на 5 хвилин»), the field
@@ -207,8 +212,11 @@ closing returns focus; other starts leave the view as it was (spec US2).
   `player-settings.spec.ts`, `player-layout.spec.ts`, `listening-position.spec.ts`,
   `notes.spec.ts`, `save-toggle.spec.ts`, `book.spec.ts`, `book-progress.spec.ts` (find each with
   `grep -n "Слухати\|toggle" frontend/tests/a11y/<file>`). Replace a toggle click meant to expand
-  with `expandPlayer`, and add `collapsePlayer` where the test goes on to use the page. Do not
-  change what a test asserts otherwise
+  with `expandPlayer`, and add `collapsePlayer` where the test goes on to use the page. An assertion
+  that focus stays on the book page's listening button after a press that starts playback (005
+  FR-031 and the `ListenControl` doc comment) is superseded by 014 FR-006 for those controls only:
+  change it to focus on `.player__heading`, then on the button after `collapsePlayer`, and say so
+  in a comment naming 014 FR-006. Do not change what a test asserts otherwise
 
 ### Implementation
 
@@ -303,7 +311,9 @@ contrast specs pass unchanged (spec US3).
   The band test and both 1.09 floors must pass unchanged; update only the measurement numbers in
   their comments (the floor itself is never lowered). If the floor fails, strengthen the wear in the
   generator within the approved look and tell the owner; if «no stroke stands out» fails, thin the
-  lips
+  lips. Re-measure the bright-pixel share on the real page here: if it differs from the preview's,
+  set T024's ceiling 25% above the real page's figure, provided that stays below what today's plate
+  measured when T024 first failed, and record both numbers in the test's comment
 - [ ] T029 [US3] Create `specs/014-player-polish/manual-verification.md` with a «Worn ground»
   section: screenshots of the catalogue at 1440 × 900 and 390 × 844 compared with the approved
   stills, by eye, with the date and the result. Commit `feat(web): wear the ground`
@@ -359,14 +369,15 @@ more contrast, forced colours and over content (spec US4).
   `.ground__plate` and before the `<svg>`; add a sentence to the doc comment
 - [ ] T034 [US4] In `frontend/src/styles/ground.css`: `.ground__lamp` (`display: none`; `position:
   absolute; top: 0; left: 0; width: 480px; height: 480px; border-radius: 50%; overflow: hidden;
-  mask-image: radial-gradient(closest-side, #000, transparent); opacity: 0; transition: opacity
+  mask-image: radial-gradient(closest-side, var(--ground-grain-hi), transparent); opacity: 0;
+  transition: opacity
   400ms ease-out`), shown with `display: block; will-change: transform, opacity` only inside the
   `LIGHT_QUERY` media query (a comment naming `GroundLight.tsx`'s constant as the twin);
   `[data-lit]` sets `opacity: 1`; `[data-dropped]` is `display: none`; `.ground__lamp-glow`
   (`width: 100vw; height: 100vh; background: url('../assets/ground-light.png') 0 0 / 768px 768px
-  repeat; will-change: transform`); `@media print { .ground__lamp { display: none; } }`. If
-  `check-design-tokens.mjs` rejects `#000` in the mask, use a token or `black` as the script allows,
-  since a mask's colour is only its alpha
+  repeat; will-change: transform`); `@media print { .ground__lamp { display: none; } }`. A mask
+  reads only alpha, so any opaque token serves in the gradient and no colour literal is needed
+  (`check-design-tokens.mjs` rejects them outside `tokens.css`)
 - [ ] T035 [US4] Run `pnpm --filter frontend exec playwright test tests/a11y/ground-light.spec.ts
   tests/a11y/contrast.spec.ts tests/a11y/high-contrast.spec.ts`; fix until green; `pnpm
   format:check && pnpm lint && pnpm build`. Add a «Light» section to

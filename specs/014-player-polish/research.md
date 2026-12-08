@@ -258,7 +258,7 @@ before the stamp:
 
 ```
 .ground__lamp           position: absolute; a 480 px square; border-radius 50%; overflow hidden;
-                        mask-image: radial-gradient(closest-side, #000, transparent);
+                        mask-image: radial-gradient(closest-side, opaque token, transparent);
                         transform: translate3d(x - 240px, y - 240px, 0); opacity 0 or 1
   .ground__lamp-glow    100vw by 100vh; background: url(ground-light.png) 768px tiles from the
                         viewport's origin; transform: translate3d(240px - x, 240px - y, 0)
