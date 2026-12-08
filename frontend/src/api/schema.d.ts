@@ -40,9 +40,6 @@ export interface paths {
     /** Send a message to the library's owner */
     post: operations["SendFeedback"];
   };
-  "/api/weatherforecast": {
-    get: operations["GetWeatherForecast"];
-  };
   "/api/account/antiforgery-token": {
     /** Obtain the antiforgery token for this browser */
     get: operations["GetAntiforgeryToken"];
@@ -334,15 +331,6 @@ export interface components {
       accountId: string;
       token: null | string;
     };
-    WeatherForecast: {
-      /** Format: date */
-      date: string;
-      /** Format: int32 */
-      temperatureC: number;
-      summary: null | string;
-      /** Format: int32 */
-      temperatureF?: number;
-    };
   };
   responses: never;
   parameters: never;
@@ -542,16 +530,6 @@ export interface operations {
       429: {
         content: {
           "application/problem+json": components["schemas"]["ProblemDetails"];
-        };
-      };
-    };
-  };
-  GetWeatherForecast: {
-    responses: {
-      /** @description OK */
-      200: {
-        content: {
-          "application/json": components["schemas"]["WeatherForecast"][];
         };
       };
     };

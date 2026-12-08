@@ -38,13 +38,12 @@ personal to one person and there is no fixed document to emit. The build writes
 `frontend/build/client/__spa-fallback.html` for them, and whatever serves the
 built frontend has to answer unknown paths with that file rather than a 404.
 
-| URL                                       | What                                 |
-| ----------------------------------------- | ------------------------------------ |
-| http://localhost:5173                     | React app                            |
-| http://localhost:5080/health              | API liveness probe                   |
-| http://localhost:5080/api/weatherforecast | Sample endpoint the React app calls  |
-| http://localhost:5080/openapi/v1.json     | OpenAPI 3.1 document                 |
-| http://localhost:8025                     | Mailpit, where development mail goes |
+| URL                                   | What                                 |
+| ------------------------------------- | ------------------------------------ |
+| http://localhost:5173                 | React app                            |
+| http://localhost:5080/health          | API liveness probe                   |
+| http://localhost:5080/openapi/v1.json | OpenAPI 3.1 document                 |
+| http://localhost:8025                 | Mailpit, where development mail goes |
 
 `backend/src/VoxLib.Api/VoxLib.Api.http` has ready-made requests (REST Client extension).
 
