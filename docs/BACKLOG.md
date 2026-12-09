@@ -78,6 +78,13 @@ feature. VoiceOver on iOS and TalkBack on Android, each journey recorded in that
   because the build bakes the site origin and cover addresses into the pages (010 research R3).
 - **Edge caching of audio**, if latency ever matters: R2 behind a custom domain with a token check
   at the edge, since presigned addresses work only on the S3 endpoint and are not cacheable.
+- **Database capacity before the address is shared publicly** (owner, 2026-12-09): move Neon to
+  its paid Launch plan with autoscaling from 0.25 to 2 CU, and set a spending alert, before the link
+  goes out. On the free plan a burst of visitors only makes pages slower, because the compute
+  cannot grow past its maximum; it is steady use that hurts, because it keeps the compute awake
+  and spends the 100 free compute hours, after which Neon suspends it until the month ends and
+  the site is down. A fixed 2 CU on the free plan would make that worse, spending the hours in
+  about 50 awake hours. See the Neon line of «What it costs» in `docs/DEPLOYMENT.md`.
 
 ## Product: next features
 
