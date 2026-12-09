@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test'
+import { expect, type BrowserContext, type Page } from '@playwright/test'
 import { freshEmail, goodPassword } from './account-support'
 import { waitForHydration } from './support'
 
@@ -125,6 +125,25 @@ export async function signIn(page: Page): Promise<string> {
   await page.waitForURL((url) => url.pathname !== '/sign-in')
 
   return email
+}
+
+/**
+ * A session of its own for the next test, through the API rather than the
+ * screens. The API never signs in over a session (it answers 409), so a test
+ * that signs in again through «Увійти» ends the session it held first, and a
+ * stored state shared by a serial file names a dead session from then on.
+ */
+export async function freshSession(context: BrowserContext, address: string) {
+  await context.clearCookies()
+  await context.request.get('/api/account/antiforgery-token')
+
+  const token = (await context.cookies()).find((cookie) => cookie.name === 'XSRF-TOKEN')
+  const response = await context.request.post('/api/account/session', {
+    headers: { 'X-XSRF-TOKEN': decodeURIComponent(token?.value ?? '') },
+    data: { email: address, password: goodPassword },
+  })
+
+  expect(response.ok(), 'a fresh session for the test').toBe(true)
 }
 
 /**

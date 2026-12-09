@@ -178,6 +178,14 @@ pnpm lint     # oxlint
   what the provider last saw. The same ordering applies to any provider that derives state from
   the session and has children that act on mount.
 
+- **The API never signs in over a session: `POST /api/account/session` from a browser that already
+  holds a valid one answers 409 `already-signed-in`.** With sessions kept on the server, the cookie
+  handler renews the session a request arrived with in place, so signing in over it gave the old
+  cookie to the new account (session fixation). `signIn` in `frontend/src/api/account.ts` signs out
+  and tries once more, which starts a session under a new key and ends the old one. A spec that
+  shares one stored state across tests and signs in again inside a test therefore leaves the next
+  test a dead cookie; give each test its own session (`freshSession` in `session-fixture.ts`).
+
 - **A 401 from authorization skips endpoint filters, so `no-store` on it is set in
   `OnRedirectToLogin`.** The policy refuses before any filter runs, so `NoStoreFilter` never sees
   the response, and the personal reads under `/api/account` would answer 401 with no

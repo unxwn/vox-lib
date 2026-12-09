@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 import { goodPassword } from './account-support'
 import { BOOK, COMPILED_BOOK } from './pages'
-import { pressSignOut, signIn } from './session-fixture'
+import { freshSession, pressSignOut, signIn } from './session-fixture'
 import {
   clearSingleChapterBook,
   seedSingleChapterBook,
@@ -146,7 +146,9 @@ test.describe('playing a chapter, signed in', () => {
 
   test.use({ storageState: STATE })
 
-  test.beforeEach(async ({ page }) => {
+  test.beforeEach(async ({ page, context }) => {
+    // One test signs in again through «Увійти», which ends the stored session.
+    await freshSession(context, email)
     await wrapMediaSession(page)
   })
 
