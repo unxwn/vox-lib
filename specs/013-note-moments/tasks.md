@@ -440,7 +440,7 @@ saves and is announced.
   has two audio elements; the second is the note preview's, nothing that saves or reports the
   position may listen to it, and a live region outside a modal `<dialog>` is inert while it is
   open, so a sheet that announces needs its own region (research R1, R3)
-- [ ] T044 Run the full gate once: `dotnet format backend/VoxLib.slnx --verify-no-changes`,
+- [x] T044 Run the full gate once: `dotnet format backend/VoxLib.slnx --verify-no-changes`,
   `dotnet test backend/VoxLib.slnx`, `pnpm format:check && pnpm lint && pnpm build`,
   `pnpm --filter frontend test:unit`, then `pnpm --filter frontend test:a11y` once (the account
   rate limit, CLAUDE.md). Fix what fails
