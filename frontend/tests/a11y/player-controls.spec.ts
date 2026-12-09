@@ -892,9 +892,22 @@ test.describe('the player controls, signed in', () => {
     // The knob goes to the top of the grid; the seek and the words stop at
     // the real end.
     await expect(slider).toHaveValue(String(top))
-    await expect(slider).toHaveAttribute('aria-valuetext', positionInWords(end, end))
-    await expect.poll(async () => (await audio(page)).currentTime).toBeGreaterThanOrEqual(end)
-    expect((await audio(page)).currentTime).toBeLessThan(end + 1)
+
+    // A variable bit rate recording's duration is an estimate that the browser
+    // refines as more of it arrives (6757 became 6759 under load), and the
+    // player follows it, so the words are compared with the duration as it is
+    // when they are read, not as it was before End.
+    await expect
+      .poll(async () => {
+        const now = Math.floor((await audio(page)).duration)
+
+        return (await slider.getAttribute('aria-valuetext')) === positionInWords(now, now)
+      })
+      .toBe(true)
+
+    const final = Math.floor((await audio(page)).duration)
+    await expect.poll(async () => (await audio(page)).currentTime).toBeGreaterThanOrEqual(final)
+    expect((await audio(page)).currentTime).toBeLessThan(final + 1)
   })
 
   test('a seek near the end of the longest chapter plays within 3 seconds', async ({ page }) => {
