@@ -5,7 +5,6 @@ import { NoteIcon } from '../components/icons'
 import { DockItem } from '../player/DockItem'
 import { PlayerSheet } from '../player/PlayerSheet'
 import type { NoteHold } from '../player/PlayerProvider'
-import { clockTime } from '../player/timeInWords'
 import { usePlayer } from '../player/usePlayer'
 import {
   NOTE_ANNOUNCEMENTS,
@@ -14,6 +13,8 @@ import {
   REMAINING_HINT_BELOW,
   remainingText,
 } from './messages'
+import { MomentButton } from './MomentButton'
+import { MomentEditor, type Moment } from './MomentEditor'
 import { useBookNotes, useKeepNotes } from './NotesProvider'
 
 /**
@@ -122,8 +123,10 @@ export function NoteDockItem({
 }
 
 /**
- * The composer: the moment and chapter it will be kept against, a field, and
- * «Зберегти нотатку». An empty field is refused in words and keeps focus in
+ * The composer: the moment and chapter it will be kept against, as a button
+ * that opens the moment editor (013), a field, and «Зберегти нотатку». The
+ * moment starts as the one the sheet opened at and is whatever «Готово» in the
+ * editor last left. An empty field is refused in words and keeps focus in
  * the field; a failed save is said next to it and the sheet stays, so what was
  * written is not lost.
  */
@@ -146,13 +149,17 @@ function NoteSheet({
   const problemId = useId()
   const [text, setText] = useState('')
   const [problem, setProblem] = useState('')
+  const [moment, setMoment] = useState<Moment>({
+    chapterPosition: hold.chapterPosition,
+    offsetSeconds: hold.offsetSeconds,
+  })
+  const [editing, setEditing] = useState(false)
+  const momentButton = useRef<HTMLButtonElement>(null)
   const saving = useRef(false)
 
   // A session that ends while this is open must not take it, and the text, away.
   useKeepNotes(true)
 
-  const chapterTitle =
-    book.chapters.find((chapter) => chapter.position === hold.chapterPosition)?.title ?? ''
   const remaining = NOTE_MAX_LENGTH - text.length
 
   async function save() {
@@ -169,11 +176,7 @@ function NoteSheet({
     saving.current = true
     setProblem('')
 
-    const written = await create({
-      chapterPosition: hold.chapterPosition,
-      offsetSeconds: hold.offsetSeconds,
-      text,
-    })
+    const written = await create({ ...moment, text })
 
     saving.current = false
 
@@ -198,49 +201,72 @@ function NoteSheet({
     field.current?.focus()
   }
 
+  // The editor is the sheet's sibling and not its child, so it is a second
+  // modal dialog over this one in the top layer, and its Escape is its own.
   return (
-    <PlayerSheet title="Нотатка" opener={opener} onClose={onClose} initialFocus={field}>
-      <p className="note-where">
-        <span className="count count--time">{clockTime(hold.offsetSeconds)}</span>
-        <span lang={book.language}>{chapterTitle}</span>
-      </p>
+    <>
+      <PlayerSheet title="Нотатка" opener={opener} onClose={onClose} initialFocus={field}>
+        <div className="note-where">
+          <MomentButton
+            book={book}
+            chapterPosition={moment.chapterPosition}
+            offsetSeconds={moment.offsetSeconds}
+            expanded={editing}
+            onPress={() => setEditing(true)}
+            buttonRef={momentButton}
+          />
+        </div>
 
-      <label htmlFor={fieldId} className="visually-hidden">
-        Текст нотатки
-      </label>
-      <textarea
-        ref={field}
-        id={fieldId}
-        className="note-field"
-        rows={5}
-        maxLength={NOTE_MAX_LENGTH}
-        value={text}
-        placeholder="Що хочете запам’ятати?"
-        aria-invalid={problem === '' ? undefined : true}
-        aria-describedby={problem === '' ? hintId : `${problemId} ${hintId}`}
-        onChange={(event) => {
-          setText(event.target.value)
-          setProblem('')
-        }}
-      />
+        <label htmlFor={fieldId} className="visually-hidden">
+          Текст нотатки
+        </label>
+        <textarea
+          ref={field}
+          id={fieldId}
+          className="note-field"
+          rows={5}
+          maxLength={NOTE_MAX_LENGTH}
+          value={text}
+          placeholder="Що хочете запам’ятати?"
+          aria-invalid={problem === '' ? undefined : true}
+          aria-describedby={problem === '' ? hintId : `${problemId} ${hintId}`}
+          onChange={(event) => {
+            setText(event.target.value)
+            setProblem('')
+          }}
+        />
 
-      <p id={problemId} className="note-problem" role="alert">
-        {problem}
-      </p>
+        <p id={problemId} className="note-problem" role="alert">
+          {problem}
+        </p>
 
-      <p id={hintId} className="sheet__hint">
-        {remaining < REMAINING_HINT_BELOW && <span>{remainingText(remaining)}. </span>}
-        {hold.wasPlaying && 'Поки ви пишете, книжка стоїть на паузі.'}
-      </p>
+        <p id={hintId} className="sheet__hint">
+          {remaining < REMAINING_HINT_BELOW && <span>{remainingText(remaining)}. </span>}
+          {hold.wasPlaying && 'Поки ви пишете, книжка стоїть на паузі.'}
+        </p>
 
-      <div className="sheet__actions">
-        <button type="button" className="sheet__button sheet__button--primary" onClick={save}>
-          Зберегти нотатку
-        </button>
-        <button type="button" className="sheet__button" onClick={onClose}>
-          Скасувати
-        </button>
-      </div>
-    </PlayerSheet>
+        <div className="sheet__actions">
+          <button type="button" className="sheet__button sheet__button--primary" onClick={save}>
+            Зберегти нотатку
+          </button>
+          <button type="button" className="sheet__button" onClick={onClose}>
+            Скасувати
+          </button>
+        </div>
+      </PlayerSheet>
+
+      {editing && (
+        <MomentEditor
+          book={book}
+          initial={moment}
+          opener={momentButton}
+          onDone={(next) => {
+            setMoment(next)
+            setEditing(false)
+          }}
+          onCancel={() => setEditing(false)}
+        />
+      )}
+    </>
   )
 }

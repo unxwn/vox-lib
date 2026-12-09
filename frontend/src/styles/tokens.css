@@ -260,6 +260,8 @@
      opener (011 research R4): room for four chips of «1,75×» with their check
      marks in a row. Below 40em the sheet is as wide as the screen. */
   --sheet-width: 23rem;
+  /* The moment editor stands wider than the other sheets: a slider and four nudges in a row. */
+  --sheet-width-editor: 26rem;
 
   /* The phone navigation drawer's width (011 research R7), which the stylesheet
      caps at 85% of the screen so a sliver of the page stays to press on. */

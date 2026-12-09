@@ -65,10 +65,7 @@ export async function readNotes(slug: string): Promise<ListRead<Notes>> {
   }
 }
 
-function interpret(
-  result: Awaited<ReturnType<typeof send<Note>>>,
-  onCreate: boolean,
-): NoteWrite {
+function interpret(result: Awaited<ReturnType<typeof send<Note>>>, onCreate: boolean): NoteWrite {
   if (result.ok) {
     return { result: 'done', note: result.value }
   }

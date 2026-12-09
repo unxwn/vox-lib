@@ -26,6 +26,7 @@ import { chapterNumberIn } from './chapterNumber'
 import * as mediaSession from './mediaSession'
 import { DEFAULT_RATE, readPlaybackRate, writePlaybackRate } from './playbackRate'
 import { PositionSync, type Snapshot } from './positionSync'
+import { PreviewPlayer, type PreviewOutcome } from './preview'
 import { needsRecovery, RecordingAddresses, type GrantFailure } from './recordingAccess'
 import { readSkipIntervals, writeSkipIntervals, type SkipIntervals } from './skipIntervals'
 import {
@@ -306,6 +307,21 @@ export type PlayerContextValue = {
    * a failure, or a person pressing play themselves.
    */
   resumeAfterNote: (hold: NoteHold) => void
+  /**
+   * Plays three seconds of a chapter from a moment for the note editor, on an
+   * audio element of its own (013 research R1). Call it synchronously from the
+   * press, so the element is unlocked before the first await. If the player is
+   * playing it is paused first and stays paused afterwards: nothing resumes on
+   * its own. The player's position, chapter, saves and way back are never
+   * touched. Resolves once the preview has started, or with why it could not.
+   */
+  preview: (
+    book: BookDetail,
+    chapterPosition: number,
+    offsetSeconds: number,
+  ) => Promise<PreviewOutcome>
+  /** Ends a preview that is still playing, and one still being asked for. */
+  stopPreview: () => void
   /** Says something politely, in the one status region (FR-017 of 011). */
   announce: (text: string) => void
   /** Pauses and saves the position, with anything still queued. For before signing out. */
@@ -437,6 +453,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const [announcement, setAnnouncement] = useState('')
 
   const audioRef = useRef<HTMLAudioElement>(null)
+  /** The note editor's preview element: nothing that saves or reports the position listens to it. */
+  const previewRef = useRef<HTMLAudioElement>(null)
   const [addresses] = useState(() => new RecordingAddresses())
   const [progress] = useState(() => new ProgressStore())
   const [sleep] = useState(() => new SleepTimerStore())
@@ -476,6 +494,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const loaded = useRef<Loaded | null>(null)
   /** The person's intent, mirrored from `state.playing` for the same reason. */
   const wantsToPlay = useRef(false)
+  const [previewer] = useState(() => new PreviewPlayer())
   /**
    * Bumped by whatever decides what plays: loading a chapter, a stop on a
    * problem, a play, clearing the player. A note sheet's pause belongs to the
@@ -1427,6 +1446,37 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     [playOn],
   )
 
+  const preview = useCallback(
+    (book: BookDetail, chapterPosition: number, offsetSeconds: number) => {
+      // First, inside the press, before anything is awaited.
+      previewer.unlock()
+
+      // The player's own element must already be paused when the other one
+      // plays: iOS pauses one when another starts, and its `pause` handler
+      // would then fire from the platform. The pause saves the position it
+      // truly has. `noteEpoch` is left alone, so a note sheet's hold made
+      // before the preview still resumes playback when it closes.
+      if (wantsToPlay.current) {
+        interrupt()
+        pause()
+      }
+
+      const length =
+        book.chapters.find((chapter) => chapter.position === chapterPosition)?.runningTimeSeconds ??
+        0
+
+      return previewer.play(book.slug, chapterPosition, offsetSeconds, length, rate.current)
+    },
+    [interrupt, pause, previewer],
+  )
+
+  const stopPreview = useCallback(() => {
+    // Ending a preview by hand is the same event as one ending by itself.
+    if (previewer.stop() && loaded.current !== null && !wantsToPlay.current) {
+      mediaSession.mirror('paused')
+    }
+  }, [previewer])
+
   const pauseAndSave = useCallback(async () => {
     if (loaded.current !== null) {
       pause()
@@ -1444,6 +1494,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
     loadToken.current++
     noteEpoch.current++
+    previewer.stop()
     loaded.current = null
     switching.current = false
     wantsToPlay.current = false
@@ -1473,7 +1524,23 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     window.clearTimeout(repeatTimer.current)
     spoken.current = ''
     setAnnouncement('')
-  }, [addresses, applySleep, history, progress, recordNow, restoreVolume, sync, wayBack])
+  }, [addresses, applySleep, history, previewer, progress, recordNow, restoreVolume, sync, wayBack])
+
+  // The preview element is attached to its player once it exists. The player's
+  // own place is not the preview's, so when one ends by itself a platform that
+  // showed it in its media notification is told, as it was before, that the book
+  // is paused. Not when the player is playing: that play ended the preview, and
+  // the book is what plays.
+  useEffect(() => {
+    previewer.attach(previewRef.current)
+    previewer.onEnded = () => {
+      if (loaded.current !== null && !wantsToPlay.current) {
+        mediaSession.mirror('paused')
+      }
+    }
+
+    return () => previewer.attach(null)
+  }, [hydrated, previewer])
 
   // Saving runs only for somebody signed in (P3 scenario 8), and signing in,
   // on page load or on this page, sends what was left queued.
@@ -1577,6 +1644,10 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     }
 
     const onPlaying = () => {
+      // A play from the lock screen or a headphone button ends any preview: the
+      // book is what plays now.
+      previewer.stop()
+
       if (loaded.current === null || switching.current) {
         return
       }
@@ -1866,6 +1937,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     history,
     load,
     placeOf,
+    previewer,
     progress,
     recordNow,
     restoreVolume,
@@ -1899,6 +1971,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         setSleepTimer,
         pauseForNote,
         resumeAfterNote,
+        preview,
+        stopPreview,
         announce,
         pauseAndSave,
         clear,
@@ -1916,6 +1990,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       </div>
 
       {hydrated && <audio ref={audioRef} preload="none" />}
+      {/* The note editor's preview (013 R1): a second element, so nothing that listens to the first can see it. */}
+      {hydrated && <audio ref={previewRef} preload="none" />}
     </PlayerContext>
   )
 }

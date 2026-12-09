@@ -1,0 +1,466 @@
+import AxeBuilder from '@axe-core/playwright'
+import { expect, test, type BrowserContext, type Locator, type Page } from '@playwright/test'
+import { elapsedInWords, positionInWords } from '../../src/player/timeInWords'
+import { BOOK } from './pages'
+import { signIn } from './session-fixture'
+import { waitForHydration } from './support'
+
+/**
+ * 013: choosing a note's moment (US1 to US3). The moment is a button in the
+ * note sheet and in a note's edit; it opens the moment editor, a second modal
+ * sheet with a slider, four nudges, a time field, «Поточна позиція» and a
+ * three-second preview that plays on an element of its own and leaves the
+ * player where it was.
+ *
+ * One account signs in once for the file (a mailbox round trip is slow), every
+ * test starts in a fresh context made from the saved session, and every test
+ * that saves a note removes it through the API afterwards.
+ */
+
+const STATE = 'test-results/note-moments-state.json'
+const BOOK_PATH = `/books/${BOOK}`
+const SECOND_CHAPTER = 'Частина 1, розділ 1'
+/** The chapter's catalogue length, 11096 seconds, as the seed has it. */
+const SECOND_CHAPTER_LENGTH = 11096
+const SECOND_CHAPTER_END = '3:04:56'
+
+function player(page: Page) {
+  return page.getByRole('region', { name: 'Програвач' })
+}
+
+function dockNote(page: Page) {
+  return player(page)
+    .getByRole('group', { name: 'Дії програвача' })
+    .getByRole('button', { name: 'Нотатка', exact: true })
+}
+
+function composer(page: Page) {
+  return page.getByRole('dialog', { name: 'Нотатка', exact: true })
+}
+
+function editor(page: Page) {
+  return page.getByRole('dialog', { name: 'Момент нотатки' })
+}
+
+function momentButton(page: Page) {
+  return composer(page).getByRole('button', { name: /^Змінити момент:/ })
+}
+
+function paused(page: Page) {
+  return page.evaluate(() => document.querySelector('audio')?.paused)
+}
+
+/**
+ * Whether the preview element is playing a recording. Not just "not paused": the
+ * empty element is "playing" once unlocked, with nothing loaded (`networkState`
+ * is 0, empty), and it keeps its last address in `currentSrc` after it has
+ * stopped.
+ */
+function previewPlaying(page: Page) {
+  return page.evaluate(() => {
+    const element = document.querySelectorAll('audio')[1]
+
+    return element !== undefined && !element.paused && element.networkState !== 0
+  })
+}
+
+/** «33:02» or «1:02:30» as seconds. */
+function seconds(clock: string): number {
+  return clock.split(':').reduce((total, part) => total * 60 + Number(part), 0)
+}
+
+async function openBook(page: Page) {
+  await page.goto(BOOK_PATH)
+  await waitForHydration(page)
+  await expect(page.locator('.session-menu__slot[data-session="signedIn"]')).toBeAttached()
+}
+
+/** Starts a chapter from the book page, waits for it to play, and opens the expanded view. */
+async function listenAndExpand(page: Page, chapter: string) {
+  await openBook(page)
+  await page
+    .getByRole('main')
+    .getByRole('button', { name: `Слухати розділ ${chapter}` })
+    .click()
+  await expect.poll(() => paused(page), { timeout: 10_000 }).toBe(false)
+
+  const toggle = player(page).getByRole('button', { name: 'Розгорнути програвач' })
+
+  if ((await toggle.getAttribute('aria-expanded')) !== 'true') {
+    await toggle.click()
+  }
+
+  await expect(dockNote(page)).toBeVisible()
+}
+
+async function playFrom(page: Page, at: number) {
+  await expect
+    .poll(() => page.evaluate(() => document.querySelector('audio')!.duration), { timeout: 10_000 })
+    .toBeGreaterThan(at)
+  await page.evaluate((to) => {
+    document.querySelector('audio')!.currentTime = to
+  }, at)
+  await expect
+    .poll(() => page.evaluate(() => document.querySelector('audio')!.currentTime), {
+      timeout: 10_000,
+    })
+    .toBeGreaterThan(at)
+}
+
+/** Chapter 2 at about 1:40, the note sheet open and the book paused behind it. */
+async function openSheet(page: Page) {
+  await listenAndExpand(page, SECOND_CHAPTER)
+  await playFrom(page, 100)
+  await dockNote(page).click()
+  await expect(composer(page)).toBeVisible()
+  await expect.poll(() => paused(page)).toBe(true)
+}
+
+async function openEditor(page: Page) {
+  await momentButton(page).click()
+  await expect(editor(page)).toBeVisible()
+}
+
+/** The moment, in seconds, as the moment button draws it. */
+async function sheetMoment(page: Page): Promise<number> {
+  return seconds(
+    (await composer(page).locator('.note-moment .count').first().textContent())?.trim() ?? '',
+  )
+}
+
+/** What the editor's readout shows, in seconds. */
+async function editorMoment(page: Page): Promise<number> {
+  return seconds((await editor(page).locator('.moment-editor__now').textContent())?.trim() ?? '')
+}
+
+function slider(page: Page) {
+  return editor(page).getByRole('slider', { name: 'Момент у розділі' })
+}
+
+function status(scope: Locator) {
+  return scope.getByRole('status')
+}
+
+async function antiforgeryHeader(context: BrowserContext) {
+  await context.request.get('/api/account/antiforgery-token')
+  const cookie = (await context.cookies()).find((entry) => entry.name === 'XSRF-TOKEN')
+
+  return { 'X-XSRF-TOKEN': decodeURIComponent(cookie?.value ?? '') }
+}
+
+/** Deletes the signed-in account's note with this text on the book, through the API. */
+async function removeNoteByText(page: Page, text: string) {
+  const context = page.context()
+  const listed = await context.request.get(`/api/account/notes/${BOOK}`)
+  const { items } = (await listed.json()) as { items: { id: string; text: string }[] }
+  const found = items.find((item) => item.text === text)
+
+  if (found !== undefined) {
+    await context.request.delete(`/api/account/notes/${BOOK}/${found.id}`, {
+      headers: await antiforgeryHeader(context),
+    })
+  }
+}
+
+test.describe.configure({ mode: 'serial' })
+
+test.beforeAll(async ({ browser }) => {
+  const context = await browser.newContext({ storageState: undefined })
+  await signIn(await context.newPage())
+  await context.storageState({ path: STATE })
+  await context.close()
+})
+
+test.describe('the moment editor in the note sheet', () => {
+  test.use({ storageState: STATE })
+
+  test('the moment is a button that opens the editor with focus on the slider', async ({
+    page,
+  }) => {
+    await openSheet(page)
+
+    const button = momentButton(page)
+
+    await expect(button).toHaveAccessibleName(/^Змінити момент: \d+:\d\d Частина 1, розділ 1$/)
+    await expect(button).toHaveAttribute('aria-haspopup', 'dialog')
+    await expect(button).toHaveAttribute('aria-expanded', 'false')
+
+    const at = await sheetMoment(page)
+
+    await button.click()
+
+    await expect(editor(page)).toBeVisible()
+    await expect(button).toHaveAttribute('aria-expanded', 'true')
+    await expect(slider(page)).toBeFocused()
+    await expect(slider(page)).toHaveAttribute(
+      'aria-valuetext',
+      positionInWords(at, SECOND_CHAPTER_LENGTH),
+    )
+  })
+
+  test('the nudges move the moment by their step and say so once', async ({ page }) => {
+    await openSheet(page)
+
+    const start = await sheetMoment(page)
+
+    await openEditor(page)
+    await editor(page).getByRole('button', { name: '−5 с' }).click()
+    await editor(page).getByRole('button', { name: '−5 с' }).click()
+
+    expect(await editorMoment(page)).toBe(start - 10)
+    await expect(status(editor(page))).toHaveText(`Момент: ${elapsedInWords(start - 10)}`)
+
+    await editor(page).getByRole('button', { name: '+15 с' }).click()
+    expect(await editorMoment(page)).toBe(start + 5)
+  })
+
+  test('the slider keys move by five, fifteen and sixty seconds, to the edges, and add nothing to the status', async ({
+    page,
+  }) => {
+    await openSheet(page)
+
+    const start = await sheetMoment(page)
+
+    await openEditor(page)
+    await expect(slider(page)).toBeFocused()
+
+    await page.keyboard.press('ArrowLeft')
+    expect(await editorMoment(page)).toBe(start - 5)
+
+    await page.keyboard.press('Shift+ArrowLeft')
+    expect(await editorMoment(page)).toBe(start - 20)
+
+    await page.keyboard.press('PageDown')
+    expect(await editorMoment(page)).toBe(Math.max(start - 80, 0))
+
+    await page.keyboard.press('Home')
+    expect(await editorMoment(page)).toBe(0)
+
+    await page.keyboard.press('End')
+    expect(await editorMoment(page)).toBe(SECOND_CHAPTER_LENGTH)
+    await expect(editor(page).locator('.moment-editor__now')).toHaveText(SECOND_CHAPTER_END)
+
+    // The slider's own value text is what is spoken; the region stays silent (C5).
+    await expect(status(editor(page))).toHaveText('')
+  })
+
+  test('a typed time is applied when the field is left; one that is not a time, or not in the chapter, is refused in words', async ({
+    page,
+  }) => {
+    await openSheet(page)
+    await openEditor(page)
+
+    const field = editor(page).getByRole('textbox', { name: 'Час у розділі' })
+
+    await field.fill('32:50')
+    await page.keyboard.press('Tab')
+    expect(await editorMoment(page)).toBe(32 * 60 + 50)
+    await expect(status(editor(page))).toHaveText(`Момент: ${elapsedInWords(32 * 60 + 50)}`)
+
+    await field.fill('99:99')
+    await page.keyboard.press('Tab')
+    await expect(editor(page).getByRole('alert')).toHaveText('Напишіть час як 32:50 або 1:02:30.')
+    await expect(field).toHaveAttribute('aria-invalid', 'true')
+    expect(await editorMoment(page)).toBe(32 * 60 + 50)
+
+    await field.fill('abc')
+    await page.keyboard.press('Tab')
+    await expect(editor(page).getByRole('alert')).toHaveText('Напишіть час як 32:50 або 1:02:30.')
+
+    await field.fill('300:00')
+    await page.keyboard.press('Tab')
+    await expect(editor(page).getByRole('alert')).toHaveText(
+      `У цьому розділі немає такого часу: він триває ${SECOND_CHAPTER_END}.`,
+    )
+    expect(await editorMoment(page)).toBe(32 * 60 + 50)
+
+    // Enter applies the time and neither closes the editor nor presses «Готово».
+    await field.fill('1:02:30')
+    await page.keyboard.press('Enter')
+    expect(await editorMoment(page)).toBe(3750)
+    await expect(editor(page)).toBeVisible()
+    await expect(editor(page).getByRole('alert')).toBeHidden()
+  })
+
+  test('the preview plays three seconds on a second element and leaves the player and its saves alone', async ({
+    page,
+  }) => {
+    const saves: string[] = []
+
+    page.on('request', (request) => {
+      if (request.url().includes('/api/account/listening-positions/')) {
+        saves.push(`${request.method()} ${request.url()}`)
+      }
+    })
+
+    await openSheet(page)
+    await openEditor(page)
+
+    // Settles the saves the open sheet's own pause made.
+    await page.waitForTimeout(500)
+
+    const before = await page.evaluate(() => document.querySelector('audio')!.currentTime)
+    const savesBefore = saves.length
+
+    await editor(page).getByRole('button', { name: 'Прослухати' }).click()
+
+    // It plays, and within five seconds it has stopped.
+    await expect.poll(() => previewPlaying(page), { timeout: 10_000 }).toBe(true)
+    await expect.poll(() => previewPlaying(page), { timeout: 8_000 }).toBe(false)
+
+    const after = await page.evaluate(() => document.querySelector('audio')!.currentTime)
+
+    expect(Math.abs(after - before)).toBeLessThan(0.5)
+    expect(await paused(page)).toBe(true)
+    expect(saves.length).toBe(savesBefore)
+  })
+
+  test('«Готово» keeps the moment, and saving stores the note there', async ({ page }) => {
+    const text = 'Перевірка моменту: готово'
+
+    await openSheet(page)
+
+    const start = await sheetMoment(page)
+
+    await openEditor(page)
+    await editor(page).getByRole('button', { name: '−15 с' }).click()
+    await editor(page).getByRole('button', { name: 'Готово' }).click()
+
+    await expect(editor(page)).toBeHidden()
+    await expect(momentButton(page)).toBeFocused()
+    expect(await sheetMoment(page)).toBe(start - 15)
+
+    await composer(page).getByRole('textbox', { name: 'Текст нотатки' }).fill(text)
+    await composer(page).getByRole('button', { name: 'Зберегти нотатку' }).click()
+    await expect(composer(page)).toBeHidden()
+
+    const listed = await page.context().request.get(`/api/account/notes/${BOOK}`)
+    const { items } = (await listed.json()) as {
+      items: { text: string; offsetSeconds: number; chapterPosition: number }[]
+    }
+    const saved = items.find((item) => item.text === text)
+
+    expect(saved?.offsetSeconds).toBe(start - 15)
+    expect(saved?.chapterPosition).toBe(2)
+
+    await removeNoteByText(page, text)
+  })
+
+  for (const [name, close] of [
+    [
+      '«Скасувати»',
+      (page: Page) => editor(page).getByRole('button', { name: 'Скасувати' }).click(),
+    ],
+    ['Escape', (page: Page) => page.keyboard.press('Escape')],
+    [
+      '«Закрити»',
+      (page: Page) => editor(page).getByRole('button', { name: 'Закрити', exact: true }).click(),
+    ],
+  ] as const) {
+    test(`${name} restores the earlier moment, returns focus to the moment button and leaves the note sheet open`, async ({
+      page,
+    }) => {
+      await openSheet(page)
+
+      const start = await sheetMoment(page)
+
+      await openEditor(page)
+      await editor(page).getByRole('button', { name: '+15 с' }).click()
+      await close(page)
+
+      await expect(editor(page)).toBeHidden()
+      await expect(composer(page)).toBeVisible()
+      await expect(momentButton(page)).toBeFocused()
+      expect(await sheetMoment(page)).toBe(start)
+    })
+  }
+
+  test('«Поточна позиція» sets the moment back to where the sheet opened', async ({ page }) => {
+    await openSheet(page)
+
+    const start = await sheetMoment(page)
+
+    await openEditor(page)
+    await editor(page).getByRole('button', { name: '+15 с' }).click()
+    await editor(page).getByRole('button', { name: '+15 с' }).click()
+    await editor(page).getByRole('button', { name: 'Поточна позиція' }).click()
+
+    expect(await editorMoment(page)).toBe(start)
+    await expect(status(editor(page))).toHaveText(
+      `Момент: ${SECOND_CHAPTER}, ${elapsedInWords(start)}`,
+    )
+  })
+
+  test('nudging at 0:00 stays at 0:00 and still announces', async ({ page }) => {
+    await openSheet(page)
+    await openEditor(page)
+
+    await page.keyboard.press('Home')
+    await editor(page).getByRole('button', { name: '−5 с' }).click()
+
+    expect(await editorMoment(page)).toBe(0)
+    await expect(status(editor(page))).toHaveText('Момент: 0 секунд')
+  })
+
+  for (const width of [1280, 375]) {
+    test(`the open editor at ${width} pixels has no axe violations and 44 pixel targets`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 800 })
+      await openSheet(page)
+      await openEditor(page)
+
+      const { violations } = await new AxeBuilder({ page })
+        .include('dialog.moment-editor')
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
+        .analyze()
+
+      expect(violations.map((violation) => `${violation.id}: ${violation.help}`)).toEqual([])
+
+      const geometry = await editor(page).evaluate((dialog) => {
+        const box = dialog.getBoundingClientRect()
+        const small = [...dialog.querySelectorAll('button, input, select, a[href], textarea')]
+          .map((element) => ({
+            label: element.textContent?.trim() || element.getAttribute('id') || element.tagName,
+            box: element.getBoundingClientRect(),
+          }))
+          .filter(({ box: found }) => found.width < 44 || found.height < 44)
+          .map(({ label, box: found }) => `${label} ${found.width}x${found.height}`)
+
+        return {
+          bottom: box.bottom,
+          viewport: window.innerHeight,
+          left: box.left,
+          right: box.right,
+          small,
+        }
+      })
+
+      expect(geometry.small).toEqual([])
+      expect(geometry.left).toBeGreaterThanOrEqual(0)
+      expect(geometry.right).toBeLessThanOrEqual(width)
+
+      if (width === 375) {
+        expect(Math.abs(geometry.bottom - geometry.viewport)).toBeLessThanOrEqual(1)
+      } else {
+        expect(geometry.bottom).toBeLessThan(geometry.viewport - 4)
+      }
+    })
+  }
+
+  test('a preview whose address cannot be had is said beside the button and plays nothing', async ({
+    page,
+  }) => {
+    await openSheet(page)
+    await openEditor(page)
+
+    await page.route('**/api/books/*/chapters/*/recording', (route) =>
+      route.fulfill({ status: 503, contentType: 'application/problem+json', body: '{}' }),
+    )
+
+    await editor(page).getByRole('button', { name: 'Прослухати' }).click()
+
+    await expect(editor(page).getByText('Аудіо зараз недоступне. Спробуйте пізніше.')).toBeVisible()
+    expect(await previewPlaying(page)).toBe(false)
+  })
+})
