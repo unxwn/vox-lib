@@ -108,6 +108,7 @@
   min-width: 0;
   padding: var(--space-2);
   border-radius: var(--radius-lg);
+  container: book-card / inline-size;
 }
 
 /*
@@ -290,6 +291,20 @@
 
 .book-card__availability-icon {
   flex: 0 0 auto;
+}
+
+/* A card in the home page's «Продовжити слухати» at 320px is 115px wide, and
+   «Зараз звучить» with its icon needs 118. The word says it all, so on a card
+   that narrow the label drops the icon, and with it the gap, rather than the
+   end of the word. */
+@container book-card (width < 8rem) {
+  .book-card__availability {
+    column-gap: 0;
+  }
+
+  .book-card__availability > :is(.book-card__availability-icon, .book-card__bars) {
+    display: none;
+  }
 }
 
 /*
@@ -936,19 +951,23 @@
 
 /*
  * «Прослухано N%» and its bar. The slot keeps its height when it is empty, so
- * the text above it does not move when the position arrives.
+ * the text above it does not move when the position arrives. Where the bar
+ * would be shorter than 3rem beside the words (a card at 320px), it takes a
+ * line of its own above them instead of shrinking to a dot.
  */
 .book-progress {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-1) var(--space-3);
   align-self: stretch;
   min-height: 1.5rem;
 }
 
 .book-progress__track {
   display: block;
-  flex: 0 1 520px;
+  flex: 1 1 3rem;
+  max-width: 520px;
   height: 4px;
   overflow: hidden;
   background-color: var(--track);
