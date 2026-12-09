@@ -13,7 +13,8 @@ public sealed record PositionInBook(
     int ChapterPosition,
     TimeSpan Offset,
     bool IsFinished,
-    DateTimeOffset UpdatedAt);
+    DateTimeOffset UpdatedAt,
+    Guid? DeviceId);
 
 /// <summary>A position with the book it is in, for the collection of positions.</summary>
 public sealed record BookInProgress(DomainBook Book, PositionInBook Position);
@@ -93,7 +94,8 @@ public sealed class ListeningProgress(
                 chapter.Position,
                 position.Offset,
                 position.IsFinished,
-                position.UpdatedAt);
+                position.UpdatedAt,
+                position.DeviceId);
     }
 
     /// <summary>
@@ -151,7 +153,8 @@ public sealed class ListeningProgress(
                     chapter.Position,
                     position.Offset,
                     position.IsFinished,
-                    position.UpdatedAt));
+                    position.UpdatedAt,
+                    position.DeviceId));
     }
 
     public async Task<PositionReportOutcome> RecordAsync(
@@ -161,6 +164,7 @@ public sealed class ListeningProgress(
         TimeSpan offset,
         bool isFinished,
         DateTimeOffset reportedAt,
+        Guid? deviceId,
         CancellationToken cancellationToken)
     {
         if (listener.AccountId is not { } accountId)
@@ -197,7 +201,7 @@ public sealed class ListeningProgress(
             isFinished,
             reportedAt,
             clock.GetUtcNow(),
-            null);
+            deviceId);
 
         await positions.SaveIfNewerAsync(position, cancellationToken);
 

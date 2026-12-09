@@ -104,6 +104,31 @@ public static class ListeningHistoryEndpoints
             .Produces(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status404NotFound);
 
+        history
+            .MapDelete(
+                "",
+                async (
+                    string bookSlug,
+                    ListeningHistory listening,
+                    IAccountSession session,
+                    CancellationToken cancellationToken) =>
+                {
+                    var outcome = await listening.ClearAsync(session.Current, bookSlug, cancellationToken);
+
+                    return outcome switch
+                    {
+                        ClearHistoryOutcome.Cleared => Results.NoContent(),
+                        ClearHistoryOutcome.NotSignedIn => Results.Unauthorized(),
+                        _ => NoSuchBook(bookSlug),
+                    };
+                })
+            .AddEndpointFilter<AntiforgeryGuard>()
+            .WithName("ClearListeningHistory")
+            .WithSummary("Clear the caller's listening history on one book, on every device")
+            .Produces(StatusCodes.Status204NoContent)
+            .Produces(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
         return routes;
     }
 

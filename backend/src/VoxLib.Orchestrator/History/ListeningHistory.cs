@@ -176,6 +176,33 @@ public sealed class ListeningHistory(
     }
 
     /// <summary>
+    /// Empties the listener's history of one book, here and on every device: it
+    /// is one store. The position, the notes and the saved book are not this
+    /// feature's to touch. Clearing an empty history is the same success.
+    /// </summary>
+    public async Task<ClearHistoryOutcome> ClearAsync(
+        Listener listener,
+        string slug,
+        CancellationToken cancellationToken)
+    {
+        if (listener.AccountId is not { } accountId)
+        {
+            return new ClearHistoryOutcome.NotSignedIn();
+        }
+
+        var book = await books.FindBySlugAsync(slug, cancellationToken);
+
+        if (book is null)
+        {
+            return new ClearHistoryOutcome.NoSuchBook();
+        }
+
+        await store.ClearAsync(accountId, book.Id, clock.GetUtcNow(), cancellationToken);
+
+        return new ClearHistoryOutcome.Cleared();
+    }
+
+    /// <summary>
     /// Deletes every event that ended before the retention period, of every
     /// account. Called by the worker, hourly. Returns how many went.
     /// </summary>

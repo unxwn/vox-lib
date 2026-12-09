@@ -3,7 +3,9 @@ using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
 using VoxLib.Api.Tests.Account;
 using VoxLib.Api.Tests.Infrastructure;
+using VoxLib.Api.Tests.Library;
 using VoxLib.Api.Tests.Listening;
+using NotesApi = VoxLib.Api.Tests.Notes.Notes;
 
 namespace VoxLib.Api.Tests.History;
 
@@ -464,5 +466,102 @@ public class ListeningHistoryApiTests(AccountApiFixture fixture)
 
         Assert.Equal(HttpStatusCode.NotFound, read.StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, delivery.StatusCode);
+    }
+
+    [Fact]
+    public async Task Clearing_empties_the_history_and_leaves_the_position_the_notes_and_the_saved_book_alone()
+    {
+        var book = await Positions.CreateBookAsync(fixture);
+        var (client, email) = await Accounts.SignedInAsync(fixture);
+        var accountId = await History.AccountIdAsync(fixture, email);
+        var at = History.Ago(TimeSpan.FromMinutes(10));
+
+        await Positions.PutAsync(client, book.Slug, 2, 77, false, at);
+        await NotesApi.CreateAsync(client, book.Slug, 1, 5, "лишається");
+        await SavedBooks.PutAsync(client, book.Slug);
+        await History.PostEventsAsync(client, book.Slug, Guid.NewGuid(), History.Pause(Guid.NewGuid(), (1, 5), at));
+
+        var response = await History.ClearAsync(client, book.Slug);
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.Empty(await History.ListAsync(client, book.Slug));
+        Assert.Equal(0, await History.StoredAsync(fixture, accountId, book.Id));
+        Assert.Equal(2, (await Positions.ReadAsync(client, book.Slug))?.ChapterPosition);
+        Assert.Single(await NotesApi.ListAsync(client, book.Slug));
+        Assert.NotNull(await SavedBooks.ReadAsync(client, book.Slug));
+    }
+
+    [Fact]
+    public async Task Clearing_twice_answers_204_twice()
+    {
+        var book = await Positions.CreateBookAsync(fixture);
+        var (client, _) = await Accounts.SignedInAsync(fixture);
+
+        Assert.Equal(HttpStatusCode.NoContent, (await History.ClearAsync(client, book.Slug)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await History.ClearAsync(client, book.Slug)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Clearing_touches_neither_another_book_nor_another_account()
+    {
+        var book = await Positions.CreateBookAsync(fixture);
+        var other = await Positions.CreateBookAsync(fixture);
+        var (mine, _) = await Accounts.SignedInAsync(fixture);
+        var (theirs, _) = await Accounts.SignedInAsync(fixture);
+        var at = History.Ago(TimeSpan.FromMinutes(10));
+
+        await History.PostEventsAsync(mine, book.Slug, Guid.NewGuid(), History.Pause(Guid.NewGuid(), (1, 5), at));
+        await History.PostEventsAsync(mine, other.Slug, Guid.NewGuid(), History.Pause(Guid.NewGuid(), (1, 5), at));
+        await History.PostEventsAsync(theirs, book.Slug, Guid.NewGuid(), History.Pause(Guid.NewGuid(), (1, 5), at));
+
+        await History.ClearAsync(mine, book.Slug);
+
+        Assert.Empty(await History.ListAsync(mine, book.Slug));
+        Assert.Single(await History.ListAsync(mine, other.Slug));
+        Assert.Single(await History.ListAsync(theirs, book.Slug));
+    }
+
+    [Fact]
+    public async Task An_event_from_before_the_clear_is_accepted_and_not_stored_and_one_after_it_is_stored()
+    {
+        var book = await Positions.CreateBookAsync(fixture);
+        var (client, _) = await Accounts.SignedInAsync(fixture);
+        var before = History.Ago(TimeSpan.FromMinutes(5));
+
+        await History.ClearAsync(client, book.Slug);
+
+        var late = History.Pause(Guid.NewGuid(), (1, 5), before);
+        var rejected = await History.RejectedAsync(
+            await History.PostEventsAsync(client, book.Slug, Guid.NewGuid(), late));
+
+        Assert.Empty(rejected);
+        Assert.Empty(await History.ListAsync(client, book.Slug));
+
+        await Task.Delay(1100);
+
+        var after = History.Pause(Guid.NewGuid(), (1, 9), DateTimeOffset.UtcNow);
+
+        await History.PostEventsAsync(client, book.Slug, Guid.NewGuid(), after);
+
+        Assert.Equal([(Guid)after["id"]!], (await History.ListAsync(client, book.Slug)).Select(item => item.Id));
+    }
+
+    [Fact]
+    public async Task Clearing_an_unknown_book_is_a_404_signed_out_a_401_and_without_the_antiforgery_header_a_400()
+    {
+        var book = await Positions.CreateBookAsync(fixture);
+        var (client, _) = await Accounts.SignedInAsync(fixture);
+        var anonymous = fixture.CreateSeparateBrowser();
+
+        Assert.Equal(HttpStatusCode.NotFound, (await History.ClearAsync(client, "no-such-book")).StatusCode);
+
+        var signedOut = await History.ClearAsync(anonymous, book.Slug);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, signedOut.StatusCode);
+        Assert.True(signedOut.Headers.CacheControl?.NoStore);
+
+        var bare = await client.DeleteAsync(History.CollectionFor(book.Slug));
+
+        Assert.Equal(HttpStatusCode.BadRequest, bare.StatusCode);
     }
 }

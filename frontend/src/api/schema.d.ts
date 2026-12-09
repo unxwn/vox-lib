@@ -109,6 +109,8 @@ export interface paths {
   "/api/account/listening-history/{bookSlug}": {
     /** List the caller's listening history on one book, newest first */
     get: operations["ListListeningHistory"];
+    /** Clear the caller's listening history on one book, on every device */
+    delete: operations["ClearListeningHistory"];
   };
   "/api/account/listening-history/{bookSlug}/events": {
     /** Deliver events of the caller's listening to one book; safe to repeat */
@@ -272,6 +274,8 @@ export interface components {
       finished: boolean;
       /** Format: date-time */
       updatedAt: string;
+      /** Format: uuid */
+      deviceId: null | string;
     };
     ListeningPositionEntry: {
       book: components["schemas"]["BookDetail"];
@@ -288,6 +292,7 @@ export interface components {
       finished: null | boolean;
       /** Format: date-time */
       updatedAt: null | string;
+      deviceId?: null | string;
     };
     Note: {
       /** Format: uuid */
@@ -1096,6 +1101,30 @@ export interface operations {
         content: {
           "application/json": components["schemas"]["ListeningHistory"];
         };
+      };
+      /** @description Unauthorized */
+      401: {
+        content: never;
+      };
+      /** @description Not Found */
+      404: {
+        content: {
+          "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+    };
+  };
+  /** Clear the caller's listening history on one book, on every device */
+  ClearListeningHistory: {
+    parameters: {
+      path: {
+        bookSlug: string;
+      };
+    };
+    responses: {
+      /** @description No Content */
+      204: {
+        content: never;
       };
       /** @description Unauthorized */
       401: {

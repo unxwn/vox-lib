@@ -291,4 +291,68 @@ public class ListeningPositionTests(AccountApiFixture fixture)
             Assert.Equal("noindex", Assert.Single(response.Headers.GetValues("X-Robots-Tag")));
         }
     }
+
+    [Fact]
+    public async Task A_save_with_a_device_is_read_back_with_it_in_the_read_and_in_the_list()
+    {
+        var (client, _) = await Accounts.SignedInAsync(fixture);
+        var device = Guid.NewGuid();
+
+        await Positions.PutAsync(client, Slug, 2, 750, false, Reached, device);
+
+        Assert.Equal(device, (await Positions.ReadAsync(client, Slug))?.DeviceId);
+
+        var list = await client.GetFromJsonAsync<JsonElement>("/api/account/listening-positions");
+        var entry = list.GetProperty("items").EnumerateArray().Single();
+
+        Assert.Equal(device, entry.GetProperty("position").GetProperty("deviceId").GetGuid());
+    }
+
+    [Fact]
+    public async Task A_save_without_a_device_reads_back_with_none()
+    {
+        var (client, _) = await Accounts.SignedInAsync(fixture);
+
+        await Positions.PutAsync(client, Slug, 2, 750, false, Reached);
+
+        var read = await client.GetFromJsonAsync<JsonElement>(Positions.PathFor(Slug));
+
+        Assert.Equal(JsonValueKind.Null, read.GetProperty("deviceId").ValueKind);
+    }
+
+    [Fact]
+    public async Task A_device_that_is_not_a_uuid_is_a_400_naming_it()
+    {
+        var (client, _) = await Accounts.SignedInAsync(fixture);
+
+        var response = await Positions.PutWithDeviceTextAsync(client, Slug, "not-a-uuid");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+
+        var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
+
+        Assert.True(problem.GetProperty("errors").TryGetProperty("deviceId", out _));
+        Assert.Null(await Positions.ReadAsync(client, Slug));
+    }
+
+    [Fact]
+    public async Task An_older_save_from_another_device_changes_neither_the_position_nor_its_device_and_a_newer_one_changes_both()
+    {
+        var (client, _) = await Accounts.SignedInAsync(fixture);
+        var phone = Guid.NewGuid();
+        var laptop = Guid.NewGuid();
+
+        await Positions.PutAsync(client, Slug, 3, 100, false, Reached, phone);
+        await Positions.PutAsync(client, Slug, 1, 5, false, Reached.AddMinutes(-10), laptop);
+
+        Assert.Equal(
+            new Positions.Saved(3, 100, false, Reached, phone),
+            await Positions.ReadAsync(client, Slug));
+
+        await Positions.PutAsync(client, Slug, 4, 40, false, Reached.AddMinutes(10), laptop);
+
+        Assert.Equal(
+            new Positions.Saved(4, 40, false, Reached.AddMinutes(10), laptop),
+            await Positions.ReadAsync(client, Slug));
+    }
 }

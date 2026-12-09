@@ -23,11 +23,29 @@ internal static class Positions
         int chapterPosition,
         int offsetSeconds,
         bool finished,
-        DateTimeOffset updatedAt) =>
+        DateTimeOffset updatedAt,
+        Guid? deviceId = null) =>
         AccountApiFixture.PutAsync(
             client,
             PathFor(slug),
-            new { chapterPosition, offsetSeconds, finished, updatedAt });
+            new { chapterPosition, offsetSeconds, finished, updatedAt, deviceId });
+
+    /// <summary>A report whose device id is not a uuid, for the case about validation.</summary>
+    public static Task<HttpResponseMessage> PutWithDeviceTextAsync(
+        HttpClient client,
+        string slug,
+        string deviceId) =>
+        AccountApiFixture.PutAsync(
+            client,
+            PathFor(slug),
+            new
+            {
+                chapterPosition = 1,
+                offsetSeconds = 5,
+                finished = false,
+                updatedAt = DateTimeOffset.UtcNow.AddMinutes(-1),
+                deviceId,
+            });
 
     /// <summary>The stored position, or null when the server answers 404.</summary>
     public static async Task<Saved?> ReadAsync(HttpClient client, string slug)
@@ -107,7 +125,8 @@ internal static class Positions
         int ChapterPosition,
         int OffsetSeconds,
         bool Finished,
-        DateTimeOffset UpdatedAt);
+        DateTimeOffset UpdatedAt,
+        Guid? DeviceId = null);
 
     internal sealed record OwnBook(Guid Id, string Slug, Guid[] ChapterIds);
 }

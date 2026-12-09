@@ -437,7 +437,7 @@ event is there once, in order, with its place; «Слухати звідси» w
   player specs (`pnpm --filter frontend exec playwright test tests/a11y/listening-history.spec.ts
   tests/a11y/way-back.spec.ts tests/a11y/player*.spec.ts tests/a11y/notes.spec.ts
   tests/a11y/listening-position.spec.ts`); fix until green
-- [ ] T056 [US2] Commit (`feat: record listening history and show it in the player`)
+- [X] T056 [US2] Commit (`feat: record listening history and show it in the player`)
 
 **Checkpoint**: US1 and US2 complete.
 
@@ -453,12 +453,12 @@ FR-012 to FR-014).
 
 ### Server tests for User Story 3
 
-- [ ] T057 [US3] Extend `backend/tests/VoxLib.Api.Tests/Listening/ListeningPositionTests.cs`: a
+- [X] T057 [US3] Extend `backend/tests/VoxLib.Api.Tests/Listening/ListeningPositionTests.cs`: a
   save with `deviceId` is read back with it, in the per-book read and in the list; a save without
   it reads `deviceId: null`; a non-uuid `deviceId` is 400 naming `deviceId`; an older save from
   another device changes neither the position nor its `deviceId`; a newer one changes both.
   Run: fails
-- [ ] T058 [US3] Add clearing facts to
+- [X] T058 [US3] Add clearing facts to
   `backend/tests/VoxLib.Api.Tests/History/ListeningHistoryApiTests.cs`: DELETE answers 204 and the
   list is empty; the listening position, the notes and the saved book of that account are unchanged;
   DELETE twice answers 204 twice; another book's history and another account's history of the same
@@ -468,7 +468,7 @@ FR-012 to FR-014).
 
 ### Server implementation for User Story 3
 
-- [ ] T059 [US3] Position `deviceId` end to end: `ListeningPositionRequest` gains `Guid? DeviceId`
+- [X] T059 [US3] Position `deviceId` end to end: `ListeningPositionRequest` gains `Guid? DeviceId`
   (a non-uuid string is a 400 from binding; check the problem names `deviceId`, and add the field to
   the endpoint's validation if binding does not) and `ListeningPosition` response gains `Guid?
   DeviceId` in `backend/src/VoxLib.Api/Listening/Contracts/`; `ListeningEndpoints.cs` passes it and
@@ -477,11 +477,11 @@ FR-012 to FR-014).
   `backend/src/VoxLib.Dal/Listening/ListeningPositionStore.cs` inserts and updates `device_id` with
   the rest of the row; `ToDomain` maps it. Update the doc comments that cite the 005 and 008
   contracts to mention 012
-- [ ] T060 [US3] Clearing: `ClearAsync` in `ListeningHistoryStore` (one transaction: delete the
+- [X] T060 [US3] Clearing: `ClearAsync` in `ListeningHistoryStore` (one transaction: delete the
   book's rows, upsert `listening_history_clears` with `ON CONFLICT (account_id, book_id) DO UPDATE
   SET cleared_at`), `ListeningHistory.ClearAsync` with its outcome, and `DELETE ""` in
   `ListeningHistoryEndpoints.cs` (`AntiforgeryGuard`, name `ClearListeningHistory`, 204 or 404)
-- [ ] T061 [US3] `dotnet test backend/VoxLib.slnx` green and `dotnet format backend/VoxLib.slnx`;
+- [X] T061 [US3] `dotnet test backend/VoxLib.slnx` green and `dotnet format backend/VoxLib.slnx`;
   restart the API (CLAUDE.md) and `pnpm --filter frontend gen:api-types`
 
 ### Client tests for User Story 3

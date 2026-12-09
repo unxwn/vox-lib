@@ -108,12 +108,36 @@ public sealed class ListeningHistoryStore(VoxLibDbContext database, TimeProvider
         await transaction.CommitAsync(cancellationToken);
     }
 
-    public Task ClearAsync(
+    /// <summary>
+    /// One transaction, so that no delivery can land between the delete and the
+    /// note of when it happened. The upsert is raw SQL for the reason
+    /// <see cref="RecordAsync"/> gives; clearing twice moves the time forward and
+    /// nothing else.
+    /// </summary>
+    public async Task ClearAsync(
         Guid accountId,
         Guid bookId,
         DateTimeOffset clearedAt,
-        CancellationToken cancellationToken) =>
-        throw new NotImplementedException("Clearing arrives with the third story.");
+        CancellationToken cancellationToken)
+    {
+        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+
+        var utc = clearedAt.ToUniversalTime();
+
+        await database.Database.ExecuteSqlInterpolatedAsync(
+            $"DELETE FROM listening_events WHERE account_id = {accountId} AND book_id = {bookId}",
+            cancellationToken);
+
+        await database.Database.ExecuteSqlInterpolatedAsync(
+            $"""
+            INSERT INTO listening_history_clears (account_id, book_id, cleared_at)
+            VALUES ({accountId}, {bookId}, {utc})
+            ON CONFLICT (account_id, book_id) DO UPDATE SET cleared_at = EXCLUDED.cleared_at
+            """,
+            cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
+    }
 
     public Task<int> ForgetOlderThanAsync(DateTimeOffset cutoff, CancellationToken cancellationToken)
     {
