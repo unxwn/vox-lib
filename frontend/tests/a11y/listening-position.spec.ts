@@ -505,6 +505,8 @@ test.describe('continuing where you stopped', () => {
     await listenButton(page).click()
 
     await expectPlaying(page)
+    // The view the press opens lists every chapter, so look at the bar (014 FR-006).
+    await collapsePlayer(page)
     await expect(player(page)).toContainText(INTRODUCTION.title)
     await expect(player(page)).not.toContainText(LONG_CHAPTER.title)
     expect((await audio(page))!.currentTime).toBeLessThan(30)
@@ -573,6 +575,9 @@ test.describe('continuing where you stopped', () => {
     await page.keyboard.press('Enter')
 
     await expect(startAgainButton(page)).toHaveCount(0)
+    // The press opens the full player, which takes focus (014 FR-006); folding it gives focus
+    // back to «Пауза», never to the body.
+    await collapsePlayer(page)
     await expect(listenButton(page)).toBeFocused()
     await expectListenName(listenButton(page), 'Пауза', TITLE)
 

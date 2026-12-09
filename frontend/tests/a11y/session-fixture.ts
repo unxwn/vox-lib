@@ -1,6 +1,6 @@
 import { expect, type BrowserContext, type Page } from '@playwright/test'
 import { freshEmail, goodPassword } from './account-support'
-import { waitForHydration } from './support'
+import { collapsePlayer, waitForHydration } from './support'
 
 /**
  * Reaches a signed-in session through the real screens, with no manual step.
@@ -176,6 +176,13 @@ export async function openAccountPanel(page: Page) {
  * the banner is made in one place.
  */
 export async function pressSignOut(page: Page) {
+  // A start press opens the full player, which makes the banner inert (014 FR-006).
+  const view = page.locator('section[aria-label="Програвач"][data-expanded="true"]')
+
+  if ((await view.count()) > 0) {
+    await collapsePlayer(page)
+  }
+
   await openAccountPanel(page)
   await page
     .getByRole('navigation', { name: 'Обліковий запис' })

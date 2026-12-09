@@ -172,6 +172,8 @@ test.describe('the way back', () => {
       await waitForHydration(page)
       await expect(page.locator('.session-menu__slot[data-session="signedIn"]')).toBeAttached()
       await page.getByRole('main').getByRole('button', { name: 'Слухати розділ Вступ' }).click()
+      // The first press opens the full player and makes the page inert (014 FR-006).
+      await collapsePlayer(page)
       await page
         .getByRole('main')
         .getByRole('button', { name: 'Слухати розділ Частина 1, розділ 1' })

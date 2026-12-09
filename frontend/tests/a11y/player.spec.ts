@@ -603,6 +603,8 @@ test.describe('playing a chapter, signed in', () => {
 
     await listenButton(page).click()
     await expectPlaying(page)
+    // The press opens the full player and the page behind it is inert (014 FR-006).
+    await collapsePlayer(page)
 
     await pressSignOut(page)
 

@@ -3,7 +3,7 @@ import { expect, test, type Locator, type Page, type Request } from '@playwright
 import { BOOK } from './pages'
 import { pressSignOut, signIn } from './session-fixture'
 import { clearSingleChapterBook, seedSingleChapterBook } from './single-chapter-fixture'
-import { expandPlayer, expectListenName, waitForHydration } from './support'
+import { collapsePlayer, expandPlayer, expectListenName, waitForHydration } from './support'
 
 /**
  * The sleep timer (009), against the real stack, as 011 re-drew it: the dock
@@ -320,6 +320,8 @@ test.describe('the sleep timer, signed in', () => {
     page,
   }) => {
     await startChapter(page, 'Вступ')
+    // The start press opens the full player (014 FR-006); the bar is what is asserted here.
+    await collapsePlayer(page)
 
     // Nothing in the compact bar, at a desktop width or a phone's (FR-001).
     await expect(player(page).getByRole('group', { name: 'Дії програвача' })).toHaveCount(0)
