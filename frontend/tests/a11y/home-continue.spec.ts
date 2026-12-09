@@ -226,6 +226,17 @@ test.describe('signed in', () => {
       await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
       'no horizontal scrolling',
     ).toBe(true)
+
+    // The card is narrowest here, and «Зараз звучить» is its longest label.
+    await page.locator('.landing__continue .continue__button').click()
+    const badge = page.locator('.landing__continue .book-card__availability')
+    await expect(badge).toContainText('Зараз звучить')
+    expect(
+      await badge.evaluate((pill) => pill.scrollWidth <= pill.clientWidth),
+      'the label fits its pill',
+    ).toBe(true)
+    const track = await page.locator('.landing__continue .book-progress__track').boundingBox()
+    expect(track?.width ?? 0, 'the progress bar is a bar, not a dot').toBeGreaterThanOrEqual(48)
   })
 
   test('has no serious violation and no unchecked contrast', async ({ page, context }) => {

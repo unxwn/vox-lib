@@ -40,7 +40,9 @@ feature. VoiceOver on iOS and TalkBack on Android, each journey recorded in that
   times out clicking the dock's «Нотатка», which is detached from the DOM again and again for 30
   seconds, so something remounts the dock in a loop. Run the suite with
   `--trace=retain-on-failure` until it fails and read the trace. `catalogue.spec.ts` "focus moves
-  to the results heading when the page changes" fails the same way, beyond the HMR duplicate case.
+  to the results heading when the page changes" is the HMR duplicate case after all (2026-12-09):
+  once the dev server has served an edited stylesheet or a `vite build` has run beside it, it fails
+  alone every time, five runs of five, and a restart of `pnpm dev` makes it pass again.
 - ~~**The slider's total can lag a refined duration by seconds** (seen 2026-12-09)~~ Fixed in 014.
   The cause was not `switching` (it is never true when those `durationchange` events arrive) but
   `PositionSlider`: pressing End held the value clamped to the length of that moment, so when the
