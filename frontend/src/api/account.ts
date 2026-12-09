@@ -147,7 +147,15 @@ export async function send<T>(
  * signed in before resolving, so the next write from this page is accepted.
  */
 export async function signIn(email: string, password: string): Promise<AccountResult<unknown>> {
-  const result = await send('/api/account/session', 'POST', { email, password })
+  let result = await send('/api/account/session', 'POST', { email, password })
+
+  // The API never signs in over a session this browser already holds, so that
+  // a sign-in always starts a session with a new key (session fixation). End
+  // that one first, which also renews the token, and try once more.
+  if (!result.ok && result.reason === 'conflict') {
+    await signOut()
+    result = await send('/api/account/session', 'POST', { email, password })
+  }
 
   if (result.ok) {
     await renewAntiforgeryToken()

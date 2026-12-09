@@ -51,6 +51,12 @@ public static class SessionEndpoints
                     HttpContext context,
                     CancellationToken cancellationToken) =>
                 {
+                    // Never sign in over a session: see AccountProblems.AlreadySignedIn.
+                    if (context.User.Identity?.IsAuthenticated == true)
+                    {
+                        return Problem(AccountProblems.AlreadySignedIn());
+                    }
+
                     var errors = AccountValidation.Email(request.Email);
 
                     if (string.IsNullOrEmpty(request.Password))
@@ -94,6 +100,7 @@ public static class SessionEndpoints
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status429TooManyRequests)
             .AllowAnonymous();
 

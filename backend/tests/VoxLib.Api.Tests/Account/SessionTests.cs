@@ -85,4 +85,76 @@ public class SessionTests(AccountApiFixture fixture)
         Assert.True((await Accounts.ReadSessionAsync(phone)).SignedIn);
         Assert.True((await Accounts.ReadSessionAsync(laptop)).SignedIn);
     }
+
+    /// <summary>
+    /// Session fixation. With sessions kept on the server, the cookie handler
+    /// renews the session a request arrived with in place, so a sign-in over it
+    /// would hand a cookie planted beforehand (or left by the last person) to
+    /// whoever signed in. The API refuses instead, and leaves that session as it
+    /// was.
+    /// </summary>
+    [Fact]
+    public async Task Signing_in_over_a_session_is_refused_and_changes_nothing()
+    {
+        var first = await Accounts.ConfirmedAsync(fixture);
+        var second = await Accounts.ConfirmedAsync(fixture);
+        var (client, _) = fixture.CreateBrowserWithJar();
+
+        (await AccountApiFixture.PostAsync(
+            client,
+            "/api/account/session",
+            new { email = first, password = Accounts.Password })).EnsureSuccessStatusCode();
+
+        var response = await AccountApiFixture.PostAsync(
+            client,
+            "/api/account/session",
+            new { email = second, password = Accounts.Password });
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Contains(
+            "https://vox-lib/problems/already-signed-in",
+            await response.Content.ReadAsStringAsync(),
+            StringComparison.Ordinal);
+        Assert.Equal(first, (await Accounts.ReadSessionAsync(client)).Email);
+    }
+
+    /// <summary>
+    /// What the site does on that refusal, signing out and then in, ends the
+    /// session that was there and starts one under a new key: the cookie held
+    /// before identifies nobody afterwards.
+    /// </summary>
+    [Fact]
+    public async Task Signing_out_then_in_starts_a_new_session_and_the_old_cookie_is_dead()
+    {
+        var first = await Accounts.ConfirmedAsync(fixture);
+        var second = await Accounts.ConfirmedAsync(fixture);
+        var (client, jar) = fixture.CreateBrowserWithJar();
+
+        (await AccountApiFixture.PostAsync(
+            client,
+            "/api/account/session",
+            new { email = first, password = Accounts.Password })).EnsureSuccessStatusCode();
+
+        // What was in the browser before the second sign-in.
+        var planted = jar
+            .GetCookies(new Uri("http://localhost"))
+            .Cast<Cookie>()
+            .Single(cookie => cookie.Name == "vox_lib_session");
+
+        await AccountApiFixture.DeleteAsync(client, "/api/account/session");
+
+        (await AccountApiFixture.PostAsync(
+            client,
+            "/api/account/session",
+            new { email = second, password = Accounts.Password })).EnsureSuccessStatusCode();
+
+        Assert.Equal(second, (await Accounts.ReadSessionAsync(client)).Email);
+
+        var replay = fixture.CreateSeparateBrowser();
+        var request = new HttpRequestMessage(HttpMethod.Get, "/api/account/session");
+        request.Headers.Add("Cookie", $"{planted.Name}={planted.Value}");
+        var body = await (await replay.SendAsync(request)).Content.ReadAsStringAsync();
+
+        Assert.Contains("\"signedIn\":false", body, StringComparison.Ordinal);
+    }
 }
