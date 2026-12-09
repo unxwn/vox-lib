@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type RefObject } from 'react'
 import { useSession } from '../account/useSession'
-import type { BookDetail } from '../api/catalogue'
+import { fetchBook, type BookDetail, type Chapter } from '../api/catalogue'
 import { NoteIcon } from '../components/icons'
 import { DockItem } from '../player/DockItem'
 import { PlayerSheet } from '../player/PlayerSheet'
@@ -187,6 +187,8 @@ function NoteSheet({
     offsetSeconds: restored?.offsetSeconds ?? hold.offsetSeconds,
   })
   const [editing, setEditing] = useState(false)
+  // The book's chapters as last read, replaced when a save finds one has gone.
+  const [chapters, setChapters] = useState<readonly Chapter[]>(book.chapters)
   // How many times a save has found the session ended: the message is shown
   // from the first, and focused again by each.
   const [ended, setEnded] = useState(0)
@@ -266,6 +268,13 @@ function NoteSheet({
       case 'noChapter':
         setProblem(NOTE_NO_CHAPTER)
         momentButton.current?.focus()
+        // So the editor offers the chapters that are left. Until the answer
+        // lands the old list stays, and a read that fails leaves it as it is.
+        void fetchBook(book.slug).then((read) => {
+          if (read.ok) {
+            setChapters(read.value.chapters)
+          }
+        })
         return
       default:
         setProblem(NOTE_PROBLEMS.saveFailed)
@@ -282,6 +291,7 @@ function NoteSheet({
         <div className="note-where">
           <MomentButton
             book={book}
+            chapters={chapters}
             chapterPosition={moment.chapterPosition}
             offsetSeconds={moment.offsetSeconds}
             expanded={editing}
@@ -347,6 +357,7 @@ function NoteSheet({
       {editing && (
         <MomentEditor
           book={book}
+          chapters={chapters}
           initial={moment}
           opener={momentButton}
           onDone={(next) => {

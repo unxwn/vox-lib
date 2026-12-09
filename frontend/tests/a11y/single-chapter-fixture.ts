@@ -66,7 +66,14 @@ async function shortestStandIn(): Promise<string> {
   return key
 }
 
-export async function seedSingleChapterBook(): Promise<SingleChapterBook> {
+/**
+ * `recorded: false` seeds the same book with its chapter's recording withdrawn
+ * (`recording_key` null): a book with no way to listen, which the catalogue
+ * cannot supply either. Nothing is put in storage for it.
+ */
+export async function seedSingleChapterBook({
+  recorded = true,
+}: { recorded?: boolean } = {}): Promise<SingleChapterBook> {
   const suffix = randomUUID().slice(0, 8)
   const book: SingleChapterBook = {
     slug: `${PREFIX}${suffix}`,
@@ -75,15 +82,17 @@ export async function seedSingleChapterBook(): Promise<SingleChapterBook> {
     recordingKey: `recordings/${randomUUID()}.mp3`,
   }
 
-  const bytes = await readFile(`${repository}.dev-recordings/${await shortestStandIn()}`)
-  const stored = await fetch(`${FILER}/buckets/${BUCKET}/${book.recordingKey}`, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'audio/mpeg' },
-    body: bytes,
-  })
+  if (recorded) {
+    const bytes = await readFile(`${repository}.dev-recordings/${await shortestStandIn()}`)
+    const stored = await fetch(`${FILER}/buckets/${BUCKET}/${book.recordingKey}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'audio/mpeg' },
+      body: bytes,
+    })
 
-  if (!stored.ok) {
-    throw new Error(`The filer refused the stand-in recording: ${stored.status}.`)
+    if (!stored.ok) {
+      throw new Error(`The filer refused the stand-in recording: ${stored.status}.`)
+    }
   }
 
   await withDatabase(async (client) => {
@@ -117,7 +126,7 @@ export async function seedSingleChapterBook(): Promise<SingleChapterBook> {
     await client.query(
       `INSERT INTO chapters (id, book_id, title, position, running_time, recording_key)
        VALUES (gen_random_uuid(), $1, $2, 1, interval '27 minutes 40 seconds', $3)`,
-      [bookId, book.chapterTitle, book.recordingKey],
+      [bookId, book.chapterTitle, recorded ? book.recordingKey : null],
     )
   })
 

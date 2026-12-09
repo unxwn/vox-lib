@@ -1,5 +1,5 @@
 import type { RefObject } from 'react'
-import type { BookDetail } from '../api/catalogue'
+import type { BookDetail, Chapter } from '../api/catalogue'
 import { EditIcon } from '../components/icons'
 import { clockTime } from '../player/timeInWords'
 import { MOMENT_EDITOR } from './messages'
@@ -17,6 +17,7 @@ import { MOMENT_EDITOR } from './messages'
  */
 export function MomentButton({
   book,
+  chapters = book.chapters,
   chapterPosition,
   offsetSeconds,
   expanded,
@@ -24,6 +25,7 @@ export function MomentButton({
   buttonRef,
 }: {
   book: BookDetail
+  chapters?: readonly Chapter[]
   chapterPosition: number
   offsetSeconds: number
   /** The editor this opens is showing. */
@@ -31,7 +33,7 @@ export function MomentButton({
   onPress: () => void
   buttonRef: RefObject<HTMLButtonElement | null>
 }) {
-  const title = book.chapters.find((chapter) => chapter.position === chapterPosition)?.title ?? ''
+  const title = chapters.find((chapter) => chapter.position === chapterPosition)?.title ?? ''
 
   return (
     <button

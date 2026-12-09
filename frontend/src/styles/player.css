@@ -1339,13 +1339,37 @@
 
 .moment-editor__chapter {
   margin: 0 0 var(--space-3);
-  color: var(--text-muted);
-  font-size: var(--text-sm);
-  overflow-wrap: anywhere;
 }
 
-.moment-editor__chapter [lang] {
+.moment-editor__chapter-label {
+  display: block;
+  margin-bottom: var(--space-1);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.moment-editor__chapter-select {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--target-min);
+  padding: 0 var(--space-3);
   color: var(--text);
+  font: inherit;
+  font-size: var(--text-base);
+  background-color: var(--surface-sunk);
+  border: 1px solid var(--border-control);
+  border-radius: 0.875rem;
+}
+
+.moment-editor__chapter-select:focus-visible {
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: var(--focus-offset);
+}
+
+.moment-editor__chapter-select:disabled {
+  color: var(--text-muted);
+  cursor: not-allowed;
 }
 
 .moment-editor__readout {
@@ -1454,6 +1478,7 @@
   }
 
   .note-moment,
+  .moment-editor__chapter-select,
   .moment-editor__time-field,
   .moment-editor__nudge,
   .moment-editor .sheet__button {

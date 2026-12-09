@@ -23,6 +23,8 @@ const SECOND_CHAPTER = 'Частина 1, розділ 1'
 /** The chapter's catalogue length, 11096 seconds, as the seed has it. */
 const SECOND_CHAPTER_LENGTH = 11096
 const SECOND_CHAPTER_END = '3:04:56'
+/** «Вступ», 27 minutes 40 seconds. */
+const FIRST_CHAPTER_LENGTH = 1660
 
 function player(page: Page) {
   return page.getByRole('region', { name: 'Програвач' })
@@ -146,6 +148,23 @@ async function antiforgeryHeader(context: BrowserContext) {
   const cookie = (await context.cookies()).find((entry) => entry.name === 'XSRF-TOKEN')
 
   return { 'X-XSRF-TOKEN': decodeURIComponent(cookie?.value ?? '') }
+}
+
+/** A note written straight to the API, for a test that needs one the sheet did not make. */
+async function createNoteThroughApi(
+  context: BrowserContext,
+  chapterPosition: number,
+  offsetSeconds: number,
+  text: string,
+): Promise<string> {
+  const response = await context.request.post(`/api/account/notes/${BOOK}`, {
+    headers: await antiforgeryHeader(context),
+    data: { chapterPosition, offsetSeconds, text },
+  })
+
+  expect(response.status()).toBe(201)
+
+  return ((await response.json()) as { id: string }).id
 }
 
 /** Deletes the signed-in account's note with this text on the book, through the API. */
@@ -462,5 +481,104 @@ test.describe('the moment editor in the note sheet', () => {
 
     await expect(editor(page).getByText('Аудіо зараз недоступне. Спробуйте пізніше.')).toBeVisible()
     expect(await previewPlaying(page)).toBe(false)
+  })
+})
+
+test.describe('moving a note to another chapter', () => {
+  test.use({ storageState: STATE })
+
+  test('choosing a chapter starts at its 0:00, the slider follows its length and the choice is said', async ({
+    page,
+  }) => {
+    await openSheet(page)
+    await openEditor(page)
+
+    await editor(page).getByRole('combobox', { name: 'Розділ' }).selectOption({ label: 'Вступ' })
+
+    expect(await editorMoment(page)).toBe(0)
+    await expect(slider(page)).toHaveAttribute('max', '1660')
+    await expect(slider(page)).toHaveAttribute(
+      'aria-valuetext',
+      positionInWords(0, FIRST_CHAPTER_LENGTH),
+    )
+    await expect(status(editor(page))).toHaveText('Розділ Вступ, з початку')
+  })
+
+  test('a moved note lists under its new chapter first, in the player and on the book page, and plays from there', async ({
+    page,
+  }) => {
+    const moved = 'Перенесена до вступу'
+    const stays = 'Лишається в другому розділі'
+    const context = page.context()
+
+    await createNoteThroughApi(context, 2, 50, stays)
+    await openSheet(page)
+    await openEditor(page)
+    await editor(page).getByRole('combobox', { name: 'Розділ' }).selectOption({ label: 'Вступ' })
+    await editor(page).getByRole('button', { name: '+15 с' }).click()
+    await editor(page).getByRole('button', { name: 'Готово' }).click()
+    await composer(page).getByRole('textbox', { name: 'Текст нотатки' }).fill(moved)
+    await composer(page).getByRole('button', { name: 'Зберегти нотатку' }).click()
+    await expect(composer(page)).toBeHidden()
+
+    const tab = player(page).getByRole('tab', { name: /^Нотатки/ })
+
+    await tab.click()
+
+    const panel = player(page).getByRole('tabpanel')
+
+    await expect(panel.locator('.note__text')).toHaveText([moved, stays])
+    await expect(panel.locator('.note__where').first()).toHaveText('Вступ')
+
+    await player(page).getByRole('button', { name: 'Розгорнути програвач' }).click()
+
+    const section = page.getByRole('region', { name: 'Мої нотатки' })
+
+    await expect(section.locator('.note__text')).toHaveText([moved, stays])
+
+    // Its moment button plays that chapter from the chosen time.
+    await section.getByRole('button', { name: 'Слухати з 0:15, Вступ' }).click()
+    await expect.poll(() => paused(page), { timeout: 10_000 }).toBe(false)
+    await expect
+      .poll(() => page.evaluate(() => document.querySelector('audio')!.currentTime), {
+        timeout: 10_000,
+      })
+      .toBeGreaterThan(14)
+    expect(await page.evaluate(() => document.querySelector('audio')!.duration)).toBeLessThan(
+      FIRST_CHAPTER_LENGTH + 5,
+    )
+
+    await removeNoteByText(page, moved)
+    await removeNoteByText(page, stays)
+  })
+
+  test('a chapter the book no longer has is said, the text stays, and the book is read again', async ({
+    page,
+  }) => {
+    const text = 'Нотатка для розділу, якого вже немає'
+
+    await openSheet(page)
+    await composer(page).getByRole('textbox', { name: 'Текст нотатки' }).fill(text)
+    await page.route('**/api/account/notes/*', (route) =>
+      route.request().method() === 'POST'
+        ? route.fulfill({
+            status: 404,
+            contentType: 'application/problem+json',
+            body: JSON.stringify({ title: 'No such chapter', status: 404 }),
+          })
+        : route.continue(),
+    )
+
+    const reread = page.waitForRequest((request) => request.url().endsWith(`/api/books/${BOOK}`))
+
+    await composer(page).getByRole('button', { name: 'Зберегти нотатку' }).click()
+
+    await expect(composer(page).getByRole('alert')).toHaveText(
+      'Цього розділу вже немає в книжці. Оберіть інший розділ.',
+    )
+    await reread
+    await expect(composer(page)).toBeVisible()
+    await expect(composer(page).getByRole('textbox', { name: 'Текст нотатки' })).toHaveValue(text)
+    await expect(momentButton(page)).toBeFocused()
   })
 })

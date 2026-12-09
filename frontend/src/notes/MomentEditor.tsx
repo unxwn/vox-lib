@@ -1,10 +1,11 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
-import type { BookDetail } from '../api/catalogue'
+import type { BookDetail, Chapter } from '../api/catalogue'
 import { PlaySmallIcon } from '../components/icons'
 import { PlayerSheet } from '../player/PlayerSheet'
 import { clockTime, positionInWords } from '../player/timeInWords'
 import { usePlayer } from '../player/usePlayer'
 import {
+  chapterAnnouncement,
   currentAnnouncement,
   MOMENT_EDITOR,
   MOMENT_PROBLEMS,
@@ -45,12 +46,15 @@ const EDITOR_ROOM = 560
  */
 export function MomentEditor({
   book,
+  chapters = book.chapters,
   initial,
   opener,
   onDone,
   onCancel,
 }: {
   book: BookDetail
+  /** The book's chapters as last read: a page that has re-read the book passes the fresh list. */
+  chapters?: readonly Chapter[]
   initial: Moment
   /** The moment button that opened this, which gets focus back. */
   opener: RefObject<HTMLElement | null>
@@ -60,18 +64,20 @@ export function MomentEditor({
   const { state, progress, preview, stopPreview } = usePlayer()
   const slider = useRef<HTMLInputElement>(null)
   const timeId = useId()
+  const chapterId = useId()
+  const chapterNoteId = useId()
   const hintId = useId()
   const refusalId = useId()
   const reasonId = useId()
   const [moment, setMoment] = useState<Moment>(initial)
-  const [typed, setTyped] = useState(() => clockTime(clamp(initial, book)))
+  const [typed, setTyped] = useState(() => clockTime(clamp(initial, chapters)))
   const [refusal, setRefusal] = useState('')
   const [said, setSaid] = useState('')
   const [previewProblem, setPreviewProblem] = useState('')
   const spoken = useRef('')
   const repeat = useRef<number | undefined>(undefined)
 
-  const chapter = book.chapters.find((candidate) => candidate.position === moment.chapterPosition)
+  const chapter = chapters.find((candidate) => candidate.position === moment.chapterPosition)
   const length = chapter?.runningTimeSeconds ?? 0
   const shown = Math.min(moment.offsetSeconds, length)
 
@@ -98,6 +104,20 @@ export function MomentEditor({
     setMoment({ ...moment, offsetSeconds: seconds })
     setTyped(clockTime(seconds))
     setRefusal('')
+  }
+
+  /** Another chapter: the moment starts at its beginning (US2 scenario 1). */
+  function onChapter(position: number) {
+    const target = chapters.find((candidate) => candidate.position === position)
+
+    if (target === undefined) {
+      return
+    }
+
+    setMoment({ chapterPosition: position, offsetSeconds: 0 })
+    setTyped(clockTime(0))
+    setRefusal('')
+    say(chapterAnnouncement(target.title))
   }
 
   function onNudge(delta: number) {
@@ -142,7 +162,7 @@ export function MomentEditor({
   function onCurrent() {
     const { elapsed } = progress.read()
     const position = state.chapterPosition
-    const target = book.chapters.find((candidate) => candidate.position === position)
+    const target = chapters.find((candidate) => candidate.position === position)
     const seconds = clampMoment(elapsed, target?.runningTimeSeconds ?? 0)
 
     setMoment({ chapterPosition: position, offsetSeconds: seconds })
@@ -190,10 +210,42 @@ export function MomentEditor({
       className="moment-editor"
       room={EDITOR_ROOM}
     >
-      <p className="moment-editor__chapter">
-        <span className="moment-editor__chapter-label">{MOMENT_EDITOR.chapter}:</span>{' '}
-        <span lang={book.language}>{chapter?.title ?? ''}</span>
-      </p>
+      <div className="moment-editor__chapter">
+        <label htmlFor={chapterId} className="moment-editor__chapter-label">
+          {MOMENT_EDITOR.chapter}
+        </label>
+        {/*
+          A native select, so the platform's own picker is what a phone opens and
+          the keys are the select's. Choosing applies at once. A book without a
+          recording keeps each note in its chapter (C2): the list is shown and
+          cannot be changed, and says why.
+        */}
+        <select
+          id={chapterId}
+          className="moment-editor__chapter-select"
+          value={moment.chapterPosition}
+          disabled={!book.hasRecording}
+          aria-describedby={book.hasRecording ? undefined : chapterNoteId}
+          onChange={(event) => onChapter(Number(event.target.value))}
+        >
+          {/* A chapter the book no longer has still has to be what the select shows. */}
+          {chapter === undefined && (
+            <option value={moment.chapterPosition} disabled>
+              {'\u2014'}
+            </option>
+          )}
+          {chapters.map((option) => (
+            <option key={option.position} value={option.position} lang={book.language}>
+              {option.title}
+            </option>
+          ))}
+        </select>
+        {!book.hasRecording && (
+          <p id={chapterNoteId} className="sheet__hint">
+            {MOMENT_EDITOR.noRecordingChapter}
+          </p>
+        )}
+      </div>
 
       <p className="moment-editor__readout" aria-hidden="true">
         <span className="moment-editor__now">{clockTime(shown)}</span>
@@ -310,10 +362,9 @@ export function MomentEditor({
   )
 }
 
-function clamp(moment: Moment, book: BookDetail): number {
+function clamp(moment: Moment, chapters: readonly Chapter[]): number {
   const length =
-    book.chapters.find((chapter) => chapter.position === moment.chapterPosition)
-      ?.runningTimeSeconds ?? 0
+    chapters.find((chapter) => chapter.position === moment.chapterPosition)?.runningTimeSeconds ?? 0
 
   return clampMoment(moment.offsetSeconds, length)
 }
