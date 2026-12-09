@@ -35,6 +35,12 @@ feature. VoiceOver on iOS and TalkBack on Android, each journey recorded in that
 - **Flaky test**: `header-search.spec.ts` "confirming an address can run a search by keyboard
   alone" races the confirm page moving focus to its heading. Wait for the confirm result before
   focusing the field.
+- **Flaky under the full parallel run only** (seen 2026-12-08 and 2026-12-09, passes alone and with
+  its file): `notes.spec.ts` "a sheet that goes with the expanded view gives playback back, once"
+  times out clicking the dock's «Нотатка», which is detached from the DOM again and again for 30
+  seconds, so something remounts the dock in a loop. Run the suite with
+  `--trace=retain-on-failure` until it fails and read the trace. `catalogue.spec.ts` "focus moves
+  to the results heading when the page changes" fails the same way, beyond the HMR duplicate case.
 - **Dead CSS**: `.search__controls`, `.search__input`, `.search__form` in `catalogue.css`.
 - **Search without scripts**: `/search` is not prerendered, so with JavaScript off a search lands
   on an empty page.

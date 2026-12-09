@@ -287,10 +287,15 @@ test.describe('a listener', () => {
       .toBe(false)
     await expect(page).toHaveURL(/\/books$/)
     await expect(card(page, TITLE)).toHaveClass(/book-card--now/)
+    // The badge is redrawn in its new state under a pointer that has not moved,
+    // and a loaded Chromium can take a while to apply :hover to it again. A
+    // person's pointer moves; this one is moved onto it again.
+    await label.hover()
     await expect(label).toHaveAccessibleName('Пауза')
 
     await label.click()
     await expect.poll(() => page.evaluate(() => document.querySelector('audio')?.paused)).toBe(true)
+    await label.hover()
     await expect(label).toHaveAccessibleName('Відтворити')
     await expect(card(page, TITLE).locator('.book-card__status')).toHaveText('На паузі')
   })
