@@ -139,7 +139,11 @@ function NoteItem({
     }
 
     busy.current = true
-    const written = await change(note.id, draft)
+    const written = await change(note.id, {
+      chapterPosition: note.chapterPosition,
+      offsetSeconds: note.offsetSeconds,
+      text: draft,
+    })
     busy.current = false
 
     switch (written.result) {

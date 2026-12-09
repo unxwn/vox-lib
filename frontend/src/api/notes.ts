@@ -21,10 +21,19 @@ export type NoteWrite =
   | { result: 'limit' }
   /** 404: the note, the chapter or the book is no longer there. */
   | { result: 'gone' }
+  /**
+   * The book has no chapter at the position written: a 400 naming
+   * `chapterPosition` on a change, or a 404 on a create, which cannot be told
+   * from a missing book without reading the problem (013 research R9).
+   */
+  | { result: 'noChapter' }
   /** 401: the session has ended, here or on another device. */
   | { result: 'signedOut' }
   /** The network, the server, or a refusal worth neither retrying nor naming. */
   | { result: 'failed' }
+
+/** What a note holds and a write replaces together: where it is, and what it says. */
+export type NoteFields = { chapterPosition: number; offsetSeconds: number; text: string }
 
 export type NoteRemoval = 'done' | 'signedOut' | 'failed'
 
@@ -56,22 +65,31 @@ export async function readNotes(slug: string): Promise<ListRead<Notes>> {
   }
 }
 
-function interpret(result: Awaited<ReturnType<typeof send<Note>>>): NoteWrite {
+function interpret(
+  result: Awaited<ReturnType<typeof send<Note>>>,
+  onCreate: boolean,
+): NoteWrite {
   if (result.ok) {
     return { result: 'done', note: result.value }
   }
 
   switch (result.reason) {
     case 'invalid':
-      // A 400 that names a field is the note's text being refused. One that
-      // names none is the antiforgery check refusing the request, still so
-      // after `send` renewed the token once; telling the person their note is
-      // empty then would be false, so it is a failure like any other.
+      // A 400 that names a field is the note being refused: its chapter, or
+      // else its text. One that names none is the antiforgery check refusing
+      // the request, still so after `send` renewed the token once; telling the
+      // person their note is empty then would be false, so it is a failure
+      // like any other.
+      if ('chapterPosition' in result.errors) {
+        return { result: 'noChapter' }
+      }
+
       return Object.keys(result.errors).length > 0 ? { result: 'invalid' } : { result: 'failed' }
     case 'conflict':
       return { result: 'limit' }
     case 'notFound':
-      return { result: 'gone' }
+      // A create has no note that could be gone, so its 404 is the chapter.
+      return { result: onCreate ? 'noChapter' : 'gone' }
     case 'notRecognised':
       return { result: 'signedOut' }
     default:
@@ -79,15 +97,13 @@ function interpret(result: Awaited<ReturnType<typeof send<Note>>>): NoteWrite {
   }
 }
 
-export async function createNote(
-  slug: string,
-  note: { chapterPosition: number; offsetSeconds: number; text: string },
-): Promise<NoteWrite> {
-  return interpret(await send<Note>(collection(slug), 'POST', note))
+export async function createNote(slug: string, fields: NoteFields): Promise<NoteWrite> {
+  return interpret(await send<Note>(collection(slug), 'POST', fields), true)
 }
 
-export async function changeNote(slug: string, id: string, text: string): Promise<NoteWrite> {
-  return interpret(await send<Note>(pathOf(slug, id), 'PUT', { text }))
+/** Replaces the chapter, the moment and the text together (013 contracts/notes.md). */
+export async function changeNote(slug: string, id: string, fields: NoteFields): Promise<NoteWrite> {
+  return interpret(await send<Note>(pathOf(slug, id), 'PUT', fields), false)
 }
 
 export async function removeNote(slug: string, id: string): Promise<NoteRemoval> {

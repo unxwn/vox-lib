@@ -15,6 +15,7 @@ import {
   readNotes,
   removeNote,
   type Note,
+  type NoteFields,
   type NoteRemoval,
   type NoteWrite,
 } from '../api/notes'
@@ -40,12 +41,9 @@ export type NotesContextValue = {
    * already held stays on screen while the read is made.
    */
   read: (slug: string, account: string) => void
-  create: (
-    slug: string,
-    account: string,
-    note: { chapterPosition: number; offsetSeconds: number; text: string },
-  ) => Promise<NoteWrite>
-  change: (slug: string, account: string, id: string, text: string) => Promise<NoteWrite>
+  create: (slug: string, account: string, fields: NoteFields) => Promise<NoteWrite>
+  /** Replaces a note's chapter, moment and text; it takes its new place in book order at once. */
+  change: (slug: string, account: string, id: string, fields: NoteFields) => Promise<NoteWrite>
   remove: (slug: string, account: string, id: string) => Promise<NoteRemoval>
   /**
    * Keeps what is held, and what shows it, for as long as the person is
@@ -54,6 +52,8 @@ export type NotesContextValue = {
   hold: () => () => void
   /** The session has ended and something is still being written: the notes stay on screen. */
   kept: boolean
+  /** Something is being written or edited, whoever is signed in (a draft is restored only when nothing is). */
+  writing: boolean
 }
 
 export const NotesContext = createContext<NotesContextValue | null>(null)
@@ -224,13 +224,16 @@ export function NotesProvider({ children }: { children: ReactNode }) {
   )
 
   const change = useCallback<NotesContextValue['change']>(
-    async (slug, owner, id, text) => {
+    async (slug, owner, id, fields) => {
       switchTo(owner)
 
-      const written = await changeNote(slug, id, text)
+      const written = await changeNote(slug, id, fields)
 
       if (written.result === 'done') {
-        apply(slug, owner, (notes) => notes.map((held) => (held.id === id ? written.note : held)))
+        // Sorted again: a changed moment or chapter moves the note (FR-009).
+        apply(slug, owner, (notes) =>
+          inBookOrder(notes.map((held) => (held.id === id ? written.note : held))),
+        )
       } else if (written.result === 'gone') {
         apply(slug, owner, (notes) => notes.filter((held) => held.id !== id))
       } else if (written.result === 'signedOut') {
@@ -263,8 +266,8 @@ export function NotesProvider({ children }: { children: ReactNode }) {
   const store = kept || view.account === account ? view : empty(account)
 
   const value = useMemo(
-    () => ({ store, read, create, change, remove, hold, kept }),
-    [store, read, create, change, remove, hold, kept],
+    () => ({ store, read, create, change, remove, hold, kept, writing: holds > 0 }),
+    [store, read, create, change, remove, hold, kept, holds],
   )
 
   return <NotesContext value={value}>{children}</NotesContext>
@@ -283,7 +286,7 @@ export function useBookNotes(slug: string, { refresh = true }: { refresh?: boole
     throw new Error('useBookNotes was called outside NotesProvider.')
   }
 
-  const { store, read, create, change, remove, kept } = context
+  const { store, read, create, change, remove, kept, writing } = context
   const email = session.state === 'signedIn' ? session.email : null
 
   useEffect(() => {
@@ -302,18 +305,25 @@ export function useBookNotes(slug: string, { refresh = true }: { refresh?: boole
     signedIn: email !== null,
     /** The session has ended under a note being written: what is open stays, nothing new is offered. */
     kept,
+    /** Something is being written or edited, by anyone's sheet or edit, signed in or not. */
+    writing,
+    /**
+     * The address the store belongs to: the signed-in one, or while `kept` the
+     * one the session had when it ended, which is what a draft is bound to.
+     */
+    account: store.account,
     status: entry?.status ?? 'loading',
     notes: entry?.notes ?? [],
     // A person who is not signed in has no notes to change; the answer is the
     // one the server would give, without asking.
-    create: (note: { chapterPosition: number; offsetSeconds: number; text: string }) =>
+    create: (fields: NoteFields) =>
       email === null
         ? Promise.resolve<NoteWrite>({ result: 'signedOut' })
-        : create(slug, email, note),
-    change: (id: string, text: string) =>
+        : create(slug, email, fields),
+    change: (id: string, fields: NoteFields) =>
       email === null
         ? Promise.resolve<NoteWrite>({ result: 'signedOut' })
-        : change(slug, email, id, text),
+        : change(slug, email, id, fields),
     remove: (id: string) =>
       email === null ? Promise.resolve<NoteRemoval>('signedOut') : remove(slug, email, id),
   }
