@@ -44,6 +44,8 @@ Body: `{ "chapterPosition": 2, "offsetSeconds": 2911, "text": "…" }`
 Body: `{ "text": "…" }`. 200 with the note. 400 as above. 404 when the note does not exist, is
 another account's, or belongs to another book (one answer for all three).
 
+Superseded by specs/013-note-moments/contracts/notes.md.
+
 ## DELETE `/api/account/notes/{bookSlug}/{noteId}`
 
 204 whether or not it existed (idempotent, as the library's delete). Another account's note is

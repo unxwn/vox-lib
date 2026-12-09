@@ -413,4 +413,37 @@ test.describe('a note and the end of a session', () => {
 
     expect(violations.map((violation) => `${violation.id}: ${violation.help}`)).toEqual([])
   })
+
+  test('the message holds its contrast under increased contrast and keeps a border under forced colours', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ contrast: 'more' })
+    await openSheet(page)
+    await failToSave(page, 'Нотатка для перевірки контрасту')
+
+    const { violations, incomplete } = await new AxeBuilder({ page })
+      .include('.session-ended')
+      .withRules(['color-contrast'])
+      .analyze()
+
+    expect(violations.map((violation) => `${violation.id}: ${violation.help}`)).toEqual([])
+    expect(incomplete.map((result) => result.id)).not.toContain('color-contrast')
+
+    // Axe's contrast rule means nothing under forced colours (CLAUDE.md), so
+    // what is checked there is that the message and its buttons are still drawn
+    // with a border, which is all that sets them apart once the fills go.
+    await page.emulateMedia({ contrast: 'no-preference', forcedColors: 'active' })
+
+    const borders = await page
+      .locator('.session-ended')
+      .evaluate((message) =>
+        [
+          message.querySelector('.session-ended__message'),
+          ...message.querySelectorAll('.session-ended__actions .sheet__button'),
+        ].map((element) => parseFloat(getComputedStyle(element!).borderTopWidth)),
+      )
+
+    expect(borders.length).toBeGreaterThan(1)
+    expect(borders.every((width) => width > 0)).toBe(true)
+  })
 })

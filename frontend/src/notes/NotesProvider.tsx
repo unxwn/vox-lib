@@ -90,6 +90,11 @@ function inBookOrder(notes: readonly Note[]): Note[] {
  * where the contract is that the save fails in words and the text stays
  * (011 spec, edge cases). Nothing is kept for somebody else: the hold counts
  * only while nobody is signed in.
+ *
+ * Drafts of a note that could not be saved live in `sessionStorage` (013) and
+ * are bound to the account that wrote them: signing in as somebody else drops
+ * every draft that is not theirs (`dropOtherAccounts`), and `writing` tells the
+ * restore that something is open and it must not replace it.
  */
 export function NotesProvider({ children }: { children: ReactNode }) {
   const { session, refresh } = useSession()

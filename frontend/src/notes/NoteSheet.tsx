@@ -101,7 +101,9 @@ export function useNoteComposer(book: BookDetail) {
  * «Нотатка»: the dock's item. Its visible word and its name are the same one
  * word: a name that carried the moment would change every second, and a screen
  * reader would say it again each time (011 FR-024). The moment is in the sheet
- * it opens, captured once.
+ * it opens, captured once and then the person's to change: it is a button that
+ * opens the moment editor (013), and the chapter and second it ends on are what
+ * the note is saved with.
  *
  * Notes are a signed-in person's, so nobody else is offered the item (FR-021).
  * An open sheet is the exception: a session that ends under it leaves it, and

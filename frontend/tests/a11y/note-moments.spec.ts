@@ -422,6 +422,65 @@ test.describe('the moment editor in the note sheet', () => {
     await expect(status(editor(page))).toHaveText('Момент: 0 секунд')
   })
 
+  test('the open editor keeps its contrast under increased contrast', async ({ page }) => {
+    await page.emulateMedia({ contrast: 'more' })
+    await openSheet(page)
+    await openEditor(page)
+
+    const { violations, incomplete } = await new AxeBuilder({ page })
+      .include('dialog.moment-editor')
+      .withRules(['color-contrast'])
+      .analyze()
+
+    expect(violations.map((violation) => `${violation.id}: ${violation.help}`)).toEqual([])
+    // The sheet behind a modal editor is what axe cannot read, so anything it
+    // gives up on must not be a node inside the editor.
+    expect(
+      incomplete
+        .filter((result) => result.id === 'color-contrast')
+        .flatMap((result) => result.nodes.map((node) => node.target.join(' '))),
+    ).toEqual([])
+  })
+
+  test('under forced colours every editor control has a border and the slider thumb is drawn', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ forcedColors: 'active' })
+    await openSheet(page)
+    await openEditor(page)
+
+    const borders = await editor(page).evaluate((dialog) =>
+      [
+        ...dialog.querySelectorAll(
+          '.moment-editor__chapter-select, .moment-editor__time-field, .moment-editor__nudge, .sheet__button',
+        ),
+      ].map((element) => ({
+        label: element.className,
+        width: parseFloat(getComputedStyle(element).borderTopWidth),
+      })),
+    )
+
+    expect(borders.length).toBeGreaterThan(4)
+    expect(borders.filter(({ width }) => !(width > 0))).toEqual([])
+
+    // The thumb is the browser's own and not styleable by the page, so what is
+    // asserted is that the page leaves it to the system colours: the slider
+    // keeps `forced-color-adjust: auto` and an accent of `Highlight`.
+    const thumb = await slider(page).evaluate((element) => {
+      const styles = getComputedStyle(element)
+
+      return {
+        adjust: styles.forcedColorAdjust,
+        appearance: styles.appearance,
+        width: element.getBoundingClientRect().width,
+      }
+    })
+
+    expect(thumb.adjust).toBe('auto')
+    expect(thumb.appearance).not.toBe('none')
+    expect(thumb.width).toBeGreaterThan(100)
+  })
+
   for (const width of [1280, 375]) {
     test(`the open editor at ${width} pixels has no axe violations and 44 pixel targets`, async ({
       page,

@@ -17,7 +17,7 @@ no em dashes or double hyphens in prose or comments; colours only from `tokens.c
 
 ## Phase 1: Setup
 
-- [ ] T001 Read `CLAUDE.md` (Gotchas in full), `.specify/memory/constitution.md`, and every file in
+- [x] T001 Read `CLAUDE.md` (Gotchas in full), `.specify/memory/constitution.md`, and every file in
   `specs/013-note-moments/`. Then read the code this feature changes:
   `frontend/src/notes/*.tsx`, `frontend/src/notes/messages.ts`, `frontend/src/api/notes.ts`,
   `frontend/src/player/PlayerSheet.tsx`, `frontend/src/player/PlayerProvider.tsx` (the refs at the
@@ -27,7 +27,7 @@ no em dashes or double hyphens in prose or comments; colours only from `tokens.c
   `backend/src/*/Notes/`, `backend/tests/VoxLib.Api.Tests/Notes/`, and
   `frontend/tests/a11y/notes.spec.ts` with `frontend/tests/a11y/support.ts`
   (`endSessionUnderPage`) and `frontend/tests/a11y/session-fixture.ts` (`signIn`, `goodPassword`)
-- [ ] T002 Make sure the stack is up for the browser tests: `curl -s localhost:5080/health`
+- [x] T002 Make sure the stack is up for the browser tests: `curl -s localhost:5080/health`
   answers and port 5173 serves; otherwise start `pnpm dev` detached as CLAUDE.md describes, wait for
   the API, warm the web server with one visit. Run `CI=true pnpm install --frozen-lockfile` first if
   `node_modules` is missing
@@ -39,7 +39,7 @@ moment arithmetic every story's editor needs.
 
 ### Backend: PUT replaces chapter, moment and text (contracts/notes.md, research R6)
 
-- [ ] T003 Write the failing endpoint tests in
+- [x] T003 Write the failing endpoint tests in
   `backend/tests/VoxLib.Api.Tests/Notes/NotesApiTests.cs`, each with the name `contracts/notes.md`
   gives it:
   `Moving_a_note_changes_its_chapter_moment_and_place_in_the_list_and_keeps_created_at` (two notes
@@ -57,24 +57,24 @@ moment arithmetic every story's editor needs.
   the file (empty text on change, another account's note, another book's note, the antiforgery
   test) to send `{ chapterPosition, offsetSeconds, text }`, keeping what each asserts. Run
   `dotnet test backend/VoxLib.slnx --filter "FullyQualifiedName~Notes"`: the new tests fail
-- [ ] T004 [P] In `backend/src/VoxLib.Model/Notes/INoteStore.cs` replace `UpdateTextAsync` with
+- [x] T004 [P] In `backend/src/VoxLib.Model/Notes/INoteStore.cs` replace `UpdateTextAsync` with
   `Task<BookNote?> UpdateAsync(Guid accountId, Guid noteId, Guid chapterId, int offsetSeconds,
   string text, DateTimeOffset updatedAt, CancellationToken cancellationToken)` and say in its
   summary that it replaces the chapter, the moment, the text and the time of the change, nothing
   else. In `backend/src/VoxLib.Model/Notes/BookNote.cs` change the class summary ("The moment never
   changes; only the text does") and the `UpdatedAt` summary to say a change of chapter or moment
   moves it too
-- [ ] T005 [P] In `backend/src/VoxLib.Dal/Notes/BookNoteStore.cs` implement `UpdateAsync` in place
+- [x] T005 [P] In `backend/src/VoxLib.Dal/Notes/BookNoteStore.cs` implement `UpdateAsync` in place
   of `UpdateTextAsync`: same account-scoped lookup, set `ChapterId`, `OffsetSeconds`, `Text`,
   `UpdatedAt` (UTC), save, return `ToDomain(row)`
-- [ ] T006 In `backend/src/VoxLib.Orchestrator/Notes/BookNotes.cs` replace `ChangeTextAsync` with
+- [x] T006 In `backend/src/VoxLib.Orchestrator/Notes/BookNotes.cs` replace `ChangeTextAsync` with
   `ChangeAsync(Listener listener, string slug, Guid noteId, int chapterPosition, int offsetSeconds,
   string? text, CancellationToken cancellationToken)`, checks in the order of data-model.md
   (signed in; book, note, same book → `NoSuchNote`; chapter by position in `book.Chapters` →
   `NoSuchChapter`; `BookNote.NormaliseText` → `InvalidText`; then `UpdateAsync` with
   `chapter.Id` and `Stored(clock.GetUtcNow())`). Update the `WriteNoteOutcome.Written` and
   `NoSuchChapter` summaries to cover a change
-- [ ] T007 In `backend/src/VoxLib.Api/Notes/Contracts/Requests/ChangeNoteRequest.cs` make the
+- [x] T007 In `backend/src/VoxLib.Api/Notes/Contracts/Requests/ChangeNoteRequest.cs` make the
   record `ChangeNoteRequest(int? ChapterPosition, int? OffsetSeconds, string? Text)` with param
   docs as `CreateNoteRequest` has, pointing at `specs/013-note-moments/contracts/notes.md`. In
   `backend/src/VoxLib.Api/Notes/NotesEndpoints.cs` make `Validate` take the three values (used by
@@ -83,14 +83,14 @@ moment arithmetic every story's editor needs.
   (POST keeps its 404); update `WithSummary` to «Change the chapter, moment and text of one of the
   caller's notes». Run the Notes tests: all pass. Run
   `dotnet format backend/VoxLib.slnx --verify-no-changes`
-- [ ] T008 Regenerate `frontend/src/api/schema.d.ts` with `pnpm --filter frontend gen:api-types`
+- [x] T008 Regenerate `frontend/src/api/schema.d.ts` with `pnpm --filter frontend gen:api-types`
   while the API runs (restart it if `dotnet watch` did not pick up the change, CLAUDE.md on stale
   watchers); `ChangeNoteRequest` must now hold the three nullable fields. If the generator is
   unavailable, edit only that block by hand to match
 
 ### Frontend: the call, the store, the arithmetic
 
-- [ ] T009 [P] Write `frontend/tests/unit/noteMoment.test.ts` (node --test, imports
+- [x] T009 [P] Write `frontend/tests/unit/noteMoment.test.ts` (node --test, imports
   `../../src/notes/moment.ts`) for the functions of T010: `parseClock` accepts «0:05», «32:50»,
   « 32:50 », «32.50», «75:10» (4510), «1:02:30» (3750); refuses «», «abc», «1:60», «1:2», «1:60:00»,
   «-1:00», «1:02:30:00»; `clampMoment(5000, 4510)` is 4510 and `clampMoment(-3, 100)` is 0;
@@ -98,18 +98,18 @@ moment arithmetic every story's editor needs.
   ArrowDown to -5, ArrowRight and ArrowUp to 5, the same with Shift to ∓15, PageDown -60, PageUp
   60, Home to `'start'`, End to `'end'`, any other key to undefined; `sliderMax(4512)` is 4515.
   Run `pnpm --filter frontend test:unit`: it fails
-- [ ] T010 [P] Create `frontend/src/notes/moment.ts` (no React, no DOM) with `parseClock(text):
+- [x] T010 [P] Create `frontend/src/notes/moment.ts` (no React, no DOM) with `parseClock(text):
   number | null`, `clampMoment(seconds, length)`, `nudge(seconds, delta, length)`,
   `sliderDelta(key, shift): number | 'start' | 'end' | undefined`, `sliderMax(length)` (rounded up
   to 5), the constants `NUDGES = [-15, -5, 5, 15]`, `PREVIEW_SECONDS = 3`, and a doc comment
   citing research R4 and R5. T009 passes
-- [ ] T011 In `frontend/src/api/notes.ts` add `export type NoteFields = { chapterPosition: number;
+- [x] T011 In `frontend/src/api/notes.ts` add `export type NoteFields = { chapterPosition: number;
   offsetSeconds: number; text: string }`; `createNote(slug, fields: NoteFields)`;
   `changeNote(slug, id, fields: NoteFields)` sending all three; add `{ result: 'noChapter' }` to
   `NoteWrite` with a doc line; in `interpret`, a 400 whose `errors` has `chapterPosition` is
   `noChapter`, another field-naming 400 stays `invalid`. `interpret` is shared, so pass a flag
   `onCreate` so that a POST's `notFound` is also `noChapter` (research R9) while a PUT's stays `gone`
-- [ ] T012 In `frontend/src/notes/NotesProvider.tsx`: `change(slug, account, id, fields:
+- [x] T012 In `frontend/src/notes/NotesProvider.tsx`: `change(slug, account, id, fields:
   NoteFields)`; on `done` apply `inBookOrder(notes.map(...))` so a moved note takes its place
   (FR-009); expose `writing: holds > 0` and `account: view.account` (the store's own account, kept
   while `kept`) on the context value, and through `useBookNotes` return `writing` and `account`;
@@ -130,7 +130,7 @@ and the note lists and plays from the new moment.
 
 ### Tests for User Story 1
 
-- [ ] T013 [US1] Write `frontend/tests/a11y/note-moments.spec.ts` (serial, one account signed in
+- [x] T013 [US1] Write `frontend/tests/a11y/note-moments.spec.ts` (serial, one account signed in
   once with `signIn` from `session-fixture.ts` and saved to
   `test-results/note-moments-state.json`, as `notes.spec.ts` does; reuse its helper patterns
   `player`, `dockNote`, `composer`, `listenAndExpand`, copying them rather than importing from a
@@ -166,14 +166,14 @@ and the note lists and plays from the new moment.
 
 ### Implementation for User Story 1
 
-- [ ] T014 [P] [US1] Add to `frontend/src/notes/messages.ts` every sentence of `contracts/ui.md`
+- [x] T014 [P] [US1] Add to `frontend/src/notes/messages.ts` every sentence of `contracts/ui.md`
   sections 1 to 7: `MOMENT_EDITOR` (title «Момент нотатки», labels «Момент у розділі», «Зсунути
   момент», «Час у розділі», hint «Наприклад, 32:50 або 1:02:30.», «Поточна позиція»,
   «Прослухати», «Готово», «Скасувати», «Змінити момент:»), `momentAnnouncement(seconds)` →
   «Момент: {elapsedInWords}», `MOMENT_PROBLEMS` (`notATime`, `pastEnd(length)` with `clockTime`),
   `PREVIEW_UNAVAILABLE` (loading, failed, signedOut, noRecording, network, unavailable), and
   `nudgeLabel(delta)` → «−15 с», «−5 с», «+5 с», «+15 с» (U+2212 minus)
-- [ ] T015 [P] [US1] Create `frontend/src/player/preview.ts`: `export type PreviewOutcome =
+- [x] T015 [P] [US1] Create `frontend/src/player/preview.ts`: `export type PreviewOutcome =
   'playing' | 'signedOut' | 'notFound' | 'network' | 'unavailable'` and `class PreviewPlayer` with
   `attach(element)`, `unlock()` (calls `play()` on the empty element once per element, catching),
   `async play(slug, chapterPosition, offsetSeconds, lengthSeconds, rate): Promise<PreviewOutcome>`
@@ -183,7 +183,7 @@ and the note lists and plays from the new moment.
   a `timeupdate` listener stops at start + `PREVIEW_SECONDS`; `ended` stops), and `stop()`
   (pause, remove `src`, `load()`, drop listeners, bump the token). Doc comment: research R1, why it
   is a separate element
-- [ ] T016 [US1] Wire the preview into `frontend/src/player/PlayerProvider.tsx`: render a second
+- [x] T016 [US1] Wire the preview into `frontend/src/player/PlayerProvider.tsx`: render a second
   `{hydrated && <audio ref={previewRef} preload="none" />}` after the main one; own one
   `PreviewPlayer` in state like `RecordingAddresses`; add to `PlayerContextValue` and the context
   value `preview(book, chapterPosition, offsetSeconds)` and `stopPreview()` with doc comments.
@@ -193,12 +193,12 @@ and the note lists and plays from the new moment.
   rate.current)`; when the preview ends call `mediaSession.mirror('paused')` if `loaded.current`
   is not null. Stop the preview in the main element's `onPlaying` handler and in `clear()`.
   Nothing in `sync`, `noteEpoch`, `loaded`, `lastKnownTime` or `progress` is touched by any of it
-- [ ] T017 [US1] Create `frontend/src/notes/MomentButton.tsx` (contracts/ui.md section 1):
+- [x] T017 [US1] Create `frontend/src/notes/MomentButton.tsx` (contracts/ui.md section 1):
   props `book`, `chapterPosition`, `offsetSeconds`, `expanded`, `onPress`, `buttonRef`; content a
   visually hidden «Змінити момент:» then the time (`clockTime`, class `count count--time`), an
   `aria-hidden` «·», the chapter title with `lang={book.language}`, an `aria-hidden` `EditIcon`;
   `aria-haspopup="dialog"`, `aria-expanded`; no `aria-label`
-- [ ] T018 [US1] Create `frontend/src/notes/MomentEditor.tsx` (contracts/ui.md sections 2 to 6):
+- [x] T018 [US1] Create `frontend/src/notes/MomentEditor.tsx` (contracts/ui.md sections 2 to 6):
   props `book`, `initial: { chapterPosition; offsetSeconds }`, `opener` (the moment button's ref),
   `onDone(moment)`, `onCancel()`. A `PlayerSheet` titled «Момент нотатки» with `initialFocus` the
   slider; local state `moment` starting at `initial` with the offset clamped (C4) and `typed`
@@ -217,7 +217,7 @@ and the note lists and plays from the new moment.
   100 ms when the text repeats (copy the pattern of `announce` in `PlayerProvider`); nudges, the
   time field and «Поточна позиція» call it, slider keys do not (C5, research R3). For US1 the
   chapter is shown as plain text «Розділ: {title}» where US2 will put the select
-- [ ] T019 [US1] In `frontend/src/notes/NoteSheet.tsx`: hold the note's moment in state,
+- [x] T019 [US1] In `frontend/src/notes/NoteSheet.tsx`: hold the note's moment in state,
   initialised from `hold`; replace the `.note-where` paragraph with `MomentButton`; open
   `MomentEditor` from it (state `editing`), `onDone` sets the moment, both ends close the editor;
   `save()` creates with the moment from state. **Nested sheets**: React bubbles synthetic events
@@ -226,13 +226,13 @@ and the note lists and plays from the new moment.
   without closing when `event.target !== event.currentTarget` (after `preventDefault`), and do the
   same in the close button's and backdrop's paths if a test shows them reaching the outer sheet;
   comment why. T013 case 7 (Escape leaves the note sheet open) proves it
-- [ ] T020 [US1] Style in `frontend/src/styles/player.css`: `.note-moment` (the button: the
+- [x] T020 [US1] Style in `frontend/src/styles/player.css`: `.note-moment` (the button: the
   moment line's look from 011 plus a visible boundary and a focus ring, 44px tall), `.moment-editor`
   and its parts (readout, full-width slider with a thumb in `--action`, nudge row, time field row,
   action rows), desktop width 26rem from `(min-width: 40em)`; `@media (forced-colors: active)`
   borders on every control and the thumb in `Highlight`. Tokens only; `pnpm lint` passes
   (`check-design-tokens.mjs`)
-- [ ] T021 [US1] Run `pnpm --filter frontend exec playwright test tests/a11y/note-moments.spec.ts
+- [x] T021 [US1] Run `pnpm --filter frontend exec playwright test tests/a11y/note-moments.spec.ts
   tests/a11y/notes.spec.ts`: US1's cases and every 011 notes case pass. If the composer's layout
   changed `notes.spec.ts`'s expectations of the moment line (`.note-where`), update those
   expectations to the button and say so in the commit
@@ -248,14 +248,14 @@ through the action, the note is restored and saves; with another account nothing
 
 ### Tests for User Story 4
 
-- [ ] T022 [P] [US4] Write `frontend/tests/unit/noteDraft.test.ts` (imports
+- [x] T022 [P] [US4] Write `frontend/tests/unit/noteDraft.test.ts` (imports
   `../../src/notes/noteDraft.ts`, passes a fake `Storage` built on a `Map`): keep then read
   returns the draft for its account and book; another account reads null; a second draft for the
   same book replaces the first (whoever wrote it); `dropDraft` removes one book's only;
   `dropOtherAccounts` keeps only that account's; unreadable JSON, a `version` of 2, an entry
   missing `text` all read as no drafts; a storage whose `setItem` throws makes `keepDraft` a no-op
   without throwing. Run it: it fails
-- [ ] T023 [US4] Write `frontend/tests/a11y/note-drafts.spec.ts` (serial; two accounts signed in
+- [x] T023 [US4] Write `frontend/tests/a11y/note-drafts.spec.ts` (serial; two accounts signed in
   once each with `signIn`, their emails kept, states saved under `test-results/`; the password is
   `goodPassword` from `account-support.ts`). Cases:
   1. composer open, text typed, `endSessionUnderPage(page)`, «Зберегти нотатку»: an alert with
@@ -290,26 +290,26 @@ through the action, the note is restored and saves; with another account nothing
 
 ### Implementation for User Story 4
 
-- [ ] T024 [P] [US4] Create `frontend/src/notes/noteDraft.ts` per data-model.md "NoteDraft":
+- [x] T024 [P] [US4] Create `frontend/src/notes/noteDraft.ts` per data-model.md "NoteDraft":
   `NoteDraft` type, key `voxlib.noteDrafts`, `{ version: 1, drafts }`, `readDraft(account,
   bookSlug, storage = sessionStorage)`, `keepDraft(draft, storage)`, `dropDraft(bookSlug,
   storage)`, `dropOtherAccounts(account, storage)`, every access in `try`/`catch` and a missing
   `sessionStorage` (prerender) treated as no storage. Doc comment: research R7. T022 passes
-- [ ] T025 [P] [US4] Add the sentences of `contracts/ui.md` sections 8 and 9 to
+- [x] T025 [P] [US4] Add the sentences of `contracts/ui.md` sections 8 and 9 to
   `frontend/src/notes/messages.ts` (`SESSION_ENDED` with its two sentences, `signInAndSave`
   «Увійти і зберегти», `copyText` «Скопіювати текст», `copied`, `copyRefused`, `restored`,
   `restoredAsNew`), replacing the use of 011's `NOTE_PROBLEMS.signedOut` in the sheet and the edit
   (keep the constant only if something else still uses it)
-- [ ] T026 [US4] Create `frontend/src/notes/SessionEnded.tsx`: props `bookSlug`, `text`,
+- [x] T026 [US4] Create `frontend/src/notes/SessionEnded.tsx`: props `bookSlug`, `text`,
   `field` (the textarea's ref), `onLeave()` (called on the link's press, before navigation),
   `messageRef`. A `div role="alert" tabIndex={-1}` with the two sentences, a React Router `Link`
   to `/sign-in?returnTo=${encodeURIComponent(`/books/${bookSlug}`)}` styled as
   `sheet__button sheet__button--primary`, and a button «Скопіювати текст» that calls
   `navigator.clipboard.writeText(text)` with nothing awaited before it, and a `role="status"` line
   for the result; on refusal or a missing `navigator.clipboard`, focus the field and `select()` it
-- [ ] T027 [US4] In `frontend/src/notes/NotesProvider.tsx`, in the account effect, call
+- [x] T027 [US4] In `frontend/src/notes/NotesProvider.tsx`, in the account effect, call
   `dropOtherAccounts(account)` whenever `account` becomes non-null, before `switchTo` (FR-012)
-- [ ] T028 [US4] In `frontend/src/notes/NoteSheet.tsx`: on a `signedOut` save, `keepDraft` with
+- [x] T028 [US4] In `frontend/src/notes/NoteSheet.tsx`: on a `signedOut` save, `keepDraft` with
   the store's `account` from `useBookNotes`, `noteId` null (a sheet is always a new note, a
   restored edit of a deleted note included), the moment and the text, set a `sessionEnded` flag,
   render `SessionEnded` above the field and focus its message; while the flag is set rewrite the
@@ -319,7 +319,7 @@ through the action, the note is restored and saves; with another account nothing
   `aria-describedby`; `onClose({ resume })`, where the effect's cleanup calls
   `resumeAfterNote(hold)` only when `resume` was not `false`; `SessionEnded`'s `onLeave` writes
   the draft and closes with `{ resume: false }` (research R8)
-- [ ] T029 [US4] In `frontend/src/notes/NoteList.tsx` do the same for an edit: on `signedOut`,
+- [x] T029 [US4] In `frontend/src/notes/NoteList.tsx` do the same for an edit: on `signedOut`,
   `keepDraft` with `noteId: note.id`, show `SessionEnded` in the edit, rewrite on change, drop on
   save and on «Скасувати»; `onLeave` ends the edit. Add an optional prop `restore?: NoteDraft` to
   `NoteList`, passed to the `NoteItem` whose `note.id` equals `restore.noteId`. The prop can
@@ -327,9 +327,9 @@ through the action, the note is restored and saves; with another account nothing
   `restore?.noteId === note.id` holds (a ref makes it once per mount), with the draft's text (and,
   from US3 on, its moment), the restored line shown and described by the field, and focus in the
   field
-- [ ] T030 [US4] In `frontend/src/notes/BookNotes.tsx` accept `restore?: NoteDraft` and pass it to
+- [x] T030 [US4] In `frontend/src/notes/BookNotes.tsx` accept `restore?: NoteDraft` and pass it to
   `NoteList` (only this list restores an edit; the player's tab never does)
-- [ ] T031 [US4] Create `frontend/src/notes/NoteDraftRestore.tsx` exporting the hook
+- [x] T031 [US4] Create `frontend/src/notes/NoteDraftRestore.tsx` exporting the hook
   `useNoteDraftRestore(book: BookDetail, opener: RefObject<HTMLElement | null>): { sheet:
   ReactNode; editDraft: NoteDraft | undefined }`, per research R8. It calls `useNoteComposer(book)`
   and `useBookNotes(book.slug)` (`account`, `status`, `notes`, `writing`) and `readDraft`. Once per
@@ -338,14 +338,14 @@ through the action, the note is restored and saves; with another account nothing
   offsetSeconds, text, line: restored })`; a draft whose `noteId` is among `notes` becomes
   `editDraft` (state), which `BookNotes` passes to its list; a draft whose note is not listed calls
   `compose` with the `restoredAsNew` line. It returns the composer's `sheet` to render
-- [ ] T032 [US4] In `frontend/src/routes/book.tsx`, in `Book`: `const { sheet, editDraft } =
+- [x] T032 [US4] In `frontend/src/routes/book.tsx`, in `Book`: `const { sheet, editDraft } =
   useNoteDraftRestore(book, book.hasRecording ? listenRef : headingRef)`, render `{sheet}` at the
   end of the page's root element, and pass `restore={editDraft}` to `<BookNotes>`. Leave the existing sign-in focus effect as it is (the dialog makes the page inert;
   the sheet's own focus wins)
-- [ ] T033 [US4] Style `SessionEnded` and the restored line in `frontend/src/styles/player.css`
+- [x] T033 [US4] Style `SessionEnded` and the restored line in `frontend/src/styles/player.css`
   (the problem style of 011's `.note-problem`, a warning icon, actions on one row that wrap on a
   phone, 44px targets, a visible boundary in forced colours). Tokens only
-- [ ] T034 [US4] Update `frontend/tests/a11y/notes.spec.ts`: the two 011 cases about a session that
+- [x] T034 [US4] Update `frontend/tests/a11y/notes.spec.ts`: the two 011 cases about a session that
   ends under the composer and under an edit now expect the new message and actions instead of
   «Сеанс завершився. Увійдіть, щоб записувати нотатки.»; everything else they assert stays. Run
   `pnpm --filter frontend exec playwright test tests/a11y/note-drafts.spec.ts
@@ -362,7 +362,7 @@ new place and plays from there.
 
 ### Tests for User Story 2
 
-- [ ] T035 [US2] Add to `frontend/tests/a11y/note-moments.spec.ts`: choosing «Вступ» in the select
+- [x] T035 [US2] Add to `frontend/tests/a11y/note-moments.spec.ts`: choosing «Вступ» in the select
   «Розділ» sets the moment to 0:00 of that chapter, the slider's `max` follows that chapter's
   length, and the editor's status says «Розділ Вступ, з початку» (US2 scenario 1); after «Готово»
   and save, the notes tab and the book page list the note under «Вступ» first, in book order, and
@@ -375,13 +375,13 @@ new place and plays from there.
 
 ### Implementation for User Story 2
 
-- [ ] T036 [US2] In `frontend/src/notes/MomentEditor.tsx` replace the plain chapter line with a
+- [x] T036 [US2] In `frontend/src/notes/MomentEditor.tsx` replace the plain chapter line with a
   native `<select>` labelled «Розділ» listing `chapters` (a prop, defaulting to `book.chapters`),
   each option with `lang={book.language}`; choosing sets `{ chapterPosition, offsetSeconds: 0 }`
   and says «Розділ {title}, з початку» (contracts/ui.md section 5); `disabled` with the reason
   as its description when `!book.hasRecording`. The slider, the readout and the time field's limit
   follow the chosen chapter's `runningTimeSeconds`; «Прослухати» previews the chosen chapter
-- [ ] T037 [US2] Handle `noChapter` in `frontend/src/notes/NoteSheet.tsx` (and in
+- [x] T037 [US2] Handle `noChapter` in `frontend/src/notes/NoteSheet.tsx` (and in
   `frontend/src/notes/NoteList.tsx` once US3 lands, T040): show the sentence, keep text and moment,
   focus the moment button, call `fetchBook(book.slug)` from `frontend/src/api/catalogue.ts` and on
   success pass its `chapters` to the editor; on failure keep the list. Add the sentence to
@@ -397,7 +397,7 @@ saves and is announced.
 
 ### Tests for User Story 3
 
-- [ ] T038 [US3] Add to `frontend/tests/a11y/note-moments.spec.ts`: «Змінити» shows the text field
+- [x] T038 [US3] Add to `frontend/tests/a11y/note-moments.spec.ts`: «Змінити» shows the text field
   and the moment button; changing only the moment and pressing «Зберегти» announces «Нотатку
   змінено» in the player's region, the note moves to its new place, and focus is on that note's
   «Змінити» (US3 scenarios 1 and 2); changing only the text keeps the moment; both together; the
@@ -411,12 +411,12 @@ saves and is announced.
 
 ### Implementation for User Story 3
 
-- [ ] T039 [US3] In `frontend/src/notes/NoteList.tsx` `NoteItem`: in `editing` mode hold the
+- [x] T039 [US3] In `frontend/src/notes/NoteList.tsx` `NoteItem`: in `editing` mode hold the
   moment in state (initialised from the note, or from a restored draft, T029), render
   `MomentButton` above the field and `MomentEditor` from it; `save()` sends `change(note.id, {
   chapterPosition, offsetSeconds, text: draft })`; «Скасувати» resets the moment with the text; the
   draft written on `signedOut` carries the moment
-- [ ] T040 [US3] Handle `noChapter` in the edit as T037 does for the sheet; on `done` focus
+- [x] T040 [US3] Handle `noChapter` in the edit as T037 does for the sheet; on `done` focus
   returns to this note's «Змінити» after the list re-sorts (the item is keyed by id, so its ref
   survives the move; verify with the test). Run
   `pnpm --filter frontend exec playwright test tests/a11y/note-moments.spec.ts
@@ -426,17 +426,17 @@ saves and is announced.
 
 ## Phase 7: Polish and cross-cutting
 
-- [ ] T041 [P] Add the open moment editor and the session-ended message to the forced-colours and
+- [x] T041 [P] Add the open moment editor and the session-ended message to the forced-colours and
   contrast checks: in `frontend/tests/a11y/note-moments.spec.ts` emulate `forcedColors: 'active'`
   and assert every control in the editor has a non-zero border width and the thumb is visible
   (computed style), and under `prefers-contrast: more` run axe's `color-contrast` on the open
   editor (CLAUDE.md: contrast is meaningless under forced colours)
-- [ ] T042 [P] Update the doc comments that 011 left untrue: `NoteSheet.tsx` (the moment is no
+- [x] T042 [P] Update the doc comments that 011 left untrue: `NoteSheet.tsx` (the moment is no
   longer only captured), `NoteList.tsx` (edit changes the moment), `NotesProvider.tsx`
   (`writing`, `account`, drafts dropped on another account), `PlayerProvider.tsx` (the second
   element), and `specs/011-site-redesign-2/contracts/notes.md` gets one line under its PUT:
   «Superseded by specs/013-note-moments/contracts/notes.md.»
-- [ ] T043 Add one Gotcha to `CLAUDE.md` (then `pnpm exec prettier --write CLAUDE.md`): the player
+- [x] T043 Add one Gotcha to `CLAUDE.md` (then `pnpm exec prettier --write CLAUDE.md`): the player
   has two audio elements; the second is the note preview's, nothing that saves or reports the
   position may listen to it, and a live region outside a modal `<dialog>` is inert while it is
   open, so a sheet that announces needs its own region (research R1, R3)
