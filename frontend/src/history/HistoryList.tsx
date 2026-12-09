@@ -16,8 +16,10 @@ import { entryParts, groupByDay, playPlace, whenParts } from './text'
  * names; it is a jump when this book is the one loaded, and a plain resume when
  * it is not, which `resume` decides.
  *
- * The arrow between two places is decoration (`aria-hidden`) and a visually
- * hidden « до » stands in for it, so a screen reader hears «розділ 4, 27:10 до
+ * The arrow between two places is decoration, drawn as generated content on an
+ * `aria-hidden` span (axe reads a one-character text node as `shortTextContent`
+ * and so as an incomplete contrast check), and a visually hidden « до » stands
+ * in for it, so a screen reader hears «розділ 4, 27:10 до
  * розділ 2, 3:05». The button is named by its visible text and then the place,
  * so voice control can say what it sees, and a list of buttons can be told
  * apart. It is absent when the place's chapter is no longer in the book.
@@ -58,7 +60,7 @@ export function HistoryList({
                   {lead}
                   {after !== null && (
                     <>
-                      <span aria-hidden="true"> → </span>
+                      <span className="history-entry__arrow" aria-hidden="true" />
                       <span className="visually-hidden">{HISTORY_TEXT.to}</span>
                       {after}
                     </>

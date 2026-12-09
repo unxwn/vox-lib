@@ -405,7 +405,7 @@ event is there once, in order, with its place; «Слухати звідси» w
   flush. Every 15 s while playing call `progress` and `tick`: add an optional `onTick` argument to
   `PositionSync.start` in `frontend/src/player/positionSync.ts` and call it from the existing
   interval, so there is one timer; call `hidden()` from the history sync's hide handler
-- [ ] T052 [US2] Write `frontend/tests/a11y/listening-history.spec.ts` (serial, one sign-in saved to
+- [X] T052 [US2] Write `frontend/tests/a11y/listening-history.spec.ts` (serial, one sign-in saved to
   `test-results/listening-history-state.json`; a fresh account so its history starts empty). Cases:
   scenario 1, play chapter 1 for 20 s then pause for longer than two minutes (`page.clock`
   installed before navigation, fast-forward in one-minute steps): «Історія» shows one «Слухали:
@@ -422,18 +422,18 @@ event is there once, in order, with its place; «Слухати звідси» w
   selected (empty state and with entries), no violations and zero `color-contrast` incompletes;
   every «Слухати звідси» and «Очистити історію цієї книжки» is at least 44 px tall (FR-018).
   Run: fails (no «Історія» tab yet)
-- [ ] T053 [US2] `frontend/src/history/HistoryList.tsx`: day sections with `<h3>` headings and an
+- [X] T053 [US2] `frontend/src/history/HistoryList.tsx`: day sections with `<h3>` headings and an
   `<ol>` each (contracts/ui.md §2 "The list"), entry sentence with the arrow `aria-hidden` plus a
   visually hidden « до », the when line, and «Слухати звідси» per R12 (absent when the chapter
   position is not in `book.chapters`), whose click is `unlock()` then `resume(book, chapter,
   offset, { cause: 'history' })`. Props: `book`, `events`, `isOtherDevice(event)` (US2 passes
   `() => false`; US3 fills it in)
-- [ ] T054 [US2] `frontend/src/history/HistoryTab.tsx` (loading text, failure with `role="alert"`,
+- [X] T054 [US2] `frontend/src/history/HistoryTab.tsx` (loading text, failure with `role="alert"`,
   empty state, `HistoryList`) and the third tab in `frontend/src/notes/NotesTab.tsx`: `TABS` gains
   `'history'`, the tab «Історія» after «Нотатки», its panel reads with `useBookHistory(book.slug)`
   when selected, the tab list's name becomes «Розділи, нотатки та історія». Styles for the list,
   entries and the empty state in `frontend/src/styles/player.css`, opaque panel fill
-- [ ] T055 [US2] Run `pnpm --filter frontend test:unit`, the history and way-back specs, and the
+- [X] T055 [US2] Run `pnpm --filter frontend test:unit`, the history and way-back specs, and the
   player specs (`pnpm --filter frontend exec playwright test tests/a11y/listening-history.spec.ts
   tests/a11y/way-back.spec.ts tests/a11y/player*.spec.ts tests/a11y/notes.spec.ts
   tests/a11y/listening-position.spec.ts`); fix until green

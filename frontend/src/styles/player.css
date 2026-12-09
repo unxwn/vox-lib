@@ -1558,6 +1558,13 @@
   line-height: 1.4;
 }
 
+/* The arrow between two places, as generated content: not a text node, so axe
+   has no one-character text to give up on. */
+.history-entry__arrow::before {
+  content: ' → ';
+  white-space: pre;
+}
+
 .history-entry__when {
   color: var(--text-muted);
   font-size: var(--text-xs);
