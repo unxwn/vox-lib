@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type BrowserContext, type Locator, type Page } from '@playwright/test'
 import { BOOK } from './pages'
 import { signIn } from './session-fixture'
-import { endSessionUnderPage, waitForHydration } from './support'
+import { collapsePlayer, endSessionUnderPage, waitForHydration } from './support'
 
 /**
  * User Story 2 of 011: notes while listening (FR-009 to FR-021, research R11
@@ -620,6 +620,9 @@ test.describe('notes, signed in', () => {
       .getByRole('button', { name: `Слухати розділ ${FIRST_CHAPTER}` })
       .click()
     await expect.poll(() => paused(page), { timeout: 10_000 }).toBe(false)
+    // The chapter's play control opened the full player (014 FR-006); the page
+    // behind it is inert, so it is folded before the page is used.
+    await collapsePlayer(page)
 
     await page.getByRole('banner').getByRole('link', { name: 'Каталог' }).click()
     await expect(page).toHaveURL(/\/books$/)

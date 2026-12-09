@@ -1,7 +1,7 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test'
 import { BOOK, COMPILED_BOOK } from './pages'
 import { signIn } from './session-fixture'
-import { waitForHydration } from './support'
+import { collapsePlayer, waitForHydration } from './support'
 
 /**
  * What a book card says about itself beyond its title, and what its badge does
@@ -202,6 +202,8 @@ test.describe('a listener', () => {
         timeout: 10_000,
       })
       .toBe(false)
+    // The listen button opened the full player (014 FR-006); the page behind it is inert.
+    await collapsePlayer(page)
 
     // Through the router, so the player and what it plays survive the move.
     await page.locator(`header a[href="/books"]`).first().click()

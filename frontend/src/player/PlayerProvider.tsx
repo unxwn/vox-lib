@@ -30,9 +30,12 @@ import { PreviewPlayer, type PreviewOutcome } from './preview'
 import { needsRecovery, RecordingAddresses, type GrantFailure } from './recordingAccess'
 import { readSkipIntervals, writeSkipIntervals, type SkipIntervals } from './skipIntervals'
 import {
+  accessibleName,
   arm,
   chapterRemainingMs,
   due,
+  extend,
+  extendToNextChapter,
   fadeGain,
   fading,
   hold,
@@ -149,6 +152,31 @@ class SleepTimerStore implements SleepTimerSource {
       this.current = next
       this.listeners.forEach((listener) => listener())
     }
+  }
+}
+
+/**
+ * Requests, from the book page's start controls, that the full player open
+ * (014 R6). One way and nothing remembered: the request is delivered to the
+ * player region if it is listening and is gone otherwise, so a request that
+ * finds no listener cannot open the view later, on some other page.
+ */
+export type FullPlayerRequestSource = {
+  subscribe: (listener: (opener: HTMLElement | null) => void) => () => void
+}
+
+class FullPlayerRequests implements FullPlayerRequestSource {
+  private readonly listeners = new Set<(opener: HTMLElement | null) => void>()
+
+  subscribe = (listener: (opener: HTMLElement | null) => void): (() => void) => {
+    this.listeners.add(listener)
+    return () => {
+      this.listeners.delete(listener)
+    }
+  }
+
+  emit = (opener: HTMLElement | null): void => {
+    this.listeners.forEach((listener) => listener(opener))
   }
 }
 
@@ -281,6 +309,15 @@ export type PlayerContextValue = {
   /** Applies a speed at once and remembers it on this device. */
   setRate: (rate: number) => void
   progress: ProgressSource
+  /**
+   * Asks the player region to open its full view, with focus inside it, and to
+   * give focus back to `opener` when it closes (014 FR-006, FR-007). Only the
+   * book page's start controls call it: every other way of starting playback
+   * leaves the view as it was (FR-008).
+   */
+  openFullPlayer: (opener: HTMLElement | null) => void
+  /** Where the player region hears those requests. */
+  fullPlayerRequests: FullPlayerRequestSource
   /** The sleep timer as its control shows it (009). */
   sleepTimer: SleepTimerSource
   /** The way back after a jump, for its control (012). */
@@ -296,6 +333,12 @@ export type PlayerContextValue = {
    * time again starts over.
    */
   setSleepTimer: (choice: SleepChoice) => void
+  /**
+   * Extends a running timer without closing anything (014 R4): by 5 or 15
+   * minutes up to 8 hours, or «До кінця розділу» by one chapter. Ends the
+   * fade as choosing another time does, and says the new state once.
+   */
+  extendSleepTimer: (by: 5 | 15 | 'chapter') => void
   /**
    * Pauses for the note sheet, if audio was playing, and says where it is: the
    * chapter and the whole second the note will belong to.
@@ -458,6 +501,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const [addresses] = useState(() => new RecordingAddresses())
   const [progress] = useState(() => new ProgressStore())
   const [sleep] = useState(() => new SleepTimerStore())
+  const [fullPlayer] = useState(() => new FullPlayerRequests())
   const [wayBack] = useState(() => new WayBackStore())
   /**
    * The volume the element had when a fade began, while one is on, and whether
@@ -866,6 +910,23 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       applySleep(arm(choice, playing, performance.now()))
     },
     [applySleep, restoreVolume],
+  )
+
+  const extendSleepTimer = useCallback(
+    (by: 5 | 15 | 'chapter') => {
+      const now = performance.now()
+      const next =
+        by === 'chapter' ? extendToNextChapter(sleep.timer) : extend(sleep.timer, by, now)
+
+      if (next === sleep.timer) {
+        return
+      }
+
+      restoreVolume()
+      applySleep(next)
+      announce(`${accessibleName(next, now)}.`)
+    },
+    [announce, applySleep, restoreVolume, sleep],
   )
 
   /**
@@ -1832,7 +1893,13 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       // at its beginning, paused, and that start is saved, so none of it is
       // heard and the book page offers to continue from it. Only the timer's
       // stop is said, not the chapter it holds.
-      if (sleep.timer.kind === 'chapter') {
+      //
+      // Extended by one chapter (014 R4), this end is only passed: the next
+      // chapter plays on as any chapter does, and the stop waits for the one
+      // after it.
+      if (sleep.timer.kind === 'chapter' && sleep.timer.ends === 2) {
+        applySleep({ kind: 'chapter', ends: 1 })
+      } else if (sleep.timer.kind === 'chapter') {
         if (endedAt !== null) {
           recordNow((owner) => history.record.timerStopped(owner, endedAt))
         }
@@ -1965,10 +2032,13 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         seek: actSeek,
         setRate: actSetRate,
         progress,
+        openFullPlayer: fullPlayer.emit,
+        fullPlayerRequests: fullPlayer,
         sleepTimer: sleep,
         wayBack,
         takeWayBack: actTakeWayBack,
         setSleepTimer,
+        extendSleepTimer,
         pauseForNote,
         resumeAfterNote,
         preview,

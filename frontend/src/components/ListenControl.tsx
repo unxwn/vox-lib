@@ -99,6 +99,14 @@ function assign(ref: Ref<HTMLButtonElement> | undefined, element: HTMLButtonElem
  *
  * Nothing else here takes focus on its own, the offer appearing included
  * (P3 scenario 9); the book page does that once, on arriving from sign-in.
+ *
+ * **A press that starts or resumes this book opens the full player** (014
+ * FR-006): «Слухати», «Продовжити: …», «Слухати знову з початку», «Слухати з
+ * початку» and «Відтворити». «Пауза» opens nothing, and the signed-out
+ * disclosure is not a start. The player takes focus to its heading and gives it
+ * back to the first button when it closes (FR-007), which supersedes 005
+ * FR-031 for these presses only: focus stays on this button when nothing else
+ * has asked for the view.
  */
 export function ListenControl({ book, saved, buttonRef }: ListenControlProps) {
   const { session } = useSession()
@@ -168,7 +176,16 @@ export function ListenControl({ book, saved, buttonRef }: ListenControlProps) {
 
   async function activate() {
     if (loadedHere) {
+      // «Пауза» pauses and opens nothing; «Відтворити» and «Слухати знову з
+      // початку» play on, and open the view.
+      const plays = text !== 'Пауза'
+
       player.toggle()
+
+      if (plays) {
+        player.openFullPlayer(firstButton.current)
+      }
+
       return
     }
 
@@ -179,6 +196,7 @@ export function ListenControl({ book, saved, buttonRef }: ListenControlProps) {
     if (signedIn) {
       player.unlock()
       act(offerOf(book, await saved.read()))
+      player.openFullPlayer(firstButton.current)
       return
     }
 
@@ -192,6 +210,7 @@ export function ListenControl({ book, saved, buttonRef }: ListenControlProps) {
 
       if ((await readSession()).state === 'signedIn') {
         act(offerOf(book, await saved.read()))
+        player.openFullPlayer(firstButton.current)
         return
       }
     }
@@ -206,6 +225,7 @@ export function ListenControl({ book, saved, buttonRef }: ListenControlProps) {
 
     player.unlock()
     startFromBeginning()
+    player.openFullPlayer(firstButton.current)
 
     if (hadFocus) {
       firstButton.current?.focus()

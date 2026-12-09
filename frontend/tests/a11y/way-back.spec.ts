@@ -3,7 +3,7 @@ import { expect, test, type BrowserContext, type Page } from '@playwright/test'
 import { BOOK } from './pages'
 import { pressSignOut, signIn } from './session-fixture'
 import { clearSingleChapterBook, seedSingleChapterBook } from './single-chapter-fixture'
-import { waitForHydration } from './support'
+import { collapsePlayer, waitForHydration } from './support'
 
 /**
  * User Story 1 of 012: a way back after a jump (FR-001 to FR-007, research R1 to
@@ -75,6 +75,8 @@ async function startChapter(page: Page, chapter: string) {
     .getByRole('button', { name: `Слухати розділ ${chapter}` })
     .click()
   await expect.poll(async () => (await audioState(page)).paused, { timeout: 10_000 }).toBe(false)
+  // The chapter's play control opens the full player (014 FR-006); these specs start from the bar.
+  await collapsePlayer(page)
 }
 
 /** Moves the element to `seconds` and waits until it has played on from there. */
@@ -399,6 +401,7 @@ test.describe('the way back', () => {
       .getByRole('main')
       .getByRole('button', { name: `Слухати розділ ${SECOND_CHAPTER}` })
       .click()
+    await collapsePlayer(page)
     await expect(wayBack(page)).toBeVisible()
     const left = await offered(page)
 
@@ -437,6 +440,7 @@ test.describe('the way back', () => {
       .getByRole('main')
       .getByRole('button', { name: `Слухати розділ ${THIRD_CHAPTER}` })
       .click()
+    await collapsePlayer(page)
 
     const left = await offered(page)
 
@@ -454,6 +458,7 @@ test.describe('the way back', () => {
       .getByRole('main')
       .getByRole('button', { name: `Слухати розділ ${SECOND_CHAPTER}` })
       .click()
+    await collapsePlayer(page)
     await expect(wayBack(page)).toBeVisible()
 
     await player(page).locator('.player__bar').getByRole('button', { name: 'Пауза' }).click()
@@ -474,6 +479,7 @@ test.describe('the way back', () => {
       .getByRole('main')
       .getByRole('button', { name: `Слухати розділ ${SECOND_CHAPTER}` })
       .click()
+    await collapsePlayer(page)
     await expect(wayBack(page)).toBeVisible()
 
     const said = await recordAnnouncements(page)
@@ -500,6 +506,7 @@ test.describe('the way back', () => {
         .getByRole('main')
         .getByRole('button', { name: `Слухати розділ ${SECOND_CHAPTER}` })
         .click()
+      await collapsePlayer(page)
       await expect(wayBack(page)).toBeVisible()
 
       await page.goto(`/books/${other.slug}`)
@@ -526,6 +533,7 @@ test.describe('the way back', () => {
       .getByRole('main')
       .getByRole('button', { name: `Слухати розділ ${SECOND_CHAPTER}` })
       .click()
+    await collapsePlayer(page)
     await expect(wayBack(page)).toBeVisible()
 
     await pressSignOut(page)
@@ -546,6 +554,7 @@ test.describe('the way back', () => {
         .getByRole('main')
         .getByRole('button', { name: `Слухати розділ ${SECOND_CHAPTER}` })
         .click()
+      await collapsePlayer(page)
       await expect(wayBack(page)).toBeVisible()
 
       // In the bar.

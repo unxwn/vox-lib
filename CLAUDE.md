@@ -351,6 +351,16 @@ just added>`, and restart the dev server rather than hunting the CSS. Touching t
   dialog is open, so a sheet that announces something needs a `role="status"` region of its own
   inside it, as `MomentEditor` has.
 
+- **A start control opens the full player and makes the page inert, so a spec that clicks on
+  afterwards must collapse it first.** «Слухати», «Продовжити» on a book page and a chapter row call
+  `openFullPlayer`, and the expanded view lifts focus to its heading and marks the page `inert`. Specs
+  call `collapsePlayer` (or `expandPlayer` to be idempotent) from `frontend/tests/a11y/support.ts`, and
+  a focus assertion straight after a press is on the heading, not the button. Under a paused
+  `page.clock` clicks hang on rAF waits: focus the control and press Enter. A card's press does not
+  open the view (014 FR-008). Also, `PositionSlider` holds its value while focused and used to clamp it
+  to the end it had when the press happened, so a browser that refined the length mid-press left the
+  total stale; the held value is now clamped at display time only.
+
 ## What this project is
 
 **vox-lib is an audiobook library website.** It is intended to grow into a real,

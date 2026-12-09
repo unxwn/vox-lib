@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { BOOK, PAGES_IN_SCOPE, showWholePage, awaitSessionMenu } from './pages'
 import { signIn } from './session-fixture'
-import { waitForHydration } from './support'
+import { collapsePlayer, waitForHydration } from './support'
 
 /**
  * Two obligations that no single user story owns, checked across every
@@ -172,10 +172,14 @@ test.describe('the way back', () => {
       await waitForHydration(page)
       await expect(page.locator('.session-menu__slot[data-session="signedIn"]')).toBeAttached()
       await page.getByRole('main').getByRole('button', { name: 'Слухати розділ Вступ' }).click()
+      // The first press opens the full player and makes the page inert (014 FR-006).
+      await collapsePlayer(page)
       await page
         .getByRole('main')
         .getByRole('button', { name: 'Слухати розділ Частина 1, розділ 1' })
         .click()
+      // The chapter's play control opens the full player (014 FR-006); the bar is measured folded, then the view.
+      await collapsePlayer(page)
 
       const control = page.locator('.way-back')
 

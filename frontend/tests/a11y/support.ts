@@ -50,3 +50,49 @@ export async function endSessionUnderPage(page: Page) {
     }),
   )
 }
+
+const PLAYER_TOGGLE = 'Розгорнути програвач'
+
+/**
+ * Makes the full player view open. A book page's start controls open it
+ * themselves (014 FR-006), so a spec that starts playback from there and then
+ * wants the view must not press the toggle again, which would close it.
+ */
+export async function expandPlayer(page: Page) {
+  const toggle = page
+    .getByRole('region', { name: 'Програвач' })
+    .getByRole('button', { name: PLAYER_TOGGLE, exact: true })
+
+  if ((await toggle.getAttribute('aria-expanded')) !== 'true') {
+    await toggle.click()
+  }
+
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  const id = await toggle.getAttribute('aria-controls')
+  await expect(page.locator(`[id="${id}"]`)).toBeVisible()
+}
+
+/**
+ * Folds the full player into the bar: Escape inside it, then waits for it to be
+ * gone. Focus is put on the toggle first when it is not already in the player,
+ * because the key is handled by the player's own region.
+ */
+export async function collapsePlayer(page: Page) {
+  const toggle = page
+    .getByRole('region', { name: 'Програвач' })
+    .getByRole('button', { name: PLAYER_TOGGLE, exact: true })
+
+  if ((await toggle.getAttribute('aria-expanded')) === 'true') {
+    const inside = await page.evaluate(
+      () => document.activeElement?.closest('section[aria-label="Програвач"]') != null,
+    )
+
+    if (!inside) {
+      await toggle.focus()
+    }
+
+    await page.keyboard.press('Escape')
+  }
+
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+}

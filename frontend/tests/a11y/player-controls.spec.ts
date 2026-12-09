@@ -4,7 +4,7 @@ import { positionInWords } from '../../src/player/timeInWords'
 import { BOOK } from './pages'
 import { signIn } from './session-fixture'
 import { clearSingleChapterBook, seedSingleChapterBook } from './single-chapter-fixture'
-import { waitForHydration } from './support'
+import { collapsePlayer, expandPlayer, waitForHydration } from './support'
 
 /**
  * User Story 2 on the page: every acceptance scenario the player's own
@@ -56,8 +56,8 @@ async function view(page: Page): Promise<Locator> {
 }
 
 async function expand(page: Page): Promise<Locator> {
-  await toggle(page).click()
-  await expect(toggle(page)).toHaveAttribute('aria-expanded', 'true')
+  // Pressed only when no start control has opened the view already (014 FR-006).
+  await expandPlayer(page)
   const expanded = await view(page)
   await expect(expanded).toBeVisible()
   return expanded
@@ -120,6 +120,8 @@ async function startChapter(page: Page, title: string) {
     .click()
   await expectPlaying(page)
   await expect(player(page)).toContainText(title)
+  // The chapter's play control opens the full player (014 FR-006); these specs start from the bar.
+  await collapsePlayer(page)
 }
 
 /**
@@ -894,9 +896,10 @@ test.describe('the player controls, signed in', () => {
     await expect(slider).toHaveValue(String(top))
 
     // A variable bit rate recording's duration is an estimate that the browser
-    // refines as more of it arrives (6757 became 6759 under load), and the
-    // player follows it, so the words are compared with the duration as it is
-    // when they are read, not as it was before End.
+    // refines as it loads (6757 became 6759 under load). The slider holds
+    // what End chose as «the end», not as the length of that moment, so the
+    // words follow the refinement: elapsed and total are both the length as it
+    // is when they are read, and never «1:52:37 з 1:52:39».
     await expect
       .poll(async () => {
         const now = Math.floor((await audio(page)).duration)
@@ -905,9 +908,12 @@ test.describe('the player controls, signed in', () => {
       })
       .toBe(true)
 
-    const final = Math.floor((await audio(page)).duration)
-    await expect.poll(async () => (await audio(page)).currentTime).toBeGreaterThanOrEqual(final)
-    expect((await audio(page)).currentTime).toBeLessThan(final + 1)
+    // The element itself went to the end it knew when End was pressed, which
+    // is the real end and not the top of the grid, and no further than the
+    // length it has settled on.
+    const final = (await audio(page)).duration
+    await expect.poll(async () => (await audio(page)).currentTime).toBeGreaterThanOrEqual(end)
+    expect((await audio(page)).currentTime).toBeLessThanOrEqual(final)
   })
 
   test('a seek near the end of the longest chapter plays within 3 seconds', async ({ page }) => {
@@ -996,6 +1002,8 @@ test.describe('the player controls, signed in', () => {
 
     await page.getByRole('main').locator('.listen__button').click()
     await expectPlaying(page)
+    // The listen button opened the full player (014 FR-006); the bar's own speed button is read folded.
+    await collapsePlayer(page)
     const reloaded = await audio(page)
     expect({ rate: reloaded.playbackRate, pitch: reloaded.preservesPitch }).toEqual({
       rate: 1.75,

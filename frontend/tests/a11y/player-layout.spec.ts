@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { decodePng, luminance, luminanceOf } from './colour'
 import { BOOK } from './pages'
 import { signIn } from './session-fixture'
-import { waitForHydration } from './support'
+import { collapsePlayer, expandPlayer, waitForHydration } from './support'
 
 /**
  * FR-033 with the player on screen. No other spec sees the region, because it
@@ -70,6 +70,9 @@ async function startPlayback(page: Page, path: string, expanded = false, timer?:
   await expect
     .poll(() => page.evaluate(() => document.querySelector('audio')?.paused), { timeout: 10_000 })
     .toBe(false)
+  // The book page's listen button opened the full player (014 FR-006); the
+  // layouts here are measured from the folded bar, and expanded on request.
+  await collapsePlayer(page)
 
   if (path !== `/books/${BOOK}`) {
     await page.evaluate(
@@ -109,12 +112,12 @@ async function startPlayback(page: Page, path: string, expanded = false, timer?:
   }
 }
 
-/** Opens the expanded view from the bar's toggle. */
+/**
+ * Opens the expanded view from the bar's toggle, unless the chapter's play
+ * control has opened it already (014 FR-006).
+ */
 async function expand(page: Page) {
-  const toggle = page.locator(REGION).getByRole('button', { name: 'Розгорнути програвач' })
-
-  await toggle.click()
-  await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  await expandPlayer(page)
   await expect(page.locator(`${REGION} .player__view`)).toBeVisible()
 }
 
@@ -136,6 +139,8 @@ async function offerWayBack(page: Page) {
       name: lastIsPlaying ? 'Слухати розділ Вступ' : 'Слухати розділ Частина 2, розділ 4',
     })
     .click()
+  // The chapter's play control opened the full player (014 FR-006); the bar is what is measured.
+  await collapsePlayer(page)
   await expect(page.locator(`${REGION} .way-back`)).toBeVisible()
   await expect(page.locator(REGION)).toHaveAttribute('data-way-back', 'true')
 }

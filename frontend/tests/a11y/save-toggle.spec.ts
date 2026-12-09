@@ -10,7 +10,7 @@ import {
 import { goodPassword } from './account-support'
 import { BOOK, COMPILED_BOOK, uncheckedContrast } from './pages'
 import { pressSignOut, signIn } from './session-fixture'
-import { endSessionUnderPage, waitForHydration } from './support'
+import { endSessionUnderPage, expandPlayer, waitForHydration } from './support'
 
 /**
  * User Story 1 of 008: «Зберегти» in the book page's hero and in the expanded
@@ -82,7 +82,8 @@ async function playAndExpand(page: Page) {
     .getByRole('button', { name: 'Слухати розділ Вступ', exact: true })
     .click()
   await expect(page.getByRole('region', { name: 'Програвач' })).toContainText('Вступ')
-  await page.getByRole('button', { name: 'Розгорнути програвач', exact: true }).click()
+  // The chapter's play control opens the full player (014 FR-006).
+  await expandPlayer(page)
   await expect(expandedToggle(page)).toBeVisible()
 }
 

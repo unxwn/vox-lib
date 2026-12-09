@@ -12,7 +12,7 @@ import { elapsedInWords } from '../../src/player/timeInWords'
 import { BOOK } from './pages'
 import { pressSignOut, signIn, signedInAddress } from './session-fixture'
 import { clearSingleChapterBook, seedSingleChapterBook } from './single-chapter-fixture'
-import { expectListenName, waitForHydration } from './support'
+import { collapsePlayer, expectListenName, waitForHydration } from './support'
 
 /**
  * User Story 3: continue where you stopped, on any device. Against the real
@@ -229,6 +229,10 @@ test.describe('continuing where you stopped', () => {
       await button.focus()
       await b.keyboard.press('Enter')
       await expectListenName(button, 'Пауза', TITLE)
+      // 014 FR-006 supersedes 005's rule here: the full player opens with
+      // focus on its heading, and closing it gives focus back to the button.
+      await expect(b.locator('.player__heading')).toBeFocused()
+      await collapsePlayer(b)
       await expect(button).toBeFocused()
       await expect(startAgainButton(b)).toHaveCount(0)
 
@@ -444,6 +448,9 @@ test.describe('continuing where you stopped', () => {
       .getByRole('button', { name: `Слухати розділ ${LAST_CHAPTER.title}` })
       .click()
     await expectPlaying(page)
+    // The chapter's play control opened the full player (014 FR-006); the page
+    // behind it is inert, so it is folded before the page is used.
+    await collapsePlayer(page)
     await page.evaluate(() => {
       const element = document.querySelector('audio')!
       element.currentTime = element.duration - 2
@@ -470,6 +477,9 @@ test.describe('continuing where you stopped', () => {
     })
     await expectPlaying(page)
     expect((await audio(page))!.currentTime).toBeLessThan(5)
+    // 014 FR-006: the full player takes focus, and gives it back on closing.
+    await expect(page.locator('.player__heading')).toBeFocused()
+    await collapsePlayer(page)
     await expect(button).toBeFocused()
     await expectListenName(button, 'Пауза', TITLE)
     await expect(player(page)).toContainText(INTRODUCTION.title)
@@ -495,6 +505,8 @@ test.describe('continuing where you stopped', () => {
     await listenButton(page).click()
 
     await expectPlaying(page)
+    // The view the press opens lists every chapter, so look at the bar (014 FR-006).
+    await collapsePlayer(page)
     await expect(player(page)).toContainText(INTRODUCTION.title)
     await expect(player(page)).not.toContainText(LONG_CHAPTER.title)
     expect((await audio(page))!.currentTime).toBeLessThan(30)
@@ -563,6 +575,9 @@ test.describe('continuing where you stopped', () => {
     await page.keyboard.press('Enter')
 
     await expect(startAgainButton(page)).toHaveCount(0)
+    // The press opens the full player, which takes focus (014 FR-006); folding it gives focus
+    // back to «Пауза», never to the body.
+    await collapsePlayer(page)
     await expect(listenButton(page)).toBeFocused()
     await expectListenName(listenButton(page), 'Пауза', TITLE)
 
@@ -825,6 +840,7 @@ test.describe('signing out before a save is answered', () => {
         .getByRole('button', { name: `Слухати розділ ${LONG_CHAPTER.title}` })
         .click()
       await expectPlaying(page)
+      await collapsePlayer(page)
       await seekTo(page, 500)
 
       // The save signing out makes is answered only after signing out has

@@ -3,7 +3,7 @@ import { expect, test, type Browser, type BrowserContext, type Page } from '@pla
 import { readFileSync, writeFileSync } from 'node:fs'
 import { BOOK } from './pages'
 import { signIn } from './session-fixture'
-import { waitForHydration } from './support'
+import { waitForHydration, collapsePlayer } from './support'
 
 /**
  * User Story 3 of 012: the history on every device, the continuation from
@@ -72,6 +72,8 @@ async function startChapter(page: Page, chapter: string) {
     .getByRole('button', { name: `Слухати розділ ${chapter}` })
     .click()
   await expect.poll(async () => (await audioState(page)).paused, { timeout: 10_000 }).toBe(false)
+  // The chapter's play control opens the full player (014 FR-006); these specs start from the bar.
+  await collapsePlayer(page)
 }
 
 async function playFrom(page: Page, seconds: number) {

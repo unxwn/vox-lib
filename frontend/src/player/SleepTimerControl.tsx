@@ -1,8 +1,20 @@
-import { useId, useRef, useState } from 'react'
-import { MoonIcon } from '../components/icons'
+import { useId, useRef, useState, type KeyboardEvent } from 'react'
+import { MinusIcon, MoonIcon, PlusIcon } from '../components/icons'
+import { readCustomMinutes, writeCustomMinutes } from './customSleepMinutes'
 import { DockItem } from './DockItem'
 import { ChoiceChip, PlayerSheet } from './PlayerSheet'
-import { FACE_LABEL, SLEEP_CHOICES, SLEEP_LABELS, type SleepChoice } from './sleepTimer'
+import {
+  CUSTOM_STEP,
+  DEFAULT_CUSTOM_MINUTES,
+  durationLabel,
+  FACE_LABEL,
+  MAX_MINUTES,
+  MIN_MINUTES,
+  nextStep,
+  parseMinutes,
+  presetsWith,
+} from './sleepTimer'
+import { elapsedInWords } from './timeInWords'
 import { usePlayer, useSleepTimer } from './usePlayer'
 
 /**
@@ -23,10 +35,15 @@ import { usePlayer, useSleepTimer } from './usePlayer'
  * at no size, and the clock beside it is generated content from `data-value`,
  * which is neither text to axe nor part of the name.
  *
- * The sheet holds five chips, native radios (R5), and, with a timer running,
- * the time left and «Вимкнути». A chip applies and closes in the way the
- * speed's does, and pressing the chip that is already chosen starts the timer
- * over, as the menu did.
+ * The sheet (014 FR-001 to FR-004) holds, in order: with a timer running, the
+ * time left, «Вимкнути» and the extensions («+5 хв», «+15 хв», or «До кінця
+ * наступного розділу»); the presets, native radios (011 R5), with the last
+ * custom time among them; and «Свій час», a spinbutton between «−» and «+»
+ * with «Запустити». A preset or «Запустити» applies and closes the sheet;
+ * pressing the chip that is already chosen starts the timer over, as the menu
+ * did. An extension keeps the sheet open and focus on its button, and says the
+ * new state through the player's one status region, because nothing else
+ * would: the countdown is never live.
  */
 export function SleepTimerControl() {
   const { choice, face, name } = useSleepTimer()
@@ -63,6 +80,10 @@ export function SleepTimerControl() {
   )
 }
 
+const NEXT_CHAPTER_LABEL = 'До кінця наступного розділу'
+const LIMIT_NOTE = 'Не більше 8 годин.'
+const RANGE_NOTE = 'Від 1 хвилини до 8 годин.'
+
 function TimerSheet({
   opener,
   onClose,
@@ -70,23 +91,39 @@ function TimerSheet({
   opener: React.RefObject<HTMLElement | null>
   onClose: () => void
 }) {
-  const { setSleepTimer } = usePlayer()
-  const { choice, face } = useSleepTimer()
+  const { state, setSleepTimer, extendSleepTimer } = usePlayer()
+  const { choice, face, ends, canAdd5, canAdd15 } = useSleepTimer()
   const group = useId()
+  const limitNoteId = useId()
   const checked = useRef<HTMLInputElement>(null)
   const firstChip = useRef<HTMLInputElement>(null)
+  const turnOff = useRef<HTMLButtonElement>(null)
   const running = choice !== 'off'
 
-  const durations = SLEEP_CHOICES.filter(
-    (value): value is Exclude<SleepChoice, 'off'> => value !== 'off',
-  )
+  // Read once, as the sheet opens (014 R3).
+  const [custom] = useState(readCustomMinutes)
+  const presets = presetsWith(custom)
 
   // The first chip when none is chosen, so the first arrow key already moves
-  // within the group; the chosen one otherwise (R5).
-  const initialFocus = running ? checked : firstChip
+  // within the group; the chosen one otherwise (R5). A running time that is
+  // no chip (the custom time it was started with has been replaced since) has
+  // none to focus either.
+  const initialFocus = running && presets.includes(choice) ? checked : firstChip
 
-  function choose(value: Exclude<SleepChoice, 'off'>) {
+  const lastChapter =
+    state.book !== null &&
+    state.book.chapters[state.book.chapters.length - 1]?.position === state.chapterPosition
+
+  const atLimit = choice !== 'chapter' && running && !canAdd15
+
+  function choose(value: number | 'chapter') {
     setSleepTimer(value)
+  }
+
+  function extension(by: 5 | 15, allowed: boolean) {
+    if (allowed) {
+      extendSleepTimer(by)
+    }
   }
 
   return (
@@ -98,10 +135,15 @@ function TimerSheet({
               {choice === 'chapter' ? 'Зупиниться' : 'Зупиниться через'}
             </p>
             <p className="sheet__status-value">
-              {choice === 'chapter' ? 'в кінці розділу' : face.slice(FACE_LABEL.length + 1)}
+              {choice !== 'chapter'
+                ? face.slice(FACE_LABEL.length + 1)
+                : ends === 2
+                  ? 'в кінці наступного розділу'
+                  : 'в кінці розділу'}
             </p>
           </div>
           <button
+            ref={turnOff}
             type="button"
             className="sheet__button"
             onClick={() => {
@@ -111,17 +153,65 @@ function TimerSheet({
           >
             Вимкнути
           </button>
+
+          {choice !== 'chapter' && (
+            <div className="sheet__extend">
+              <button
+                type="button"
+                className="sheet__button"
+                aria-disabled={canAdd5 ? undefined : true}
+                aria-describedby={canAdd5 ? undefined : limitNoteId}
+                onClick={() => extension(5, canAdd5)}
+              >
+                +5 хв
+              </button>
+              <button
+                type="button"
+                className="sheet__button"
+                aria-disabled={canAdd15 ? undefined : true}
+                aria-describedby={canAdd15 ? undefined : limitNoteId}
+                onClick={() => extension(15, canAdd15)}
+              >
+                +15 хв
+              </button>
+              {atLimit && (
+                <p id={limitNoteId} className="sheet__extend-note">
+                  {LIMIT_NOTE}
+                </p>
+              )}
+            </div>
+          )}
+
+          {choice === 'chapter' && ends === 1 && !lastChapter && (
+            <div className="sheet__extend">
+              <button
+                type="button"
+                className="sheet__button"
+                onClick={() => {
+                  extendSleepTimer('chapter')
+                  // The button goes with the extension, and focus with it.
+                  turnOff.current?.focus()
+                }}
+              >
+                {NEXT_CHAPTER_LABEL}
+              </button>
+            </div>
+          )}
         </div>
       )}
 
       <fieldset className="sheet__group">
         <legend className="visually-hidden">Зупинити через</legend>
         <div className="chips chips--timer">
-          {durations.map((value, index) => (
+          {presets.map((value, index) => (
             <ChoiceChip
               key={value}
               name={group}
-              label={SLEEP_LABELS[value]}
+              label={value === 'chapter' ? 'До кінця розділу' : durationLabel(value)}
+              note={value === custom ? 'свій' : undefined}
+              className={
+                value === 'chapter' ? 'chip--chapter' : value === custom ? 'chip--own' : undefined
+              }
               checked={value === choice}
               radio={value === choice ? checked : index === 0 ? firstChip : undefined}
               onSelect={() => choose(value)}
@@ -133,6 +223,151 @@ function TimerSheet({
           ))}
         </div>
       </fieldset>
+
+      <CustomRow
+        initial={custom ?? DEFAULT_CUSTOM_MINUTES}
+        onStart={(minutes) => {
+          setSleepTimer(minutes)
+          writeCustomMinutes(minutes)
+          onClose()
+        }}
+      />
     </PlayerSheet>
+  )
+}
+
+/**
+ * «Свій час» (014 FR-002, research R2): an APG spinbutton between «−» and «+»,
+ * and «Запустити». Digits only, read as minutes; the arrows and the buttons
+ * move to the next multiple of 5. Not live: the field's own value text and
+ * description are read when it has focus.
+ */
+function CustomRow({ initial, onStart }: { initial: number; onStart: (minutes: number) => void }) {
+  const legendId = useId()
+  const readoutId = useId()
+  const field = useRef<HTMLInputElement>(null)
+  const [text, setText] = useState(String(initial))
+  const parsed = parseMinutes(text)
+  // Where the buttons and keys step from: what is typed, even when it is out of range.
+  const current = text === '' ? 0 : Number(text)
+
+  function set(minutes: number) {
+    setText(String(Math.min(MAX_MINUTES, Math.max(MIN_MINUTES, minutes))))
+  }
+
+  function start() {
+    if (parsed.ok) {
+      onStart(parsed.minutes)
+    } else {
+      field.current?.focus()
+    }
+  }
+
+  function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    switch (event.key) {
+      case 'ArrowUp':
+        set(nextStep(current, 1))
+        break
+      case 'ArrowDown':
+        set(nextStep(current, -1))
+        break
+      case 'PageUp':
+        set(current + 60)
+        break
+      case 'PageDown':
+        set(current - 60)
+        break
+      case 'Home':
+        set(MIN_MINUTES)
+        break
+      case 'End':
+        set(MAX_MINUTES)
+        break
+      case 'Enter':
+        start()
+        break
+      default:
+        return
+    }
+
+    event.preventDefault()
+  }
+
+  const atMin = current <= MIN_MINUTES
+  const atMax = current >= MAX_MINUTES
+
+  return (
+    <fieldset className="sheet__group timer-custom">
+      <legend id={legendId} className="sheet__legend">
+        Свій час
+      </legend>
+      <div className="timer-custom__row">
+        <button
+          type="button"
+          className="player__button timer-custom__step"
+          aria-label={`Менше на ${CUSTOM_STEP} хвилин`}
+          aria-disabled={atMin ? true : undefined}
+          onClick={() => {
+            if (!atMin) {
+              set(nextStep(current, -1))
+            }
+          }}
+        >
+          <MinusIcon size={20} className="player__icon" />
+        </button>
+
+        <div className="timer-custom__field">
+          <input
+            ref={field}
+            type="text"
+            inputMode="numeric"
+            autoComplete="off"
+            role="spinbutton"
+            className="timer-custom__input"
+            value={text}
+            aria-labelledby={legendId}
+            aria-describedby={readoutId}
+            aria-valuemin={MIN_MINUTES}
+            aria-valuemax={MAX_MINUTES}
+            aria-valuenow={parsed.ok ? parsed.minutes : undefined}
+            aria-valuetext={parsed.ok ? elapsedInWords(parsed.minutes * 60) : undefined}
+            aria-invalid={parsed.ok ? undefined : true}
+            onChange={(event) => setText(event.target.value.replace(/\D/g, ''))}
+            onKeyDown={onKeyDown}
+          />
+          <span className="timer-custom__unit" aria-hidden="true">
+            хв
+          </span>
+        </div>
+
+        <button
+          type="button"
+          className="player__button timer-custom__step"
+          aria-label={`Більше на ${CUSTOM_STEP} хвилин`}
+          aria-disabled={atMax ? true : undefined}
+          onClick={() => {
+            if (!atMax) {
+              set(nextStep(current, 1))
+            }
+          }}
+        >
+          <PlusIcon size={20} className="player__icon" />
+        </button>
+
+        <button type="button" className="sheet__button sheet__button--primary" onClick={start}>
+          Запустити
+        </button>
+      </div>
+      <p
+        id={readoutId}
+        className={
+          parsed.ok
+            ? 'timer-custom__readout'
+            : 'timer-custom__readout timer-custom__readout--invalid'
+        }
+      >
+        {parsed.ok ? durationLabel(parsed.minutes) : RANGE_NOTE}
+      </p>
+    </fieldset>
   )
 }

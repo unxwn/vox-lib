@@ -8,7 +8,7 @@ import {
   seedSingleChapterBook,
   type SingleChapterBook,
 } from './single-chapter-fixture'
-import { expectListenName, waitForHydration } from './support'
+import { collapsePlayer, expectListenName, waitForHydration } from './support'
 
 /**
  * User Story 1: play a chapter. Every acceptance scenario, against the real
@@ -102,6 +102,9 @@ async function finishTheBook(page: Page) {
     .getByRole('button', { name: 'Слухати розділ Частина 2, розділ 4' })
     .click()
   await expectPlaying(page)
+  // The chapter's play control opened the full player (014 FR-006); the book's
+  // end is read from the folded bar.
+  await collapsePlayer(page)
 
   const said = await recordAnnouncements(page)
 
@@ -195,7 +198,11 @@ test.describe('playing a chapter, signed in', () => {
     )
     expect(await elapsed.jsonValue()).toBeLessThan(3_000)
 
-    // The focus rule: the same element, now named for what it will do.
+    // 014 FR-006 supersedes 005's focus rule for this press: the full player
+    // opens with focus on its heading, and closing it gives focus back to the
+    // same element, now named for what it will do.
+    await expect(page.locator('.player__heading')).toBeFocused()
+    await collapsePlayer(page)
     await expect(button).toBeFocused()
     await expectListenName(button, 'Пауза', TITLE)
 
@@ -571,6 +578,8 @@ test.describe('playing a chapter, signed in', () => {
 
     await listenButton(page).click()
     await expectPlaying(page)
+    // The listen button opened the full player (014 FR-006); the banner behind it is inert.
+    await collapsePlayer(page)
 
     await page.route(SESSION, (route) =>
       route.request().method() === 'DELETE' ? route.fulfill({ status: 500 }) : route.continue(),
@@ -594,6 +603,8 @@ test.describe('playing a chapter, signed in', () => {
 
     await listenButton(page).click()
     await expectPlaying(page)
+    // The press opens the full player and the page behind it is inert (014 FR-006).
+    await collapsePlayer(page)
 
     await pressSignOut(page)
 

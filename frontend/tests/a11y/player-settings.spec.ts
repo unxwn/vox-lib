@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { BOOK } from './pages'
 import { signIn } from './session-fixture'
-import { waitForHydration } from './support'
+import { waitForHydration, collapsePlayer } from './support'
 
 /**
  * User Story 3 of 006: the skip intervals the listener chooses in the skip-step
@@ -80,6 +80,8 @@ async function startPlaying(page: Page) {
   await expect
     .poll(async () => (await audio(page)).currentTime, { timeout: 10_000 })
     .toBeGreaterThan(0)
+  // The chapter's play control opens the full player (014 FR-006); these specs start from the bar.
+  await collapsePlayer(page)
 }
 
 async function expand(page: Page): Promise<Locator> {
