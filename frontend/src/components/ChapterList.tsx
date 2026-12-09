@@ -94,9 +94,11 @@ export function ChapterList({ book, progress }: ChapterListProps) {
                 type="button"
                 className="chapters__play"
                 aria-label={`Слухати розділ ${chapter.title}`}
-                onClick={() => {
+                onClick={(event) => {
                   player.unlock()
                   player.start(book, chapter.position, { cause: 'chapter' })
+                  // The full player opens, and focus comes back to this button (014 FR-006).
+                  player.openFullPlayer(event.currentTarget)
                 }}
               >
                 <ChapterPlayIcon size={18} />

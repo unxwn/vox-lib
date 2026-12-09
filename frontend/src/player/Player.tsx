@@ -29,7 +29,10 @@ import { WayBackControl } from './WayBackControl'
  * A named section, so it is a landmark (FR-004), rendered only once something
  * has been loaded in this visit. It never moves focus (FR-031): not on
  * appearing, not on a chapter change, not on finishing, not on an error, and
- * not on expanding or collapsing, which leave focus on the toggle.
+ * not on expanding or collapsing, which leave focus on the toggle. The one
+ * exception is a request from the book page's start controls (014 FR-006): the
+ * view opens, focus goes to its heading, and when the view closes, by any
+ * route, focus goes back to the control that asked, if it is still there.
  *
  * **No control exists twice.** While the view is open the bar renders none of
  * its transport or speed controls, because the view has them; below `40em` the
@@ -50,6 +53,11 @@ export function Player() {
   const barPlay = useRef<HTMLButtonElement>(null)
   const viewPlay = useRef<HTMLButtonElement>(null)
   const view = useRef<HTMLDivElement>(null)
+  const heading = useRef<HTMLHeadingElement>(null)
+  // The control that asked for the view, to get focus back when it closes, and
+  // whether focus is still owed to the heading (014 R6).
+  const returnFocus = useRef<HTMLElement | null>(null)
+  const focusHeading = useRef(false)
   const viewId = useId()
   const [expanded, setExpanded] = useState(false)
   const short = useShortViewport()
@@ -76,6 +84,47 @@ export function Player() {
   // Only while the view covers the page. At a short viewport the bar and the
   // view are in flow, cover nothing, and leave the page as reachable as ever.
   useInertPage(book !== null && expanded && !short)
+
+  // The book page's start controls ask for the view (014 FR-006).
+  const { fullPlayerRequests } = player
+
+  useEffect(
+    () =>
+      fullPlayerRequests.subscribe((opener) => {
+        returnFocus.current = opener
+        focusHeading.current = true
+        setExpanded(true)
+      }),
+    [fullPlayerRequests],
+  )
+
+  // After an expanded render, focus goes to the heading when a request opened
+  // the view. The page becomes inert in this same commit, which is fine: the
+  // heading is in the player and the control that was focused is not.
+  useEffect(() => {
+    if (expanded && focusHeading.current) {
+      focusHeading.current = false
+      heading.current?.focus()
+    }
+  }, [expanded])
+
+  // When the view closes, by any route, focus goes back to the control that
+  // opened it, if it is still in the document. Declared after `useInertPage`
+  // on purpose: React runs a commit's passive cleanups before its setups, so
+  // the page's `inert` is already lifted here, and focusing an inert element
+  // would be refused.
+  useEffect(() => {
+    if (!expanded) {
+      const opener = returnFocus.current
+
+      returnFocus.current = null
+      focusHeading.current = false
+
+      if (opener?.isConnected) {
+        opener.focus()
+      }
+    }
+  }, [expanded])
 
   if (book === null) {
     return null
@@ -130,7 +179,8 @@ export function Player() {
 
     setExpanded(false)
 
-    if (wasInView) {
+    // A view that a start control opened gives focus back to it instead.
+    if (wasInView && returnFocus.current === null) {
       toggleButton.current?.focus()
     }
   }
@@ -243,7 +293,14 @@ export function Player() {
             aria-label="Розгорнути програвач"
             aria-expanded={expanded}
             aria-controls={viewId}
-            onClick={() => setExpanded((open) => !open)}
+            onClick={() => {
+              // Opened by the toggle, nothing is owed to any start control.
+              if (!expanded) {
+                returnFocus.current = null
+              }
+
+              setExpanded((open) => !open)
+            }}
           >
             {expanded ? (
               <CollapseIcon size={22} className="player__icon" />
@@ -282,9 +339,21 @@ export function Player() {
                   )}
 
                   <div className="player__panel">
-                    <h2 className="player__heading" lang={book.language}>
+                    {/* Focusable by script only: it takes focus when a start control opens the view. */}
+                    <h2
+                      ref={heading}
+                      className="player__heading"
+                      tabIndex={-1}
+                      lang={book.language}
+                    >
                       {chapterTitle}
                     </h2>
+                    {/* Said where the person has just been taken to, and not live: the region outside already said it. */}
+                    {state.problem !== null && (
+                      <p className="player__status player__status--view">
+                        {problemText(state.problem, chapterTitle)}
+                      </p>
+                    )}
                     <p className="player__byline">
                       <span lang={book.language}>{book.title}</span>
                       {authors !== '' && (

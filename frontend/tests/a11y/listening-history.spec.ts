@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type BrowserContext, type Page } from '@playwright/test'
 import { BOOK } from './pages'
 import { pressSignOut, signIn } from './session-fixture'
-import { waitForHydration } from './support'
+import { waitForHydration, collapsePlayer } from './support'
 
 /**
  * User Story 2 of 012: the history of listening to one book (FR-008 to FR-011,
@@ -64,6 +64,8 @@ async function startChapter(page: Page, chapter: string) {
     .getByRole('button', { name: `Слухати розділ ${chapter}` })
     .click()
   await expect.poll(async () => (await audioState(page)).paused, { timeout: 10_000 }).toBe(false)
+  // The chapter's play control opens the full player (014 FR-006); these specs start from the bar.
+  await collapsePlayer(page)
 }
 
 async function playFrom(page: Page, seconds: number) {

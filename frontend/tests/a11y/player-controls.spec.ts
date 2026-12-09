@@ -4,7 +4,7 @@ import { positionInWords } from '../../src/player/timeInWords'
 import { BOOK } from './pages'
 import { signIn } from './session-fixture'
 import { clearSingleChapterBook, seedSingleChapterBook } from './single-chapter-fixture'
-import { waitForHydration } from './support'
+import { collapsePlayer, expandPlayer, waitForHydration } from './support'
 
 /**
  * User Story 2 on the page: every acceptance scenario the player's own
@@ -56,8 +56,8 @@ async function view(page: Page): Promise<Locator> {
 }
 
 async function expand(page: Page): Promise<Locator> {
-  await toggle(page).click()
-  await expect(toggle(page)).toHaveAttribute('aria-expanded', 'true')
+  // Pressed only when no start control has opened the view already (014 FR-006).
+  await expandPlayer(page)
   const expanded = await view(page)
   await expect(expanded).toBeVisible()
   return expanded
@@ -120,6 +120,8 @@ async function startChapter(page: Page, title: string) {
     .click()
   await expectPlaying(page)
   await expect(player(page)).toContainText(title)
+  // The chapter's play control opens the full player (014 FR-006); these specs start from the bar.
+  await collapsePlayer(page)
 }
 
 /**
@@ -996,6 +998,8 @@ test.describe('the player controls, signed in', () => {
 
     await page.getByRole('main').locator('.listen__button').click()
     await expectPlaying(page)
+    // The listen button opened the full player (014 FR-006); the bar's own speed button is read folded.
+    await collapsePlayer(page)
     const reloaded = await audio(page)
     expect({ rate: reloaded.playbackRate, pitch: reloaded.preservesPitch }).toEqual({
       rate: 1.75,

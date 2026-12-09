@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { BOOK } from './pages'
 import { signIn } from './session-fixture'
-import { waitForHydration } from './support'
+import { waitForHydration, collapsePlayer } from './support'
 
 /**
  * SC-004 and research R4: an address that lapses or is refused mid-chapter is
@@ -60,11 +60,13 @@ async function nearTheEnd(page: Page, secondsBeforeEnd: number) {
   }, secondsBeforeEnd)
 }
 
-function startChapter(page: Page, title: string) {
-  return page
+async function startChapter(page: Page, title: string) {
+  await page
     .getByRole('main')
     .getByRole('button', { name: `Слухати розділ ${title}` })
     .click()
+  // The chapter's play control opens the full player (014 FR-006); these specs start from the bar.
+  await collapsePlayer(page)
 }
 
 test.describe('keeping playback alive', () => {

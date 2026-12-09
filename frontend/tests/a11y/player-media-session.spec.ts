@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { BOOK } from './pages'
 import { pressSignOut, signIn } from './session-fixture'
 import { clearSingleChapterBook, seedSingleChapterBook } from './single-chapter-fixture'
-import { expectListenName, waitForHydration } from './support'
+import { expectListenName, waitForHydration, collapsePlayer } from './support'
 
 /**
  * User Story 2 from the lock screen, the system media controls and headphone
@@ -141,6 +141,8 @@ async function startChapter(page: Page, title: string) {
     .click()
   await expectPlaying(page)
   await expect(player(page)).toContainText(title)
+  // The chapter's play control opens the full player (014 FR-006); these specs start from the bar.
+  await collapsePlayer(page)
 }
 
 test.describe('the lock screen and media keys, signed in', () => {

@@ -292,6 +292,14 @@
   color: var(--text);
 }
 
+/* In the full view, under the chapter's heading (014 AS6): the whole sentence,
+   not the bar's two clamped lines, and close to the heading it belongs to. */
+.player__status--view {
+  display: block;
+  margin-top: calc(-1 * var(--space-2));
+  overflow: visible;
+}
+
 @media (max-width: 39.99em) {
   .player__status--finished {
     font-size: var(--text-xs);

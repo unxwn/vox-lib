@@ -178,7 +178,7 @@ closing returns focus; other starts leave the view as it was (spec US2).
 
 ### Tests first
 
-- [ ] T015 [US2] Create `frontend/tests/a11y/player-full-open.spec.ts` (serial, one signed-in
+- [x] T015 [US2] Create `frontend/tests/a11y/player-full-open.spec.ts` (serial, one signed-in
   session for the file, as `player-sleep-timer.spec.ts` does with `signIn` and `STATE`), run at
   1440 × 900 and again at 390 × 844 for (a) to (c):
   (a) «Слухати» on `/books/${BOOK}` with nothing playing: audio plays, the toggle «Розгорнути
@@ -203,7 +203,7 @@ closing returns focus; other starts leave the view as it was (spec US2).
   (j) axe with the view opened this way: no violations, no `color-contrast` incompletes beyond the
   existing player allowances.
   Run it: it fails
-- [ ] T016 [US2] Add helpers to `frontend/tests/a11y/support.ts`: `expandPlayer(page)` (expands only
+- [x] T016 [US2] Add helpers to `frontend/tests/a11y/support.ts`: `expandPlayer(page)` (expands only
   if `aria-expanded` is false, then waits for the view) and `collapsePlayer(page)` (presses Escape
   inside the player when expanded, waits for `aria-expanded="false"`). Then update every spec that
   starts playback from the book page and then expects the view closed or toggles it open:
@@ -220,13 +220,13 @@ closing returns focus; other starts leave the view as it was (spec US2).
 
 ### Implementation
 
-- [ ] T017 [US2] In `frontend/src/player/PlayerProvider.tsx` (R6, data-model.md section 4): a
+- [x] T017 [US2] In `frontend/src/player/PlayerProvider.tsx` (R6, data-model.md section 4): a
   `FullPlayerRequests` class beside `SleepTimerStore` with `subscribe(listener: (opener: HTMLElement
   | null) => void): () => void` and `emit(opener)`; one instance in the provider; add
   `openFullPlayer: (opener: HTMLElement | null) => void` to `PlayerContextValue` (doc comment: only
   the book page's start controls call it, FR-008) and to the context value, and a
   `fullPlayerRequests` source for `Player` to subscribe to
-- [ ] T018 [US2] In `frontend/src/player/Player.tsx`: subscribe to the requests in an effect; a
+- [x] T018 [US2] In `frontend/src/player/Player.tsx`: subscribe to the requests in an effect; a
   request sets `expanded` true, stores the opener in a ref `returnFocus` and sets a ref
   `focusHeading`; give `.player__heading` `tabIndex={-1}` and a ref, and focus it in an effect after
   an expanded render when `focusHeading` is set (then clear it); add an effect, declared after
@@ -237,17 +237,17 @@ closing returns focus; other starts leave the view as it was (spec US2).
   `problemText(state.problem, chapterTitle)` in the view's `.player__panel` under the heading when
   `state.problem` is set, not live (AS6). Update the component's doc comment, which says the region
   never moves focus: it now does so on a request from the book page, and only then
-- [ ] T019 [P] [US2] In `frontend/src/components/ListenControl.tsx`: after `act(...)` in both
+- [x] T019 [P] [US2] In `frontend/src/components/ListenControl.tsx`: after `act(...)` in both
   awaited paths, `player.openFullPlayer(firstButton.current)`; in the `loadedHere` path, call it
   only when the press plays (the text was «Відтворити» or «Слухати знову з початку», not
   «Пауза»); in `startAgain`, pass `firstButton.current`. Never in the signed-out disclosure path.
   Add a line to the doc comment naming 014 FR-006
-- [ ] T020 [P] [US2] In `frontend/src/components/ChapterList.tsx`: the chapter play button's
+- [x] T020 [P] [US2] In `frontend/src/components/ChapterList.tsx`: the chapter play button's
   `onClick` passes `event.currentTarget` to `player.openFullPlayer` after `player.start`
-- [ ] T021 [US2] Style the view's problem line in `frontend/src/styles/player.css` if
+- [x] T021 [US2] Style the view's problem line in `frontend/src/styles/player.css` if
   `.player__status` does not already read correctly inside `.player__panel` (opaque panel,
   `--text-muted` or the bar's colour); tokens only
-- [ ] T022 [US2] Run `pnpm --filter frontend exec playwright test tests/a11y/player-full-open.spec.ts`
+- [x] T022 [US2] Run `pnpm --filter frontend exec playwright test tests/a11y/player-full-open.spec.ts`
   and every spec T016 touched; fix until green; `pnpm format:check && pnpm lint && pnpm build`.
   Commit `feat(web): open the full player from the book page's listen controls`
 
@@ -256,6 +256,8 @@ closing returns focus; other starts leave the view as it was (spec US2).
 ---
 
 ## Phase 5: User Story 3, a worn ground (Priority: P2)
+
+On hold by the owner's decision (2026-12-08), see docs/BACKLOG.md
 
 **Goal**: the gutters read as a worn surface, inside the band, above the visibility floor
 (FR-009, FR-010, SC-004, SC-006).
@@ -323,6 +325,8 @@ contrast specs pass unchanged (spec US3).
 ---
 
 ## Phase 6: User Story 4, a light under the coating (Priority: P3)
+
+On hold by the owner's decision (2026-12-08), see docs/BACKLOG.md
 
 **Goal**: a soft light under a hovering mouse, over the gutters only, inside the band, absent for
 anyone who should not have it, and costing nothing at rest (FR-011 to FR-013, SC-005).

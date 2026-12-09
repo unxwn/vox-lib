@@ -155,6 +155,31 @@ class SleepTimerStore implements SleepTimerSource {
   }
 }
 
+/**
+ * Requests, from the book page's start controls, that the full player open
+ * (014 R6). One way and nothing remembered: the request is delivered to the
+ * player region if it is listening and is gone otherwise, so a request that
+ * finds no listener cannot open the view later, on some other page.
+ */
+export type FullPlayerRequestSource = {
+  subscribe: (listener: (opener: HTMLElement | null) => void) => () => void
+}
+
+class FullPlayerRequests implements FullPlayerRequestSource {
+  private readonly listeners = new Set<(opener: HTMLElement | null) => void>()
+
+  subscribe = (listener: (opener: HTMLElement | null) => void): (() => void) => {
+    this.listeners.add(listener)
+    return () => {
+      this.listeners.delete(listener)
+    }
+  }
+
+  emit = (opener: HTMLElement | null): void => {
+    this.listeners.forEach((listener) => listener(opener))
+  }
+}
+
 /** The way back, for `useSyncExternalStore`. */
 export type WayBackSource = {
   read: () => WayBack
@@ -284,6 +309,15 @@ export type PlayerContextValue = {
   /** Applies a speed at once and remembers it on this device. */
   setRate: (rate: number) => void
   progress: ProgressSource
+  /**
+   * Asks the player region to open its full view, with focus inside it, and to
+   * give focus back to `opener` when it closes (014 FR-006, FR-007). Only the
+   * book page's start controls call it: every other way of starting playback
+   * leaves the view as it was (FR-008).
+   */
+  openFullPlayer: (opener: HTMLElement | null) => void
+  /** Where the player region hears those requests. */
+  fullPlayerRequests: FullPlayerRequestSource
   /** The sleep timer as its control shows it (009). */
   sleepTimer: SleepTimerSource
   /** The way back after a jump, for its control (012). */
@@ -467,6 +501,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const [addresses] = useState(() => new RecordingAddresses())
   const [progress] = useState(() => new ProgressStore())
   const [sleep] = useState(() => new SleepTimerStore())
+  const [fullPlayer] = useState(() => new FullPlayerRequests())
   const [wayBack] = useState(() => new WayBackStore())
   /**
    * The volume the element had when a fade began, while one is on, and whether
@@ -1997,6 +2032,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         seek: actSeek,
         setRate: actSetRate,
         progress,
+        openFullPlayer: fullPlayer.emit,
+        fullPlayerRequests: fullPlayer,
         sleepTimer: sleep,
         wayBack,
         takeWayBack: actTakeWayBack,
