@@ -281,6 +281,42 @@ describe('book changes and resets', () => {
 
     assert.equal(emitted.length, count)
   })
+
+  test('a cleared book forgets its open segment, and the next one has a new id', () => {
+    recorder.playing('book', at(1, 0))
+    advance(30 * SECOND)
+    recorder.progress(at(1, 30))
+
+    const before = segments().at(-1)?.id
+    const count = emitted.length
+
+    recorder.bookCleared('book')
+    advance(10 * SECOND)
+    recorder.progress(at(1, 40))
+    recorder.bookChanged()
+
+    assert.equal(emitted.length, count)
+
+    recorder.playing('book', at(1, 40))
+    advance(30 * SECOND)
+    recorder.progress(at(1, 70))
+
+    assert.notEqual(segments().at(-1)?.id, before)
+  })
+
+  test('clearing another book leaves the open segment alone', () => {
+    recorder.playing('book', at(1, 0))
+    advance(30 * SECOND)
+    recorder.progress(at(1, 30))
+
+    const before = segments().at(-1)?.id
+
+    recorder.bookCleared('other')
+    advance(30 * SECOND)
+    recorder.progress(at(1, 60))
+
+    assert.equal(segments().at(-1)?.id, before)
+  })
 })
 
 describe('a jump with no segment open', () => {

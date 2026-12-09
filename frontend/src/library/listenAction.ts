@@ -60,6 +60,8 @@ export function listen(
   if (position === null || chapter === undefined) {
     player.start(book, book.chapters[0].position)
   } else {
-    player.resume(book, chapter.position, position.offsetSeconds)
+    player.resume(book, chapter.position, position.offsetSeconds, {
+      savedBy: position.deviceId ?? null,
+    })
   }
 }

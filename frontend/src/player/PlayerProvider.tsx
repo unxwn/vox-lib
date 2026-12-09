@@ -10,6 +10,7 @@ import {
 import type { BookDetail } from '../api/catalogue'
 import { useSession } from '../account/useSession'
 import { useHistoryActions } from '../history/HistoryProvider'
+import { readOwnPlace } from '../history/device'
 import { isJump, samePlace, type JumpCause, type Place } from '../history/places'
 import {
   cleared,
@@ -223,7 +224,16 @@ export type NoteHold = {
  * offer a return from: only a person's deliberate move to a place gets one
  * (012 research R1), never a skip, an auto-advance, a recovery or the timer.
  */
-export type MoveOptions = { cause?: JumpCause }
+export type MoveOptions = {
+  cause?: JumpCause
+  /**
+   * For `resume` of a book that is not the one loaded: the device that saved
+   * the position being continued from, or null when it named none (012
+   * research R10). One that is not this device's own makes the move a
+   * continuation, which the history records and may offer a way back from.
+   */
+  savedBy?: string | null
+}
 
 export type PlayerContextValue = {
   state: PlayerState
@@ -330,6 +340,8 @@ export const ANNOUNCEMENTS = {
   sleepTimerOff: 'Таймер сну вимкнено.',
   /** «Можна повернутися до 27:10, розділ 4.», said once after a jump. */
   wayBack: offerSentence,
+  /** «Продовжено з іншого пристрою. Можна повернутися до 0:30, розділ 1.» */
+  continued: (offer: string) => `Продовжено з іншого пристрою. ${offer}`,
 } as const
 
 export function problemText(problem: PlayerProblem, chapterTitle: string): string {
@@ -1223,14 +1235,42 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       }
 
       const offset = Math.max(0, offsetSeconds)
+      const to: Place = { chapterPosition, offsetSeconds: offset }
 
       if (loaded.current?.book.slug === book.slug) {
-        noteJump(options?.cause, { chapterPosition, offsetSeconds: offset })
+        noteJump(options?.cause, to)
+        switchTo({ book, position: chapterPosition }, false, offset)
+
+        return
       }
 
+      // Continuing from a place another device saved. This device's own last
+      // place is read first, before anything this move does can overwrite it.
+      const owner = accountRef.current
+      const continuing =
+        owner !== null && options?.savedBy != null && options.savedBy !== history.deviceId(owner)
+      const own = continuing ? readOwnPlace(owner, book.slug) : null
+
       switchTo({ book, position: chapterPosition }, false, offset)
+
+      if (!continuing) {
+        return
+      }
+
+      // After the switch, which clears the previous book's way back and ends its segment.
+      recordNow((account) => history.record.continued(account, book.slug, own, to))
+
+      if (own !== null && isJump(own, to)) {
+        wayBack.set(jumped(wayBack.current, own, to))
+        // Said in place of the chapter's own announcement: the last of a batch wins.
+        announce(
+          ANNOUNCEMENTS.continued(
+            ANNOUNCEMENTS.wayBack(own, chapterPosition, chapterNumberIn(book)),
+          ),
+        )
+      }
     },
-    [noteJump, switchTo],
+    [announce, history, noteJump, recordNow, switchTo, wayBack],
   )
 
   /**

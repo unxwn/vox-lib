@@ -49,6 +49,18 @@ export async function readHistory(slug: string): Promise<ListRead<{ items: Histo
   }
 }
 
+/** Clears the signed-in person's history of one book, on every device. */
+export async function clearHistory(slug: string): Promise<ClearResult> {
+  const result = await send<void>(collection(slug), 'DELETE')
+
+  if (result.ok) {
+    return 'done'
+  }
+
+  // A 404 is a book that is no longer listed: there is nothing left to clear.
+  return result.reason === 'notRecognised' ? 'signedOut' : 'failed'
+}
+
 export async function sendEvents(
   slug: string,
   deviceId: string,

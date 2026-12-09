@@ -275,6 +275,13 @@ VoxLib.Model/Notes/INoteStore.cs
 VoxLib.Orchestrator/Notes/BookNotes.cs
 VoxLib.Dal/Notes/BookNoteDao.cs
 VoxLib.Dal/Notes/BookNoteStore.cs
+VoxLib.Api/History/ListeningHistoryEndpoints.cs
+VoxLib.Api/History/ListeningHistoryPruningWorker.cs
+VoxLib.Model/History/ListeningEvent.cs
+VoxLib.Model/History/IListeningHistoryStore.cs
+VoxLib.Orchestrator/History/ListeningHistory.cs
+VoxLib.Dal/History/ListeningEventDao.cs
+VoxLib.Dal/History/ListeningHistoryStore.cs
 VoxLib.Api/Feedback/FeedbackEndpoints.cs
 VoxLib.Api/Feedback/FeedbackDeliveryWorker.cs
 VoxLib.Model/Feedback/FeedbackMessage.cs
@@ -313,6 +320,23 @@ is reached only through the session's account: another account's note answers 40
 is never removed by a delete, which still answers 204. Like the library, the endpoints sit outside
 the account rate limit, every answer is `no-store`, and all three foreign keys cascade, so
 removing an account, a book or a chapter removes its notes.
+
+A person's listening history (`History/`, 012) is a third table beside them, and unlike the
+position it keeps more than the latest value: `listening_events` holds a few meaningful events
+per account and book (a stretch of listening, a pause worth keeping, a jump, an automatic
+chapter change, a sleep timer stop, a continuation from another device), at most 500 per book,
+for 90 days. The rules of one event live on `ListeningEvent.Record`; the orchestrator
+(`ListeningHistory`) resolves the listed book and the store holds the cap. Delivery is a batch
+that can be repeated: the client makes the event id, the store upserts on it with a `WHERE` that
+lets only a higher revision replace a row of the same account and kind, and one bad event is
+rejected alone and named in the answer, so a queued batch replayed in any order, from a closing
+page or a second tab, converges without duplicates. Clearing a book deletes its rows and writes
+the time into `listening_history_clears` in one transaction, so an event made before the clear
+and delivered later by a device that was offline is accepted and not stored. `ListeningHistoryPruningWorker`
+forgets expired events hourly. The device that made an
+event is a random id per account and browser, kept in `localStorage`; the position carries the id
+of the device that saved it, which is how a client knows a continuation comes from another
+device and offers the way back to the place this one left.
 
 Feedback (`Feedback/`) is the API's first background service. `FeedbackIntake` stores a message
 first and makes one bounded attempt to email it, so the visitor's confirmation never depends on

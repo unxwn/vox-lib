@@ -217,6 +217,18 @@ export class HistoryRecorder {
     }
   }
 
+  /**
+   * The book's history was cleared: its open segment, and a pause waiting to
+   * become an event, are forgotten without emitting. The next stretch of
+   * playing opens a segment with a new id, which the server's note of the clear
+   * does not hold back.
+   */
+  bookCleared(bookSlug: string): void {
+    if (this.segment?.bookSlug === bookSlug) {
+      this.segment = null
+    }
+  }
+
   /** Forgets everything without emitting: signing out. */
   reset(): void {
     this.segment = null

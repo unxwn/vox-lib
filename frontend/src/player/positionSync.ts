@@ -1,4 +1,5 @@
 import { saveListeningPosition, type ListeningPosition } from '../api/listening'
+import { deviceIdFor, writeOwnPlace } from '../history/device'
 
 /**
  * Saving the listening position: contracts/player.md section 6 and research R8.
@@ -25,7 +26,7 @@ export type Snapshot = {
 }
 
 /** One queued report: data-model.md, `voxlib.pendingPositions`. */
-type Entry = ListeningPosition & { account: string; bookSlug: string }
+type Entry = Omit<ListeningPosition, 'deviceId'> & { account: string; bookSlug: string }
 
 type Queue = { version: 1; entries: Entry[] }
 
@@ -90,7 +91,7 @@ function deliver(entry: Entry, keepalive = false) {
 
   return saveListeningPosition(
     entry.bookSlug,
-    { chapterPosition, offsetSeconds, finished, updatedAt },
+    { chapterPosition, offsetSeconds, finished, updatedAt, deviceId: deviceIdFor(entry.account) },
     { keepalive },
   )
 }
@@ -189,6 +190,9 @@ export class PositionSync {
       finished,
       updatedAt: new Date().toISOString(),
     }
+
+    // This device's own last place, for the way back after continuing from another.
+    writeOwnPlace(account, bookSlug, { chapterPosition, offsetSeconds })
 
     // A request made as the page closes may never be answered, so it is queued
     // first and taken off the queue only once it is known to have arrived. If

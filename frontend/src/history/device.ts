@@ -65,3 +65,88 @@ export function deviceIdFor(
 
   return made
 }
+
+/**
+ * The last place this device itself saved in each book (012 research R10),
+ * kept so that continuing from another device can offer the way back to it. It
+ * is a different thing from the position the server holds, which the other
+ * device may have overwritten. At most `MAX_BOOKS` books per account, the
+ * longest unsaved dropped first; every access is caught, as for the id.
+ */
+
+const PLACES_KEY = 'voxlib.devicePlaces'
+
+const MAX_BOOKS = 50
+
+type OwnPlace = { chapterPosition: number; offsetSeconds: number }
+
+type Places = {
+  version: 1
+  byAccount: Record<string, Record<string, OwnPlace & { savedAt: number }>>
+}
+
+function readPlaces(storage: DeviceStorage): Places {
+  try {
+    const stored = JSON.parse(storage.getItem(PLACES_KEY) ?? 'null') as Places | null
+
+    return stored?.version === 1 &&
+      typeof stored.byAccount === 'object' &&
+      stored.byAccount !== null
+      ? stored
+      : { version: 1, byAccount: {} }
+  } catch {
+    return { version: 1, byAccount: {} }
+  }
+}
+
+const defaultStorage = (): DeviceStorage | null =>
+  typeof localStorage === 'undefined' ? null : localStorage
+
+/** Where this device last saved `slug` for `account`, or null when it never has. */
+export function readOwnPlace(
+  account: string,
+  slug: string,
+  storage: DeviceStorage | null = defaultStorage(),
+): OwnPlace | null {
+  if (storage === null) {
+    return null
+  }
+
+  const saved = readPlaces(storage).byAccount[account]?.[slug]
+
+  return saved === undefined
+    ? null
+    : { chapterPosition: saved.chapterPosition, offsetSeconds: saved.offsetSeconds }
+}
+
+export function writeOwnPlace(
+  account: string,
+  slug: string,
+  place: OwnPlace,
+  storage: DeviceStorage | null = defaultStorage(),
+  now: () => number = () => Date.now(),
+): void {
+  if (storage === null) {
+    return
+  }
+
+  try {
+    const places = readPlaces(storage)
+    const books = { ...places.byAccount[account] }
+
+    books[slug] = {
+      chapterPosition: place.chapterPosition,
+      offsetSeconds: place.offsetSeconds,
+      savedAt: now(),
+    }
+
+    const kept = Object.entries(books)
+      .sort(([, a], [, b]) => b.savedAt - a.savedAt)
+      .slice(0, MAX_BOOKS)
+
+    places.byAccount[account] = Object.fromEntries(kept)
+    storage.setItem(PLACES_KEY, JSON.stringify(places))
+  } catch {
+    // Not kept on this device: the next continuation offers no way back.
+  }
+}

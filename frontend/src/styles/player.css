@@ -1606,3 +1606,8 @@
     border-color: ButtonText;
   }
 }
+
+/* Clearing a book's history: at the end of the list, with room above it. */
+.history-clear {
+  margin-top: var(--space-4);
+}

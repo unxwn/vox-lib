@@ -383,9 +383,11 @@ test.describe('the history, signed in', () => {
     await pause(page)
     await openHistory(page)
 
-    // Read back from the server: every one of them, and none made up.
-    await expect(entries(page)).toHaveCount(ids.length)
-    expect((await newest(page, 1))[0]).toBe((await newest(page, ids.length))[0])
+    // Read back from the server: every one of them, and none made up. This
+    // context is a new device, so pressing «Продовжити» on a position another
+    // one saved is itself an entry (012 research R10).
+    await expect(entries(page)).toHaveCount(ids.length + 1)
+    expect((await newest(page, 1))[0]).toMatch(/^Продовжили з іншого пристрою: /)
   })
 
   test('offline, entries appear in the open tab at once, and arrive once each when back', async ({

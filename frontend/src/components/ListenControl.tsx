@@ -22,7 +22,14 @@ type ListenControlProps = {
 /** What the saved position offers: contracts/player.md sections 1 and 7. */
 type Offer =
   | { kind: 'start' }
-  | { kind: 'continue'; chapterPosition: number; offsetSeconds: number; chapterTitle: string }
+  | {
+      kind: 'continue'
+      chapterPosition: number
+      offsetSeconds: number
+      chapterTitle: string
+      /** The device that saved the position (012 research R10). */
+      savedBy: string | null
+    }
   | { kind: 'again' }
 
 const START: Offer = { kind: 'start' }
@@ -49,6 +56,7 @@ function offerFor(book: BookDetail, position: ListeningPosition | null): Offer {
         chapterPosition: chapter.position,
         offsetSeconds: position.offsetSeconds,
         chapterTitle: chapter.title,
+        savedBy: position.deviceId ?? null,
       }
 }
 
@@ -150,7 +158,9 @@ export function ListenControl({ book, saved, buttonRef }: ListenControlProps) {
       // to is saved as usual, because it is now the most recent listening.
       player.resume(book, book.chapters[0].position, 0)
     } else if (chosen.kind === 'continue') {
-      player.resume(book, chosen.chapterPosition, chosen.offsetSeconds)
+      player.resume(book, chosen.chapterPosition, chosen.offsetSeconds, {
+        savedBy: chosen.savedBy,
+      })
     } else {
       startFromBeginning()
     }

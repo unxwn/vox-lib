@@ -9,6 +9,7 @@ import { useBookProgress, useSavedPosition } from '../catalogue/useSavedPosition
 import { BookDetailsPanel } from '../components/BookDetailsPanel'
 import { BookHero } from '../components/BookHero'
 import { ChapterList } from '../components/ChapterList'
+import { BookHistory } from '../history/BookHistory'
 import { BookNotes } from '../notes/BookNotes'
 import { ErrorState } from '../components/ErrorState'
 import { NotFound } from './not-found'
@@ -179,10 +180,11 @@ function Book({ book }: { book: BookDetail }) {
           </section>
         </div>
 
-        {/* One column beside the body: the details, then the listener's own notes. */}
+        {/* One column beside the body: the details, then the listener's own notes and history. */}
         <div className="book__side">
           <BookDetailsPanel book={book} />
           <BookNotes book={book} />
+          <BookHistory book={book} />
         </div>
       </div>
     </div>

@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from 'react'
 import { useSession } from '../account/useSession'
-import { readHistory } from '../api/history'
+import { clearHistory, readHistory, type ClearResult } from '../api/history'
 import { deviceIdFor } from './device'
 import { mergeById, type HistoryEvent, type WireEvent } from './event'
 import { HistorySync } from './historySync'
@@ -56,6 +56,12 @@ export type HistoryActions = {
   /** Reads one book's history on behalf of `account`, who is signed in. */
   read: (slug: string, account: string) => void
   record: HistoryRecording
+  /**
+   * Clears one book's history on behalf of `account`, who is signed in, and
+   * shows it empty at once on success. A session that has ended is said so, and
+   * the session is read again.
+   */
+  clear: (slug: string, account: string) => Promise<ClearResult>
   /** This browser's id for the account (research R9). */
   deviceId: (account: string) => string
   flush: (options?: { keepalive?: boolean }) => Promise<void>
@@ -215,6 +221,32 @@ export function HistoryProvider({ children }: { children: ReactNode }) {
     [put, refresh, switchTo, sync],
   )
 
+  const clear = useCallback<HistoryActions['clear']>(
+    async (slug, owner) => {
+      switchTo(owner)
+
+      const result = await clearHistory(slug)
+
+      if (latest.current.account !== owner) {
+        return result
+      }
+
+      if (result === 'signedOut') {
+        void refresh()
+      } else if (result === 'done') {
+        // A read still in flight would bring back what was just cleared.
+        generation.current[slug] = (generation.current[slug] ?? 0) + 1
+        fresh.current[slug] = new Map()
+        sync.dropBook(owner, slug)
+        recorder.bookCleared(slug)
+        put(slug, owner, { status: 'ready', items: [] })
+      }
+
+      return result
+    },
+    [put, recorder, refresh, switchTo, sync],
+  )
+
   const record = useMemo<HistoryRecording>(() => {
     /** The recorder, for `owner`: one that was recording for somebody else forgets them first. */
     const forOwner = (owner: string) => {
@@ -244,6 +276,7 @@ export function HistoryProvider({ children }: { children: ReactNode }) {
   const actions = useMemo<HistoryActions>(
     () => ({
       read,
+      clear,
       record,
       deviceId: (owner) => deviceIdFor(owner),
       flush: (options) => sync.flush(options),
@@ -254,7 +287,7 @@ export function HistoryProvider({ children }: { children: ReactNode }) {
       },
       attach: (isPlaying) => sync.start(isPlaying, () => recorder.hidden()),
     }),
-    [read, record, recorder, sync],
+    [clear, read, record, recorder, sync],
   )
 
   // Until the effect has caught up with a new address, nothing of the old one is shown.

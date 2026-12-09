@@ -486,7 +486,7 @@ FR-012 to FR-014).
 
 ### Client tests for User Story 3
 
-- [ ] T062 [US3] Write `frontend/tests/a11y/history-devices.spec.ts`: one fresh account signed in
+- [X] T062 [US3] Write `frontend/tests/a11y/history-devices.spec.ts`: one fresh account signed in
   twice, in two browser contexts with separate storage (device A and device B), states saved to
   `test-results/history-devices-a.json` and `-b.json`. Cases: A listens and jumps; B opens
   «Історія»: A's entries carry «на іншому пристрої», and B's own (after B listens) do not
@@ -508,38 +508,38 @@ FR-012 to FR-014).
 
 ### Client implementation for User Story 3
 
-- [ ] T063 [US3] `frontend/src/history/device.ts`: `readOwnPlace(account, slug)` and
+- [X] T063 [US3] `frontend/src/history/device.ts`: `readOwnPlace(account, slug)` and
   `writeOwnPlace(account, slug, place)` over `voxlib.devicePlaces` (at most 50 books per account,
   oldest dropped, every access caught); `frontend/src/player/positionSync.ts` sends `deviceId` (from
   `deviceIdFor(account)`) in every save and calls `writeOwnPlace` for each save it makes;
   `frontend/src/api/listening.ts` types pick up `deviceId` from the regenerated schema
-- [ ] T064 [US3] `frontend/src/player/PlayerProvider.tsx` (research R10): in `resume`, when the book
+- [X] T064 [US3] `frontend/src/player/PlayerProvider.tsx` (research R10): in `resume`, when the book
   is not the loaded one and `options.savedBy` is a device id other than this account's own, read
   `readOwnPlace`; record `continued(own ?? null, to)`; when `own` exists and `isJump(own, to)`,
   offer the way back to `own` and announce `ANNOUNCEMENTS.continued(text)` = «Продовжено з іншого
   пристрою. » followed by the offer sentence (contracts/ui.md §1). A `savedBy` that is null or this
   device's id changes nothing
-- [ ] T065 [P] [US3] `frontend/src/components/ListenControl.tsx` and
+- [X] T065 [P] [US3] `frontend/src/components/ListenControl.tsx` and
   `frontend/src/library/ContinueCard.tsx` pass `{ savedBy: position.deviceId ?? null }` to `resume`
-- [ ] T066 [US3] «На іншому пристрої»: `HistoryProvider` exposes this browser's device id for the
+- [X] T066 [US3] «На іншому пристрої»: `HistoryProvider` exposes this browser's device id for the
   signed-in account; `HistoryTab` passes `isOtherDevice = (event) => event.deviceId !== own` to
   `HistoryList`
-- [ ] T067 [US3] `clearHistory(slug)` in `frontend/src/api/history.ts` through `send` (`'done' |
+- [X] T067 [US3] `clearHistory(slug)` in `frontend/src/api/history.ts` through `send` (`'done' |
   'signedOut' | 'failed'`); `clear(slug, account)` in `HistoryProvider`: switch to the account,
   call it, on success set the entry to ready and empty, drop the book's queued entries
   (`dropBook`), and close the open segment so the next one gets a new id (`bookChanged` semantics
   without changing book)
-- [ ] T068 [US3] `frontend/src/history/ClearHistory.tsx`: the button and the in-place confirmation
+- [X] T068 [US3] `frontend/src/history/ClearHistory.tsx`: the button and the in-place confirmation
   group of contracts/ui.md §2 "Clearing" (focus to «Скасувати», Escape and «Скасувати» return focus
   to the button, failure texts with `role="alert"`, success calls `onCleared`); used at the end of
   `HistoryTab` (on success focus the tab panel and announce through `usePlayer().announce`)
-- [ ] T069 [US3] `frontend/src/history/BookHistory.tsx` (contracts/ui.md §3): renders nothing until
+- [X] T069 [US3] `frontend/src/history/BookHistory.tsx` (contracts/ui.md §3): renders nothing until
   signed in and read with at least one entry (as `BookNotes`), `<h2>` «Історія прослуховування»,
   the latest five, the disclosure «Показати всю історію (N)» / «Згорнути історію», `ClearHistory`
   (success: focus `#main`, announce), «Слухати звідси» as a plain resume when the book is not
   loaded. Place it after `<BookNotes>` in `frontend/src/routes/book.tsx`; styles beside
   `.book-notes` (in `frontend/src/styles/catalogue.css` or wherever `.book-notes` is styled)
-- [ ] T070 [US3] Run T062, T052 and T006 together, then the book and library specs
+- [X] T070 [US3] Run T062, T052 and T006 together, then the book and library specs
   (`book.spec.ts`, `library.spec.ts`, `home-continue.spec.ts`, `listening-position.spec.ts`,
   `prerender` specs with `pnpm --filter frontend exec playwright test`); fix until green
 - [ ] T071 [US3] Commit (`feat: share listening history across devices and let it be cleared`)
@@ -550,13 +550,13 @@ FR-012 to FR-014).
 
 ## Phase 6: Polish and cross-cutting concerns
 
-- [ ] T072 [P] `docs/ARCHITECTURE.md`: add listening history beside notes and the personal library
+- [X] T072 [P] `docs/ARCHITECTURE.md`: add listening history beside notes and the personal library
   (what is stored, the batch endpoint's idempotency, the pruning worker, the device id), in the
   document's existing style
-- [ ] T073 [P] `CLAUDE.md`: add a Gotcha only for a trap the implementation actually hit (for example
+- [X] T073 [P] `CLAUDE.md`: add a Gotcha only for a trap the implementation actually hit (for example
   if `display: contents` on the transport, `page.clock` with the minute counter, or `keepalive`
   batches behaved unexpectedly); then `pnpm exec prettier --write CLAUDE.md`
-- [ ] T074 Check `git log main --oneline backend/src/VoxLib.Dal/Persistence/Migrations` against
+- [X] T074 Check `git log main --oneline backend/src/VoxLib.Dal/Persistence/Migrations` against
   `git merge-base HEAD main`; if `main` gained a migration, regenerate `ListeningHistory` as CLAUDE.md
   describes (delete it and the snapshot change, rebase, `migrations add` again)
 - [ ] T075 Walk through `specs/012-listening-history/quickstart.md` §1 to §4 by hand once at 390 and
