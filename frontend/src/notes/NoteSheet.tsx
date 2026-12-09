@@ -1,20 +1,31 @@
 import { useEffect, useId, useRef, useState, type RefObject } from 'react'
 import { useSession } from '../account/useSession'
-import type { BookDetail } from '../api/catalogue'
+import { fetchBook, type BookDetail, type Chapter } from '../api/catalogue'
 import { NoteIcon } from '../components/icons'
 import { DockItem } from '../player/DockItem'
 import { PlayerSheet } from '../player/PlayerSheet'
 import type { NoteHold } from '../player/PlayerProvider'
-import { clockTime } from '../player/timeInWords'
 import { usePlayer } from '../player/usePlayer'
 import {
   NOTE_ANNOUNCEMENTS,
   NOTE_MAX_LENGTH,
+  NOTE_NO_CHAPTER,
   NOTE_PROBLEMS,
   REMAINING_HINT_BELOW,
   remainingText,
 } from './messages'
+import { MomentButton } from './MomentButton'
+import { MomentEditor, type Moment } from './MomentEditor'
+import { dropDraft, keepDraft } from './noteDraft'
 import { useBookNotes, useKeepNotes } from './NotesProvider'
+import { SessionEnded } from './SessionEnded'
+
+/** A draft opened again after signing in (013 contracts/ui.md section 9). */
+export type RestoredNote = Moment & {
+  text: string
+  /** Said under the field and described by it: «Нотатку відновлено…». */
+  line: string
+}
 
 /**
  * Opens the note sheet from whichever control asks, and holds the pause it
@@ -38,7 +49,12 @@ export function useNoteComposer(book: BookDetail) {
   const [open, setOpen] = useState<{
     opener: RefObject<HTMLElement | null>
     hold: NoteHold
+    restored?: RestoredNote
   } | null>(null)
+  // Whether the end of this sheet gives playback back. Set for one sheet at a
+  // time: «Увійти і зберегти» leaves without resuming, because resuming asks
+  // for a recording address on a session that has ended (013 research R8).
+  const resumes = useRef(true)
 
   useEffect(() => {
     if (open === null) {
@@ -47,11 +63,18 @@ export function useNoteComposer(book: BookDetail) {
 
     const { hold } = open
 
-    return () => resumeAfterNote(hold)
+    resumes.current = true
+
+    return () => {
+      if (resumes.current) {
+        resumeAfterNote(hold)
+      }
+    }
   }, [open, resumeAfterNote])
 
-  function compose(opener: RefObject<HTMLElement | null>) {
-    setOpen({ opener, hold: pauseForNote() })
+  /** `restored` is a draft being opened again after sign-in: its moment, text and the line saying so. */
+  function compose(opener: RefObject<HTMLElement | null>, restored?: RestoredNote) {
+    setOpen({ opener, hold: pauseForNote(), restored })
   }
 
   const sheet =
@@ -60,7 +83,14 @@ export function useNoteComposer(book: BookDetail) {
         book={book}
         hold={open.hold}
         opener={open.opener}
-        onClose={() => setOpen((current) => (current === open ? null : current))}
+        restored={open.restored}
+        onClose={(options) => {
+          if (options?.resume === false) {
+            resumes.current = false
+          }
+
+          setOpen((current) => (current === open ? null : current))
+        }}
       />
     )
 
@@ -71,7 +101,9 @@ export function useNoteComposer(book: BookDetail) {
  * «Нотатка»: the dock's item. Its visible word and its name are the same one
  * word: a name that carried the moment would change every second, and a screen
  * reader would say it again each time (011 FR-024). The moment is in the sheet
- * it opens, captured once.
+ * it opens, captured once and then the person's to change: it is a button that
+ * opens the moment editor (013), and the chapter and second it ends on are what
+ * the note is saved with.
  *
  * Notes are a signed-in person's, so nobody else is offered the item (FR-021).
  * An open sheet is the exception: a session that ends under it leaves it, and
@@ -122,8 +154,10 @@ export function NoteDockItem({
 }
 
 /**
- * The composer: the moment and chapter it will be kept against, a field, and
- * «Зберегти нотатку». An empty field is refused in words and keeps focus in
+ * The composer: the moment and chapter it will be kept against, as a button
+ * that opens the moment editor (013), a field, and «Зберегти нотатку». The
+ * moment starts as the one the sheet opened at and is whatever «Готово» in the
+ * editor last left. An empty field is refused in words and keeps focus in
  * the field; a failed save is said next to it and the sheet stays, so what was
  * written is not lost.
  */
@@ -131,29 +165,73 @@ function NoteSheet({
   book,
   hold,
   opener,
+  restored,
   onClose,
 }: {
   book: BookDetail
   hold: NoteHold
   opener: RefObject<HTMLElement | null>
-  onClose: () => void
+  restored?: RestoredNote
+  onClose: (options?: { resume?: boolean }) => void
 }) {
   const { announce } = usePlayer()
-  const { create } = useBookNotes(book.slug, { refresh: false })
+  const { create, account } = useBookNotes(book.slug, { refresh: false })
   const field = useRef<HTMLTextAreaElement>(null)
+  const message = useRef<HTMLDivElement>(null)
   const fieldId = useId()
   const hintId = useId()
   const problemId = useId()
-  const [text, setText] = useState('')
+  const restoredId = useId()
+  const [text, setText] = useState(restored?.text ?? '')
   const [problem, setProblem] = useState('')
+  const [moment, setMoment] = useState<Moment>({
+    chapterPosition: restored?.chapterPosition ?? hold.chapterPosition,
+    offsetSeconds: restored?.offsetSeconds ?? hold.offsetSeconds,
+  })
+  const [editing, setEditing] = useState(false)
+  // The book's chapters as last read, replaced when a save finds one has gone.
+  const [chapters, setChapters] = useState<readonly Chapter[]>(book.chapters)
+  // How many times a save has found the session ended: the message is shown
+  // from the first, and focused again by each.
+  const [ended, setEnded] = useState(0)
+  // The account the notes belonged to when the session ended. The draft is
+  // bound to it, whoever the store belongs to by the time it is rewritten.
+  const owner = useRef<string | null>(null)
+  const momentButton = useRef<HTMLButtonElement>(null)
   const saving = useRef(false)
 
   // A session that ends while this is open must not take it, and the text, away.
   useKeepNotes(true)
 
-  const chapterTitle =
-    book.chapters.find((chapter) => chapter.position === hold.chapterPosition)?.title ?? ''
   const remaining = NOTE_MAX_LENGTH - text.length
+  const describedBy = [
+    problem === '' ? null : problemId,
+    restored === undefined ? null : restoredId,
+    hintId,
+  ]
+    .filter((id) => id !== null)
+    .join(' ')
+
+  // From the first failure on, the draft follows what is on screen (FR-010),
+  // so what the person adds or moves after the message is kept too.
+  useEffect(() => {
+    if (ended > 0 && owner.current !== null) {
+      keepDraft({ account: owner.current, bookSlug: book.slug, noteId: null, ...moment, text })
+    }
+  }, [ended, book.slug, moment, text])
+
+  // The message takes focus each time it is shown, so it is read where the person is.
+  useEffect(() => {
+    if (ended > 0) {
+      message.current?.focus()
+    }
+  }, [ended])
+
+  /** Ending the sheet by choice drops the draft: «Скасувати», Escape, «Закрити» and the backdrop. */
+  function cancel() {
+    dropDraft(book.slug)
+    onClose()
+  }
 
   async function save() {
     if (saving.current) {
@@ -169,16 +247,13 @@ function NoteSheet({
     saving.current = true
     setProblem('')
 
-    const written = await create({
-      chapterPosition: hold.chapterPosition,
-      offsetSeconds: hold.offsetSeconds,
-      text,
-    })
+    const written = await create({ ...moment, text })
 
     saving.current = false
 
     switch (written.result) {
       case 'done':
+        dropDraft(book.slug)
         announce(NOTE_ANNOUNCEMENTS.saved)
         onClose()
         return
@@ -189,8 +264,20 @@ function NoteSheet({
         setProblem(NOTE_PROBLEMS.limit)
         break
       case 'signedOut':
-        setProblem(NOTE_PROBLEMS.signedOut)
-        break
+        owner.current ??= account
+        setEnded((count) => count + 1)
+        return
+      case 'noChapter':
+        setProblem(NOTE_NO_CHAPTER)
+        momentButton.current?.focus()
+        // So the editor offers the chapters that are left. Until the answer
+        // lands the old list stays, and a read that fails leaves it as it is.
+        void fetchBook(book.slug).then((read) => {
+          if (read.ok) {
+            setChapters(read.value.chapters)
+          }
+        })
+        return
       default:
         setProblem(NOTE_PROBLEMS.saveFailed)
     }
@@ -198,49 +285,90 @@ function NoteSheet({
     field.current?.focus()
   }
 
+  // The editor is the sheet's sibling and not its child, so it is a second
+  // modal dialog over this one in the top layer, and its Escape is its own.
   return (
-    <PlayerSheet title="Нотатка" opener={opener} onClose={onClose} initialFocus={field}>
-      <p className="note-where">
-        <span className="count count--time">{clockTime(hold.offsetSeconds)}</span>
-        <span lang={book.language}>{chapterTitle}</span>
-      </p>
+    <>
+      <PlayerSheet title="Нотатка" opener={opener} onClose={cancel} initialFocus={field}>
+        <div className="note-where">
+          <MomentButton
+            book={book}
+            chapters={chapters}
+            chapterPosition={moment.chapterPosition}
+            offsetSeconds={moment.offsetSeconds}
+            expanded={editing}
+            onPress={() => setEditing(true)}
+            buttonRef={momentButton}
+          />
+        </div>
 
-      <label htmlFor={fieldId} className="visually-hidden">
-        Текст нотатки
-      </label>
-      <textarea
-        ref={field}
-        id={fieldId}
-        className="note-field"
-        rows={5}
-        maxLength={NOTE_MAX_LENGTH}
-        value={text}
-        placeholder="Що хочете запам’ятати?"
-        aria-invalid={problem === '' ? undefined : true}
-        aria-describedby={problem === '' ? hintId : `${problemId} ${hintId}`}
-        onChange={(event) => {
-          setText(event.target.value)
-          setProblem('')
-        }}
-      />
+        {ended > 0 && (
+          <SessionEnded
+            bookSlug={book.slug}
+            text={text}
+            field={field}
+            messageRef={message}
+            onLeave={() => onClose({ resume: false })}
+          />
+        )}
 
-      <p id={problemId} className="note-problem" role="alert">
-        {problem}
-      </p>
+        <label htmlFor={fieldId} className="visually-hidden">
+          Текст нотатки
+        </label>
+        <textarea
+          ref={field}
+          id={fieldId}
+          className="note-field"
+          rows={5}
+          maxLength={NOTE_MAX_LENGTH}
+          value={text}
+          placeholder="Що хочете запам’ятати?"
+          aria-invalid={problem === '' ? undefined : true}
+          aria-describedby={describedBy}
+          onChange={(event) => {
+            setText(event.target.value)
+            setProblem('')
+          }}
+        />
 
-      <p id={hintId} className="sheet__hint">
-        {remaining < REMAINING_HINT_BELOW && <span>{remainingText(remaining)}. </span>}
-        {hold.wasPlaying && 'Поки ви пишете, книжка стоїть на паузі.'}
-      </p>
+        <p id={problemId} className="note-problem" role="alert">
+          {problem}
+        </p>
 
-      <div className="sheet__actions">
-        <button type="button" className="sheet__button sheet__button--primary" onClick={save}>
-          Зберегти нотатку
-        </button>
-        <button type="button" className="sheet__button" onClick={onClose}>
-          Скасувати
-        </button>
-      </div>
-    </PlayerSheet>
+        {restored !== undefined && (
+          <p id={restoredId} className="sheet__hint">
+            {restored.line}
+          </p>
+        )}
+
+        <p id={hintId} className="sheet__hint">
+          {remaining < REMAINING_HINT_BELOW && <span>{remainingText(remaining)}. </span>}
+          {hold.wasPlaying && 'Поки ви пишете, книжка стоїть на паузі.'}
+        </p>
+
+        <div className="sheet__actions">
+          <button type="button" className="sheet__button sheet__button--primary" onClick={save}>
+            Зберегти нотатку
+          </button>
+          <button type="button" className="sheet__button" onClick={cancel}>
+            Скасувати
+          </button>
+        </div>
+      </PlayerSheet>
+
+      {editing && (
+        <MomentEditor
+          book={book}
+          chapters={chapters}
+          initial={moment}
+          opener={momentButton}
+          onDone={(next) => {
+            setMoment(next)
+            setEditing(false)
+          }}
+          onCancel={() => setEditing(false)}
+        />
+      )}
+    </>
   )
 }

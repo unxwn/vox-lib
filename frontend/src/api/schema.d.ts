@@ -3,1176 +3,1178 @@
  * Do not make direct changes to the file.
  */
 
-
 export interface paths {
-  "/health": {
-    get: operations["Health"];
-  };
-  "/api/books": {
+  '/health': {
+    get: operations['Health']
+  }
+  '/api/books': {
     /** List published books, ordered by title, optionally matching a term */
-    get: operations["ListBooks"];
-  };
-  "/api/books/{slug}": {
+    get: operations['ListBooks']
+  }
+  '/api/books/{slug}': {
     /** Read one published book with its chapters */
-    get: operations["GetBook"];
-  };
-  "/api/authors": {
+    get: operations['GetBook']
+  }
+  '/api/authors': {
     /** Every author credited on a published book, ordered by sort name */
-    get: operations["ListAuthors"];
-  };
-  "/api/authors/{slug}": {
+    get: operations['ListAuthors']
+  }
+  '/api/authors/{slug}': {
     /** One author and every published book they are credited on */
-    get: operations["GetAuthor"];
-  };
-  "/api/search-suggestions": {
+    get: operations['GetAuthor']
+  }
+  '/api/search-suggestions': {
     /** A small random sample of things worth searching for */
-    get: operations["ListSearchSuggestions"];
-  };
-  "/api/books/{slug}/chapters/{position}/recording": {
+    get: operations['ListSearchSuggestions']
+  }
+  '/api/books/{slug}/chapters/{position}/recording': {
     /** Issue a short-lived address for one chapter's recording */
-    get: operations["GetRecordingAccess"];
-  };
-  "/api/account/listening-positions": {
+    get: operations['GetRecordingAccess']
+  }
+  '/api/account/listening-positions': {
     /** List the caller's listening positions, with their books */
-    get: operations["ListListeningPositions"];
-  };
-  "/api/feedback": {
+    get: operations['ListListeningPositions']
+  }
+  '/api/feedback': {
     /** Send a message to the library's owner */
-    post: operations["SendFeedback"];
-  };
-  "/api/account/antiforgery-token": {
+    post: operations['SendFeedback']
+  }
+  '/api/account/antiforgery-token': {
     /** Obtain the antiforgery token for this browser */
-    get: operations["GetAntiforgeryToken"];
-  };
-  "/api/account/password-policy": {
+    get: operations['GetAntiforgeryToken']
+  }
+  '/api/account/password-policy': {
     /** What a password must satisfy */
-    get: operations["GetPasswordPolicy"];
-  };
-  "/api/account/registrations": {
+    get: operations['GetPasswordPolicy']
+  }
+  '/api/account/registrations': {
     /** Create an account */
-    post: operations["Register"];
-  };
-  "/api/account/confirmations": {
+    post: operations['Register']
+  }
+  '/api/account/confirmations': {
     /** Confirm an address by redeeming the link sent to it */
-    post: operations["ConfirmEmail"];
-  };
-  "/api/account/confirmation-requests": {
+    post: operations['ConfirmEmail']
+  }
+  '/api/account/confirmation-requests': {
     /** Ask for another confirmation message */
-    post: operations["RequestConfirmation"];
-  };
-  "/api/account/recovery-requests": {
+    post: operations['RequestConfirmation']
+  }
+  '/api/account/recovery-requests': {
     /** Ask for a link that allows setting a new password */
-    post: operations["RequestRecovery"];
-  };
-  "/api/account/recoveries": {
+    post: operations['RequestRecovery']
+  }
+  '/api/account/recoveries': {
     /** Set a new password by redeeming a recovery link */
-    post: operations["RecoverPassword"];
-  };
-  "/api/account/session": {
+    post: operations['RecoverPassword']
+  }
+  '/api/account/session': {
     /** Who this browser is signed in as */
-    get: operations["GetSession"];
+    get: operations['GetSession']
     /** Sign in */
-    post: operations["SignIn"];
+    post: operations['SignIn']
     /** Sign out */
-    delete: operations["SignOut"];
-  };
-  "/api/account/listening-positions/{bookSlug}": {
+    delete: operations['SignOut']
+  }
+  '/api/account/listening-positions/{bookSlug}': {
     /** Read the caller's listening position in one book */
-    get: operations["GetListeningPosition"];
+    get: operations['GetListeningPosition']
     /** Report the caller's listening position in one book */
-    put: operations["PutListeningPosition"];
-  };
-  "/api/account/saved-books": {
+    put: operations['PutListeningPosition']
+  }
+  '/api/account/saved-books': {
     /** List the caller's saved books */
-    get: operations["ListSavedBooks"];
-  };
-  "/api/account/saved-books/{bookSlug}": {
+    get: operations['ListSavedBooks']
+  }
+  '/api/account/saved-books/{bookSlug}': {
     /** Read whether the caller has saved one book */
-    get: operations["GetSavedBook"];
+    get: operations['GetSavedBook']
     /** Save one book to the caller's library */
-    put: operations["PutSavedBook"];
+    put: operations['PutSavedBook']
     /** Remove one book from the caller's library */
-    delete: operations["DeleteSavedBook"];
-  };
-  "/api/account/notes/{bookSlug}": {
+    delete: operations['DeleteSavedBook']
+  }
+  '/api/account/notes/{bookSlug}': {
     /** List the caller's notes on one book, in book order */
-    get: operations["ListBookNotes"];
+    get: operations['ListBookNotes']
     /** Write a note at a chapter and moment of one book */
-    post: operations["CreateBookNote"];
-  };
-  "/api/account/notes/{bookSlug}/{noteId}": {
-    /** Change the text of one of the caller's notes */
-    put: operations["ChangeBookNote"];
+    post: operations['CreateBookNote']
+  }
+  '/api/account/notes/{bookSlug}/{noteId}': {
+    /** Change the chapter, moment and text of one of the caller's notes */
+    put: operations['ChangeBookNote']
     /** Remove one of the caller's notes */
-    delete: operations["DeleteBookNote"];
-  };
-  "/api/account/listening-history/{bookSlug}": {
+    delete: operations['DeleteBookNote']
+  }
+  '/api/account/listening-history/{bookSlug}': {
     /** List the caller's listening history on one book, newest first */
-    get: operations["ListListeningHistory"];
+    get: operations['ListListeningHistory']
     /** Clear the caller's listening history on one book, on every device */
-    delete: operations["ClearListeningHistory"];
-  };
-  "/api/account/listening-history/{bookSlug}/events": {
+    delete: operations['ClearListeningHistory']
+  }
+  '/api/account/listening-history/{bookSlug}/events': {
     /** Deliver events of the caller's listening to one book; safe to repeat */
-    post: operations["RecordListeningEvents"];
-  };
+    post: operations['RecordListeningEvents']
+  }
 }
 
-export type webhooks = Record<string, never>;
+export type webhooks = Record<string, never>
 
 export interface components {
   schemas: {
     AuthorDetail: {
-      slug: string;
-      name: string;
-      sortName: string;
+      slug: string
+      name: string
+      sortName: string
       /** Format: int32 */
-      bookCount: number;
-      roles: components["schemas"]["CreditRole"][];
-      books: components["schemas"]["BookSummary"][];
-    };
+      bookCount: number
+      roles: components['schemas']['CreditRole'][]
+      books: components['schemas']['BookSummary'][]
+    }
     AuthorIndex: {
-      items: components["schemas"]["AuthorSummary"][];
-    };
+      items: components['schemas']['AuthorSummary'][]
+    }
     AuthorReference: {
-      slug: string;
-      name: string;
-      role: components["schemas"]["CreditRole"];
-    };
+      slug: string
+      name: string
+      role: components['schemas']['CreditRole']
+    }
     AuthorSummary: {
-      slug: string;
-      name: string;
-      sortName: string;
+      slug: string
+      name: string
+      sortName: string
       /** Format: int32 */
-      bookCount: number;
-      roles: components["schemas"]["CreditRole"][];
-    };
+      bookCount: number
+      roles: components['schemas']['CreditRole'][]
+    }
     BookDetail: {
-      slug: string;
-      title: string;
-      authors: components["schemas"]["AuthorReference"][];
-      description: null | string;
-      cover: null | components["schemas"]["Cover"];
-      narrator: null | string;
-      language: string;
+      slug: string
+      title: string
+      authors: components['schemas']['AuthorReference'][]
+      description: null | string
+      cover: null | components['schemas']['Cover']
+      narrator: null | string
+      language: string
       /** Format: int32 */
-      chapterCount: number;
+      chapterCount: number
       /** Format: int32 */
-      totalRunningTimeSeconds: number;
-      chapters: components["schemas"]["Chapter"][];
-      hasRecording: boolean;
-    };
+      totalRunningTimeSeconds: number
+      chapters: components['schemas']['Chapter'][]
+      hasRecording: boolean
+    }
     BookSummary: {
-      slug: string;
-      title: string;
-      authors: components["schemas"]["AuthorReference"][];
-      cover: null | components["schemas"]["Cover"];
+      slug: string
+      title: string
+      authors: components['schemas']['AuthorReference'][]
+      cover: null | components['schemas']['Cover']
       /** Format: int32 */
-      chapterCount: number;
+      chapterCount: number
       /** Format: int32 */
-      totalRunningTimeSeconds: number;
-      hasRecording: boolean;
-    };
+      totalRunningTimeSeconds: number
+      hasRecording: boolean
+    }
     ChangeNoteRequest: {
-      text: null | string;
-    };
+      /** Format: int32 */
+      chapterPosition: null | number
+      /** Format: int32 */
+      offsetSeconds: null | number
+      text: null | string
+    }
     Chapter: {
       /** Format: int32 */
-      position: number;
-      title: string;
+      position: number
+      title: string
       /** Format: int32 */
-      runningTimeSeconds: number;
-    };
+      runningTimeSeconds: number
+    }
     ConfirmationResult: {
-      outcome: string;
-    };
+      outcome: string
+    }
     Cover: {
-      sources: components["schemas"]["CoverSource"][];
-    };
+      sources: components['schemas']['CoverSource'][]
+    }
     CoverSource: {
-      url: string;
+      url: string
       /** Format: int32 */
-      width: number;
-    };
+      width: number
+    }
     CreateNoteRequest: {
       /** Format: int32 */
-      chapterPosition: null | number;
+      chapterPosition: null | number
       /** Format: int32 */
-      offsetSeconds: null | number;
-      text: null | string;
-    };
+      offsetSeconds: null | number
+      text: null | string
+    }
     /** @enum {unknown} */
-    CreditRole: "author" | "compiler";
+    CreditRole: 'author' | 'compiler'
     EmailOnlyRequest: {
-      email: null | string;
-    };
+      email: null | string
+    }
     FeedbackRequest: {
-      kind: null | string;
-      message: null | string;
-      bookTitle: null | string;
-      bookAuthor: null | string;
-      page: null | string;
-      replyEmail: null | string;
-      extra: null | string;
-    };
+      kind: null | string
+      message: null | string
+      bookTitle: null | string
+      bookAuthor: null | string
+      page: null | string
+      replyEmail: null | string
+      extra: null | string
+    }
     HttpValidationProblemDetails: {
-      type?: null | string;
-      title?: null | string;
+      type?: null | string
+      title?: null | string
       /** Format: int32 */
-      status?: null | number;
-      detail?: null | string;
-      instance?: null | string;
+      status?: null | number
+      detail?: null | string
+      instance?: null | string
       errors?: {
-        [key: string]: string[];
-      };
-    };
+        [key: string]: string[]
+      }
+    }
     /** @enum {unknown} */
-    JumpCause: "note" | "chapter" | "slider" | "history" | "back" | "forward" | "";
+    JumpCause: 'note' | 'chapter' | 'slider' | 'history' | 'back' | 'forward' | ''
     ListeningEvent: {
       /** Format: uuid */
-      id: string;
-      kind: components["schemas"]["ListeningEventKind"];
-      cause: null | components["schemas"]["JumpCause"];
-      from: null | components["schemas"]["Place"];
-      to: components["schemas"]["Place"];
+      id: string
+      kind: components['schemas']['ListeningEventKind']
+      cause: null | components['schemas']['JumpCause']
+      from: null | components['schemas']['Place']
+      to: components['schemas']['Place']
       /** Format: date-time */
-      occurredAt: string;
+      occurredAt: string
       /** Format: date-time */
-      endedAt: string;
+      endedAt: string
       /** Format: int32 */
-      durationSeconds: null | number;
+      durationSeconds: null | number
       /** Format: int32 */
-      revision: number;
+      revision: number
       /** Format: uuid */
-      deviceId: string;
-    };
+      deviceId: string
+    }
     /** @enum {unknown} */
-    ListeningEventKind: "segment" | "pause" | "jump" | "chapterAdvanced" | "timerStop" | "continued";
+    ListeningEventKind: 'segment' | 'pause' | 'jump' | 'chapterAdvanced' | 'timerStop' | 'continued'
     ListeningEventRequest: {
-      id: null | string;
-      kind: null | string;
-      cause: null | string;
-      from: null | components["schemas"]["PlaceRequest"];
-      to: null | components["schemas"]["PlaceRequest"];
+      id: null | string
+      kind: null | string
+      cause: null | string
+      from: null | components['schemas']['PlaceRequest']
+      to: null | components['schemas']['PlaceRequest']
       /** Format: date-time */
-      occurredAt: null | string;
+      occurredAt: null | string
       /** Format: date-time */
-      endedAt: null | string;
+      endedAt: null | string
       /** Format: int32 */
-      durationSeconds: null | number;
+      durationSeconds: null | number
       /** Format: int32 */
-      revision: null | number;
-    };
+      revision: null | number
+    }
     ListeningHistory: {
-      items: components["schemas"]["ListeningEvent"][];
-    };
+      items: components['schemas']['ListeningEvent'][]
+    }
     ListeningPosition: {
       /** Format: int32 */
-      chapterPosition: number;
+      chapterPosition: number
       /** Format: int32 */
-      offsetSeconds: number;
-      finished: boolean;
+      offsetSeconds: number
+      finished: boolean
       /** Format: date-time */
-      updatedAt: string;
+      updatedAt: string
       /** Format: uuid */
-      deviceId: null | string;
-    };
+      deviceId: null | string
+    }
     ListeningPositionEntry: {
-      book: components["schemas"]["BookDetail"];
-      position: components["schemas"]["ListeningPosition"];
-    };
+      book: components['schemas']['BookDetail']
+      position: components['schemas']['ListeningPosition']
+    }
     ListeningPositionList: {
-      items: components["schemas"]["ListeningPositionEntry"][];
-    };
+      items: components['schemas']['ListeningPositionEntry'][]
+    }
     ListeningPositionRequest: {
       /** Format: int32 */
-      chapterPosition: null | number;
+      chapterPosition: null | number
       /** Format: int32 */
-      offsetSeconds: null | number;
-      finished: null | boolean;
+      offsetSeconds: null | number
+      finished: null | boolean
       /** Format: date-time */
-      updatedAt: null | string;
-      deviceId?: null | string;
-    };
+      updatedAt: null | string
+      deviceId?: null | string
+    }
     Note: {
       /** Format: uuid */
-      id: string;
+      id: string
       /** Format: int32 */
-      chapterPosition: number;
-      chapterTitle: string;
+      chapterPosition: number
+      chapterTitle: string
       /** Format: int32 */
-      offsetSeconds: number;
-      text: string;
+      offsetSeconds: number
+      text: string
       /** Format: date-time */
-      createdAt: string;
+      createdAt: string
       /** Format: date-time */
-      updatedAt: string;
-    };
+      updatedAt: string
+    }
     Notes: {
-      items: components["schemas"]["Note"][];
-    };
+      items: components['schemas']['Note'][]
+    }
     PagedBooks: {
-      items: components["schemas"]["BookSummary"][];
+      items: components['schemas']['BookSummary'][]
       /** Format: int32 */
-      page: number;
+      page: number
       /** Format: int32 */
-      pageSize: number;
+      pageSize: number
       /** Format: int32 */
-      totalCount: number;
+      totalCount: number
       /** Format: int32 */
-      pageCount: number;
-    };
+      pageCount: number
+    }
     PasswordPolicyResponse: {
       /** Format: int32 */
-      minimumLength: number;
-      requiresDigit: boolean;
-      requiresUppercase: boolean;
-      requiresLowercase: boolean;
-      requiresNonAlphanumeric: boolean;
-    };
+      minimumLength: number
+      requiresDigit: boolean
+      requiresUppercase: boolean
+      requiresLowercase: boolean
+      requiresNonAlphanumeric: boolean
+    }
     PasswordResetRequest: {
       /** Format: uuid */
-      accountId: string;
-      token: null | string;
-      password: null | string;
-    };
+      accountId: string
+      token: null | string
+      password: null | string
+    }
     Place: {
       /** Format: int32 */
-      chapterPosition: number;
+      chapterPosition: number
       /** Format: int32 */
-      offsetSeconds: number;
-    };
+      offsetSeconds: number
+    }
     PlaceRequest: {
       /** Format: int32 */
-      chapterPosition: null | number;
+      chapterPosition: null | number
       /** Format: int32 */
-      offsetSeconds: null | number;
-    };
+      offsetSeconds: null | number
+    }
     ProblemDetails: {
-      type?: null | string;
-      title?: null | string;
+      type?: null | string
+      title?: null | string
       /** Format: int32 */
-      status?: null | number;
-      detail?: null | string;
-      instance?: null | string;
-    };
+      status?: null | number
+      detail?: null | string
+      instance?: null | string
+    }
     RecordEventsRequest: {
-      deviceId: null | string;
-      events: null | components["schemas"]["ListeningEventRequest"][];
-    };
+      deviceId: null | string
+      events: null | components['schemas']['ListeningEventRequest'][]
+    }
     RecordEventsResult: {
-      rejected: string[];
-    };
+      rejected: string[]
+    }
     RecordingAccess: {
-      url: string;
+      url: string
       /** Format: int32 */
-      expiresInSeconds: number;
-    };
+      expiresInSeconds: number
+    }
     RegistrationRequest: {
-      email: null | string;
-      password: null | string;
-    };
+      email: null | string
+      password: null | string
+    }
     SavedBook: {
-      book: components["schemas"]["BookSummary"];
+      book: components['schemas']['BookSummary']
       /** Format: date-time */
-      savedAt: string;
-    };
+      savedAt: string
+    }
     SavedBooks: {
-      items: components["schemas"]["SavedBook"][];
-    };
+      items: components['schemas']['SavedBook'][]
+    }
     SearchSuggestion: {
-      term: string;
-      kind: components["schemas"]["SuggestionKind"];
-    };
+      term: string
+      kind: components['schemas']['SuggestionKind']
+    }
     SearchSuggestions: {
-      items: components["schemas"]["SearchSuggestion"][];
-    };
+      items: components['schemas']['SearchSuggestion'][]
+    }
     SessionResponse: {
-      signedIn: boolean;
-      email: null | string;
-      isVerifiedBeneficiary: boolean;
-    };
+      signedIn: boolean
+      email: null | string
+      isVerifiedBeneficiary: boolean
+    }
     SignInRequest: {
-      email: null | string;
-      password: null | string;
-    };
+      email: null | string
+      password: null | string
+    }
     /** @enum {unknown} */
-    SuggestionKind: "title" | "author";
+    SuggestionKind: 'title' | 'author'
     TokenRequest: {
       /** Format: uuid */
-      accountId: string;
-      token: null | string;
-    };
-  };
-  responses: never;
-  parameters: never;
-  requestBodies: never;
-  headers: never;
-  pathItems: never;
+      accountId: string
+      token: null | string
+    }
+  }
+  responses: never
+  parameters: never
+  requestBodies: never
+  headers: never
+  pathItems: never
 }
 
-export type $defs = Record<string, never>;
+export type $defs = Record<string, never>
 
-export type external = Record<string, never>;
+export type external = Record<string, never>
 
 export interface operations {
-
   Health: {
     responses: {
       /** @description OK */
       200: {
-        content: never;
-      };
-    };
-  };
+        content: never
+      }
+    }
+  }
   /** List published books, ordered by title, optionally matching a term */
   ListBooks: {
     parameters: {
       query?: {
-        page?: number;
-        q?: string;
-      };
-    };
+        page?: number
+        q?: string
+      }
+    }
     responses: {
       /** @description OK */
       200: {
         content: {
-          "application/json": components["schemas"]["PagedBooks"];
-        };
-      };
+          'application/json': components['schemas']['PagedBooks']
+        }
+      }
       /** @description Bad Request */
       400: {
         content: {
-          "application/problem+json": components["schemas"]["ProblemDetails"];
-        };
-      };
+          'application/problem+json': components['schemas']['ProblemDetails']
+        }
+      }
       /** @description Not Found */
       404: {
         content: {
-          "application/problem+json": components["schemas"]["ProblemDetails"];
-        };
-      };
-    };
-  };
+          'application/problem+json': components['schemas']['ProblemDetails']
+        }
+      }
+    }
+  }
   /** Read one published book with its chapters */
   GetBook: {
     parameters: {
       path: {
-        slug: string;
-      };
-    };
+        slug: string
+      }
+    }
     responses: {
       /** @description OK */
       200: {
         content: {
-          "application/json": components["schemas"]["BookDetail"];
-        };
-      };
+          'application/json': components['schemas']['BookDetail']
+        }
+      }
       /** @description Not Found */
       404: {
         content: {
-          "application/problem+json": components["schemas"]["ProblemDetails"];
-        };
-      };
-    };
-  };
+          'application/problem+json': components['schemas']['ProblemDetails']
+        }
+      }
+    }
+  }
   /** Every author credited on a published book, ordered by sort name */
   ListAuthors: {
     responses: {
       /** @description OK */
       200: {
         content: {
-          "application/json": components["schemas"]["AuthorIndex"];
-        };
-      };
-    };
-  };
+          'application/json': components['schemas']['AuthorIndex']
+        }
+      }
+    }
+  }
   /** One author and every published book they are credited on */
   GetAuthor: {
     parameters: {
       path: {
-        slug: string;
-      };
-    };
+        slug: string
+      }
+    }
     responses: {
       /** @description OK */
       200: {
         content: {
-          "application/json": components["schemas"]["AuthorDetail"];
-        };
-      };
+          'application/json': components['schemas']['AuthorDetail']
+        }
+      }
       /** @description Not Found */
       404: {
         content: {
-          "application/problem+json": components["schemas"]["ProblemDetails"];
-        };
-      };
-    };
-  };
+          'application/problem+json': components['schemas']['ProblemDetails']
+        }
+      }
+    }
+  }
   /** A small random sample of things worth searching for */
   ListSearchSuggestions: {
     responses: {
       /** @description OK */
       200: {
         content: {
-          "application/json": components["schemas"]["SearchSuggestions"];
-        };
-      };
-    };
-  };
+          'application/json': components['schemas']['SearchSuggestions']
+        }
+      }
+    }
+  }
   /** Issue a short-lived address for one chapter's recording */
   GetRecordingAccess: {
     parameters: {
       path: {
-        slug: string;
-        position: number;
-      };
-    };
+        slug: string
+        position: number
+      }
+    }
     responses: {
       /** @description OK */
       200: {
         content: {
-          "application/json": components["schemas"]["RecordingAccess"];
-        };
-      };
+          'application/json': components['schemas']['RecordingAccess']
+        }
+      }
       /** @description Unauthorized */
       401: {
-        content: never;
-      };
+        content: never
+      }
       /** @description Not Found */
       404: {
         content: {
-          "application/problem+json": components["schemas"]["ProblemDetails"];
-        };
-      };
+          'application/problem+json': components['schemas']['ProblemDetails']
+        }
+      }
       /** @description Service Unavailable */
       503: {
         content: {
-          "application/problem+json": components["schemas"]["ProblemDetails"];
-        };
-      };
-    };
-  };
+          'application/problem+json': components['schemas']['ProblemDetails']
+        }
+      }
+    }
+  }
   /** List the caller's listening positions, with their books */
   ListListeningPositions: {
     parameters: {
       query?: {
-        finished?: boolean;
-        limit?: number;
-      };
-    };
+        finished?: boolean
+        limit?: number
+      }
+    }
     responses: {
       /** @description OK */
       200: {
         content: {
-          "application/json": components["schemas"]["ListeningPositionList"];
-        };
-      };
+          'application/json': components['schemas']['ListeningPositionList']
+        }
+      }
       /** @description Bad Request */
       400: {
         content: {
-          "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
-        };
-      };
+          'application/problem+json': components['schemas']['HttpValidationProblemDetails']
+        }
+      }
       /** @description Unauthorized */
       401: {
-        content: never;
-      };
-    };
-  };
+        content: never
+      }
+    }
+  }
   /** Send a message to the library's owner */
   SendFeedback: {
     requestBody: {
       content: {
-        "application/json": components["schemas"]["FeedbackRequest"];
-      };
-    };
+        'application/json': components['schemas']['FeedbackRequest']
+      }
+    }
     responses: {
       /** @description Accepted */
       202: {
-        content: never;
-      };
+        content: never
+      }
       /** @description Bad Request */
       400: {
         content: {
-          "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
-        };
-      };
+          'application/problem+json': components['schemas']['HttpValidationProblemDetails']
+        }
+      }
       /** @description Too Many Requests */
       429: {
         content: {
-          "application/problem+json": components["schemas"]["ProblemDetails"];
-        };
-      };
-    };
-  };
+          'application/problem+json': components['schemas']['ProblemDetails']
+        }
+      }
+    }
+  }
   /** Obtain the antiforgery token for this browser */
   GetAntiforgeryToken: {
     responses: {
       /** @description OK */
       200: {
-        content: never;
-      };
-    };
-  };
+        content: never
+      }
+    }
+  }
   /** What a password must satisfy */
   GetPasswordPolicy: {
     responses: {
       /** @description OK */
       200: {
         content: {
-          "application/json": components["schemas"]["PasswordPolicyResponse"];
-        };
-      };
-    };
-  };
+          'application/json': components['schemas']['PasswordPolicyResponse']
+        }
+      }
+    }
+  }
   /** Create an account */
   Register: {
     requestBody: {
       content: {
-        "application/json": components["schemas"]["RegistrationRequest"];
-      };
-    };
+        'application/json': components['schemas']['RegistrationRequest']
+      }
+    }
     responses: {
       /** @description Accepted */
       202: {
-        content: never;
-      };
+        content: never
+      }
       /** @description Bad Request */
       400: {
         content: {
-          "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
-        };
-      };
+          'application/problem+json': components['schemas']['HttpValidationProblemDetails']
+        }
+      }
       /** @description Too Many Requests */
       429: {
         content: {
-          "application/problem+json": components["schemas"]["ProblemDetails"];
-        };
-      };
-    };
-  };
+          'application/problem+json': components['schemas']['ProblemDetails']
+        }
+      }
+    }
+  }
   /** Confirm an address by redeeming the link sent to it */
   ConfirmEmail: {
     requestBody: {
       content: {
-        "application/json": components["schemas"]["TokenRequest"];
-      };
-    };
+        'application/json': components['schemas']['TokenRequest']
+      }
+    }
     responses: {
       /** @description OK */
       200: {
         content: {
-          "application/json": components["schemas"]["ConfirmationResult"];
-        };
-      };
+          'application/json': components['schemas']['ConfirmationResult']
+        }
+      }
       /** @description Gone */
       410: {
         content: {
-          "application/problem+json": components["schemas"]["ProblemDetails"];
-        };
-      };
-    };
-  };
+          'application/problem+json': components['schemas']['ProblemDetails']
+        }
+      }
+    }
+  }
   /** Ask for another confirmation message */
   RequestConfirmation: {
     requestBody: {
       content: {
-        "application/json": components["schemas"]["EmailOnlyRequest"];
-      };
-    };
+        'application/json': components['schemas']['EmailOnlyRequest']
+      }
+    }
     responses: {
       /** @description Accepted */
       202: {
-        content: never;
-      };
+        content: never
+      }
       /** @description Bad Request */
       400: {
         content: {
-          "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
-        };
-      };
-    };
-  };
+          'application/problem+json': components['schemas']['HttpValidationProblemDetails']
+        }
+      }
+    }
+  }
   /** Ask for a link that allows setting a new password */
   RequestRecovery: {
     requestBody: {
       content: {
-        "application/json": components["schemas"]["EmailOnlyRequest"];
-      };
-    };
+        'application/json': components['schemas']['EmailOnlyRequest']
+      }
+    }
     responses: {
       /** @description Accepted */
       202: {
-        content: never;
-      };
+        content: never
+      }
       /** @description Bad Request */
       400: {
         content: {
-          "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
-        };
-      };
-    };
-  };
+          'application/problem+json': components['schemas']['HttpValidationProblemDetails']
+        }
+      }
+    }
+  }
   /** Set a new password by redeeming a recovery link */
   RecoverPassword: {
     requestBody: {
       content: {
-        "application/json": components["schemas"]["PasswordResetRequest"];
-      };
-    };
+        'application/json': components['schemas']['PasswordResetRequest']
+      }
+    }
     responses: {
       /** @description No Content */
       204: {
-        content: never;
-      };
+        content: never
+      }
       /** @description Bad Request */
       400: {
         content: {
-          "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
-        };
-      };
+          'application/problem+json': components['schemas']['HttpValidationProblemDetails']
+        }
+      }
       /** @description Gone */
       410: {
         content: {
-          "application/problem+json": components["schemas"]["ProblemDetails"];
-        };
-      };
-    };
-  };
+          'application/problem+json': components['schemas']['ProblemDetails']
+        }
+      }
+    }
+  }
   /** Who this browser is signed in as */
   GetSession: {
     responses: {
       /** @description OK */
       200: {
         content: {
-          "application/json": components["schemas"]["SessionResponse"];
-        };
-      };
-    };
-  };
+          'application/json': components['schemas']['SessionResponse']
+        }
+      }
+    }
+  }
   /** Sign in */
   SignIn: {
     requestBody: {
       content: {
-        "application/json": components["schemas"]["SignInRequest"];
-      };
-    };
+        'application/json': components['schemas']['SignInRequest']
+      }
+    }
     responses: {
       /** @description OK */
       200: {
         content: {
-          "application/json": components["schemas"]["SessionResponse"];
-        };
-      };
+          'application/json': components['schemas']['SessionResponse']
+        }
+      }
       /** @description Bad Request */
       400: {
         content: {
-          "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
-        };
-      };
+          'application/problem+json': components['schemas']['HttpValidationProblemDetails']
+        }
+      }
       /** @description Unauthorized */
       401: {
         content: {
-          "application/problem+json": components["schemas"]["ProblemDetails"];
-        };
-      };
+          'application/problem+json': components['schemas']['ProblemDetails']
+        }
+      }
       /** @description Forbidden */
       403: {
         content: {
-          "application/problem+json": components["schemas"]["ProblemDetails"];
-        };
-      };
+          'application/problem+json': components['schemas']['ProblemDetails']
+        }
+      }
       /** @description Too Many Requests */
       429: {
         content: {
-          "application/problem+json": components["schemas"]["ProblemDetails"];
-        };
-      };
-    };
-  };
+          'application/problem+json': components['schemas']['ProblemDetails']
+        }
+      }
+    }
+  }
   /** Sign out */
   SignOut: {
     responses: {
       /** @description No Content */
       204: {
-        content: never;
-      };
-    };
-  };
+        content: never
+      }
+    }
+  }
   /** Read the caller's listening position in one book */
   GetListeningPosition: {
     parameters: {
       path: {
-        bookSlug: string;
-      };
-    };
+        bookSlug: string
+      }
+    }
     responses: {
       /** @description OK */
       200: {
         content: {
-          "application/json": components["schemas"]["ListeningPosition"];
-        };
-      };
+          'application/json': components['schemas']['ListeningPosition']
+        }
+      }
       /** @description Unauthorized */
       401: {
-        content: never;
-      };
+        content: never
+      }
       /** @description Not Found */
       404: {
         content: {
-          "application/problem+json": components["schemas"]["ProblemDetails"];
-        };
-      };
-    };
-  };
+          'application/problem+json': components['schemas']['ProblemDetails']
+        }
+      }
+    }
+  }
   /** Report the caller's listening position in one book */
   PutListeningPosition: {
     parameters: {
       path: {
-        bookSlug: string;
-      };
-    };
+        bookSlug: string
+      }
+    }
     requestBody: {
       content: {
-        "application/json": components["schemas"]["ListeningPositionRequest"];
-      };
-    };
+        'application/json': components['schemas']['ListeningPositionRequest']
+      }
+    }
     responses: {
       /** @description No Content */
       204: {
-        content: never;
-      };
+        content: never
+      }
       /** @description Bad Request */
       400: {
         content: {
-          "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
-        };
-      };
+          'application/problem+json': components['schemas']['HttpValidationProblemDetails']
+        }
+      }
       /** @description Unauthorized */
       401: {
-        content: never;
-      };
+        content: never
+      }
       /** @description Not Found */
       404: {
         content: {
-          "application/problem+json": components["schemas"]["ProblemDetails"];
-        };
-      };
-    };
-  };
+          'application/problem+json': components['schemas']['ProblemDetails']
+        }
+      }
+    }
+  }
   /** List the caller's saved books */
   ListSavedBooks: {
     responses: {
       /** @description OK */
       200: {
         content: {
-          "application/json": components["schemas"]["SavedBooks"];
-        };
-      };
+          'application/json': components['schemas']['SavedBooks']
+        }
+      }
       /** @description Unauthorized */
       401: {
-        content: never;
-      };
-    };
-  };
+        content: never
+      }
+    }
+  }
   /** Read whether the caller has saved one book */
   GetSavedBook: {
     parameters: {
       path: {
-        bookSlug: string;
-      };
-    };
+        bookSlug: string
+      }
+    }
     responses: {
       /** @description OK */
       200: {
         content: {
-          "application/json": components["schemas"]["SavedBook"];
-        };
-      };
+          'application/json': components['schemas']['SavedBook']
+        }
+      }
       /** @description Unauthorized */
       401: {
-        content: never;
-      };
+        content: never
+      }
       /** @description Not Found */
       404: {
         content: {
-          "application/problem+json": components["schemas"]["ProblemDetails"];
-        };
-      };
-    };
-  };
+          'application/problem+json': components['schemas']['ProblemDetails']
+        }
+      }
+    }
+  }
   /** Save one book to the caller's library */
   PutSavedBook: {
     parameters: {
       path: {
-        bookSlug: string;
-      };
-    };
+        bookSlug: string
+      }
+    }
     responses: {
       /** @description No Content */
       204: {
-        content: never;
-      };
+        content: never
+      }
       /** @description Bad Request */
       400: {
         content: {
-          "application/problem+json": components["schemas"]["ProblemDetails"];
-        };
-      };
+          'application/problem+json': components['schemas']['ProblemDetails']
+        }
+      }
       /** @description Unauthorized */
       401: {
-        content: never;
-      };
+        content: never
+      }
       /** @description Not Found */
       404: {
         content: {
-          "application/problem+json": components["schemas"]["ProblemDetails"];
-        };
-      };
-    };
-  };
+          'application/problem+json': components['schemas']['ProblemDetails']
+        }
+      }
+    }
+  }
   /** Remove one book from the caller's library */
   DeleteSavedBook: {
     parameters: {
       path: {
-        bookSlug: string;
-      };
-    };
+        bookSlug: string
+      }
+    }
     responses: {
       /** @description No Content */
       204: {
-        content: never;
-      };
+        content: never
+      }
       /** @description Bad Request */
       400: {
         content: {
-          "application/problem+json": components["schemas"]["ProblemDetails"];
-        };
-      };
+          'application/problem+json': components['schemas']['ProblemDetails']
+        }
+      }
       /** @description Unauthorized */
       401: {
-        content: never;
-      };
-    };
-  };
+        content: never
+      }
+    }
+  }
   /** List the caller's notes on one book, in book order */
   ListBookNotes: {
     parameters: {
       path: {
-        bookSlug: string;
-      };
-    };
+        bookSlug: string
+      }
+    }
     responses: {
       /** @description OK */
       200: {
         content: {
-          "application/json": components["schemas"]["Notes"];
-        };
-      };
+          'application/json': components['schemas']['Notes']
+        }
+      }
       /** @description Unauthorized */
       401: {
-        content: never;
-      };
+        content: never
+      }
       /** @description Not Found */
       404: {
         content: {
-          "application/problem+json": components["schemas"]["ProblemDetails"];
-        };
-      };
-    };
-  };
+          'application/problem+json': components['schemas']['ProblemDetails']
+        }
+      }
+    }
+  }
   /** Write a note at a chapter and moment of one book */
   CreateBookNote: {
     parameters: {
       path: {
-        bookSlug: string;
-      };
-    };
+        bookSlug: string
+      }
+    }
     requestBody: {
       content: {
-        "application/json": components["schemas"]["CreateNoteRequest"];
-      };
-    };
+        'application/json': components['schemas']['CreateNoteRequest']
+      }
+    }
     responses: {
       /** @description Created */
       201: {
         content: {
-          "application/json": components["schemas"]["Note"];
-        };
-      };
+          'application/json': components['schemas']['Note']
+        }
+      }
       /** @description Bad Request */
       400: {
         content: {
-          "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
-        };
-      };
+          'application/problem+json': components['schemas']['HttpValidationProblemDetails']
+        }
+      }
       /** @description Unauthorized */
       401: {
-        content: never;
-      };
+        content: never
+      }
       /** @description Not Found */
       404: {
         content: {
-          "application/problem+json": components["schemas"]["ProblemDetails"];
-        };
-      };
+          'application/problem+json': components['schemas']['ProblemDetails']
+        }
+      }
       /** @description Conflict */
       409: {
         content: {
-          "application/problem+json": components["schemas"]["ProblemDetails"];
-        };
-      };
-    };
-  };
-  /** Change the text of one of the caller's notes */
+          'application/problem+json': components['schemas']['ProblemDetails']
+        }
+      }
+    }
+  }
+  /** Change the chapter, moment and text of one of the caller's notes */
   ChangeBookNote: {
     parameters: {
       path: {
-        bookSlug: string;
-        noteId: string;
-      };
-    };
+        bookSlug: string
+        noteId: string
+      }
+    }
     requestBody: {
       content: {
-        "application/json": components["schemas"]["ChangeNoteRequest"];
-      };
-    };
+        'application/json': components['schemas']['ChangeNoteRequest']
+      }
+    }
     responses: {
       /** @description OK */
       200: {
         content: {
-          "application/json": components["schemas"]["Note"];
-        };
-      };
+          'application/json': components['schemas']['Note']
+        }
+      }
       /** @description Bad Request */
       400: {
         content: {
-          "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
-        };
-      };
+          'application/problem+json': components['schemas']['HttpValidationProblemDetails']
+        }
+      }
       /** @description Unauthorized */
       401: {
-        content: never;
-      };
+        content: never
+      }
       /** @description Not Found */
       404: {
         content: {
-          "application/problem+json": components["schemas"]["ProblemDetails"];
-        };
-      };
-    };
-  };
+          'application/problem+json': components['schemas']['ProblemDetails']
+        }
+      }
+    }
+  }
   /** Remove one of the caller's notes */
   DeleteBookNote: {
     parameters: {
       path: {
-        bookSlug: string;
-        noteId: string;
-      };
-    };
+        bookSlug: string
+        noteId: string
+      }
+    }
     responses: {
       /** @description No Content */
       204: {
-        content: never;
-      };
+        content: never
+      }
       /** @description Bad Request */
       400: {
         content: {
-          "application/problem+json": components["schemas"]["ProblemDetails"];
-        };
-      };
+          'application/problem+json': components['schemas']['ProblemDetails']
+        }
+      }
       /** @description Unauthorized */
       401: {
-        content: never;
-      };
-    };
-  };
+        content: never
+      }
+    }
+  }
   /** List the caller's listening history on one book, newest first */
   ListListeningHistory: {
     parameters: {
       path: {
-        bookSlug: string;
-      };
-    };
+        bookSlug: string
+      }
+    }
     responses: {
       /** @description OK */
       200: {
         content: {
-          "application/json": components["schemas"]["ListeningHistory"];
-        };
-      };
+          'application/json': components['schemas']['ListeningHistory']
+        }
+      }
       /** @description Unauthorized */
       401: {
-        content: never;
-      };
+        content: never
+      }
       /** @description Not Found */
       404: {
         content: {
-          "application/problem+json": components["schemas"]["ProblemDetails"];
-        };
-      };
-    };
-  };
+          'application/problem+json': components['schemas']['ProblemDetails']
+        }
+      }
+    }
+  }
   /** Clear the caller's listening history on one book, on every device */
   ClearListeningHistory: {
     parameters: {
       path: {
-        bookSlug: string;
-      };
-    };
+        bookSlug: string
+      }
+    }
     responses: {
       /** @description No Content */
       204: {
-        content: never;
-      };
+        content: never
+      }
       /** @description Unauthorized */
       401: {
-        content: never;
-      };
+        content: never
+      }
       /** @description Not Found */
       404: {
         content: {
-          "application/problem+json": components["schemas"]["ProblemDetails"];
-        };
-      };
-    };
-  };
+          'application/problem+json': components['schemas']['ProblemDetails']
+        }
+      }
+    }
+  }
   /** Deliver events of the caller's listening to one book; safe to repeat */
   RecordListeningEvents: {
     parameters: {
       path: {
-        bookSlug: string;
-      };
-    };
+        bookSlug: string
+      }
+    }
     requestBody: {
       content: {
-        "application/json": components["schemas"]["RecordEventsRequest"];
-      };
-    };
+        'application/json': components['schemas']['RecordEventsRequest']
+      }
+    }
     responses: {
       /** @description OK */
       200: {
         content: {
-          "application/json": components["schemas"]["RecordEventsResult"];
-        };
-      };
+          'application/json': components['schemas']['RecordEventsResult']
+        }
+      }
       /** @description Bad Request */
       400: {
         content: {
-          "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
-        };
-      };
+          'application/problem+json': components['schemas']['HttpValidationProblemDetails']
+        }
+      }
       /** @description Unauthorized */
       401: {
-        content: never;
-      };
+        content: never
+      }
       /** @description Not Found */
       404: {
         content: {
-          "application/problem+json": components["schemas"]["ProblemDetails"];
-        };
-      };
-    };
-  };
+          'application/problem+json': components['schemas']['ProblemDetails']
+        }
+      }
+    }
+  }
 }

@@ -335,6 +335,14 @@ just added>`, and restart the dev server rather than hunting the CSS. Touching t
   reaching the account menu. A one-character text node such as an arrow comes back from axe as
   `shortTextContent` and counts as an incomplete contrast check; draw it as generated content.
 
+- **The player has two audio elements, and the second is the note preview's.** `PlayerProvider`
+  renders one `<audio>` for the book and one for the moment editor's three-second preview, so
+  previewing never touches the book's position, chapter, saves or way back. Nothing that saves or
+  reports the position may listen to the second one, and a new listener added in the provider has to
+  say which element it is on. Also, a live region outside a modal `<dialog>` is inert while the
+  dialog is open, so a sheet that announces something needs a `role="status"` region of its own
+  inside it, as `MomentEditor` has.
+
 ## What this project is
 
 **vox-lib is an audiobook library website.** It is intended to grow into a real,

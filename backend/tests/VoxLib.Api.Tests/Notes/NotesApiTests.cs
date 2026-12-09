@@ -67,14 +67,50 @@ public class NotesApiTests(AccountApiFixture fixture)
     }
 
     [Fact]
-    public async Task Changing_the_text_moves_updated_at_and_nothing_else()
+    public async Task Moving_a_note_changes_its_chapter_moment_and_place_in_the_list_and_keeps_created_at()
+    {
+        var book = await Positions.CreateBookAsync(fixture);
+        var (client, _) = await Accounts.SignedInAsync(fixture);
+        var earlier = await Notes.CreateAsync(client, book.Slug, 2, 10, "раніше");
+        var note = await Notes.CreateAsync(client, book.Slug, 2, 99, "було");
+
+        Assert.Equal([earlier.Id, note.Id], (await Notes.ListAsync(client, book.Slug)).Select(listed => listed.Id));
+
+        await Task.Delay(20);
+        var response = await Notes.PutAsync(
+            client,
+            book.Slug,
+            note.Id,
+            new { chapterPosition = 1, offsetSeconds = 760, text = "  стало " });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var moved = await Notes.ReadNoteAsync(response);
+
+        Assert.Equal(note.Id, moved.Id);
+        Assert.Equal(1, moved.ChapterPosition);
+        Assert.Equal("Перший розділ", moved.ChapterTitle);
+        Assert.Equal(760, moved.OffsetSeconds);
+        Assert.Equal("стало", moved.Text);
+        Assert.Equal(note.CreatedAt, moved.CreatedAt);
+        Assert.True(moved.UpdatedAt > note.UpdatedAt);
+        Assert.Equal([moved.Id, earlier.Id], (await Notes.ListAsync(client, book.Slug)).Select(listed => listed.Id));
+        Assert.Equal(moved, (await Notes.ListAsync(client, book.Slug))[0]);
+    }
+
+    [Fact]
+    public async Task Changing_only_the_text_keeps_the_chapter_and_moment_and_moves_updated_at()
     {
         var book = await Positions.CreateBookAsync(fixture);
         var (client, _) = await Accounts.SignedInAsync(fixture);
         var note = await Notes.CreateAsync(client, book.Slug, 2, 99, "було");
 
         await Task.Delay(20);
-        var response = await Notes.PutAsync(client, book.Slug, note.Id, new { text = "  стало " });
+        var response = await Notes.PutAsync(
+            client,
+            book.Slug,
+            note.Id,
+            new { chapterPosition = 2, offsetSeconds = 99, text = "  стало " });
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
@@ -87,6 +123,56 @@ public class NotesApiTests(AccountApiFixture fixture)
         Assert.Equal(note.CreatedAt, changed.CreatedAt);
         Assert.True(changed.UpdatedAt > note.UpdatedAt);
         Assert.Equal([changed], await Notes.ListAsync(client, book.Slug));
+    }
+
+    [Fact]
+    public async Task A_change_without_a_chapter_or_moment_is_refused_naming_each_field()
+    {
+        var book = await Positions.CreateBookAsync(fixture);
+        var (client, _) = await Accounts.SignedInAsync(fixture);
+        var note = await Notes.CreateAsync(client, book.Slug, 2, 99, "було");
+
+        var response = await Notes.PutAsync(client, book.Slug, note.Id, new { text = "стало" });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(["chapterPosition", "offsetSeconds"], (await Notes.ErrorFieldsAsync(response)).Order());
+        Assert.Equal([note], await Notes.ListAsync(client, book.Slug));
+    }
+
+    [Fact]
+    public async Task A_change_to_a_chapter_the_book_does_not_have_is_refused_naming_chapterPosition_and_changes_nothing()
+    {
+        var book = await Positions.CreateBookAsync(fixture);
+        var (client, _) = await Accounts.SignedInAsync(fixture);
+        var note = await Notes.CreateAsync(client, book.Slug, 2, 99, "було");
+
+        var response = await Notes.PutAsync(
+            client,
+            book.Slug,
+            note.Id,
+            new { chapterPosition = 99, offsetSeconds = 5, text = "стало" });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(["chapterPosition"], await Notes.ErrorFieldsAsync(response));
+        Assert.Equal([note], await Notes.ListAsync(client, book.Slug));
+    }
+
+    [Fact]
+    public async Task A_change_to_a_negative_moment_is_refused_and_changes_nothing()
+    {
+        var book = await Positions.CreateBookAsync(fixture);
+        var (client, _) = await Accounts.SignedInAsync(fixture);
+        var note = await Notes.CreateAsync(client, book.Slug, 2, 99, "було");
+
+        var response = await Notes.PutAsync(
+            client,
+            book.Slug,
+            note.Id,
+            new { chapterPosition = 1, offsetSeconds = -1, text = "стало" });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(["offsetSeconds"], await Notes.ErrorFieldsAsync(response));
+        Assert.Equal([note], await Notes.ListAsync(client, book.Slug));
     }
 
     [Fact]
@@ -114,7 +200,7 @@ public class NotesApiTests(AccountApiFixture fixture)
         var note = await Notes.CreateAsync(client, book.Slug, 1, 5, "було");
 
         var create = await Notes.PostAsync(client, book.Slug, 1, 5, text);
-        var change = await Notes.PutAsync(client, book.Slug, note.Id, new { text });
+        var change = await Notes.PutAsync(client, book.Slug, note.Id, new { chapterPosition = 1, offsetSeconds = 5, text });
 
         Assert.Equal(HttpStatusCode.BadRequest, create.StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, change.StatusCode);
@@ -139,7 +225,7 @@ public class NotesApiTests(AccountApiFixture fixture)
         Assert.Equal(["text"], await Notes.ErrorFieldsAsync(tooLong));
 
         var note = await Notes.ReadNoteAsync(fits);
-        var change = await Notes.PutAsync(client, book.Slug, note.Id, new { text = new string('г', 2001) });
+        var change = await Notes.PutAsync(client, book.Slug, note.Id, new { chapterPosition = 1, offsetSeconds = 5, text = new string('г', 2001) });
 
         Assert.Equal(HttpStatusCode.BadRequest, change.StatusCode);
         Assert.Equal(["text"], await Notes.ErrorFieldsAsync(change));
@@ -160,7 +246,7 @@ public class NotesApiTests(AccountApiFixture fixture)
             client,
             book.Slug,
             new { chapterPosition = 0, offsetSeconds = 1, text = "x" });
-        var noText = await Notes.PutAsync(client, book.Slug, Guid.NewGuid(), new { });
+        var noText = await Notes.PutAsync(client, book.Slug, Guid.NewGuid(), new { chapterPosition = 1, offsetSeconds = 1 });
 
         Assert.Equal(HttpStatusCode.BadRequest, negative.StatusCode);
         Assert.Equal(["offsetSeconds"], await Notes.ErrorFieldsAsync(negative));
@@ -238,7 +324,7 @@ public class NotesApiTests(AccountApiFixture fixture)
 
         Assert.Empty(await Notes.ListAsync(theirs, book.Slug));
 
-        var change = await Notes.PutAsync(theirs, book.Slug, note.Id, new { text = "чужа" });
+        var change = await Notes.PutAsync(theirs, book.Slug, note.Id, new { chapterPosition = 1, offsetSeconds = 5, text = "чужа" });
         var remove = await Notes.DeleteAsync(theirs, book.Slug, note.Id);
 
         Assert.Equal(HttpStatusCode.NotFound, change.StatusCode);
@@ -254,7 +340,7 @@ public class NotesApiTests(AccountApiFixture fixture)
         var (client, _) = await Accounts.SignedInAsync(fixture);
         var note = await Notes.CreateAsync(client, book.Slug, 1, 5, "тут");
 
-        var change = await Notes.PutAsync(client, other.Slug, note.Id, new { text = "там" });
+        var change = await Notes.PutAsync(client, other.Slug, note.Id, new { chapterPosition = 1, offsetSeconds = 5, text = "там" });
         var remove = await Notes.DeleteAsync(client, other.Slug, note.Id);
 
         Assert.Equal(HttpStatusCode.NotFound, change.StatusCode);
@@ -293,7 +379,7 @@ public class NotesApiTests(AccountApiFixture fixture)
         {
             await client.GetAsync(Notes.CollectionFor(book.Slug)),
             await Notes.PostAsync(client, book.Slug, 1, 1, "x"),
-            await Notes.PutAsync(client, book.Slug, Guid.NewGuid(), new { text = "x" }),
+            await Notes.PutAsync(client, book.Slug, Guid.NewGuid(), new { chapterPosition = 1, offsetSeconds = 1, text = "x" }),
             await Notes.DeleteAsync(client, book.Slug, Guid.NewGuid()),
         };
 
@@ -317,8 +403,8 @@ public class NotesApiTests(AccountApiFixture fixture)
         {
             created,
             await client.GetAsync(Notes.CollectionFor(book.Slug)),
-            await Notes.PutAsync(client, book.Slug, note.Id, new { text = "y" }),
-            await Notes.PutAsync(client, book.Slug, Guid.NewGuid(), new { text = "y" }),
+            await Notes.PutAsync(client, book.Slug, note.Id, new { chapterPosition = 1, offsetSeconds = 1, text = "y" }),
+            await Notes.PutAsync(client, book.Slug, Guid.NewGuid(), new { chapterPosition = 1, offsetSeconds = 1, text = "y" }),
             await Notes.PostAsync(client, book.Slug, 1, 1, ""),
             await Notes.DeleteAsync(client, book.Slug, note.Id),
             await client.GetAsync(Notes.CollectionFor("no-such-book")),
@@ -346,7 +432,7 @@ public class NotesApiTests(AccountApiFixture fixture)
             },
             new HttpRequestMessage(HttpMethod.Put, Notes.PathFor(book.Slug, note.Id))
             {
-                Content = JsonContent(new { text = "стало" }),
+                Content = JsonContent(new { chapterPosition = 1, offsetSeconds = 5, text = "стало" }),
             },
             new HttpRequestMessage(HttpMethod.Delete, Notes.PathFor(book.Slug, note.Id)),
         };

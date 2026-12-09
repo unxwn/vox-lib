@@ -533,12 +533,13 @@ test.describe('notes, signed in', () => {
     await endSessionUnderPage(page)
     await sheet.getByRole('button', { name: 'Зберегти нотатку' }).click()
 
-    await expect(sheet.getByRole('alert')).toHaveText(/Сеанс завершився/)
+    // 013: the message with its two ways forward, and focus on it (US4).
+    await expect(sheet.getByRole('alert')).toHaveText(/Сеанс завершився, тож нотатку не збережено/)
     // The page has learned the session is gone, and the sheet is still here.
     await expect(page.locator('.session-menu__slot[data-session="anonymous"]')).toBeAttached()
     await expect(sheet).toBeVisible()
     await expect(field).toHaveValue('Не губити, що вже написано')
-    await expect(field).toBeFocused()
+    await expect(sheet.getByRole('alert')).toBeFocused()
 
     // Closing it is the person's, and then nothing of notes is offered any more.
     await sheet.getByRole('button', { name: 'Скасувати' }).click()
@@ -567,11 +568,13 @@ test.describe('notes, signed in', () => {
     await endSessionUnderPage(page)
     await section.getByRole('button', { name: 'Зберегти', exact: true }).click()
 
-    await expect(section.getByRole('alert').first()).toHaveText(/Сеанс завершився/)
+    await expect(section.getByRole('alert').first()).toHaveText(
+      /Сеанс завершився, тож нотатку не збережено/,
+    )
     await expect(page.locator('.session-menu__slot[data-session="anonymous"]')).toBeAttached()
     await expect(section).toBeVisible()
     await expect(field).toHaveValue('Не губити правку')
-    await expect(field).toBeFocused()
+    await expect(section.getByRole('alert').first()).toBeFocused()
 
     await section.getByRole('button', { name: 'Скасувати' }).click()
     await expect(page.getByRole('region', { name: 'Мої нотатки' })).toHaveCount(0)
@@ -597,9 +600,11 @@ test.describe('notes, signed in', () => {
     await endSessionUnderPage(page)
     await panel.getByRole('button', { name: 'Зберегти', exact: true }).click()
 
-    await expect(panel.getByRole('alert').first()).toHaveText(/Сеанс завершився/)
+    await expect(panel.getByRole('alert').first()).toHaveText(
+      /Сеанс завершився, тож нотатку не збережено/,
+    )
     await expect(field).toHaveValue('Не губити правку в вкладці')
-    await expect(field).toBeFocused()
+    await expect(panel.getByRole('alert').first()).toBeFocused()
 
     await panel.getByRole('button', { name: 'Скасувати' }).click()
     await expect(player(page).getByRole('tab')).toHaveCount(0)

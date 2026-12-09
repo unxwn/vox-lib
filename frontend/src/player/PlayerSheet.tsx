@@ -50,6 +50,8 @@ export function PlayerSheet({
   opener,
   onClose,
   initialFocus,
+  className,
+  room = SHEET_ROOM,
   children,
 }: {
   title: string
@@ -62,6 +64,10 @@ export function PlayerSheet({
    * browser's own choice stands: the first focusable element, the close button.
    */
   initialFocus?: RefObject<HTMLElement | null>
+  /** An extra class, for a sheet that sets its own width. */
+  className?: string
+  /** The height the sheet needs above its opener to stand there; see `SHEET_ROOM`. */
+  room?: number
   children: ReactNode
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
@@ -122,14 +128,14 @@ export function PlayerSheet({
       element.style.setProperty('--sheet-anchor-bottom', `${window.innerHeight - box.top}px`)
       // An opener near the top of the screen (the notes tab's button) leaves no
       // room above it for a sheet; the sheet is centred in the viewport then.
-      element.toggleAttribute('data-centered', box.top < SHEET_ROOM)
+      element.toggleAttribute('data-centered', box.top < room)
     }
 
     place()
     window.addEventListener('resize', place)
 
     return () => window.removeEventListener('resize', place)
-  }, [opener])
+  }, [opener, room])
 
   // Escape is the dialog's own `cancel`, which closes it. The player region
   // also collapses the expanded view on Escape, and must not see this one, or
@@ -157,7 +163,7 @@ export function PlayerSheet({
   return (
     <dialog
       ref={dialog}
-      className="sheet"
+      className={className === undefined ? 'sheet' : `sheet ${className}`}
       aria-labelledby={titleId}
       onKeyDown={onKeyDown}
       onCancel={(event) => {

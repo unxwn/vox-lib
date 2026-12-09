@@ -1262,20 +1262,230 @@
   font-weight: 600;
 }
 
-/* The moment and chapter the composer is writing against. */
+/* The moment and chapter a note is written against, as the button that opens
+   the moment editor. */
 .note-where {
   display: flex;
-  align-items: center;
-  gap: var(--space-3);
   min-width: 0;
   margin: 0 0 var(--space-3);
+}
+
+.note-moment {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  min-height: var(--target-min);
+  padding: var(--space-1) var(--space-3) var(--space-1) var(--space-2);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-sm);
+  text-align: start;
+  background-color: var(--surface-chrome);
+  border: 1px solid var(--border-control);
+  border-radius: var(--target-min);
+  cursor: pointer;
+}
+
+.note-moment:hover {
+  background-color: var(--surface-sunk);
+}
+
+.note-moment:focus-visible {
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: var(--focus-offset);
+}
+
+.note-moment .count {
+  flex: none;
+}
+
+.note-moment__chapter {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The dot between the time and the chapter is generated, so it is not a text node. */
+.note-moment__chapter::before {
+  /* The empty alternative keeps the dot out of the button's accessible name. */
+  content: '·' / '';
+  margin-inline-end: var(--space-2);
+}
+
+.note-moment__icon {
+  flex: none;
+  color: var(--text-muted);
+}
+
+/* --- The moment editor (013 contracts/ui.md section 2) ---------------------- */
+
+/* Wider than the other sheets from 40em; on a phone every sheet is full width. */
+@media (min-width: 40em) {
+  .moment-editor {
+    left: clamp(
+      var(--space-4),
+      calc(var(--sheet-anchor-x) - var(--sheet-width-editor) / 2),
+      calc(100vw - var(--sheet-width-editor) - var(--space-4))
+    );
+    width: var(--sheet-width-editor);
+  }
+
+  /* Beats `.sheet[data-centered]`, which would otherwise keep the narrower width. */
+  .moment-editor[data-centered] {
+    left: 0;
+    width: var(--sheet-width-editor);
+  }
+}
+
+.moment-editor__chapter {
+  margin: 0 0 var(--space-3);
+}
+
+.moment-editor__chapter-label {
+  display: block;
+  margin-bottom: var(--space-1);
   color: var(--text-muted);
   font-size: var(--text-sm);
 }
 
-.note-where > span:last-child {
+.moment-editor__chapter-select {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--target-min);
+  padding: 0 var(--space-3);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-base);
+  background-color: var(--surface-sunk);
+  border: 1px solid var(--border-control);
+  border-radius: 0.875rem;
+}
+
+.moment-editor__chapter-select:focus-visible {
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: var(--focus-offset);
+}
+
+.moment-editor__chapter-select:disabled {
+  color: var(--text-muted);
+  cursor: not-allowed;
+}
+
+.moment-editor__readout {
+  margin: 0;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.moment-editor__now {
+  color: var(--heading);
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-weight: 700;
+}
+
+.moment-editor__of {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.moment-editor__slider {
+  display: block;
+  width: 100%;
+  min-height: var(--target-min);
+  margin: 0 0 var(--space-2);
+  accent-color: var(--action);
+}
+
+.moment-editor__nudges {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.moment-editor__nudge {
+  flex: 1 1 0;
   min-width: 0;
-  overflow-wrap: anywhere;
+  padding: 0 var(--space-1);
+  font-variant-numeric: tabular-nums;
+}
+
+.moment-editor__time {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+
+.moment-editor__time-label {
+  flex: none;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.moment-editor__time-field {
+  flex: 1 1 5rem;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: var(--target-min);
+  padding: 0 var(--space-3);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-base);
+  font-variant-numeric: tabular-nums;
+  background-color: var(--surface-sunk);
+  border: 1px solid var(--border-control);
+  border-radius: 0.875rem;
+}
+
+.moment-editor__time-field:focus-visible {
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: var(--focus-offset);
+}
+
+.moment-editor__time-field[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+
+/* The hint and the refusal take the same place: a refusal that pushed the
+   buttons down between a press and its release would swallow the click. */
+.moment-editor__help {
+  min-height: 2.5rem;
+}
+
+.moment-editor__tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.moment-editor__tools .sheet__button {
+  flex: 1 1 auto;
+  gap: var(--space-2);
+}
+
+/* Unavailable, not disabled: it stays in the tab order so its reason is heard. */
+.moment-editor__preview[aria-disabled='true'] {
+  color: var(--text-muted);
+  cursor: not-allowed;
+}
+
+@media (forced-colors: active) {
+  .moment-editor__slider {
+    forced-color-adjust: auto;
+    accent-color: Highlight;
+  }
+
+  .note-moment,
+  .moment-editor__chapter-select,
+  .moment-editor__time-field,
+  .moment-editor__nudge,
+  .moment-editor .sheet__button {
+    border: 1px solid ButtonText;
+  }
 }
 
 /* One field for the composer and for editing in place. Opaque, on the sunk
@@ -1619,4 +1829,69 @@
 /* Clearing a book's history: at the end of the list, with room above it. */
 .history-clear {
   margin-top: var(--space-4);
+}
+
+/* --- A save that found the session ended (013 contracts/ui.md section 8) ---- */
+
+.session-ended {
+  margin-bottom: var(--space-3);
+}
+
+.session-ended__message {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  color: var(--text);
+  background-color: var(--surface-sunk);
+  border: 1px solid var(--danger);
+  border-radius: var(--radius-lg);
+}
+
+.session-ended__message:focus-visible {
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: var(--focus-offset);
+}
+
+/* The sign is the icon's shape and the sentence beside it, not its colour alone. */
+.session-ended__icon {
+  flex: none;
+  margin-top: 0.125rem;
+  color: var(--danger);
+}
+
+.session-ended__text {
+  min-width: 0;
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.session-ended__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+.session-ended__actions .sheet__button {
+  flex: 1 1 auto;
+  text-align: center;
+  text-decoration: none;
+}
+
+.session-ended__result {
+  margin: var(--space-2) 0 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.session-ended__result:empty {
+  display: none;
+}
+
+@media (forced-colors: active) {
+  .session-ended__message,
+  .session-ended__actions .sheet__button {
+    border: 1px solid CanvasText;
+  }
 }

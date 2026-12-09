@@ -21,12 +21,15 @@ public interface INoteStore
     Task AddAsync(BookNote note, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Replaces the text and the time of the change, nothing else. Returns the
-    /// note as it is now, or null when this account has no such note.
+    /// Replaces the chapter, the moment, the text and the time of the change,
+    /// nothing else. Returns the note as it is now, or null when this account
+    /// has no such note.
     /// </summary>
-    Task<BookNote?> UpdateTextAsync(
+    Task<BookNote?> UpdateAsync(
         Guid accountId,
         Guid noteId,
+        Guid chapterId,
+        int offsetSeconds,
         string text,
         DateTimeOffset updatedAt,
         CancellationToken cancellationToken);

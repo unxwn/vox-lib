@@ -11,6 +11,7 @@ import { BookHero } from '../components/BookHero'
 import { ChapterList } from '../components/ChapterList'
 import { BookHistory } from '../history/BookHistory'
 import { BookNotes } from '../notes/BookNotes'
+import { useNoteDraftRestore } from '../notes/NoteDraftRestore'
 import { ErrorState } from '../components/ErrorState'
 import { NotFound } from './not-found'
 import { SITE_NAME } from '../brand'
@@ -111,6 +112,12 @@ function Book({ book }: { book: BookDetail }) {
   // Read once here for everything on the page that depends on it (research R3).
   const saved = useSavedPosition(book)
   const progress = useBookProgress(book, saved)
+  // A note the end of a session interrupted comes back here after sign-in (013).
+  // Its sheet is the one place a draft of a new note can be shown.
+  const { sheet, editDraft, onEditRestored } = useNoteDraftRestore(
+    book,
+    book.hasRecording ? listenRef : headingRef,
+  )
 
   // FR-019 applied to arriving at a book. Following a link from the catalogue
   // replaces the whole page without moving the keyboard, so focus would be left
@@ -183,10 +190,12 @@ function Book({ book }: { book: BookDetail }) {
         {/* One column beside the body: the details, then the listener's own notes and history. */}
         <div className="book__side">
           <BookDetailsPanel book={book} />
-          <BookNotes book={book} />
+          <BookNotes book={book} restore={editDraft} onRestored={onEditRestored} />
           <BookHistory book={book} />
         </div>
       </div>
+
+      {sheet}
     </div>
   )
 }
