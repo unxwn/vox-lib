@@ -56,16 +56,17 @@ public sealed class ListeningPositionStore(VoxLibDbContext database, TimeProvide
         await database.Database.ExecuteSqlInterpolatedAsync(
             $"""
             INSERT INTO listening_positions
-                (account_id, book_id, chapter_id, "offset", is_finished, updated_at, received_at)
+                (account_id, book_id, chapter_id, "offset", is_finished, updated_at, received_at, device_id)
             VALUES
                 ({position.AccountId}, {position.BookId}, {position.ChapterId}, {position.Offset},
-                 {position.IsFinished}, {updatedAt}, {receivedAt})
+                 {position.IsFinished}, {updatedAt}, {receivedAt}, {position.DeviceId})
             ON CONFLICT (account_id, book_id) DO UPDATE SET
                 chapter_id = EXCLUDED.chapter_id,
                 "offset" = EXCLUDED."offset",
                 is_finished = EXCLUDED.is_finished,
                 updated_at = EXCLUDED.updated_at,
-                received_at = EXCLUDED.received_at
+                received_at = EXCLUDED.received_at,
+                device_id = EXCLUDED.device_id
             WHERE listening_positions.updated_at < EXCLUDED.updated_at
             """,
             cancellationToken);
@@ -80,5 +81,6 @@ public sealed class ListeningPositionStore(VoxLibDbContext database, TimeProvide
             Offset = row.Offset,
             IsFinished = row.IsFinished,
             UpdatedAt = row.UpdatedAt,
+            DeviceId = row.DeviceId,
         };
 }

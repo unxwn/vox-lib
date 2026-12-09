@@ -11,8 +11,13 @@ namespace VoxLib.Api.Listening.Contracts.Responses;
 /// </param>
 /// <param name="Finished">True once the last chapter has played to its end (FR-026).</param>
 /// <param name="UpdatedAt">When the client reached this position, capped at the server's time.</param>
+/// <param name="DeviceId">
+/// The device whose save this is (012), or null for one saved before 012 or by a client that
+/// named none.
+/// </param>
 public sealed record ListeningPosition(
     int ChapterPosition,
     int OffsetSeconds,
     bool Finished,
-    DateTimeOffset UpdatedAt);
+    DateTimeOffset UpdatedAt,
+    Guid? DeviceId);

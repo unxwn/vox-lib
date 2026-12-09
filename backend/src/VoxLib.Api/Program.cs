@@ -9,6 +9,7 @@ using VoxLib.Api.Account;
 using VoxLib.Api.Author;
 using VoxLib.Api.Book;
 using VoxLib.Api.Feedback;
+using VoxLib.Api.History;
 using VoxLib.Api.Library;
 using VoxLib.Api.Listening;
 using VoxLib.Api.Notes;
@@ -17,6 +18,7 @@ using VoxLib.Api.Search;
 using VoxLib.Dal.Account;
 using VoxLib.Dal.Book;
 using VoxLib.Dal.Feedback;
+using VoxLib.Dal.History;
 using VoxLib.Dal.Library;
 using VoxLib.Dal.Listening;
 using VoxLib.Dal.Notes;
@@ -25,6 +27,7 @@ using VoxLib.Dal.Seed;
 using VoxLib.Model.Account;
 using VoxLib.Model.Book;
 using VoxLib.Model.Feedback;
+using VoxLib.Model.History;
 using VoxLib.Model.Library;
 using VoxLib.Model.Listening;
 using VoxLib.Model.Messaging;
@@ -33,6 +36,7 @@ using VoxLib.Model.Storage;
 using VoxLib.Orchestrator.Account;
 using VoxLib.Orchestrator.Book;
 using VoxLib.Orchestrator.Feedback;
+using VoxLib.Orchestrator.History;
 using VoxLib.Orchestrator.Library;
 using VoxLib.Orchestrator.Listening;
 using VoxLib.Orchestrator.Notes;
@@ -96,6 +100,8 @@ builder.Services.AddScoped<ISavedBookStore, SavedBookStore>();
 builder.Services.AddScoped<PersonalLibrary>();
 builder.Services.AddScoped<INoteStore, BookNoteStore>();
 builder.Services.AddScoped<BookNotes>();
+builder.Services.AddScoped<IListeningHistoryStore, ListeningHistoryStore>();
+builder.Services.AddScoped<ListeningHistory>();
 builder.Services.AddScoped<IFeedbackStore, FeedbackStore>();
 
 // Where feedback goes, read once like the site address below. Without it the
@@ -112,6 +118,13 @@ builder.Services.AddScoped<FeedbackIntake>();
 if (builder.Configuration.GetValue("Feedback:DeliveryWorker:Enabled", true))
 {
     builder.Services.AddHostedService<FeedbackDeliveryWorker>();
+}
+
+// The API's second background service: forgets history older than ninety days.
+// Tests switch it off, so that no timer deletes rows under one.
+if (builder.Configuration.GetValue("ListeningHistory:PruningWorker:Enabled", true))
+{
+    builder.Services.AddHostedService<ListeningHistoryPruningWorker>();
 }
 
 builder.Services.AddSingleton(TimeProvider.System);
@@ -477,6 +490,7 @@ app.MapSessionEndpoints();
 app.MapListeningEndpoints();
 app.MapLibraryEndpoints();
 app.MapNotesEndpoints();
+app.MapListeningHistoryEndpoints();
 app.MapFeedbackEndpoints();
 
 app.Run();

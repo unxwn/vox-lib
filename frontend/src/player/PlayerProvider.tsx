@@ -9,7 +9,20 @@ import {
 } from 'react'
 import type { BookDetail } from '../api/catalogue'
 import { useSession } from '../account/useSession'
+import { useHistoryActions } from '../history/HistoryProvider'
+import { readOwnPlace } from '../history/device'
+import { isJump, samePlace, type JumpCause, type Place } from '../history/places'
+import {
+  cleared,
+  heard,
+  jumped,
+  offerSentence,
+  used,
+  WAY_BACK_NONE,
+  type WayBack,
+} from '../history/wayBack'
 import { useHydrated } from '../useHydrated'
+import { chapterNumberIn } from './chapterNumber'
 import * as mediaSession from './mediaSession'
 import { DEFAULT_RATE, readPlaybackRate, writePlaybackRate } from './playbackRate'
 import { PositionSync, type Snapshot } from './positionSync'
@@ -138,6 +151,61 @@ class SleepTimerStore implements SleepTimerSource {
   }
 }
 
+/** The way back, for `useSyncExternalStore`. */
+export type WayBackSource = {
+  read: () => WayBack
+  subscribe: (listener: () => void) => () => void
+}
+
+/**
+ * The way back (012 research R2), kept apart from `PlayerState` for the reason
+ * `ProgressStore` is: the minute it counts changes with every `timeupdate`, and
+ * in state it would re-render everything that reads the player. What it hands
+ * to subscribers changes only when the offer appears, changes direction or
+ * target, or goes, so nothing renders while the minute runs down.
+ */
+class WayBackStore implements WayBackSource {
+  /** The whole state, minute included. */
+  private state: WayBack = WAY_BACK_NONE
+  /** What subscribers read: the state as of the last change they could see. */
+  private shown: WayBack = WAY_BACK_NONE
+  private readonly listeners = new Set<() => void>()
+
+  read = (): WayBack => this.shown
+
+  subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener)
+    return () => {
+      this.listeners.delete(listener)
+    }
+  }
+
+  get current(): WayBack {
+    return this.state
+  }
+
+  set(next: WayBack): void {
+    this.state = next
+
+    const visible =
+      next.kind === 'none' || this.shown.kind === 'none'
+        ? next.kind !== this.shown.kind
+        : next.direction !== this.shown.direction || !samePlace(next.target, this.shown.target, 0)
+
+    if (visible) {
+      this.shown = next
+      this.listeners.forEach((listener) => listener())
+    }
+  }
+
+  /** Audio played for `deltaMs` more since the last time it was told. */
+  hear(deltaMs: number): void {
+    if (this.state.kind === 'offered') {
+      this.set(heard(this.state, deltaMs))
+    }
+  }
+}
+
 /**
  * What opening the note sheet took from the player (011 FR-011): the moment the
  * note belongs to, and what is needed to give playback back afterwards.
@@ -151,16 +219,37 @@ export type NoteHold = {
   epoch: number
 }
 
+/**
+ * What a move says about itself. A `cause` makes it a jump the way back may
+ * offer a return from: only a person's deliberate move to a place gets one
+ * (012 research R1), never a skip, an auto-advance, a recovery or the timer.
+ */
+export type MoveOptions = {
+  cause?: JumpCause
+  /**
+   * For `resume` of a book that is not the one loaded: the device that saved
+   * the position being continued from, or null when it named none (012
+   * research R10). One that is not this device's own makes the move a
+   * continuation, which the history records and may offer a way back from.
+   */
+  savedBy?: string | null
+}
+
 export type PlayerContextValue = {
   state: PlayerState
   /** Loads a chapter from its beginning and plays it. Only ever from a person's action. */
-  start: (book: BookDetail, chapterPosition: number) => void
+  start: (book: BookDetail, chapterPosition: number, options?: MoveOptions) => void
   /**
    * Loads a chapter and plays it from a saved point, or from its beginning if
    * the recording turns out to be shorter than that (spec edge case). Only ever
    * from a person's action.
    */
-  resume: (book: BookDetail, chapterPosition: number, offsetSeconds: number) => void
+  resume: (
+    book: BookDetail,
+    chapterPosition: number,
+    offsetSeconds: number,
+    options?: MoveOptions,
+  ) => void
   /**
    * Asks the element to play once, so the platform lets it play from then on.
    * Call it synchronously in the handler of a person's gesture, before any
@@ -187,12 +276,19 @@ export type PlayerContextValue = {
   /** Starts the chapter after this one. Does nothing on the last. */
   next: () => void
   /** Moves to a point in the chapter, replacing the address first if it has lapsed. */
-  seek: (seconds: number) => void
+  seek: (seconds: number, options?: { fast?: boolean; cause?: JumpCause }) => void
   /** Applies a speed at once and remembers it on this device. */
   setRate: (rate: number) => void
   progress: ProgressSource
   /** The sleep timer as its control shows it (009). */
   sleepTimer: SleepTimerSource
+  /** The way back after a jump, for its control (012). */
+  wayBack: WayBackSource
+  /**
+   * Returns to the place the way back offers, and offers the way the other
+   * way. Only ever from a person's action.
+   */
+  takeWayBack: () => void
   /**
    * Applies a menu choice: a time starts at its full length, counting at once
    * if audio is playing and otherwise when it next plays; choosing the same
@@ -242,6 +338,10 @@ export const ANNOUNCEMENTS = {
   signedOut: 'Сеанс завершився. Увійдіть, щоб слухати далі.',
   sleepTimerStopped: 'Таймер сну зупинив відтворення.',
   sleepTimerOff: 'Таймер сну вимкнено.',
+  /** «Можна повернутися до 27:10, розділ 4.», said once after a jump. */
+  wayBack: offerSentence,
+  /** «Продовжено з іншого пристрою. Можна повернутися до 0:30, розділ 1.» */
+  continued: (offer: string) => `Продовжено з іншого пристрою. ${offer}`,
 } as const
 
 export function problemText(problem: PlayerProblem, chapterTitle: string): string {
@@ -340,6 +440,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const [addresses] = useState(() => new RecordingAddresses())
   const [progress] = useState(() => new ProgressStore())
   const [sleep] = useState(() => new SleepTimerStore())
+  const [wayBack] = useState(() => new WayBackStore())
   /**
    * The volume the element had when a fade began, while one is on, and whether
    * the element refused to take a lower one for this stop (research R5).
@@ -352,6 +453,14 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
    * announcement; the live region keeps only the last text of a batch.
    */
   const offPending = useRef(false)
+  /**
+   * The way back's sentence for a jump in progress, waiting to be said with
+   * the chapter's own announcement, or alone from the microtask if the jump
+   * does not change chapter (research R4). Taken by whichever comes first.
+   */
+  const wayBackPending = useRef<string | null>(null)
+  /** When the last `timeupdate` of audio that was playing came, for the way back's minute. */
+  const lastTick = useRef<number | null>(null)
   /** The interval that exists only while the timer has something to count or watch (research R2). */
   const sleepInterval = useRef<number | undefined>(undefined)
   /** The latest `checkSleep`, so the interval never calls a stale one. */
@@ -398,6 +507,32 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const repeatTimer = useRef<number | undefined>(undefined)
 
   const [sync] = useState(() => new PositionSync())
+
+  // The history's recorder and delivery (012 research R6). Every call passes the
+  // signed-in account from `accountRef`, which is the session's, and does
+  // nothing for a visitor, who has no history.
+  const history = useHistoryActions()
+  const accountRef = useRef<string | null>(null)
+  /**
+   * Set when the sleep timer's stop has been recorded as a `timerStop`, so the
+   * `pause` it causes is not also recorded as a pause (research R5).
+   */
+  const stopRecorded = useRef(false)
+  const recordNow = useCallback((act: (owner: string) => void) => {
+    const owner = accountRef.current
+
+    if (owner !== null) {
+      act(owner)
+    }
+  }, [])
+  /** The place the player is at, from its own refs, for the recorder's refresh and stops. */
+  const placeOf = useCallback((): Place | null => {
+    const current = loaded.current
+
+    return current === null
+      ? null
+      : { chapterPosition: current.position, offsetSeconds: Math.floor(lastKnownTime.current) }
+  }, [])
 
   // A live region added when it first speaks is often missed, so this one is
   // always there and only its text changes. Repeating the same text clears it
@@ -649,6 +784,13 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     const now = performance.now()
 
     if (due(sleep.timer, now)) {
+      const stoppedAt = placeOf()
+
+      if (stoppedAt !== null) {
+        stopRecorded.current = true
+        recordNow((owner) => history.record.timerStopped(owner, stoppedAt))
+      }
+
       applySleep(TIMER_OFF)
       pause()
       restoreVolume()
@@ -665,7 +807,18 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     }
 
     sleep.refresh(now, isFading)
-  }, [announce, applySleep, fadingNow, pause, restoreVolume, sleep, stepFade])
+  }, [
+    announce,
+    applySleep,
+    fadingNow,
+    history,
+    pause,
+    placeOf,
+    recordNow,
+    restoreVolume,
+    sleep,
+    stepFade,
+  ])
 
   useEffect(() => {
     sleepCheck.current = checkSleep
@@ -735,19 +888,44 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     ) => {
       const title = titleOf(target)
 
-      if (startedOnce.current && say) {
-        announce(
-          offPending.current
-            ? `${ANNOUNCEMENTS.sleepTimerOff} ${ANNOUNCEMENTS.chapter(title)}`
-            : ANNOUNCEMENTS.chapter(title),
-        )
-        offPending.current = false
+      // Another book is never a jump: its way back is gone, and a sentence
+      // still waiting for the old book's jump is never said.
+      const newBook = loaded.current !== null && loaded.current.book.slug !== target.book.slug
+
+      if (newBook) {
+        wayBack.set(cleared())
+        wayBackPending.current = null
+
+        // The old book's last place, then the end of its segment and of a
+        // pause that was pending (research R5).
+        const leaving = placeOf()
+
+        recordNow((owner) => {
+          if (leaving !== null) {
+            history.record.progress(owner, leaving)
+          }
+
+          history.record.bookChanged()
+        })
       }
+
+      if (startedOnce.current && say) {
+        const chapterSaid =
+          wayBackPending.current === null
+            ? ANNOUNCEMENTS.chapter(title)
+            : `${ANNOUNCEMENTS.chapter(title)}. ${wayBackPending.current}`
+
+        announce(offPending.current ? `${ANNOUNCEMENTS.sleepTimerOff} ${chapterSaid}` : chapterSaid)
+        offPending.current = false
+        wayBackPending.current = null
+      }
+
+      lastTick.current = null
 
       // Another book's place is saved before it stops being the one loaded:
       // after this, every save reports the new book, and up to 15 seconds of
       // the old one's listening since its last save would be lost.
-      if (loaded.current !== null && loaded.current.book.slug !== target.book.slug) {
+      if (newBook) {
         void sync.save()
       }
 
@@ -781,7 +959,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
       void load(target, resumeAt ?? 0, usePrefetched)
     },
-    [addresses, announce, detach, load, progress, sync],
+    [addresses, announce, detach, history, load, placeOf, progress, recordNow, sync, wayBack],
   )
 
   /**
@@ -809,13 +987,93 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   }, [pause, play])
 
   /**
+   * Says what is waiting to be said, once: the sleep timer's «вимкнено» and a
+   * way back's sentence, together, because the live region keeps only the last
+   * text of a batch. A chapter change takes them into its own announcement
+   * first (`switchTo`); this is for a move that stays in the chapter.
+   */
+  const sayPending = useCallback(() => {
+    const parts: string[] = []
+
+    if (offPending.current) {
+      parts.push(ANNOUNCEMENTS.sleepTimerOff)
+      offPending.current = false
+    }
+
+    if (wayBackPending.current !== null) {
+      parts.push(wayBackPending.current)
+      wayBackPending.current = null
+    }
+
+    if (parts.length > 0) {
+      announce(parts.join(' '))
+    }
+  }, [announce])
+
+  /** Where playback is: the loaded chapter and the whole second the player knows of. */
+  const placeNow = useCallback((): Place | null => {
+    const current = loaded.current
+
+    return current === null
+      ? null
+      : { chapterPosition: current.position, offsetSeconds: Math.floor(lastKnownTime.current) }
+  }, [])
+
+  /**
+   * The jump rule (012 research R1), in the one place it is decided. A move
+   * with a cause, in the book already loaded, that lands in another chapter or
+   * more than 30 seconds away leaves the place it left as the way back. It runs
+   * **before** the move changes anything, because the place left is read from
+   * the player's own refs, and the move overwrites them.
+   *
+   * The way back's own moves are not jumps but its transitions: pressing it
+   * offers the way the other way, to the place just left, wherever that is.
+   */
+  const noteJump = useCallback(
+    (cause: JumpCause | undefined, to: Place) => {
+      const from = placeNow()
+      const current = loaded.current
+
+      if (cause === undefined || from === null || current === null) {
+        return
+      }
+
+      if (cause === 'back' || cause === 'forward') {
+        wayBack.set(used(wayBack.current, from))
+      } else if (isJump(from, to)) {
+        wayBack.set(jumped(wayBack.current, from, to))
+      } else {
+        return
+      }
+
+      // The same jump, for the history. A segment that was playing carries on
+      // from the new place, which the element may not say with a `playing`.
+      recordNow((owner) => {
+        history.record.jumped(owner, current.book.slug, from, to, cause)
+
+        if (wantsToPlay.current) {
+          history.record.playing(owner, current.book.slug, to)
+        }
+      })
+
+      wayBackPending.current = ANNOUNCEMENTS.wayBack(
+        from,
+        to.chapterPosition,
+        chapterNumberIn(current.book),
+      )
+      queueMicrotask(sayPending)
+    },
+    [history, placeNow, recordNow, sayPending, wayBack],
+  )
+
+  /**
    * Moves within the loaded chapter. When the address has lapsed, or the
    * element failed, or a chapter switch is still waiting for its address, the
    * address is replaced first and the position given to it, so a seek after a
    * long pause is never refused by storage (contracts/player.md section 5).
    */
   const seekTo = useCallback(
-    (seconds: number, fast = false) => {
+    (seconds: number, fast = false, cause?: JumpCause) => {
       const audio = audioRef.current
       const current = loaded.current
 
@@ -826,6 +1084,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       const duration = durationOf(audio, current)
       const target = Math.min(Math.max(seconds, 0), duration)
 
+      noteJump(cause, { chapterPosition: current.position, offsetSeconds: Math.floor(target) })
       lastKnownTime.current = target
       startOnMetadata.current = null
       finished.current = false
@@ -852,7 +1111,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         audio.currentTime = target
       }
     },
-    [addresses, load, progress],
+    [addresses, load, noteJump, progress],
   )
 
   /** The chapter `offset` places from the loaded one, if the book has it. */
@@ -911,17 +1170,19 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     const target = neighbour(-1) ?? loaded.current
 
     if (target !== null) {
+      noteJump('chapter', { chapterPosition: target.position, offsetSeconds: 0 })
       switchTo(target, false)
     }
-  }, [neighbour, switchTo])
+  }, [neighbour, noteJump, switchTo])
 
   const next = useCallback(() => {
     const target = neighbour(1)
 
     if (target !== null) {
+      noteJump('chapter', { chapterPosition: target.position, offsetSeconds: 0 })
       switchTo(target, false)
     }
-  }, [neighbour, switchTo])
+  }, [neighbour, noteJump, switchTo])
 
   const setRate = useCallback((value: number) => {
     rate.current = value
@@ -953,25 +1214,63 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const start = useCallback(
-    (book: BookDetail, chapterPosition: number) => {
+    (book: BookDetail, chapterPosition: number, options?: MoveOptions) => {
       if (audioRef.current === null) {
         return
+      }
+
+      if (loaded.current?.book.slug === book.slug) {
+        noteJump(options?.cause, { chapterPosition, offsetSeconds: 0 })
       }
 
       switchTo({ book, position: chapterPosition }, false)
     },
-    [switchTo],
+    [noteJump, switchTo],
   )
 
   const resume = useCallback(
-    (book: BookDetail, chapterPosition: number, offsetSeconds: number) => {
+    (book: BookDetail, chapterPosition: number, offsetSeconds: number, options?: MoveOptions) => {
       if (audioRef.current === null) {
         return
       }
 
-      switchTo({ book, position: chapterPosition }, false, Math.max(0, offsetSeconds))
+      const offset = Math.max(0, offsetSeconds)
+      const to: Place = { chapterPosition, offsetSeconds: offset }
+
+      if (loaded.current?.book.slug === book.slug) {
+        noteJump(options?.cause, to)
+        switchTo({ book, position: chapterPosition }, false, offset)
+
+        return
+      }
+
+      // Continuing from a place another device saved. This device's own last
+      // place is read first, before anything this move does can overwrite it.
+      const owner = accountRef.current
+      const continuing =
+        owner !== null && options?.savedBy != null && options.savedBy !== history.deviceId(owner)
+      const own = continuing ? readOwnPlace(owner, book.slug) : null
+
+      switchTo({ book, position: chapterPosition }, false, offset)
+
+      if (!continuing) {
+        return
+      }
+
+      // After the switch, which clears the previous book's way back and ends its segment.
+      recordNow((account) => history.record.continued(account, book.slug, own, to))
+
+      if (own !== null && isJump(own, to)) {
+        wayBack.set(jumped(wayBack.current, own, to))
+        // Said in place of the chapter's own announcement: the last of a batch wins.
+        announce(
+          ANNOUNCEMENTS.continued(
+            ANNOUNCEMENTS.wayBack(own, chapterPosition, chapterNumberIn(book)),
+          ),
+        )
+      }
     },
-    [switchTo],
+    [announce, history, noteJump, recordNow, switchTo, wayBack],
   )
 
   /**
@@ -993,13 +1292,10 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     applySleep(TIMER_OFF)
     restoreVolume()
     offPending.current = true
-    queueMicrotask(() => {
-      if (offPending.current) {
-        offPending.current = false
-        announce(ANNOUNCEMENTS.sleepTimerOff)
-      }
-    })
-  }, [announce, applySleep, fadingNow, restoreVolume, sleep])
+    // Through `sayPending`, so a way back's sentence from the same action is
+    // said in the same breath, after this one.
+    queueMicrotask(sayPending)
+  }, [applySleep, fadingNow, restoreVolume, sayPending, sleep])
 
   // Every action a person can take on the player, as the page, the lock screen
   // and headphones reach it. The timer's own stop, the end of a chapter,
@@ -1031,9 +1327,9 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   }, [interrupt, next])
 
   const actSeek = useCallback(
-    (seconds: number, fast?: boolean) => {
+    (seconds: number, options?: { fast?: boolean; cause?: JumpCause }) => {
       interrupt()
-      seekTo(seconds, fast)
+      seekTo(seconds, options?.fast, options?.cause)
     },
     [interrupt, seekTo],
   )
@@ -1052,20 +1348,57 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   }, [interrupt, pause])
 
   const actStart = useCallback(
-    (target: BookDetail, chapterPosition: number) => {
+    (target: BookDetail, chapterPosition: number, options?: MoveOptions) => {
       interrupt()
-      start(target, chapterPosition)
+      start(target, chapterPosition, options)
     },
     [interrupt, start],
   )
 
   const actResume = useCallback(
-    (target: BookDetail, chapterPosition: number, offsetSeconds: number) => {
+    (target: BookDetail, chapterPosition: number, offsetSeconds: number, options?: MoveOptions) => {
       interrupt()
-      resume(target, chapterPosition, offsetSeconds)
+      resume(target, chapterPosition, offsetSeconds, options)
     },
     [interrupt, resume],
   )
+
+  /**
+   * Presses the way back or the way forward: to the target, which may be in
+   * another chapter, with the cause that names the direction. `noteJump` turns
+   * the offer around, because it is the place just left that is offered next.
+   */
+  const actTakeWayBack = useCallback(() => {
+    const offer = wayBack.current
+    const current = loaded.current
+
+    if (offer.kind !== 'offered' || current === null) {
+      return
+    }
+
+    const { target, direction } = offer
+
+    // Inside the gesture, as everywhere playback starts.
+    unlock()
+
+    if (!current.book.chapters.some((chapter) => chapter.position === target.chapterPosition)) {
+      wayBack.set(cleared())
+      return
+    }
+
+    interrupt()
+
+    if (target.chapterPosition === current.position) {
+      seekTo(target.offsetSeconds, false, direction)
+    } else {
+      noteJump(direction, target)
+      switchTo(
+        { book: current.book, position: target.chapterPosition },
+        false,
+        target.offsetSeconds,
+      )
+    }
+  }, [interrupt, noteJump, seekTo, switchTo, unlock, wayBack])
 
   const pauseForNote = useCallback((): NoteHold => {
     const wasPlaying = wantsToPlay.current
@@ -1100,8 +1433,11 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       await sync.save()
     }
 
-    await sync.flush()
-  }, [pause, sync])
+    // A pause still pending is committed, so signing out loses nothing.
+    history.record.hidden()
+
+    await Promise.all([sync.flush(), history.flush()])
+  }, [history, pause, sync])
 
   const clear = useCallback(() => {
     const audio = audioRef.current
@@ -1117,6 +1453,10 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     finished.current = false
     addresses.reset()
     sync.forget()
+    recordNow((owner) => history.forget(owner))
+    wayBack.set(cleared())
+    wayBackPending.current = null
+    lastTick.current = null
     applySleep(TIMER_OFF)
     restoreVolume()
 
@@ -1133,13 +1473,14 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     window.clearTimeout(repeatTimer.current)
     spoken.current = ''
     setAnnouncement('')
-  }, [addresses, applySleep, progress, restoreVolume, sync])
+  }, [addresses, applySleep, history, progress, recordNow, restoreVolume, sync, wayBack])
 
   // Saving runs only for somebody signed in (P3 scenario 8), and signing in,
   // on page load or on this page, sends what was left queued.
   const account = session.state === 'signedIn' ? session.email : null
 
   useEffect(() => {
+    accountRef.current = account
     sync.setAccount(account)
   }, [account, sync])
 
@@ -1157,9 +1498,27 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   }
 
   useEffect(
-    () => sync.start(snapshotReader({ loaded, lastKnownTime, finished, wantsToPlay })),
-    [sync],
+    () =>
+      sync.start(snapshotReader({ loaded, lastKnownTime, finished, wantsToPlay }), () => {
+        // Every fifteen seconds: the open segment's end moves, and a pause
+        // that has lasted two minutes becomes an event (research R5).
+        const at = placeOf()
+        const slug = loaded.current?.book.slug
+
+        recordNow((owner) => {
+          if (at !== null && slug !== undefined && wantsToPlay.current && !switching.current) {
+            history.record.playing(owner, slug, at)
+            history.record.progress(owner, at)
+          }
+
+          history.record.tick()
+        })
+      }),
+    [history, placeOf, recordNow, sync],
   )
+
+  // The history's delivery: every minute while playing, and on the page being hidden.
+  useEffect(() => history.attach(() => wantsToPlay.current), [history])
 
   // The remembered speed, read once in the browser: storage does not exist
   // while the document is being prerendered.
@@ -1199,7 +1558,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         },
         skipBack: actSkipBack,
         skipForward: actSkipForward,
-        seek: actSeek,
+        seek: (seconds, fast) => actSeek(seconds, { fast, cause: 'slider' }),
         previous: actPrevious,
         next: actNext,
       },
@@ -1220,6 +1579,20 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     const onPlaying = () => {
       if (loaded.current === null || switching.current) {
         return
+      }
+
+      lastTick.current = null
+      stopRecorded.current = false
+
+      const at = placeOf()
+
+      if (at !== null) {
+        recordNow((owner) =>
+          history.record.playing(owner, loaded.current!.book.slug, {
+            ...at,
+            offsetSeconds: Math.floor(audio.currentTime),
+          }),
+        )
       }
 
       addresses.resetRecovery()
@@ -1282,9 +1655,13 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     }
 
     const onPause = () => {
-      if (loaded.current === null || switching.current) {
+      const current = loaded.current
+
+      if (current === null || switching.current) {
         return
       }
+
+      lastTick.current = null
 
       mediaSession.mirror('paused')
       mediaSession.position(audio)
@@ -1294,6 +1671,18 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       // `ended` decides what follows; so does a failed request, and recovery
       // decides what follows that.
       if (!audio.ended && audio.error === null) {
+        // A stop the sleep timer made was recorded as that, not as a pause.
+        if (stopRecorded.current) {
+          stopRecorded.current = false
+        } else {
+          recordNow((owner) =>
+            history.record.paused(owner, {
+              chapterPosition: current.position,
+              offsetSeconds: Math.floor(audio.currentTime),
+            }),
+          )
+        }
+
         wantsToPlay.current = false
         setState((previous) =>
           previous.status === 'playing'
@@ -1324,6 +1713,16 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       lastKnownTime.current = audio.currentTime
       progress.set(audio.currentTime, durationOf(audio, current))
 
+      // The way back's minute counts audio that is playing, between two
+      // `timeupdate`s of it; a paused element's one adds nothing.
+      const now = performance.now()
+
+      if (!audio.paused && lastTick.current !== null) {
+        wayBack.hear(now - lastTick.current)
+      }
+
+      lastTick.current = audio.paused ? null : now
+
       const index = indexOf(current)
 
       addresses.prefetchNear(audio, current.book.slug, current.book.chapters[index + 1]?.position)
@@ -1341,7 +1740,13 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       )
       const next = current.book.chapters[index + 1]
 
+      const endedAt = placeOf()
+
       if (next === undefined) {
+        if (endedAt !== null) {
+          recordNow((owner) => history.record.ended(owner, endedAt))
+        }
+
         wantsToPlay.current = false
         finished.current = true
         setState((previous) => ({ ...previous, status: 'finished', playing: false }))
@@ -1357,6 +1762,10 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       // heard and the book page offers to continue from it. Only the timer's
       // stop is said, not the chapter it holds.
       if (sleep.timer.kind === 'chapter') {
+        if (endedAt !== null) {
+          recordNow((owner) => history.record.timerStopped(owner, endedAt))
+        }
+
         switchTo({ book: current.book, position: next.position }, true, undefined, {
           play: false,
           announce: false,
@@ -1365,6 +1774,11 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         announce(ANNOUNCEMENTS.sleepTimerStopped)
         return
       }
+
+      // The marker for the history; the segment carries on across it (SC-003).
+      recordNow((owner) =>
+        history.record.chapterAdvanced(owner, { chapterPosition: next.position, offsetSeconds: 0 }),
+      )
 
       // FR-005, on the address fetched in the last minute.
       switchTo({ book: current.book, position: next.position }, true)
@@ -1449,13 +1863,17 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     announce,
     applySleep,
     checkSleep,
+    history,
     load,
+    placeOf,
     progress,
+    recordNow,
     restoreVolume,
     sleep,
     stopWith,
     switchTo,
     sync,
+    wayBack,
   ])
 
   return (
@@ -1476,6 +1894,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         setRate: actSetRate,
         progress,
         sleepTimer: sleep,
+        wayBack,
+        takeWayBack: actTakeWayBack,
         setSleepTimer,
         pauseForNote,
         resumeAfterNote,

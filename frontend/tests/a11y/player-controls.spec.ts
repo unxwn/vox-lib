@@ -325,7 +325,9 @@ test.describe('the player controls, signed in', () => {
 
     // Signed in, the chapter list sits under a tab bar (011 FR-009) and has no
     // heading of its own; «Розділи» is the tab selected on opening.
-    await expect(expanded.getByRole('tablist', { name: 'Розділи і нотатки' })).toBeVisible()
+    await expect(
+      expanded.getByRole('tablist', { name: 'Розділи, нотатки та історія' }),
+    ).toBeVisible()
     await expect(expanded.getByRole('tab', { name: 'Розділи' })).toHaveAttribute(
       'aria-selected',
       'true',
@@ -686,7 +688,15 @@ test.describe('the player controls, signed in', () => {
     expect((await audio(page)).currentTime).toBeLessThan(5)
     await expect(expanded.getByRole('heading', { level: 2 }).first()).toHaveText('Вступ')
 
-    expect(await said()).toEqual(['Розділ: Вступ', 'Розділ: Частина 1, розділ 1', 'Розділ: Вступ'])
+    // Each chapter button is a jump (012 clarification Q2), so each chapter
+    // announcement carries the way back, in the same breath.
+    expect(await said()).toEqual([
+      expect.stringMatching(/^Розділ: Вступ\. Можна повернутися до \d+:\d\d\.$/),
+      expect.stringMatching(
+        /^Розділ: Частина 1, розділ 1\. Можна повернутися до \d+:\d\d, розділ 1\.$/,
+      ),
+      expect.stringMatching(/^Розділ: Вступ\. Можна повернутися до \d+:\d\d, розділ 2\.$/),
+    ])
 
     // The view stayed open throughout.
     await expect(toggle(page)).toHaveAttribute('aria-expanded', 'true')
@@ -1005,7 +1015,13 @@ test.describe('the player controls, signed in', () => {
     await expect(expanded.getByRole('heading', { level: 2 }).first()).toHaveText(
       'Частина 1, розділ 2',
     )
-    expect(await said()).toEqual(['Розділ: Частина 1, розділ 2'])
+    // A chapter picked from the list is a jump (012 FR-001): the way back is
+    // said with the chapter, once.
+    expect(await said()).toEqual([
+      expect.stringMatching(
+        /^Розділ: Частина 1, розділ 2\. Можна повернутися до \d+:\d\d, розділ 1\.$/,
+      ),
+    ])
 
     // The book page's list follows the player (FR-040), behind the view.
     await page.keyboard.press('Escape')
@@ -1048,7 +1064,12 @@ test.describe('the player controls, signed in', () => {
     await button(expanded, 'Наступний розділ: Частина 1, розділ 1').click()
     await expectNewChapterPlaying(page, starts)
     await page.waitForTimeout(2_000)
-    expect(await said()).toEqual(['Розділ: Частина 1, розділ 1'])
+    // The next chapter is a jump, so its announcement carries the way back (012).
+    expect(await said()).toEqual([
+      expect.stringMatching(
+        /^Розділ: Частина 1, розділ 1\. Можна повернутися до \d+:\d\d, розділ 1\.$/,
+      ),
+    ])
   })
 
   test('has no critical or serious violations with the view expanded', async ({ page }) => {

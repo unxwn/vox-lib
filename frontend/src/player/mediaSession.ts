@@ -61,6 +61,10 @@ export function describe(book: BookDetail, chapterTitle: string): void {
  * next exist only on a book with more than one chapter: on a single chapter
  * they would be a lock-screen button that does nothing, so they are set to
  * `null`, which also removes the ones a book loaded before this one registered.
+ *
+ * For the way back (012): `seekto` is a slider move, so it is a jump when it
+ * lands more than 30 seconds away; `previoustrack` and `nexttrack` are chapter
+ * jumps; `seekbackward` and `seekforward` are skips and offer nothing.
  */
 export function handle(handlers: MediaSessionHandlers, chapterCount: number): void {
   if (!supported()) {

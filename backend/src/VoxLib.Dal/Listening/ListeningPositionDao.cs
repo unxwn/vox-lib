@@ -18,6 +18,9 @@ public sealed class ListeningPositionDao
     /// <summary>The client's time, capped at the server's. Compared for most recent wins.</summary>
     public DateTimeOffset UpdatedAt { get; set; }
 
+    /// <summary>The device whose save this is (012). Null for rows saved before it.</summary>
+    public Guid? DeviceId { get; set; }
+
     /// <summary>The server's time of the write, for diagnosis only. Nothing compares it.</summary>
     public DateTimeOffset ReceivedAt { get; set; }
 }

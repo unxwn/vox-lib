@@ -53,6 +53,10 @@ public abstract class ApiFixture : IAsyncLifetime
             // Every fixture would otherwise upload the development recordings,
             // 170 MB, wherever storage happens to be reachable.
             builder.UseSetting("Audio:SeedDirectory", string.Empty);
+
+            // A timer must not delete history rows under a test; the test of the
+            // pass itself calls it directly (as for the feedback worker).
+            builder.UseSetting("ListeningHistory:PruningWorker:Enabled", "false");
             ConfigureHost(builder);
         });
 

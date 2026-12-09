@@ -305,7 +305,7 @@ test.describe('notes, signed in', () => {
   }) => {
     await listenAndExpand(page, FIRST_CHAPTER)
 
-    const tablist = player(page).getByRole('tablist', { name: 'Розділи і нотатки' })
+    const tablist = player(page).getByRole('tablist', { name: 'Розділи, нотатки та історія' })
     const chapters = tablist.getByRole('tab', { name: 'Розділи' })
     const notes = tablist.getByRole('tab', { name: 'Нотатки 2' })
 
@@ -338,8 +338,12 @@ test.describe('notes, signed in', () => {
     await page.keyboard.press('Home')
     await expect(chapters).toBeFocused()
     await expect(chapters).toHaveAttribute('aria-selected', 'true')
+    // The history tab is the last of three, so End goes past the notes.
     await page.keyboard.press('End')
-    await expect(notes).toHaveAttribute('aria-selected', 'true')
+    await expect(tablist.getByRole('tab', { name: 'Історія' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    )
   })
 
   test('reloading keeps the notes, and the book page lists them under «Мої нотатки»', async ({

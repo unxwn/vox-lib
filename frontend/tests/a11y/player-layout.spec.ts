@@ -118,6 +118,28 @@ async function expand(page: Page) {
   await expect(page.locator(`${REGION} .player__view`)).toBeVisible()
 }
 
+/**
+ * Makes a jump from the book page's chapter list, which offers the way back
+ * (012), to a chapter far from the one playing.
+ */
+async function offerWayBack(page: Page) {
+  const main = page.getByRole('main')
+  // Whichever of the first and last chapters is not the one playing: the
+  // account's saved place carries over from test to test, so playback may
+  // already be in the last one.
+  const lastIsPlaying =
+    (await main.locator('li[aria-current="true"]').count()) > 0 &&
+    (await main.locator('li[aria-current="true"]').textContent())!.includes('Частина 2, розділ 4')
+
+  await main
+    .getByRole('button', {
+      name: lastIsPlaying ? 'Слухати розділ Вступ' : 'Слухати розділ Частина 2, розділ 4',
+    })
+    .click()
+  await expect(page.locator(`${REGION} .way-back`)).toBeVisible()
+  await expect(page.locator(REGION)).toHaveAttribute('data-way-back', 'true')
+}
+
 /** Where the footer and the bar are once the page is scrolled to its very end. */
 async function atTheEnd(page: Page) {
   return page.evaluate((region) => {
@@ -699,4 +721,87 @@ test.describe('the player region', () => {
       expect(Math.abs(end.footerBottom - end.viewport)).toBeLessThanOrEqual(1)
     })
   }
+
+  // 012: a way back offered makes the bar two lines. Nothing may be covered by
+  // it, and nothing may overflow it, at any width the site is designed for.
+  for (const width of [320, 390, 768, 1440]) {
+    test(`draws the way back under every other bar control, inside the bar, at ${width} pixels`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 800 })
+      await startPlayback(page, `/books/${BOOK}`)
+      await offerWayBack(page)
+
+      const layout = await page.evaluate((region) => {
+        const bar = document.querySelector(`${region} .player__bar`)!
+        const control = bar.querySelector('.way-back')!.getBoundingClientRect()
+        const others = [...bar.querySelectorAll('a[href], button, input')]
+          .filter((element) => !element.classList.contains('way-back') && element.checkVisibility())
+          .map((element) => element.getBoundingClientRect())
+        const box = bar.getBoundingClientRect()
+
+        return {
+          controlTop: control.top,
+          controlHeight: control.height,
+          controlLeft: control.left,
+          controlRight: control.right,
+          barLeft: box.left,
+          barRight: box.right,
+          lowestOther: Math.max(...others.map((other) => other.bottom)),
+          scrollWidth: document.documentElement.scrollWidth,
+          viewport: window.innerWidth,
+          regionHeight: document.querySelector(region)!.getBoundingClientRect().height,
+          bodyPadding: parseFloat(getComputedStyle(document.body).paddingBottom),
+        }
+      }, REGION)
+
+      // Below every other control, not beside any of them.
+      expect(layout.controlTop).toBeGreaterThanOrEqual(layout.lowestOther - 1)
+      expect(layout.controlHeight).toBeGreaterThanOrEqual(MINIMUM)
+      expect(layout.controlLeft).toBeGreaterThanOrEqual(layout.barLeft)
+      expect(layout.controlRight).toBeLessThanOrEqual(layout.barRight + 1)
+      expect(layout.scrollWidth).toBeLessThanOrEqual(layout.viewport)
+
+      // The page's room for the bar followed it to its new height.
+      expect(layout.bodyPadding).toBeCloseTo(layout.regionHeight, 0)
+      expect(layout.regionHeight).toBeGreaterThan(await tokenHeight(page))
+
+      // And the end of the page can be scrolled fully above the taller bar.
+      const end = await atTheEnd(page)
+      expect(end.footerTop).toBeGreaterThanOrEqual(0)
+      expect(end.footerBottom).toBeLessThanOrEqual(end.barTop + 1)
+    })
+  }
+
+  test('draws the way back between the transport and the dock in the expanded view', async ({
+    page,
+  }) => {
+    await startPlayback(page, `/books/${BOOK}`)
+    await offerWayBack(page)
+    await expand(page)
+
+    const layout = await page.evaluate((region) => {
+      const control = document.querySelector(`${region} .way-back`)!.getBoundingClientRect()
+      const play = document
+        .querySelector(`${region} .player__transport--large .player__button--play`)!
+        .getBoundingClientRect()
+      const dock = document.querySelector(`${region} .player-dock`)!.getBoundingClientRect()
+
+      return {
+        controlTop: control.top,
+        controlBottom: control.bottom,
+        playBottom: play.bottom,
+        dockTop: dock.top,
+        centre: (control.left + control.right) / 2,
+        playCentre: (play.left + play.right) / 2,
+      }
+    }, REGION)
+
+    expect(layout.controlTop).toBeGreaterThanOrEqual(layout.playBottom - 1)
+    expect(layout.controlBottom).toBeLessThanOrEqual(layout.dockTop + 1)
+    // Centred under the transport, as the play button is.
+    expect(Math.abs(layout.centre - layout.playCentre)).toBeLessThanOrEqual(2)
+    // The bar renders none of its transport meanwhile: the control exists once.
+    await expect(page.locator('.way-back')).toHaveCount(1)
+  })
 })

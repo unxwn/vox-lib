@@ -96,7 +96,7 @@ export function ChapterList({ book, progress }: ChapterListProps) {
                 aria-label={`Слухати розділ ${chapter.title}`}
                 onClick={() => {
                   player.unlock()
-                  player.start(book, chapter.position)
+                  player.start(book, chapter.position, { cause: 'chapter' })
                 }}
               >
                 <ChapterPlayIcon size={18} />

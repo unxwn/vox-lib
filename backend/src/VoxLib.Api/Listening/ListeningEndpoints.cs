@@ -164,7 +164,7 @@ public static class ListeningEndpoints
                     IAccountSession session,
                     CancellationToken cancellationToken) =>
                 {
-                    var errors = Validate(request);
+                    var errors = Validate(request, out var deviceId);
 
                     if (errors.Count > 0)
                     {
@@ -178,6 +178,7 @@ public static class ListeningEndpoints
                         TimeSpan.FromSeconds(request.OffsetSeconds!.Value),
                         request.Finished!.Value,
                         request.UpdatedAt!.Value,
+                        deviceId,
                         cancellationToken);
 
                     return outcome switch
@@ -231,7 +232,8 @@ public static class ListeningEndpoints
             position.ChapterPosition,
             (int)position.Offset.TotalSeconds,
             position.IsFinished,
-            position.UpdatedAt);
+            position.UpdatedAt,
+            position.DeviceId);
 
     private const int MaxListLimit = 100;
 
@@ -243,9 +245,25 @@ public static class ListeningEndpoints
     /// The shape every field has to have before the book is looked at. Whether
     /// the chapter exists is the book's question, answered in the orchestrator.
     /// </summary>
-    private static Dictionary<string, string[]> Validate(ListeningPositionRequest request)
+    private static Dictionary<string, string[]> Validate(
+        ListeningPositionRequest request,
+        out Guid? deviceId)
     {
         var errors = new Dictionary<string, string[]>();
+
+        deviceId = null;
+
+        if (request.DeviceId is not null)
+        {
+            if (Guid.TryParse(request.DeviceId, out var parsed))
+            {
+                deviceId = parsed;
+            }
+            else
+            {
+                errors["deviceId"] = ["A device id that is a uuid is required when one is given."];
+            }
+        }
 
         if (request.ChapterPosition is not >= 1)
         {

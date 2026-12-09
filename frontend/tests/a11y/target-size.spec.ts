@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
-import { PAGES_IN_SCOPE, showWholePage, awaitSessionMenu } from './pages'
+import { BOOK, PAGES_IN_SCOPE, showWholePage, awaitSessionMenu } from './pages'
+import { signIn } from './session-fixture'
 import { waitForHydration } from './support'
 
 /**
@@ -146,3 +147,44 @@ for (const { name, path, settled } of PAGES_IN_SCOPE) {
     })
   })
 }
+
+// 012: the way back is a control only a jump creates, so none of the pages above
+// has one. Measured here, in the bar and in the expanded view, at a phone and a
+// desktop width.
+test.describe('the way back', () => {
+  const state = 'test-results/target-size-state.json'
+
+  test.beforeAll(async ({ browser }) => {
+    const context = await browser.newContext({ storageState: undefined })
+    await signIn(await context.newPage())
+    await context.storageState({ path: state })
+    await context.close()
+  })
+
+  test.use({ storageState: state })
+
+  for (const width of [390, 1440]) {
+    test(`is at least 44 pixels tall in the bar and in the view at ${width} pixels`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 900 })
+      await page.goto(`/books/${BOOK}`)
+      await waitForHydration(page)
+      await expect(page.locator('.session-menu__slot[data-session="signedIn"]')).toBeAttached()
+      await page.getByRole('main').getByRole('button', { name: 'Слухати розділ Вступ' }).click()
+      await page
+        .getByRole('main')
+        .getByRole('button', { name: 'Слухати розділ Частина 1, розділ 1' })
+        .click()
+
+      const control = page.locator('.way-back')
+
+      await expect(control).toBeVisible()
+      expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(MINIMUM)
+
+      await page.getByRole('button', { name: 'Розгорнути програвач' }).click()
+      await expect(control).toBeVisible()
+      expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(MINIMUM)
+    })
+  }
+})

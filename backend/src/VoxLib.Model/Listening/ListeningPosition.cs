@@ -30,6 +30,12 @@ public sealed class ListeningPosition
     public required DateTimeOffset UpdatedAt { get; init; }
 
     /// <summary>
+    /// The device whose save is this position (012 research R10). Null for a
+    /// position saved before 012 or by a client that named none.
+    /// </summary>
+    public Guid? DeviceId { get; init; }
+
+    /// <summary>
     /// A position as a client reports it, with the rules a report has to meet.
     /// <para>
     /// The time is capped at <paramref name="now"/> (research R7). A device whose
@@ -45,7 +51,8 @@ public sealed class ListeningPosition
         TimeSpan offset,
         bool isFinished,
         DateTimeOffset reportedAt,
-        DateTimeOffset now)
+        DateTimeOffset now,
+        Guid? deviceId)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(offset, TimeSpan.Zero);
 
@@ -57,6 +64,7 @@ public sealed class ListeningPosition
             Offset = offset,
             IsFinished = isFinished,
             UpdatedAt = (reportedAt > now ? now : reportedAt).ToUniversalTime(),
+            DeviceId = deviceId,
         };
     }
 }

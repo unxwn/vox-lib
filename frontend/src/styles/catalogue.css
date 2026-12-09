@@ -1036,7 +1036,7 @@
   color: var(--text-muted);
 }
 
-/* The column beside the body: the details, then the listener's own notes. */
+/* The column beside the body: the details, then the listener's own notes and history. */
 .book__side {
   display: flex;
   flex-direction: column;
@@ -1071,6 +1071,20 @@
   color: var(--text-muted);
   font-size: var(--text-sm);
   line-height: 1.5;
+}
+
+/* «Історія прослуховування»: the same panel as «Мої нотатки». Its days and
+   entries are the player's own (player.css); the disclosure and the clearing
+   button sit under them with room between. */
+.book-history {
+  padding: var(--space-5) var(--space-4) var(--space-4);
+  background-color: var(--surface);
+  border: 1px solid var(--border-structural);
+  border-radius: 1rem;
+}
+
+.book-history__more {
+  margin-top: var(--space-3);
 }
 
 /* «Деталі»: a panel on the region fill, which is in the contrast matrix. */

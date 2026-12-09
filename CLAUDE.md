@@ -320,6 +320,21 @@ just added>`, and restart the dev server rather than hunting the CSS. Touching t
   R13). Check `git log main --oneline backend/src/VoxLib.Dal/Persistence/Migrations` against
   `git merge-base HEAD main` before opening the pull request.
 
+- **The listening history's pure modules run under `node --test`, which only strips types.** Anything
+  in `frontend/src/history/` that a unit test imports must
+  import its siblings with the `.ts` extension, import no React, and use no syntax that emits code,
+  so no parameter properties and no enums. A constructor written `constructor(private readonly x)`
+  compiles under `tsc` and then fails in the unit run with a syntax error.
+
+- **Specs that record history have to flush it, and a frozen clock disagrees with the server.** The
+  delivery queue lives in `localStorage` and goes with a closed context, so a spec dispatches
+  `pagehide` and waits for `voxlib.pendingHistory` and `voxlib.pendingPositions` to empty before
+  closing one (`leave` in `history-devices.spec.ts`). Under `page.clock` the page's time runs ahead
+  of the server's, which caps every event time at its own now, so two events can tie and then sort by
+  id: assert such a pair unordered. The expanded player covers the banner, so collapse it before
+  reaching the account menu. A one-character text node such as an arrow comes back from axe as
+  `shortTextContent` and counts as an incomplete contrast check; draw it as generated content.
+
 ## What this project is
 
 **vox-lib is an audiobook library website.** It is intended to grow into a real,

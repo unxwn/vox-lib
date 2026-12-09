@@ -1,4 +1,5 @@
 import { saveListeningPosition, type ListeningPosition } from '../api/listening'
+import { deviceIdFor, writeOwnPlace } from '../history/device'
 
 /**
  * Saving the listening position: contracts/player.md section 6 and research R8.
@@ -25,7 +26,7 @@ export type Snapshot = {
 }
 
 /** One queued report: data-model.md, `voxlib.pendingPositions`. */
-type Entry = ListeningPosition & { account: string; bookSlug: string }
+type Entry = Omit<ListeningPosition, 'deviceId'> & { account: string; bookSlug: string }
 
 type Queue = { version: 1; entries: Entry[] }
 
@@ -90,7 +91,7 @@ function deliver(entry: Entry, keepalive = false) {
 
   return saveListeningPosition(
     entry.bookSlug,
-    { chapterPosition, offsetSeconds, finished, updatedAt },
+    { chapterPosition, offsetSeconds, finished, updatedAt, deviceId: deviceIdFor(entry.account) },
     { keepalive },
   )
 }
@@ -108,9 +109,10 @@ export class PositionSync {
    * Attaches the player, read whenever a report is made, and the triggers it
    * does not see, and returns what detaches them. Hiding the page is a save as
    * well as closing it, because on a phone it is the last event reliably
-   * delivered before a backgrounded page is discarded (research R8).
+   * delivered before a backgrounded page is discarded (research R8). `onTick`
+   * runs with every beat of the timer, playing or not.
    */
-  start(read: () => Snapshot | null): () => void {
+  start(read: () => Snapshot | null, onTick?: () => void): () => void {
     this.read = read
 
     const onHide = () => void this.save({ keepalive: true })
@@ -124,6 +126,9 @@ export class PositionSync {
       if (this.read()?.playing === true) {
         void this.save()
       }
+
+      // The history's refresh rides on this timer, so there is one (012 R6).
+      onTick?.()
     }, SAVE_EVERY_MS)
 
     window.addEventListener('pagehide', onHide)
@@ -185,6 +190,9 @@ export class PositionSync {
       finished,
       updatedAt: new Date().toISOString(),
     }
+
+    // This device's own last place, for the way back after continuing from another.
+    writeOwnPlace(account, bookSlug, { chapterPosition, offsetSeconds })
 
     // A request made as the page closes may never be answered, so it is queued
     // first and taken off the queue only once it is known to have arrived. If
