@@ -1332,8 +1332,10 @@
     width: var(--sheet-width-editor);
   }
 
+  /* Beats `.sheet[data-centered]`, which would otherwise keep the narrower width. */
   .moment-editor[data-centered] {
-    left: auto;
+    left: 0;
+    width: var(--sheet-width-editor);
   }
 }
 

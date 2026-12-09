@@ -519,6 +519,14 @@ test.describe('the moment editor in the note sheet', () => {
       expect(geometry.left).toBeGreaterThanOrEqual(0)
       expect(geometry.right).toBeLessThanOrEqual(width)
 
+      if (width > 640) {
+        // Clear of both edges and as wide as the editor is meant to be: a
+        // centred sheet once came out flush right and 23rem wide.
+        expect(geometry.left).toBeGreaterThanOrEqual(16)
+        expect(geometry.right).toBeLessThanOrEqual(width - 16)
+        expect(geometry.right - geometry.left).toBeCloseTo(416, 0)
+      }
+
       if (width === 375) {
         expect(Math.abs(geometry.bottom - geometry.viewport)).toBeLessThanOrEqual(1)
       } else {
