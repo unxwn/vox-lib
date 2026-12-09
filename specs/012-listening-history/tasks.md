@@ -542,7 +542,7 @@ FR-012 to FR-014).
 - [X] T070 [US3] Run T062, T052 and T006 together, then the book and library specs
   (`book.spec.ts`, `library.spec.ts`, `home-continue.spec.ts`, `listening-position.spec.ts`,
   `prerender` specs with `pnpm --filter frontend exec playwright test`); fix until green
-- [ ] T071 [US3] Commit (`feat: share listening history across devices and let it be cleared`)
+- [X] T071 [US3] Commit (`feat: share listening history across devices and let it be cleared`)
 
 **Checkpoint**: all three stories complete.
 
@@ -559,7 +559,7 @@ FR-012 to FR-014).
 - [X] T074 Check `git log main --oneline backend/src/VoxLib.Dal/Persistence/Migrations` against
   `git merge-base HEAD main`; if `main` gained a migration, regenerate `ListeningHistory` as CLAUDE.md
   describes (delete it and the snapshot change, rebase, `migrations add` again)
-- [ ] T075 Walk through `specs/012-listening-history/quickstart.md` §1 to §4 by hand once at 390 and
+- [X] T075 Walk through `specs/012-listening-history/quickstart.md` §1 to §4 by hand once at 390 and
   1440 px with a screen reader emulation check (names and announcements as contracts/ui.md); list
   any difference in the hand-over report
 - [ ] T076 Full checks once: `dotnet format backend/VoxLib.slnx --verify-no-changes`, `dotnet test

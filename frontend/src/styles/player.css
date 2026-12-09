@@ -1352,6 +1352,15 @@
   cursor: pointer;
 }
 
+/* Three tabs at 320 pixels: the longest label and the notes badge no longer
+   fit with a full padding, so the tabs lose some of it rather than the bar its edge. */
+@media (max-width: 24rem) {
+  .player-tab {
+    min-width: 0;
+    padding: 0 var(--space-2);
+  }
+}
+
 .player-tab:hover {
   color: var(--heading);
 }
