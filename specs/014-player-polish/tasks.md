@@ -398,13 +398,13 @@ more contrast, forced colours and over content (spec US4).
   generated files and the per-channel band argument; add one gotcha for the light (its media query
   lives twice, in `GroundLight.tsx` and `ground.css`; it must stay inside the band; it is dropped per
   visit through `sessionStorage`). Then `pnpm exec prettier --write CLAUDE.md`
-- [ ] T037 [P] Add to `specs/014-player-polish/manual-verification.md` a screen reader pass with
+- [x] T037 [P] Add to `specs/014-player-polish/manual-verification.md` a screen reader pass with
   VoiceOver on iOS and TalkBack on Android: the timer sheet (presets, the spinbutton's value text,
   the extension's announcement) and the full player opening from «Слухати» and closing back to it
-- [ ] T038 Run the full checks once: `pnpm --filter frontend test:unit`, `pnpm format:check &&
+- [x] T038 Run the full checks once: `pnpm --filter frontend test:unit`, `pnpm format:check &&
   pnpm lint && pnpm build`, and the whole browser suite `pnpm --filter frontend test:a11y` (restart
   the API first, the account rate limit is in memory); fix anything this feature broke
-- [ ] T039 Tick every task here, and commit `docs: record the 014 verification`
+- [x] T039 Tick every task here, and commit `docs: record the 014 verification`
 
 ---
 
