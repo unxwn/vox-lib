@@ -41,7 +41,9 @@
     // puts both on persistent storage.
     "CLAUDE_CONFIG_DIR": "/home/vscode/.claude",
     "PNPM_HOME": "/home/vscode/.local/share/pnpm",
-    "PATH": "/home/vscode/.local/share/pnpm:${containerEnv:PATH}",
+    // ~/.fly/bin holds flyctl, installed by post-create.sh. Set here rather
+    // than in ~/.bashrc so that every process sees it, not only a login shell.
+    "PATH": "/home/vscode/.fly/bin:/home/vscode/.local/share/pnpm:${containerEnv:PATH}",
     "DOTNET_CLI_TELEMETRY_OPTOUT": "1",
     "DOTNET_NOLOGO": "1",
     // inotify works on this ext4 workspace volume; polling only adds latency.

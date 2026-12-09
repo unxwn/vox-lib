@@ -53,6 +53,18 @@ if ! command -v specify >/dev/null 2>&1; then
     --from git+https://github.com/github/spec-kit.git@v1.0.4 || warn "specify install failed"
 fi
 
+# flyctl is how production is operated: secrets, logs, rolling a release back.
+# It lands in ~/.fly/bin, overlayfs like the rest, so every rebuild reinstalls
+# it. --non-interactive stops the installer asking to edit ~/.bashrc;
+# devcontainer.json puts ~/.fly/bin on PATH for every process instead. No
+# pinned version: flyctl talks to an API Fly keeps changing, and an old build
+# starts failing against it. The login does not survive a rebuild; run
+# `fly auth login` again.
+if [ ! -x "$HOME/.fly/bin/flyctl" ]; then
+  log "Installing flyctl..."
+  curl -fsSL https://fly.io/install.sh | sh -s -- --non-interactive || warn "flyctl install failed"
+fi
+
 # Persistent shell history.
 touch /commandhistory/.bash_history 2>/dev/null || true
 if ! grep -q 'commandhistory' "$HOME/.bashrc" 2>/dev/null; then
