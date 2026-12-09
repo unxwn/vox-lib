@@ -2,7 +2,8 @@ namespace VoxLib.Model.Notes;
 
 /// <summary>
 /// One person's note on one moment of a listed book (011 data model, "BookNote").
-/// The moment never changes; only the text does.
+/// The chapter, the moment and the text change together, through
+/// <see cref="INoteStore.UpdateAsync"/>; the book and the account never do.
 /// </summary>
 public sealed class BookNote
 {
@@ -27,7 +28,7 @@ public sealed class BookNote
 
     public required DateTimeOffset CreatedAt { get; init; }
 
-    /// <summary>Server time of the creation and of every change of text.</summary>
+    /// <summary>Server time of the creation and of every change of text, chapter or moment.</summary>
     public required DateTimeOffset UpdatedAt { get; init; }
 
     /// <summary>

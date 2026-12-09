@@ -64,9 +64,11 @@ public sealed class BookNoteStore(VoxLibDbContext database) : INoteStore
         await database.SaveChangesAsync(cancellationToken);
     }
 
-    public async Task<BookNote?> UpdateTextAsync(
+    public async Task<BookNote?> UpdateAsync(
         Guid accountId,
         Guid noteId,
+        Guid chapterId,
+        int offsetSeconds,
         string text,
         DateTimeOffset updatedAt,
         CancellationToken cancellationToken)
@@ -79,6 +81,8 @@ public sealed class BookNoteStore(VoxLibDbContext database) : INoteStore
             return null;
         }
 
+        row.ChapterId = chapterId;
+        row.OffsetSeconds = offsetSeconds;
         row.Text = text;
         row.UpdatedAt = updatedAt.ToUniversalTime();
 

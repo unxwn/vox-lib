@@ -34,7 +34,7 @@ public abstract record WriteNoteOutcome
     {
     }
 
-    /// <summary>Stored: made, or its text changed.</summary>
+    /// <summary>Stored: made, or its chapter, moment and text changed.</summary>
     public sealed record Written(NoteInBook Note) : WriteNoteOutcome;
 
     /// <summary>Normally stopped earlier, by the endpoint's authorisation policy.</summary>
@@ -43,7 +43,7 @@ public abstract record WriteNoteOutcome
     /// <summary>No listed book with that slug.</summary>
     public sealed record NoSuchBook : WriteNoteOutcome;
 
-    /// <summary>The book has no chapter at that position.</summary>
+    /// <summary>The book has no chapter at that position, on a create or on a change.</summary>
     public sealed record NoSuchChapter : WriteNoteOutcome;
 
     /// <summary>
@@ -163,10 +163,12 @@ public sealed class BookNotes(
         return new WriteNoteOutcome.Written(new NoteInBook(note, chapter.Position, chapter.Title));
     }
 
-    public async Task<WriteNoteOutcome> ChangeTextAsync(
+    public async Task<WriteNoteOutcome> ChangeAsync(
         Listener listener,
         string slug,
         Guid noteId,
+        int chapterPosition,
+        int offsetSeconds,
         string? text,
         CancellationToken cancellationToken)
     {
@@ -183,14 +185,23 @@ public sealed class BookNotes(
             return new WriteNoteOutcome.NoSuchNote();
         }
 
+        var chapter = book.Chapters.FirstOrDefault(chapter => chapter.Position == chapterPosition);
+
+        if (chapter is null)
+        {
+            return new WriteNoteOutcome.NoSuchChapter();
+        }
+
         if (BookNote.NormaliseText(text) is not { } normalised)
         {
             return new WriteNoteOutcome.InvalidText();
         }
 
-        var changed = await notes.UpdateTextAsync(
+        var changed = await notes.UpdateAsync(
             accountId,
             noteId,
+            chapter.Id,
+            offsetSeconds,
             normalised,
             Stored(clock.GetUtcNow()),
             cancellationToken);

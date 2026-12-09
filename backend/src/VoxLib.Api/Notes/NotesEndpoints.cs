@@ -66,7 +66,7 @@ public static class NotesEndpoints
                     IAccountSession session,
                     CancellationToken cancellationToken) =>
                 {
-                    var errors = Validate(request);
+                    var errors = Validate(request.ChapterPosition, request.OffsetSeconds, request.Text);
 
                     if (errors.Count > 0)
                     {
@@ -124,15 +124,19 @@ public static class NotesEndpoints
                     IAccountSession session,
                     CancellationToken cancellationToken) =>
                 {
-                    if (request.Text is null)
+                    var errors = Validate(request.ChapterPosition, request.OffsetSeconds, request.Text);
+
+                    if (errors.Count > 0)
                     {
-                        return InvalidNote(TextProblem());
+                        return InvalidNote(errors);
                     }
 
-                    var outcome = await book.ChangeTextAsync(
+                    var outcome = await book.ChangeAsync(
                         session.Current,
                         bookSlug,
                         noteId,
+                        request.ChapterPosition!.Value,
+                        request.OffsetSeconds!.Value,
                         request.Text,
                         cancellationToken);
 
@@ -141,6 +145,14 @@ public static class NotesEndpoints
                         WriteNoteOutcome.Written written => Results.Ok(ToResponse(written.Note)),
                         WriteNoteOutcome.NotSignedIn => Results.Unauthorized(),
                         WriteNoteOutcome.InvalidText => InvalidNote(TextProblem()),
+
+                        // A 400 and not a 404: the address names a note that
+                        // exists, and a 404 would read as "the note is gone".
+                        WriteNoteOutcome.NoSuchChapter => InvalidNote(
+                            new Dictionary<string, string[]>
+                            {
+                                ["chapterPosition"] = ["The book has no chapter at that position."],
+                            }),
 
                         // One answer for no such note, another account's and
                         // another book's, so an id tells nothing about anyone.
@@ -152,7 +164,7 @@ public static class NotesEndpoints
                 })
             .AddEndpointFilter<AntiforgeryGuard>()
             .WithName("ChangeBookNote")
-            .WithSummary("Change the text of one of the caller's notes")
+            .WithSummary("Change the chapter, moment and text of one of the caller's notes")
             .Produces<NoteResponse>()
             .ProducesValidationProblem()
             .Produces(StatusCodes.Status401Unauthorized)
@@ -199,21 +211,21 @@ public static class NotesEndpoints
     /// the chapter exists is the book's question, and whether the text fits is
     /// the note's; both are answered in the orchestrator.
     /// </summary>
-    private static Dictionary<string, string[]> Validate(CreateNoteRequest request)
+    private static Dictionary<string, string[]> Validate(int? chapterPosition, int? offsetSeconds, string? text)
     {
         var errors = new Dictionary<string, string[]>();
 
-        if (request.ChapterPosition is not >= 1)
+        if (chapterPosition is not >= 1)
         {
             errors["chapterPosition"] = ["A chapter position of 1 or more is required."];
         }
 
-        if (request.OffsetSeconds is not >= 0)
+        if (offsetSeconds is not >= 0)
         {
             errors["offsetSeconds"] = ["An offset of 0 seconds or more is required."];
         }
 
-        if (request.Text is null)
+        if (text is null)
         {
             errors[TextField] = TextProblem()[TextField];
         }
