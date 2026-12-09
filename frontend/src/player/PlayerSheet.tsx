@@ -34,24 +34,21 @@ import { CheckIcon, CloseIcon } from '../components/icons'
  * viewport's bottom (`--sheet-anchor-x`, `--sheet-anchor-bottom`). Below 40em
  * it rises from the bottom and ignores both. The numbers are measured on open
  * and again on resize. When the opener has too little room above it, the sheet
- * is centred in the viewport instead (`data-centered`).
+ * is centred in the viewport instead (`data-centered`): by default when the
+ * sheet's own height, measured, does not fit above the opener (014 R5), so a
+ * taller sheet is centred and not scrolled; a sheet that knows better passes
+ * `room`.
  *
  * The dialog is opaque (`--surface`), as every region that holds text must be
  * (CLAUDE.md, axe stops at the first background it cannot read).
  */
-/**
- * The height, in pixels, a sheet needs above its opener to stand there: the
- * note's composer is the tallest. Less than this and it is centred instead.
- */
-const SHEET_ROOM = 440
-
 export function PlayerSheet({
   title,
   opener,
   onClose,
   initialFocus,
   className,
-  room = SHEET_ROOM,
+  room,
   children,
 }: {
   title: string
@@ -66,7 +63,11 @@ export function PlayerSheet({
   initialFocus?: RefObject<HTMLElement | null>
   /** An extra class, for a sheet that sets its own width. */
   className?: string
-  /** The height the sheet needs above its opener to stand there; see `SHEET_ROOM`. */
+  /**
+   * The height the sheet needs above its opener to stand there. By default its
+   * own measured height and a margin, which is right for every sheet whose
+   * height does not depend on the room it is given.
+   */
   room?: number
   children: ReactNode
 }) {
@@ -128,7 +129,11 @@ export function PlayerSheet({
       element.style.setProperty('--sheet-anchor-bottom', `${window.innerHeight - box.top}px`)
       // An opener near the top of the screen (the notes tab's button) leaves no
       // room above it for a sheet; the sheet is centred in the viewport then.
-      element.toggleAttribute('data-centered', box.top < room)
+      // The sheet stands `--space-2` above the opener and keeps `--space-4`
+      // from the top of the viewport; twice its own padding (`--space-4`) covers both.
+      const margin = 2 * parseFloat(getComputedStyle(element).paddingTop)
+
+      element.toggleAttribute('data-centered', box.top < (room ?? element.scrollHeight + margin))
     }
 
     place()

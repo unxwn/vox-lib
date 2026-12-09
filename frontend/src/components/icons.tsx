@@ -254,6 +254,25 @@ export function CloseIcon(props: StrokeIconProps) {
   )
 }
 
+/** A horizontal stroke: «Менше» in the sleep timer's custom row. */
+export function MinusIcon(props: StrokeIconProps) {
+  return (
+    <StrokeIcon {...props}>
+      <path d="M5 12h14" />
+    </StrokeIcon>
+  )
+}
+
+/** A horizontal and a vertical stroke: «Більше» in the sleep timer's custom row. */
+export function PlusIcon(props: StrokeIconProps) {
+  return (
+    <StrokeIcon {...props}>
+      <path d="M5 12h14" />
+      <path d="M12 5v14" />
+    </StrokeIcon>
+  )
+}
+
 /** The canvas's own moon, for the sleep timer (009 contracts/ui.md section 5). */
 export function MoonIcon(props: StrokeIconProps) {
   return (

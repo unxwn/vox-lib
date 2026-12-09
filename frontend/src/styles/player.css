@@ -927,6 +927,7 @@
 /* «Зупиниться через 23:41» and its «Вимкнути», above the timer's chips. */
 .sheet__status {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
@@ -975,6 +976,12 @@
 
 .sheet__button:hover {
   background-color: var(--surface-sunk);
+}
+
+/* Nothing to do now: still focusable and named, and quieter. */
+.sheet__button[aria-disabled='true'] {
+  color: var(--text-muted);
+  cursor: default;
 }
 
 /*
@@ -1097,12 +1104,132 @@
   grid-template-columns: repeat(auto-fill, minmax(3.5rem, 1fr));
 }
 
+/*
+ * The timer sheet's presets (014 R5): three columns at every width, and «До
+ * кінця розділу» across the whole last row. Seven durations and the chapter fit
+ * the sheet without scrolling at 390 by 640. Not four from 40em, as the
+ * contract had it: the desktop sheet is 23rem, so a fourth column leaves a
+ * chip 77px, which «1 год 35 хв» overflows.
+ */
 .chips--timer {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
-.chips--timer .chip:last-child {
+.chips--timer .chip--chapter {
   grid-column: 1 / -1;
+}
+
+/* The listener's own last time: the value over «свій», like the speed sheet's
+   1× over «звичайна», at the chips' normal size. The check goes beside the
+   note, on its line, where there is room, and not beside the value, which can
+   fill a chip at 320px. */
+.chips--timer .chip--own .chip__face {
+  flex-direction: column;
+  gap: 0;
+  padding: 0;
+  line-height: 1.15;
+}
+
+.chips--timer .chip--own .chip__note {
+  font-size: 0.6875rem;
+}
+
+.chips--timer .chip--own .chip__check {
+  position: absolute;
+  bottom: 5px;
+  left: calc(50% - 1.625rem);
+  width: 10px;
+  height: 10px;
+}
+
+/* The extensions of a running timer, a row of their own in the status block. */
+.sheet__extend {
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.sheet__extend-note {
+  margin: 0;
+  color: var(--text);
+  font-size: var(--text-xs);
+}
+
+/* «Свій час» (014 R2): one row, «−», the field, «+», «Запустити», and under it
+   what the field says in hours and minutes. */
+.timer-custom__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.timer-custom__step {
+  background-color: var(--surface-chrome);
+  border: 1px solid var(--border-control);
+}
+
+.timer-custom__step:hover {
+  background-color: var(--surface-sunk);
+}
+
+.timer-custom__field {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 4.5rem;
+}
+
+.timer-custom__input {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  min-height: var(--target-min);
+  padding: 0 2.25rem 0 var(--space-2);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-base);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+  background-color: var(--surface-sunk);
+  border: 1px solid var(--border-control);
+  border-radius: 0.875rem;
+}
+
+.timer-custom__input:focus-visible {
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: var(--focus-offset);
+}
+
+.timer-custom__input[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+
+/* The unit is drawn inside the field's box and is not part of what is typed. */
+.timer-custom__unit {
+  position: absolute;
+  top: 50%;
+  right: var(--space-3);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+
+.timer-custom__readout {
+  margin: var(--space-2) 0 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.timer-custom__readout--invalid {
+  color: var(--danger);
+}
+
+@media (max-width: 23.75em) {
+  .timer-custom__row .sheet__button {
+    padding: 0 var(--space-3);
+  }
 }
 
 /* The whole 44px label is the target, and the native radio is laid over it

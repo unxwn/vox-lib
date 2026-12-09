@@ -30,9 +30,12 @@ import { PreviewPlayer, type PreviewOutcome } from './preview'
 import { needsRecovery, RecordingAddresses, type GrantFailure } from './recordingAccess'
 import { readSkipIntervals, writeSkipIntervals, type SkipIntervals } from './skipIntervals'
 import {
+  accessibleName,
   arm,
   chapterRemainingMs,
   due,
+  extend,
+  extendToNextChapter,
   fadeGain,
   fading,
   hold,
@@ -296,6 +299,12 @@ export type PlayerContextValue = {
    * time again starts over.
    */
   setSleepTimer: (choice: SleepChoice) => void
+  /**
+   * Extends a running timer without closing anything (014 R4): by 5 or 15
+   * minutes up to 8 hours, or «До кінця розділу» by one chapter. Ends the
+   * fade as choosing another time does, and says the new state once.
+   */
+  extendSleepTimer: (by: 5 | 15 | 'chapter') => void
   /**
    * Pauses for the note sheet, if audio was playing, and says where it is: the
    * chapter and the whole second the note will belong to.
@@ -866,6 +875,23 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       applySleep(arm(choice, playing, performance.now()))
     },
     [applySleep, restoreVolume],
+  )
+
+  const extendSleepTimer = useCallback(
+    (by: 5 | 15 | 'chapter') => {
+      const now = performance.now()
+      const next =
+        by === 'chapter' ? extendToNextChapter(sleep.timer) : extend(sleep.timer, by, now)
+
+      if (next === sleep.timer) {
+        return
+      }
+
+      restoreVolume()
+      applySleep(next)
+      announce(`${accessibleName(next, now)}.`)
+    },
+    [announce, applySleep, restoreVolume, sleep],
   )
 
   /**
@@ -1832,7 +1858,13 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       // at its beginning, paused, and that start is saved, so none of it is
       // heard and the book page offers to continue from it. Only the timer's
       // stop is said, not the chapter it holds.
-      if (sleep.timer.kind === 'chapter') {
+      //
+      // Extended by one chapter (014 R4), this end is only passed: the next
+      // chapter plays on as any chapter does, and the stop waits for the one
+      // after it.
+      if (sleep.timer.kind === 'chapter' && sleep.timer.ends === 2) {
+        applySleep({ kind: 'chapter', ends: 1 })
+      } else if (sleep.timer.kind === 'chapter') {
         if (endedAt !== null) {
           recordNow((owner) => history.record.timerStopped(owner, endedAt))
         }
@@ -1969,6 +2001,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         wayBack,
         takeWayBack: actTakeWayBack,
         setSleepTimer,
+        extendSleepTimer,
         pauseForNote,
         resumeAfterNote,
         preview,

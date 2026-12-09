@@ -11,8 +11,15 @@ import {
   hold,
   remaining,
   run,
-  SLEEP_CHOICES,
+  SLEEP_PRESETS,
   view,
+  canExtend,
+  durationLabel,
+  extend,
+  extendToNextChapter,
+  nextStep,
+  parseMinutes,
+  presetsWith,
   type SleepTimer,
 } from '../../src/player/sleepTimer.ts'
 
@@ -24,17 +31,17 @@ import {
 const MINUTE = 60_000
 
 /** A timer of minutes with `left` ms remaining at the moment it was last held or armed. */
-function held(minutes: 15 | 30 | 45 | 60, left: number): SleepTimer {
+function held(minutes: number, left: number): SleepTimer {
   return { kind: 'minutes', minutes, remainingMs: left, since: null }
 }
 
 describe('arming', () => {
-  test('lists the six choices in the menu order', () => {
-    assert.deepEqual([...SLEEP_CHOICES], ['off', 15, 30, 45, 60, 'chapter'])
+  test('lists the presets in the sheet order', () => {
+    assert.deepEqual([...SLEEP_PRESETS], [10, 15, 20, 30, 45, 60, 'chapter'])
   })
 
   test('every time starts at its full length, running only while playing', () => {
-    for (const minutes of [15, 30, 45, 60] as const) {
+    for (const minutes of [10, 25, 60, 95] as const) {
       assert.deepEqual(arm(minutes, true, 1000), {
         kind: 'minutes',
         minutes,
@@ -51,7 +58,7 @@ describe('arming', () => {
   })
 
   test('the chapter choice and off carry no time', () => {
-    assert.deepEqual(arm('chapter', true, 5), { kind: 'chapter' })
+    assert.deepEqual(arm('chapter', true, 5), { kind: 'chapter', ends: 1 })
     assert.deepEqual(arm('off', true, 5), { kind: 'off' })
   })
 
@@ -100,7 +107,7 @@ describe('counting and holding', () => {
   })
 
   test('the other kinds are never changed by either', () => {
-    for (const timer of [{ kind: 'off' }, { kind: 'chapter' }] as const) {
+    for (const timer of [{ kind: 'off' }, { kind: 'chapter', ends: 1 }] as const) {
       assert.equal(run(timer, 1), timer)
       assert.equal(hold(timer, 1), timer)
     }
@@ -122,7 +129,7 @@ describe('due', () => {
 
   test('is never true for the other kinds, or for a held timer with time left', () => {
     assert.equal(due({ kind: 'off' }, 1e9), false)
-    assert.equal(due({ kind: 'chapter' }, 1e9), false)
+    assert.equal(due({ kind: 'chapter', ends: 1 }, 1e9), false)
     assert.equal(due(held(15, 1), 1e9), false)
   })
 })
@@ -148,8 +155,12 @@ describe('what the control shows', () => {
   test('off and the chapter choice', () => {
     assert.equal(face({ kind: 'off' }, 0), 'Таймер')
     assert.equal(accessibleName({ kind: 'off' }, 0), 'Таймер сну: вимкнено')
-    assert.equal(face({ kind: 'chapter' }, 0), 'Таймер: до кінця розділу')
-    assert.equal(accessibleName({ kind: 'chapter' }, 0), 'Таймер сну: до кінця розділу')
+    assert.equal(face({ kind: 'chapter', ends: 1 }, 0), 'Таймер: до кінця розділу')
+    assert.equal(accessibleName({ kind: 'chapter', ends: 1 }, 0), 'Таймер сну: до кінця розділу')
+    assert.equal(
+      accessibleName({ kind: 'chapter', ends: 2 }, 0),
+      'Таймер сну: до кінця наступного розділу',
+    )
   })
 
   test('the noun takes the form its number asks for', () => {
@@ -208,11 +219,13 @@ describe('the fade', () => {
   })
 
   test('the chapter choice fades only while audio plays and inside the last 10 seconds', () => {
-    const timer: SleepTimer = { kind: 'chapter' }
+    const timer: SleepTimer = { kind: 'chapter', ends: 1 }
 
     assert.equal(fading(timer, 0, 9_999), true)
     assert.equal(fading(timer, 0, 10_000), false)
     assert.equal(fading(timer, 0, null), false)
+    // With a chapter still to go after this one, nothing fades at this one's end.
+    assert.equal(fading({ kind: 'chapter', ends: 2 }, 0, 5_000), false)
     assert.equal(fading({ kind: 'off' }, 0, 1), false)
   })
 })
@@ -234,8 +247,127 @@ describe('the view', () => {
       face: 'Таймер 45:00',
       name: 'Таймер сну: ще 45 хвилин',
       fading: false,
+      ends: 0,
+      canAdd5: true,
+      canAdd15: true,
     })
     assert.equal(view(null, { kind: 'off' }, 0, false).choice, 'off')
-    assert.equal(view(null, { kind: 'chapter' }, 0, false).choice, 'chapter')
+    assert.equal(view(null, { kind: 'chapter', ends: 1 }, 0, false).choice, 'chapter')
+    assert.equal(view(null, { kind: 'chapter', ends: 2 }, 0, false).ends, 2)
+    assert.equal(view(null, { kind: 'off' }, 0, false).ends, 0)
+  })
+
+  test('changes when the room to extend changes', () => {
+    const near = held(480, 470 * MINUTE)
+    const first = view(null, near, 0, false)
+
+    assert.equal(first.canAdd5, true)
+    assert.equal(first.canAdd15, false)
+    assert.equal(view(first, held(480, 475 * MINUTE + 1), 0, false).canAdd5, false)
+  })
+})
+
+describe('the lengths', () => {
+  test('are worded short', () => {
+    const labels: [number, string][] = [
+      [10, '10 хв'],
+      [60, '1 год'],
+      [95, '1 год 35 хв'],
+      [480, '8 год'],
+      [125, '2 год 5 хв'],
+    ]
+
+    for (const [minutes, label] of labels) {
+      assert.equal(durationLabel(minutes), label)
+    }
+  })
+
+  test('the remembered one joins the presets in order, and never twice', () => {
+    assert.deepEqual(presetsWith(null), [10, 15, 20, 30, 45, 60, 'chapter'])
+    assert.deepEqual(presetsWith(25), [10, 15, 20, 25, 30, 45, 60, 'chapter'])
+    assert.deepEqual(presetsWith(30), [10, 15, 20, 30, 45, 60, 'chapter'])
+    assert.deepEqual(presetsWith(95), [10, 15, 20, 30, 45, 60, 95, 'chapter'])
+  })
+})
+
+describe('the custom time', () => {
+  test('moves to the next or previous multiple of 5, within 1 and 480', () => {
+    const steps: [number, 1 | -1, number][] = [
+      [23, 1, 25],
+      [23, -1, 20],
+      [25, 1, 30],
+      [25, -1, 20],
+      [1, -1, 1],
+      [3, -1, 1],
+      [478, 1, 480],
+      [480, 1, 480],
+    ]
+
+    for (const [value, direction, expected] of steps) {
+      assert.equal(nextStep(value, direction), expected, `${value} ${direction}`)
+    }
+  })
+
+  test('is read from digits, from 1 to 480', () => {
+    assert.deepEqual(parseMinutes('95'), { ok: true, minutes: 95 })
+    assert.deepEqual(parseMinutes('007'), { ok: true, minutes: 7 })
+    assert.deepEqual(parseMinutes('480'), { ok: true, minutes: 480 })
+
+    for (const text of ['', '0', '481', 'abc', '2.5']) {
+      assert.deepEqual(parseMinutes(text), { ok: false }, text)
+    }
+  })
+
+  test('arms at any length', () => {
+    assert.deepEqual(arm(95, true, 0), {
+      kind: 'minutes',
+      minutes: 95,
+      remainingMs: 5_700_000,
+      since: 0,
+    })
+  })
+})
+
+describe('extending', () => {
+  test('adds to what is left and keeps counting or holding as it was', () => {
+    const paused = extend(held(10, 7 * MINUTE), 15, 0)
+
+    assert.deepEqual(paused, held(10, 22 * MINUTE))
+
+    const running = extend(arm(10, true, 100), 5, 100 + MINUTE)
+
+    assert.equal(running.kind === 'minutes' && running.since, 100)
+    assert.equal(remaining(running, 100 + MINUTE), 14 * MINUTE)
+  })
+
+  test('stops at 8 hours', () => {
+    assert.equal(remaining(extend(held(480, 470 * MINUTE), 15, 0), 0), 480 * MINUTE)
+  })
+
+  test('leaves a timer that is not of minutes as it is', () => {
+    const chapter: SleepTimer = { kind: 'chapter', ends: 1 }
+
+    assert.equal(extend(chapter, 5, 0), chapter)
+    assert.equal(extend({ kind: 'off' }, 5, 0).kind, 'off')
+  })
+
+  test('is offered only while the result stays within 8 hours', () => {
+    assert.equal(canExtend(held(480, 470 * MINUTE), 5, 0), true)
+    assert.equal(canExtend(held(480, 470 * MINUTE), 15, 0), false)
+    assert.equal(canExtend(held(480, 465 * MINUTE), 15, 0), true)
+    assert.equal(canExtend({ kind: 'chapter', ends: 1 }, 5, 0), false)
+  })
+
+  test('the chapter choice reaches one chapter further, once', () => {
+    assert.deepEqual(extendToNextChapter({ kind: 'chapter', ends: 1 }), {
+      kind: 'chapter',
+      ends: 2,
+    })
+
+    const twice: SleepTimer = { kind: 'chapter', ends: 2 }
+    const off: SleepTimer = { kind: 'off' }
+
+    assert.equal(extendToNextChapter(twice), twice)
+    assert.equal(extendToNextChapter(off), off)
   })
 })

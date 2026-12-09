@@ -19,7 +19,7 @@ the existing comment style (why, not what). Run a subset of specs with
 
 ## Phase 1: Setup
 
-- [ ] T001 Read `CLAUDE.md` (Gotchas in full), `.specify/memory/constitution.md`, and in
+- [x] T001 Read `CLAUDE.md` (Gotchas in full), `.specify/memory/constitution.md`, and in
   `specs/014-player-polish/`: spec.md, research.md, data-model.md, contracts/ui.md. Confirm
   `curl -s localhost:5080/health` answers and `http://localhost:5173/` serves; if not, start
   `pnpm dev` detached as CLAUDE.md describes, wait for the API, then warm the web server with one
@@ -45,7 +45,7 @@ running timer (FR-001 to FR-005).
 
 ### Tests first
 
-- [ ] T003 [P] [US1] Extend `frontend/tests/unit/sleepTimer.test.ts` (data-model.md section 1):
+- [x] T003 [P] [US1] Extend `frontend/tests/unit/sleepTimer.test.ts` (data-model.md section 1):
   replace the `SLEEP_CHOICES` assertion with `SLEEP_PRESETS` equal to
   `[10, 15, 20, 30, 45, 60, 'chapter']`; widen the `held()` helper to `minutes: number`; add cases
   for `durationLabel` (10 → «10 хв», 60 → «1 год», 95 → «1 год 35 хв», 480 → «8 год», 125 →
@@ -60,11 +60,11 @@ running timer (FR-001 to FR-005).
   `chapterMs` 5000 and true for `ends: 1`; `accessibleName` for `ends: 2` is «Таймер сну: до кінця
   наступного розділу»; `view` exposes `ends` (0 for off and minutes) and `canAdd5`, `canAdd15`.
   Run `pnpm --filter frontend test:unit`: it fails
-- [ ] T004 [P] [US1] Create `frontend/tests/unit/customSleepMinutes.test.ts` modelled on
+- [x] T004 [P] [US1] Create `frontend/tests/unit/customSleepMinutes.test.ts` modelled on
   `frontend/tests/unit/playbackRate.test.ts` (same `localStorage` stand-in): nothing stored →
   null; «25» → 25; «0», «481», «2.5», «abc» → null; a throwing `getItem` → null; `write(95)` stores
   «95»; a throwing `setItem` does not throw. Run it: it fails (no module)
-- [ ] T005 [P] [US1] Rewrite the timer sheet test in `frontend/tests/a11y/player-sheets.spec.ts`
+- [x] T005 [P] [US1] Rewrite the timer sheet test in `frontend/tests/a11y/player-sheets.spec.ts`
   («timer: opens on the first chip…»): the chip faces are `['10 хв', '15 хв', '20 хв', '30 хв',
   '45 хв', '1 год', 'До кінця розділу']` with nothing stored; focus on «10 хв»; ArrowDown checks
   «15 хв». Add to the same `describe`, each test clearing `voxlib.sleepTimerCustomMinutes` in an
@@ -93,7 +93,7 @@ running timer (FR-001 to FR-005).
   and no `color-contrast` incompletes with the sheet open: idle, running with extensions, and with
   an invalid value.
   Run it: it fails
-- [ ] T006 [P] [US1] Update `frontend/tests/a11y/player-sleep-timer.spec.ts`: `CHIPS` becomes the
+- [x] T006 [P] [US1] Update `frontend/tests/a11y/player-sleep-timer.spec.ts`: `CHIPS` becomes the
   seven faces; the SC-001 keystroke test asserts every preset is reached from the dock item in at
   most 8 keystrokes (Enter to open, up to 6 arrows, Enter) and the custom row is reached by Tab
   after the presets. Add, using the file's `page.clock` rules (installed before navigation, moved
@@ -109,21 +109,21 @@ running timer (FR-001 to FR-005).
 
 ### Implementation
 
-- [ ] T007 [US1] Implement R1 and R4's pure parts in `frontend/src/player/sleepTimer.ts`: the types
+- [x] T007 [US1] Implement R1 and R4's pure parts in `frontend/src/player/sleepTimer.ts`: the types
   and constants of data-model.md section 1; `durationLabel`, `presetsWith`, `nextStep`,
   `parseMinutes`, `extend`, `extendToNextChapter`, `canExtend`; `arm` takes any minutes and
   `{ kind: 'chapter', ends: 1 }` for 'chapter'; `fading` is true for the chapter kind only when
   `ends === 1`; `accessibleName` adds the `ends: 2` wording; `SleepTimerView` gains `ends: 0 | 1 |
   2`, `canAdd5`, `canAdd15` and `view` compares them too. Remove `SLEEP_CHOICES` and `SLEEP_LABELS`.
   Update the module's doc comments to say 014 widened the lengths. T003 passes
-- [ ] T008 [P] [US1] Create `frontend/src/player/customSleepMinutes.ts` (R3), shaped like
+- [x] T008 [P] [US1] Create `frontend/src/player/customSleepMinutes.ts` (R3), shaped like
   `frontend/src/player/playbackRate.ts`: key `voxlib.sleepTimerCustomMinutes`,
   `readCustomMinutes(): number | null`, `writeCustomMinutes(minutes: number): void`, every access in
   `try`/`catch`. T004 passes
-- [ ] T009 [P] [US1] Add `MinusIcon` and `PlusIcon` to `frontend/src/components/icons.tsx` as
+- [x] T009 [P] [US1] Add `MinusIcon` and `PlusIcon` to `frontend/src/components/icons.tsx` as
   `StrokeIconProps` icons in the style of `CloseIcon` (a 24 unit viewBox, one horizontal stroke; one
   horizontal and one vertical), `aria-hidden` like the others
-- [ ] T010 [US1] In `frontend/src/player/PlayerProvider.tsx`: `setSleepTimer` accepts the widened
+- [x] T010 [US1] In `frontend/src/player/PlayerProvider.tsx`: `setSleepTimer` accepts the widened
   `SleepChoice`; add `extendSleepTimer: (by: 5 | 15 | 'chapter') => void` to
   `PlayerContextValue` and the context value (R4): `restoreVolume()`, then `applySleep(extend(...))`
   or `applySleep(extendToNextChapter(...))`, then `announce(`${accessibleName(next, now)}.`)`; in
@@ -131,11 +131,11 @@ running timer (FR-001 to FR-005).
   'chapter', ends: 1 }` and fall through to the normal `switchTo` that plays the next chapter;
   `ends === 1` keeps today's hold. Update `SleepTimerStore` for the new view fields. Nothing else in
   the timer's 009 behaviour changes (FR-005)
-- [ ] T011 [US1] In `frontend/src/player/PlayerSheet.tsx` replace the fixed `SHEET_ROOM` test in
+- [x] T011 [US1] In `frontend/src/player/PlayerSheet.tsx` replace the fixed `SHEET_ROOM` test in
   `place()` with the dialog's own height: centred when `box.top < element.scrollHeight +
   margin`, where margin is the `--space-4` value read once from computed style (R5); keep the doc
   comment's placement paragraph true
-- [ ] T012 [US1] Rebuild `TimerSheet` in `frontend/src/player/SleepTimerControl.tsx` to
+- [x] T012 [US1] Rebuild `TimerSheet` in `frontend/src/player/SleepTimerControl.tsx` to
   contracts/ui.md section 1: the status block with «Вимкнути» and the extension buttons (from
   `ends`, `canAdd5`, `canAdd15`, and the last-chapter check from `usePlayer().state`; a button
   that would pass 8 hours gets `aria-disabled="true"` and the status adds «Не більше 8 годин.»); the
@@ -151,14 +151,14 @@ running timer (FR-001 to FR-005).
   `writeCustomMinutes(minutes)`, `onClose()`; if not, focus the field. Pressing «До кінця
   наступного розділу» moves focus to «Вимкнути» since the button goes. Update the component's doc
   comment (presets, custom row, extensions, what is announced)
-- [ ] T013 [US1] Styles in `frontend/src/styles/player.css`: `.chips--timer` three columns below
+- [x] T013 [US1] Styles in `frontend/src/styles/player.css`: `.chips--timer` three columns below
   40em and four from 40em with the chapter chip spanning the row (replace the `:last-child` rule so
   it targets the chapter chip by a class `chip--chapter` set in T012); `.chip--own .chip__face`
   stacked like `.chip--default .chip__face` at the normal size; `.sheet__extend` row; the custom
   row (`.timer-custom`, one flex row, 44 px buttons, field `flex: 1; min-width: 4.5rem`, the suffix
   inside the field's box); the field reusing `.note-field`'s colours and focus ring and its
   `aria-invalid` border; the readout `--text-muted`, `--danger` when invalid. Tokens only
-- [ ] T014 [US1] Run `pnpm --filter frontend test:unit`, then
+- [x] T014 [US1] Run `pnpm --filter frontend test:unit`, then
   `pnpm --filter frontend exec playwright test tests/a11y/player-sheets.spec.ts
   tests/a11y/player-sleep-timer.spec.ts tests/a11y/player-layout.spec.ts
   tests/a11y/target-size.spec.ts`; fix until green; then `pnpm format:check && pnpm lint && pnpm

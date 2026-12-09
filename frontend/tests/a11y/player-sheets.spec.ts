@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { BOOK } from './pages'
 import { signIn } from './session-fixture'
-import { waitForHydration } from './support'
+import { expandPlayer, waitForHydration } from './support'
 
 /**
  * User Story 1 of 011: the dock of actions in the expanded player and the one
@@ -54,9 +54,8 @@ async function startAndExpand(page: Page) {
   await expect
     .poll(() => page.evaluate(() => document.querySelector('audio')?.paused), { timeout: 10_000 })
     .toBe(false)
-  const toggle = player(page).getByRole('button', { name: 'Розгорнути програвач' })
-  await toggle.click()
-  await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  // The chapter's play control opens the view itself (014 FR-006).
+  await expandPlayer(page)
   await expect(dock(page)).toBeVisible()
 }
 
@@ -240,7 +239,9 @@ test.describe('the dock and its sheets, signed in', () => {
     const sheet = page.getByRole('dialog', { name: 'Таймер сну' })
     await expect(sheet).toBeVisible()
     await expect(sheet.locator('.chip__face')).toHaveText([
+      '10 хв',
       '15 хв',
+      '20 хв',
       '30 хв',
       '45 хв',
       '1 год',
@@ -248,30 +249,30 @@ test.describe('the dock and its sheets, signed in', () => {
     ])
     // No timer: nothing is chosen, and focus is on the first chip.
     await expect(sheet.getByRole('radio', { checked: true })).toHaveCount(0)
-    await expect(sheet.getByRole('radio', { name: '15 хв', exact: true })).toBeFocused()
+    await expect(sheet.getByRole('radio', { name: '10 хв', exact: true })).toBeFocused()
     await expect(sheet.getByText('Зупиниться через')).toHaveCount(0)
 
     // The arrows choose, which starts the timer: the sheet stays and shows it.
     await page.keyboard.press('ArrowDown')
-    await expect(sheet.getByRole('radio', { name: '30 хв', exact: true })).toBeChecked()
+    await expect(sheet.getByRole('radio', { name: '15 хв', exact: true })).toBeChecked()
     await expect(sheet.getByText('Зупиниться через')).toBeVisible()
     await expect(sheet.getByRole('button', { name: 'Вимкнути', exact: true })).toBeVisible()
 
     await page.keyboard.press('Enter')
     await expect(sheet).toHaveCount(0)
     await expect(opener).toBeFocused()
-    await expect(opener).toHaveAccessibleName(/^Таймер сну: ще (29|30) хвилин/)
+    await expect(opener).toHaveAccessibleName(/^Таймер сну: ще (14|15) хвилин/)
     // The dock shows the clock where the word was.
     await expect
       .poll(() =>
         opener.locator('.dock-item__word').evaluate((e) => getComputedStyle(e, '::after').content),
       )
-      .toMatch(/^"(29|30):\d\d"$/)
+      .toMatch(/^"(14|15):\d\d"$/)
 
     // Open again: the running timer is shown, and «Вимкнути» stops it.
     await opener.click()
     await expect(sheet.getByText('Зупиниться через')).toBeVisible()
-    await expect(sheet.getByRole('radio', { name: '30 хв', exact: true })).toBeFocused()
+    await expect(sheet.getByRole('radio', { name: '15 хв', exact: true })).toBeFocused()
     await sheet.getByRole('button', { name: 'Вимкнути', exact: true }).click()
     await expect(sheet).toHaveCount(0)
     await expect(opener).toBeFocused()
@@ -283,6 +284,314 @@ test.describe('the dock and its sheets, signed in', () => {
     await sheet.getByRole('radio', { name: 'До кінця розділу', exact: true }).click({ force: true })
     await expect(sheet).toHaveCount(0)
     await expect(opener).toHaveAccessibleName('Таймер сну: до кінця розділу')
+  })
+
+  // 014 US1: the custom row, the remembered time and the extensions of a running timer.
+  const CUSTOM_KEY = 'voxlib.sleepTimerCustomMinutes'
+
+  /** The player's one status region, not any other `role="status"` on the page. */
+  function statusRegion(page: Page) {
+    return page.locator('body > [role="status"]')
+  }
+
+  async function openTimer(page: Page) {
+    await item(page, 'timer').click()
+    const sheet = page.getByRole('dialog', { name: 'Таймер сну' })
+    await expect(sheet).toBeVisible()
+    return sheet
+  }
+
+  test.describe('the timer sheet: custom time and extensions', () => {
+    test.beforeEach(async ({ page }) => {
+      await page.addInitScript((key) => localStorage.removeItem(key), CUSTOM_KEY)
+    })
+
+    test('«+» three times from 25 then «Запустити» runs 40 minutes', async ({ page }) => {
+      await startAndExpand(page)
+      const sheet = await openTimer(page)
+      const field = sheet.getByRole('spinbutton', { name: 'Свій час' })
+
+      await expect(field).toHaveValue('25')
+      for (let press = 0; press < 3; press++) {
+        await sheet.getByRole('button', { name: 'Більше на 5 хвилин' }).click()
+      }
+
+      await expect(field).toHaveValue('40')
+      await sheet.getByRole('button', { name: 'Запустити' }).click()
+      await expect(sheet).toHaveCount(0)
+      await expect(item(page, 'timer')).toHaveAccessibleName(/^Таймер сну: ще (39|40) хвилин/)
+      await expect(item(page, 'timer')).toBeFocused()
+    })
+
+    test('typed digits read in hours and minutes, and Enter starts the timer', async ({ page }) => {
+      await startAndExpand(page)
+      const sheet = await openTimer(page)
+      const field = sheet.getByRole('spinbutton', { name: 'Свій час' })
+
+      await field.fill('95')
+      await expect(field).toHaveAccessibleDescription('1 год 35 хв')
+      await expect(field).toHaveAttribute('aria-valuetext', '1 година 35 хвилин')
+      await expect(field).toHaveAttribute('aria-valuenow', '95')
+
+      // Only digits are kept.
+      await field.fill('')
+      await field.pressSequentially('1a2-')
+      await expect(field).toHaveValue('12')
+
+      await field.fill('95')
+      await page.keyboard.press('Enter')
+      await expect(sheet).toHaveCount(0)
+      await expect(item(page, 'timer')).toHaveAccessibleName(/^Таймер сну: ще (94|95) хвилин/)
+    })
+
+    test('a value out of range is refused in words, and nothing starts', async ({ page }) => {
+      await startAndExpand(page)
+      const sheet = await openTimer(page)
+      const field = sheet.getByRole('spinbutton', { name: 'Свій час' })
+
+      for (const text of ['0', '481', '']) {
+        await field.fill(text)
+        await expect(sheet.getByText('Від 1 хвилини до 8 годин.')).toBeVisible()
+        await expect(field).toHaveAttribute('aria-invalid', 'true')
+        await expect(field).toHaveAccessibleDescription('Від 1 хвилини до 8 годин.')
+
+        await sheet.getByRole('button', { name: 'Запустити' }).click()
+        await expect(sheet).toBeVisible()
+        await expect(field).toBeFocused()
+        await expect(item(page, 'timer')).toHaveAccessibleName('Таймер сну: вимкнено')
+      }
+    })
+
+    test('the last custom time is offered as a chip of its own next time, unless it is a preset', async ({
+      page,
+    }) => {
+      await startAndExpand(page)
+      let sheet = await openTimer(page)
+
+      await sheet.getByRole('spinbutton', { name: 'Свій час' }).fill('95')
+      await sheet.getByRole('button', { name: 'Запустити' }).click()
+      await expect(sheet).toHaveCount(0)
+      expect(await page.evaluate((key) => localStorage.getItem(key), CUSTOM_KEY)).toBe('95')
+
+      sheet = await openTimer(page)
+      await expect(sheet.locator('.chip__face')).toHaveText([
+        '10 хв',
+        '15 хв',
+        '20 хв',
+        '30 хв',
+        '45 хв',
+        '1 год',
+        '1 год 35 хв свій',
+        'До кінця розділу',
+      ])
+      await expect(
+        sheet.getByRole('radio', { name: '1 год 35 хв свій', exact: true }),
+      ).toBeChecked()
+      await expect(sheet.getByRole('spinbutton', { name: 'Свій час' })).toHaveValue('95')
+      await page.keyboard.press('Escape')
+
+      // A remembered 30 is a preset already: no second chip.
+      await page.evaluate((key) => localStorage.setItem(key, '30'), CUSTOM_KEY)
+      sheet = await openTimer(page)
+      await expect(sheet.getByRole('radio')).toHaveCount(7)
+      await expect(sheet.getByRole('spinbutton', { name: 'Свій час' })).toHaveValue('30')
+    })
+
+    test('«+15 хв» extends a running timer, keeps the sheet open and says so', async ({ page }) => {
+      await startAndExpand(page)
+      let sheet = await openTimer(page)
+
+      await sheet.getByRole('radio', { name: '20 хв', exact: true }).click({ force: true })
+      await expect(sheet).toHaveCount(0)
+
+      sheet = await openTimer(page)
+      const plus = sheet.getByRole('button', { name: '+15 хв', exact: true })
+
+      await plus.click()
+      await expect(sheet).toBeVisible()
+      await expect(plus).toBeFocused()
+      await expect(statusRegion(page)).toHaveText(/^Таймер сну: ще (34|35) хвилин\.$/)
+      await expect(sheet.getByRole('radio', { name: '20 хв', exact: true })).toBeChecked()
+      await expect(sheet.locator('.sheet__status-value')).toHaveText(/^(34|35):\d\d$/)
+    })
+
+    test('stops extending at 8 hours and says so', async ({ page }) => {
+      // Keys and not clicks: a click waits for animation frames, which the
+      // paused clock never delivers (as in player-sleep-timer.spec.ts).
+      const open = async () => {
+        await item(page, 'timer').focus()
+        await page.keyboard.press('Enter')
+        const sheet = page.getByRole('dialog', { name: 'Таймер сну' })
+
+        await expect(sheet).toBeVisible()
+        return sheet
+      }
+
+      await page.clock.install()
+      await startAndExpand(page)
+      await page.clock.pauseAt(Date.now() + 1000)
+
+      let sheet = await open()
+
+      await sheet.getByRole('spinbutton', { name: 'Свій час' }).fill('480')
+      await sheet.getByRole('button', { name: 'Запустити' }).focus()
+      await page.keyboard.press('Enter')
+      await expect(sheet).toHaveCount(0)
+
+      for (let minute = 0; minute < 10; minute++) {
+        await page.clock.runFor(60_000)
+      }
+
+      sheet = await open()
+      const plus5 = sheet.getByRole('button', { name: '+5 хв', exact: true })
+      const plus15 = sheet.getByRole('button', { name: '+15 хв', exact: true })
+
+      await expect(plus15).toHaveAttribute('aria-disabled', 'true')
+      await expect(plus5).not.toHaveAttribute('aria-disabled', 'true')
+      await expect(sheet.getByText('Не більше 8 годин.')).toBeVisible()
+
+      // Disabled does nothing, and stays focusable.
+      await plus15.focus()
+      await expect(plus15).toBeFocused()
+      await page.keyboard.press('Enter')
+      await expect(plus5).not.toHaveAttribute('aria-disabled', 'true')
+      await expect(sheet.locator('.sheet__status-value')).toHaveText(/^7:5\d:\d\d$/)
+
+      // «+5 хв» fits twice, and then nothing more does.
+      await plus5.focus()
+      await page.keyboard.press('Enter')
+      await expect(sheet.locator('.sheet__status-value')).toHaveText(/^7:5\d:\d\d$/)
+      await expect(plus5).not.toHaveAttribute('aria-disabled', 'true')
+      await page.keyboard.press('Enter')
+      await expect(plus5).toHaveAttribute('aria-disabled', 'true')
+      await expect(sheet.locator('.sheet__status-value')).toHaveText(/^8:00:00$/)
+    })
+
+    test('the spinbutton keys, and «−» and «+» at the limits', async ({ page }) => {
+      await startAndExpand(page)
+      const sheet = await openTimer(page)
+      const field = sheet.getByRole('spinbutton', { name: 'Свій час' })
+
+      await field.fill('23')
+      await page.keyboard.press('ArrowUp')
+      await expect(field).toHaveValue('25')
+      await page.keyboard.press('ArrowDown')
+      await expect(field).toHaveValue('20')
+      await page.keyboard.press('PageUp')
+      await expect(field).toHaveValue('80')
+      await page.keyboard.press('PageDown')
+      await expect(field).toHaveValue('20')
+      await page.keyboard.press('Home')
+      await expect(field).toHaveValue('1')
+      await page.keyboard.press('End')
+      await expect(field).toHaveValue('480')
+
+      const less = sheet.getByRole('button', { name: 'Менше на 5 хвилин' })
+      const more = sheet.getByRole('button', { name: 'Більше на 5 хвилин' })
+
+      await expect(more).toHaveAttribute('aria-disabled', 'true')
+      await more.focus()
+      await expect(more).toBeFocused()
+      await page.keyboard.press('Enter')
+      await expect(field).toHaveValue('480')
+
+      await page.keyboard.press('Escape')
+      const again = await openTimer(page)
+
+      await again.getByRole('spinbutton', { name: 'Свій час' }).fill('1')
+      await expect(less).toHaveAttribute('aria-disabled', 'true')
+      await less.focus()
+      await expect(less).toBeFocused()
+    })
+
+    test('with a timer running and a remembered time the sheet does not scroll, and the custom row is one row', async ({
+      page,
+    }) => {
+      await page.addInitScript((key) => localStorage.setItem(key, '95'), CUSTOM_KEY)
+      await page.setViewportSize({ width: 390, height: 640 })
+      await startAndExpand(page)
+      let sheet = await openTimer(page)
+
+      await sheet.getByRole('radio', { name: '20 хв', exact: true }).click({ force: true })
+      sheet = await openTimer(page)
+      await expect(sheet.getByText('Зупиниться через')).toBeVisible()
+
+      const scroll = (element: Locator) =>
+        element.evaluate((node) => node.scrollHeight - node.clientHeight)
+
+      expect(await scroll(sheet), 'no scrolling at 390 by 640').toBeLessThanOrEqual(0)
+
+      const tops = await sheet
+        .locator('.timer-custom__row > *')
+        .evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().top))
+
+      expect(tops).toHaveLength(4)
+      expect(Math.max(...tops) - Math.min(...tops), 'one row').toBeLessThanOrEqual(2)
+
+      await page.keyboard.press('Escape')
+      await page.setViewportSize({ width: 1440, height: 900 })
+      sheet = await openTimer(page)
+      expect(await scroll(sheet), 'no scrolling at 1440 by 900').toBeLessThanOrEqual(0)
+    })
+
+    test('has no violations and no unmeasured contrast in any state', async ({ page }) => {
+      await startAndExpand(page)
+      let sheet = await openTimer(page)
+
+      const check = async (state: string) => {
+        const { violations } = await new AxeBuilder({ page }).analyze()
+        expect(
+          violations.map((violation) => `${violation.id}: ${violation.help}`),
+          `${state}: violations`,
+        ).toEqual([])
+
+        const inSheet = await new AxeBuilder({ page }).include('.sheet').analyze()
+        expect(
+          inSheet.incomplete
+            .filter((result) => result.id === 'color-contrast')
+            .flatMap((result) => result.nodes.map((node) => node.html.slice(0, 100))),
+          `${state}: unmeasured contrast`,
+        ).toEqual([])
+      }
+
+      await check('idle')
+
+      await sheet.getByRole('spinbutton', { name: 'Свій час' }).fill('95')
+      await sheet.getByRole('button', { name: 'Запустити' }).click()
+      sheet = await openTimer(page)
+      await sheet.getByRole('button', { name: '+5 хв', exact: true }).click()
+      await check('running, extended')
+
+      await sheet.getByRole('spinbutton', { name: 'Свій час' }).fill('481')
+      await check('invalid value')
+    })
+
+    test('no sideways scrolling at 320 with the custom row', async ({ page }) => {
+      await page.addInitScript((key) => localStorage.setItem(key, '95'), CUSTOM_KEY)
+      await page.setViewportSize({ width: 320, height: 640 })
+      await startAndExpand(page)
+      const sheet = await openTimer(page)
+
+      expect(
+        await sheet.evaluate((element) => element.scrollWidth - element.clientWidth),
+      ).toBeLessThanOrEqual(0)
+
+      // Every control of the row stays inside the sheet, and the chips hold their labels.
+      const outside = await sheet
+        .locator('.timer-custom__row > *')
+        .evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().right))
+      const edge = (await box(sheet)).x + (await box(sheet)).width
+
+      for (const right of outside) {
+        expect(right).toBeLessThanOrEqual(edge)
+      }
+
+      const clipped = await sheet
+        .locator('.chip__face')
+        .evaluateAll((faces) => faces.filter((face) => face.scrollWidth > face.clientWidth).length)
+
+      expect(clipped).toBe(0)
+    })
   })
 
   test('skip step: two groups, both changeable before closing, the buttons follow at once', async ({
