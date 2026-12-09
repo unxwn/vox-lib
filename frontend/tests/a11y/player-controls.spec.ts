@@ -896,9 +896,10 @@ test.describe('the player controls, signed in', () => {
     await expect(slider).toHaveValue(String(top))
 
     // A variable bit rate recording's duration is an estimate that the browser
-    // refines as more of it arrives (6757 became 6759 under load), and the
-    // player follows it, so the words are compared with the duration as it is
-    // when they are read, not as it was before End.
+    // refines as it loads (6757 became 6759 under load). The slider holds
+    // what End chose as «the end», not as the length of that moment, so the
+    // words follow the refinement: elapsed and total are both the length as it
+    // is when they are read, and never «1:52:37 з 1:52:39».
     await expect
       .poll(async () => {
         const now = Math.floor((await audio(page)).duration)
@@ -907,9 +908,12 @@ test.describe('the player controls, signed in', () => {
       })
       .toBe(true)
 
-    const final = Math.floor((await audio(page)).duration)
-    await expect.poll(async () => (await audio(page)).currentTime).toBeGreaterThanOrEqual(final)
-    expect((await audio(page)).currentTime).toBeLessThan(final + 1)
+    // The element itself went to the end it knew when End was pressed, which
+    // is the real end and not the top of the grid, and no further than the
+    // length it has settled on.
+    const final = (await audio(page)).duration
+    await expect.poll(async () => (await audio(page)).currentTime).toBeGreaterThanOrEqual(end)
+    expect((await audio(page)).currentTime).toBeLessThanOrEqual(final)
   })
 
   test('a seek near the end of the longest chapter plays within 3 seconds', async ({ page }) => {

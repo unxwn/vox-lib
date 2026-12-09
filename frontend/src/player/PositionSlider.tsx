@@ -56,6 +56,15 @@ const KEY_SECONDS: Partial<Record<string, number>> = {
  * Some screen readers announce a focused slider whenever either changes, which
  * would read the time out every second (FR-030). It shows what the person last
  * chose until focus leaves, then catches up.
+ *
+ * **What was chosen is held as chosen, not as clamped to the length of that
+ * moment.** A variable bit rate recording's length is an estimate that the
+ * browser refines while it loads, so `End` can be pressed while the length is
+ * a few seconds short of where it settles. A held value clamped to the old
+ * length would stay there while the total moved on, and a paused chapter would
+ * read «1:52:37 з 1:52:39» at its end. The held value keeps the top of the
+ * range (or the unclamped step), and what is shown is clamped to the length as
+ * it is now.
  */
 export function PositionSlider({ elapsed, duration, chapterOf, onSeek }: PositionSliderProps) {
   const id = useId()
@@ -113,7 +122,9 @@ export function PositionSlider({ elapsed, duration, chapterOf, onSeek }: Positio
 
     const target = Math.min(Math.max(shown + seconds, 0), end)
 
-    setHeld(target)
+    // Held past the length where the step goes past it, so a length that
+    // grows takes the shown value with it (see above).
+    setHeld(Math.min(Math.max(shown + seconds, 0), max))
     onSeek(target, 'step')
   }
 
@@ -132,7 +143,7 @@ export function PositionSlider({ elapsed, duration, chapterOf, onSeek }: Positio
         step={STEP_SECONDS}
         value={shown}
         aria-valuetext={positionInWords(shown, end)}
-        onChange={(event) => setHeld(Math.min(Number(event.target.value), end))}
+        onChange={(event) => setHeld(Number(event.target.value))}
         onKeyDown={onKeyDown}
         onFocus={() => setHeld(shown)}
         onBlur={() => setHeld(null)}

@@ -41,11 +41,13 @@ feature. VoiceOver on iOS and TalkBack on Android, each journey recorded in that
   seconds, so something remounts the dock in a loop. Run the suite with
   `--trace=retain-on-failure` until it fails and read the trace. `catalogue.spec.ts` "focus moves
   to the results heading when the page changes" fails the same way, beyond the HMR duplicate case.
-- **The slider's total can lag a refined duration by seconds** (seen 2026-12-09): a variable bit
-  rate recording's duration is an estimate the browser refines as it loads, and `PlayerProvider`
-  ignores `durationchange` while `switching`, so a paused chapter can say «1:52:37 з 1:52:39» at its
-  end. `player-controls.spec.ts` "End reaches the chapter's exact end" fails on it under the full
-  run. Fits 014 (player polish).
+- ~~**The slider's total can lag a refined duration by seconds** (seen 2026-12-09)~~ Fixed in 014.
+  The cause was not `switching` (it is never true when those `durationchange` events arrive) but
+  `PositionSlider`: pressing End held the value clamped to the length of that moment, so when the
+  browser refined the length, the total moved on and the elapsed stayed behind, «1:52:37 з 1:52:39».
+  The held value now keeps the top of the range and is clamped only when shown. The test now also
+  waits for nothing more than that: the element's own position stays where End put it, and the
+  browser's estimate of the length may overshoot the real one (6757 became 6768 while it read on).
 - **Dead CSS**: `.search__controls`, `.search__input`, `.search__form` in `catalogue.css`.
 - **Search without scripts**: `/search` is not prerendered, so with JavaScript off a search lands
   on an empty page.
@@ -85,7 +87,7 @@ feature. VoiceOver on iOS and TalkBack on Android, each journey recorded in that
   yellow, post-apocalyptic tone. The yellow leaves the ground band, which constitution 1.2.0
   (Decoration) allows where nothing is read: when it is built, narrow the band test in
   `contrast.spec.ts` to the regions under text, and revise 014's clarification 5 and R7. Preview code is commit `daa2157` on
-  `feature/player-polish`; nothing is built until the reworked variant is approved.
+  the branch `feature/worn-ground-preview`; nothing is built until the reworked variant is approved.
 - **Final brand name**: switch `SITE_NAME` in `frontend/src/brand.ts` and `Brand.cs`.
 - **Later**: speed and skip intervals synced across devices, offline downloads (V2), HLS (V2),
   recommendations (V4); see `docs/ARCHITECTURE.md` section 6.
