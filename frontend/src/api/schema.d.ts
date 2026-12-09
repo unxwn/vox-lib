@@ -101,7 +101,7 @@ export interface paths {
     post: operations["CreateBookNote"];
   };
   "/api/account/notes/{bookSlug}/{noteId}": {
-    /** Change the text of one of the caller's notes */
+    /** Change the chapter, moment and text of one of the caller's notes */
     put: operations["ChangeBookNote"];
     /** Remove one of the caller's notes */
     delete: operations["DeleteBookNote"];
@@ -174,6 +174,10 @@ export interface components {
       hasRecording: boolean;
     };
     ChangeNoteRequest: {
+      /** Format: int32 */
+      chapterPosition: null | number;
+      /** Format: int32 */
+      offsetSeconds: null | number;
       text: null | string;
     };
     Chapter: {
@@ -1025,7 +1029,7 @@ export interface operations {
       };
     };
   };
-  /** Change the text of one of the caller's notes */
+  /** Change the chapter, moment and text of one of the caller's notes */
   ChangeBookNote: {
     parameters: {
       path: {
