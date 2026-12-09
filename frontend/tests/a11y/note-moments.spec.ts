@@ -3,6 +3,7 @@ import { expect, test, type BrowserContext, type Locator, type Page } from '@pla
 import { elapsedInWords, positionInWords } from '../../src/player/timeInWords'
 import { BOOK } from './pages'
 import { signIn } from './session-fixture'
+import { clearSingleChapterBook, seedSingleChapterBook } from './single-chapter-fixture'
 import { waitForHydration } from './support'
 
 /**
@@ -580,5 +581,274 @@ test.describe('moving a note to another chapter', () => {
     await expect(composer(page)).toBeVisible()
     await expect(composer(page).getByRole('textbox', { name: 'Текст нотатки' })).toHaveValue(text)
     await expect(momentButton(page)).toBeFocused()
+  })
+})
+
+test.describe('changing the moment of a saved note', () => {
+  test.use({ storageState: STATE })
+
+  const FIRST = 'Перша збережена нотатка'
+  const SECOND = 'Друга збережена нотатка'
+
+  /** The player's own announcements: the status region outside its section. */
+  function announcements(page: Page) {
+    return page.locator('body > [role="status"]')
+  }
+
+  function bookNotes(page: Page) {
+    return page.getByRole('region', { name: 'Мої нотатки' })
+  }
+
+  function editButton(scope: Locator, clock: string) {
+    return scope.getByRole('button', { name: `Змінити нотатку на ${clock}` })
+  }
+
+  /** Two notes in chapter 2, at 0:50 and 3:20, and the book page open on them. */
+  async function openWithTwoNotes(page: Page) {
+    await createNoteThroughApi(page.context(), 2, 50, FIRST)
+    await createNoteThroughApi(page.context(), 2, 200, SECOND)
+    await openBook(page)
+    await expect(bookNotes(page).locator('.note__text')).toHaveText([FIRST, SECOND])
+  }
+
+  async function cleanUp(page: Page) {
+    await removeNoteByText(page, FIRST)
+    await removeNoteByText(page, SECOND)
+  }
+
+  test('only the moment changed: saved, announced, the note takes its new place and focus follows it', async ({
+    page,
+  }) => {
+    await openWithTwoNotes(page)
+
+    const section = bookNotes(page)
+
+    await editButton(section, '0:50').click()
+    await expect(section.getByRole('textbox', { name: 'Текст нотатки' })).toHaveValue(FIRST)
+    await expect(section.getByRole('button', { name: /^Змінити момент:/ })).toHaveAccessibleName(
+      'Змінити момент: 0:50 Частина 1, розділ 1',
+    )
+
+    await section.getByRole('button', { name: /^Змінити момент:/ }).click()
+    await editor(page).getByRole('textbox', { name: 'Час у розділі' }).fill('5:00')
+    await page.keyboard.press('Enter')
+    await editor(page).getByRole('button', { name: 'Готово' }).click()
+    await expect(editor(page)).toBeHidden()
+    await expect(section.getByRole('button', { name: /^Змінити момент:/ })).toBeFocused()
+
+    await section.getByRole('button', { name: 'Зберегти', exact: true }).click()
+
+    await expect(announcements(page)).toHaveText('Нотатку змінено')
+    await expect(section.locator('.note__text')).toHaveText([SECOND, FIRST])
+    await expect(editButton(section, '5:00')).toBeFocused()
+
+    await cleanUp(page)
+  })
+
+  test('only the text changed keeps the moment, and both together change both', async ({
+    page,
+  }) => {
+    await openWithTwoNotes(page)
+
+    const section = bookNotes(page)
+
+    await editButton(section, '0:50').click()
+    await section.getByRole('textbox', { name: 'Текст нотатки' }).fill('Нове слово')
+    await section.getByRole('button', { name: 'Зберегти', exact: true }).click()
+    await expect(section.locator('.note__text')).toHaveText(['Нове слово', SECOND])
+    await expect(editButton(section, '0:50')).toBeFocused()
+
+    await editButton(section, '3:20').click()
+    await section.getByRole('textbox', { name: 'Текст нотатки' }).fill('Нове слово і новий момент')
+    await section.getByRole('button', { name: /^Змінити момент:/ }).click()
+    await editor(page).getByRole('button', { name: '−15 с' }).click()
+    await editor(page).getByRole('button', { name: 'Готово' }).click()
+    await section.getByRole('button', { name: 'Зберегти', exact: true }).click()
+
+    await expect(section.locator('.note__text')).toHaveText([
+      'Нове слово',
+      'Нове слово і новий момент',
+    ])
+    await expect(editButton(section, '3:05')).toBeFocused()
+
+    await removeNoteByText(page, 'Нове слово')
+    await removeNoteByText(page, 'Нове слово і новий момент')
+  })
+
+  test('«Скасувати» in the edit forgets a moment that was changed', async ({ page }) => {
+    await openWithTwoNotes(page)
+
+    const section = bookNotes(page)
+
+    await editButton(section, '0:50').click()
+    await section.getByRole('button', { name: /^Змінити момент:/ }).click()
+    await editor(page).getByRole('button', { name: '+15 с' }).click()
+    await editor(page).getByRole('button', { name: 'Готово' }).click()
+    await section.getByRole('button', { name: 'Скасувати' }).click()
+
+    await editButton(section, '0:50').click()
+    await expect(section.getByRole('button', { name: /^Змінити момент:/ })).toHaveAccessibleName(
+      'Змінити момент: 0:50 Частина 1, розділ 1',
+    )
+    await section.getByRole('button', { name: 'Скасувати' }).click()
+
+    await cleanUp(page)
+  })
+
+  test("the same edit in the player's notes tab", async ({ page }) => {
+    await createNoteThroughApi(page.context(), 2, 50, FIRST)
+    await listenAndExpand(page, SECOND_CHAPTER)
+    await player(page)
+      .getByRole('tab', { name: /^Нотатки/ })
+      .click()
+
+    const panel = player(page).getByRole('tabpanel')
+
+    await editButton(panel, '0:50').click()
+    await panel.getByRole('button', { name: /^Змінити момент:/ }).click()
+    await editor(page).getByRole('button', { name: '+5 с' }).click()
+    await editor(page).getByRole('button', { name: 'Готово' }).click()
+    await panel.getByRole('button', { name: 'Зберегти', exact: true }).click()
+
+    await expect(announcements(page)).toHaveText('Нотатку змінено')
+    await expect(editButton(panel, '0:55')).toBeFocused()
+
+    await removeNoteByText(page, FIRST)
+  })
+
+  test('a change the server refuses for its chapter is said in words and the edit stays', async ({
+    page,
+  }) => {
+    await createNoteThroughApi(page.context(), 2, 50, FIRST)
+    await openBook(page)
+
+    const section = bookNotes(page)
+
+    await page.route('**/api/account/notes/*/*', (route) =>
+      route.request().method() === 'PUT'
+        ? route.fulfill({
+            status: 400,
+            contentType: 'application/problem+json',
+            body: JSON.stringify({
+              title: 'Invalid note',
+              status: 400,
+              errors: { chapterPosition: ['The book has no chapter at that position.'] },
+            }),
+          })
+        : route.continue(),
+    )
+
+    await editButton(section, '0:50').click()
+    await section.getByRole('button', { name: 'Зберегти', exact: true }).click()
+
+    await expect(section.getByRole('alert').first()).toHaveText(
+      'Цього розділу вже немає в книжці. Оберіть інший розділ.',
+    )
+    await expect(section.getByRole('textbox', { name: 'Текст нотатки' })).toHaveValue(FIRST)
+    await expect(section.getByRole('button', { name: /^Змінити момент:/ })).toBeFocused()
+
+    await page.unrouteAll({ behavior: 'ignoreErrors' })
+    await section.getByRole('button', { name: 'Скасувати' }).click()
+    await removeNoteByText(page, FIRST)
+  })
+
+  test("a preview on this book's page leaves another book that was playing paused and where it was", async ({
+    page,
+  }) => {
+    const other = await seedSingleChapterBook()
+
+    try {
+      await createNoteThroughApi(page.context(), 2, 50, FIRST)
+      await openBook(page)
+      await page.goto(`/books/${other.slug}`)
+      await waitForHydration(page)
+      await page
+        .getByRole('main')
+        .getByRole('button', { name: `Слухати розділ ${other.chapterTitle}` })
+        .click()
+      await expect.poll(() => paused(page), { timeout: 10_000 }).toBe(false)
+      await playFrom(page, 10)
+
+      // A link followed inside the app, so the player and its element stay.
+      await page.evaluate(
+        (to) =>
+          (
+            window as unknown as { __reactRouterDataRouter: { navigate: (to: string) => void } }
+          ).__reactRouterDataRouter.navigate(to),
+        BOOK_PATH,
+      )
+      await expect(page).toHaveURL(new RegExp(`${BOOK_PATH}$`))
+
+      const section = bookNotes(page)
+
+      await editButton(section, '0:50').click()
+      await section.getByRole('button', { name: /^Змінити момент:/ }).click()
+
+      await editor(page).getByRole('button', { name: 'Прослухати' }).click()
+      await expect.poll(() => paused(page)).toBe(true)
+
+      const before = await page.evaluate(() => document.querySelector('audio')!.currentTime)
+
+      await expect.poll(() => previewPlaying(page), { timeout: 10_000 }).toBe(true)
+      await expect.poll(() => previewPlaying(page), { timeout: 8_000 }).toBe(false)
+
+      await page.waitForTimeout(500)
+      expect(await paused(page)).toBe(true)
+      expect(
+        Math.abs(
+          (await page.evaluate(() => document.querySelector('audio')!.currentTime)) - before,
+        ),
+      ).toBeLessThan(0.5)
+    } finally {
+      await clearSingleChapterBook(other)
+    }
+
+    await removeNoteByText(page, FIRST)
+  })
+
+  test('a book whose recording is withdrawn keeps its notes in their chapters and cannot be previewed', async ({
+    page,
+  }) => {
+    const book = await seedSingleChapterBook({ recorded: false })
+
+    try {
+      const context = page.context()
+      const created = await context.request.post(`/api/account/notes/${book.slug}`, {
+        headers: await antiforgeryHeader(context),
+        data: { chapterPosition: 1, offsetSeconds: 30, text: 'Нотатка без запису' },
+      })
+
+      expect(created.status()).toBe(201)
+
+      await page.goto(`/books/${book.slug}`)
+      await waitForHydration(page)
+
+      const section = bookNotes(page)
+
+      await editButton(section, '0:30').click()
+      await section.getByRole('button', { name: /^Змінити момент:/ }).click()
+
+      const chapter = editor(page).getByRole('combobox', { name: 'Розділ' })
+
+      await expect(chapter).toBeDisabled()
+      await expect(chapter).toHaveAccessibleDescription(
+        'У книжки зараз немає запису, тож розділ змінити не можна.',
+      )
+
+      const listen = editor(page).getByRole('button', { name: 'Прослухати' })
+
+      await expect(listen).toHaveAttribute('aria-disabled', 'true')
+      await expect(listen).toHaveAccessibleDescription('У книжки зараз немає запису.')
+      // aria-disabled, so a press is still possible and does nothing.
+      await listen.click({ force: true })
+      expect(await previewPlaying(page)).toBe(false)
+
+      // The time can still be set over the catalogue's running time.
+      await editor(page).getByRole('textbox', { name: 'Час у розділі' }).fill('10:00')
+      await page.keyboard.press('Enter')
+      expect(await editorMoment(page)).toBe(600)
+    } finally {
+      await clearSingleChapterBook(book)
+    }
   })
 })

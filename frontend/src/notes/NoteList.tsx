@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type RefObject } from 'react'
-import type { BookDetail } from '../api/catalogue'
+import { fetchBook, type BookDetail, type Chapter } from '../api/catalogue'
 import type { Note } from '../api/notes'
 import { EditIcon, PlaySmallIcon, TrashIcon } from '../components/icons'
 import { clockTime } from '../player/timeInWords'
@@ -13,7 +13,8 @@ import {
   remainingText,
   RESTORED,
 } from './messages'
-import type { Moment } from './MomentEditor'
+import { MomentButton } from './MomentButton'
+import { MomentEditor, type Moment } from './MomentEditor'
 import { dropDraft, keepDraft, type NoteDraft } from './noteDraft'
 import { useBookNotes, useKeepNotes } from './NotesProvider'
 import { SessionEnded } from './SessionEnded'
@@ -115,6 +116,11 @@ function NoteItem({
     chapterPosition: note.chapterPosition,
     offsetSeconds: note.offsetSeconds,
   })
+  // The moment editor opened from this edit, and the chapters it offers: the
+  // book's, replaced when a save finds one has gone.
+  const [choosing, setChoosing] = useState(false)
+  const [chapters, setChapters] = useState<readonly Chapter[]>(book.chapters)
+  const momentButton = useRef<HTMLButtonElement>(null)
   const [problem, setProblem] = useState('')
   // The line saying this edit is a restored draft, until the edit ends.
   const [restoredLine, setRestoredLine] = useState('')
@@ -151,6 +157,7 @@ function NoteItem({
     setMoment({ chapterPosition: note.chapterPosition, offsetSeconds: note.offsetSeconds })
     setProblem('')
     setRestoredLine('')
+    setChoosing(false)
     setMode('editing')
   }
 
@@ -206,6 +213,7 @@ function NoteItem({
     setProblem('')
     setRestoredLine('')
     setEnded(0)
+    setChoosing(false)
     // After the controls are back.
     queueMicrotask(() => control.current?.focus())
   }
@@ -248,7 +256,14 @@ function NoteItem({
         return
       case 'noChapter':
         setProblem(NOTE_NO_CHAPTER)
-        break
+        momentButton.current?.focus()
+        // So the editor offers the chapters that are left (013 research R9).
+        void fetchBook(book.slug).then((read) => {
+          if (read.ok) {
+            setChapters(read.value.chapters)
+          }
+        })
+        return
       default:
         setProblem(NOTE_PROBLEMS.changeFailed)
     }
@@ -347,6 +362,17 @@ function NoteItem({
 
       {mode === 'editing' ? (
         <div className="note__edit">
+          <div className="note-where">
+            <MomentButton
+              book={book}
+              chapters={chapters}
+              chapterPosition={moment.chapterPosition}
+              offsetSeconds={moment.offsetSeconds}
+              expanded={choosing}
+              onPress={() => setChoosing(true)}
+              buttonRef={momentButton}
+            />
+          </div>
           {ended > 0 && (
             <SessionEnded
               bookSlug={book.slug}
@@ -392,6 +418,20 @@ function NoteItem({
               Скасувати
             </button>
           </div>
+
+          {choosing && (
+            <MomentEditor
+              book={book}
+              chapters={chapters}
+              initial={moment}
+              opener={momentButton}
+              onDone={(next) => {
+                setMoment(next)
+                setChoosing(false)
+              }}
+              onCancel={() => setChoosing(false)}
+            />
+          )}
         </div>
       ) : (
         <>
