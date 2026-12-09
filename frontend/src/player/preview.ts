@@ -34,8 +34,12 @@ export class PreviewPlayer {
   private token = 0
   private release: (() => void) | null = null
 
-  /** Told when a preview ran out by itself, so the page can mirror a paused player again. */
-  onEnded: () => void = () => {}
+  private onEnded: () => void = () => {}
+
+  /** Tells `onEnded` when a preview runs out by itself, so the page can mirror a paused player again. */
+  whenEnded(onEnded: () => void): void {
+    this.onEnded = onEnded
+  }
 
   attach(element: HTMLAudioElement | null): void {
     if (this.element !== element) {

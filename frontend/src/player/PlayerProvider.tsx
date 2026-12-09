@@ -1533,11 +1533,11 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   // the book is what plays.
   useEffect(() => {
     previewer.attach(previewRef.current)
-    previewer.onEnded = () => {
+    previewer.whenEnded(() => {
       if (loaded.current !== null && !wantsToPlay.current) {
         mediaSession.mirror('paused')
       }
-    }
+    })
 
     return () => previewer.attach(null)
   }, [hydrated, previewer])

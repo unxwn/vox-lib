@@ -1803,3 +1803,68 @@
 .history-clear {
   margin-top: var(--space-4);
 }
+
+/* --- A save that found the session ended (013 contracts/ui.md section 8) ---- */
+
+.session-ended {
+  margin-bottom: var(--space-3);
+}
+
+.session-ended__message {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  color: var(--text);
+  background-color: var(--surface-sunk);
+  border: 1px solid var(--danger);
+  border-radius: var(--radius-lg);
+}
+
+.session-ended__message:focus-visible {
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: var(--focus-offset);
+}
+
+/* The sign is the icon's shape and the sentence beside it, not its colour alone. */
+.session-ended__icon {
+  flex: none;
+  margin-top: 0.125rem;
+  color: var(--danger);
+}
+
+.session-ended__text {
+  min-width: 0;
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.session-ended__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+.session-ended__actions .sheet__button {
+  flex: 1 1 auto;
+  text-align: center;
+  text-decoration: none;
+}
+
+.session-ended__result {
+  margin: var(--space-2) 0 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.session-ended__result:empty {
+  display: none;
+}
+
+@media (forced-colors: active) {
+  .session-ended__message,
+  .session-ended__actions .sheet__button {
+    border: 1px solid CanvasText;
+  }
+}

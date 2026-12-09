@@ -19,6 +19,7 @@ import {
   type NoteRemoval,
   type NoteWrite,
 } from '../api/notes'
+import { dropOtherAccounts } from './noteDraft'
 
 /** What is known about one book's notes. */
 export type NotesEntry = {
@@ -121,6 +122,12 @@ export function NotesProvider({ children }: { children: ReactNode }) {
   )
 
   useEffect(() => {
+    // Somebody else signing in is the end of a draft the previous person kept
+    // (FR-012), before anything can draw it.
+    if (account !== null) {
+      dropOtherAccounts(account)
+    }
+
     if (!kept) {
       switchTo(account)
     }

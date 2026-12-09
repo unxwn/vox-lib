@@ -274,6 +274,17 @@ export function InfoIcon(props: StrokeIconProps) {
   )
 }
 
+/** Lucide "triangle-alert": marks a message that something did not go through, beside its words. */
+export function WarningIcon(props: StrokeIconProps) {
+  return (
+    <StrokeIcon {...props}>
+      <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" />
+      <path d="M12 9v4" />
+      <path d="M12 17h.01" />
+    </StrokeIcon>
+  )
+}
+
 /** Lucide "check", the family the settings icon comes from: marks the chosen menu item. */
 export function CheckIcon(props: StrokeIconProps) {
   return (
