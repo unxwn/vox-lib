@@ -32,7 +32,18 @@ describe('parseClock', () => {
   })
 
   test('refuses what is not a time', () => {
-    for (const text of ['', '   ', 'abc', '1:60', '1:2', '1:60:00', '1:02:60', '-1:00', '1:02:30:00', '12']) {
+    for (const text of [
+      '',
+      '   ',
+      'abc',
+      '1:60',
+      '1:2',
+      '1:60:00',
+      '1:02:60',
+      '-1:00',
+      '1:02:30:00',
+      '12',
+    ]) {
       assert.equal(parseClock(text), null, `«${text}»`)
     }
   })
@@ -47,7 +58,7 @@ describe('clampMoment', () => {
 })
 
 describe('nudge', () => {
-  test('moves by the step and stops at the chapter\'s edges', () => {
+  test("moves by the step and stops at the chapter's edges", () => {
     assert.equal(nudge(33, -5, 100), 28)
     assert.equal(nudge(3, -5, 100), 0)
     assert.equal(nudge(98, 5, 100), 100)
@@ -85,7 +96,7 @@ describe('sliderDelta', () => {
 })
 
 describe('sliderMax', () => {
-  test('rounds the chapter\'s length up to the grid', () => {
+  test("rounds the chapter's length up to the grid", () => {
     assert.equal(sliderMax(4512), 4515)
     assert.equal(sliderMax(4510), 4510)
     assert.equal(sliderMax(0), 0)
