@@ -323,10 +323,10 @@ event is there once, in order, with its place; «Слухати звідси» w
 
 ### Client tests for User Story 2
 
-- [ ] T040 [US2] Restart the API so 5080 serves the new endpoints (CLAUDE.md: kill by PID, check the
+- [X] T040 [US2] Restart the API so 5080 serves the new endpoints (CLAUDE.md: kill by PID, check the
   port is free, start detached, wait for /health; quickstart "Prerequisites" check answers 401), then
   `pnpm --filter frontend gen:api-types`; commit-ready `frontend/src/api/schema.d.ts`
-- [ ] T041 [P] [US2] Write `frontend/tests/unit/historyRecorder.test.ts` for T046's
+- [X] T041 [P] [US2] Write `frontend/tests/unit/historyRecorder.test.ts` for T046's
   `HistoryRecorder` with an injected clock and id generator and an `emit` spy: playing across two
   chapter auto-advances for three simulated hours with a `progress` call every 15 s emits one
   segment id (many revisions, the last with `to` in the third chapter and `durationSeconds` 10 800)
@@ -342,14 +342,14 @@ event is there once, in order, with its place; «Слухати звідси» w
   `occurredAt` values are strictly increasing even when the clock returns the same millisecond;
   `bookChanged()` commits a pending pause and closes the segment; `reset()` forgets everything
   without emitting. Run: fails
-- [ ] T042 [P] [US2] Write `frontend/tests/unit/historyQueue.test.ts` for T044's functions, each
+- [X] T042 [P] [US2] Write `frontend/tests/unit/historyQueue.test.ts` for T044's functions, each
   taking a `Storage`-like object (a small in-memory fake in the test): `enqueue` upserts by id and
   keeps the higher revision; `pending(storage, account, slug)` returns that account's entries for
   the book in `occurredAt` order; more than 500 for one account and book drops the oldest;
   `dequeue(storage, sent)` removes an entry only if its revision is not newer than the one sent;
   `dropBook` and `forget(storage, account)` remove only what they name; a stored value with another
   `version` or invalid JSON reads as empty; a storage whose methods throw never throws. Run: fails
-- [ ] T043 [P] [US2] Write `frontend/tests/unit/historyText.test.ts` for T045's `text.ts`: the
+- [X] T043 [P] [US2] Write `frontend/tests/unit/historyText.test.ts` for T045's `text.ts`: the
   sentence of every kind and every cause exactly as in contracts/ui.md §2, split into the parts the
   list renders (before the arrow, after it) so the arrow can be `aria-hidden`; a segment within one
   chapter names it once; `continued` with and without `from`; `playPlace(event)` per research R12
@@ -361,33 +361,33 @@ event is there once, in order, with its place; «Слухати звідси» w
 
 ### Client implementation for User Story 2
 
-- [ ] T044 [P] [US2] `frontend/src/history/limits.ts` (`MAX_PER_BOOK = 500`, `RETENTION_DAYS = 90`,
+- [X] T044 [P] [US2] `frontend/src/history/limits.ts` (`MAX_PER_BOOK = 500`, `RETENTION_DAYS = 90`,
   `BATCH_SIZE = 50`, `PAUSE_MERGE_MS = 120_000`, `SAME_PLACE_SECONDS = 5`, `MIN_SEGMENT_MS = 5_000`)
   and `frontend/src/history/historyQueue.ts` (the `voxlib.pendingHistory` shape of data-model.md,
   every access caught as `frontend/src/player/positionSync.ts` does). Run T042: passes
-- [ ] T045 [P] [US2] `frontend/src/history/text.ts` and `frontend/src/history/messages.ts` (every
+- [X] T045 [P] [US2] `frontend/src/history/text.ts` and `frontend/src/history/messages.ts` (every
   string of contracts/ui.md §2 and the clear texts of §2 "Clearing", in one object, as
   `frontend/src/notes/messages.ts`); the history event type `HistoryEvent` (the wire event plus
   `deviceId`) taken from `schema.d.ts`. Run T043: passes
-- [ ] T046 [US2] `frontend/src/history/recorder.ts`: `class HistoryRecorder` (constructor `{ now,
+- [X] T046 [US2] `frontend/src/history/recorder.ts`: `class HistoryRecorder` (constructor `{ now,
   newId, emit }`), methods `playing(slug, place)`, `progress(place)`, `paused(place)`,
   `chapterAdvanced(place)`, `jumped(from, to, cause)`, `timerStopped(place)`, `continued(from,
   to)`, `ended(place)`, `tick()`, `hidden()`, `bookChanged()`, `reset()`, following research R5 and
   data-model.md "Segment states"; `emit(slug, event)` receives wire-shaped events. Run T041: passes
-- [ ] T047 [US2] `frontend/src/history/device.ts`: `deviceIdFor(account, storage = localStorage)`
+- [X] T047 [US2] `frontend/src/history/device.ts`: `deviceIdFor(account, storage = localStorage)`
   with the `voxlib.devices` shape of data-model.md, made with `crypto.randomUUID()` on first need,
   every access caught (a storage that refuses gives a fresh id per page, never an error)
-- [ ] T048 [US2] `frontend/src/api/history.ts` (relative paths only): `readHistory(slug)` returning
+- [X] T048 [US2] `frontend/src/api/history.ts` (relative paths only): `readHistory(slug)` returning
   `{ state: 'read', items } | { state: 'signedOut' } | { state: 'failed' }` like `readNotes`;
   `sendEvents(slug, deviceId, events, { keepalive })` through `send` returning `{ outcome: 'sent',
   rejected } | { outcome: 'drop' } | { outcome: 'retry' }` per research R7 "Outcomes"
-- [ ] T049 [US2] `frontend/src/history/historySync.ts`, `class HistorySync` in the shape of
+- [X] T049 [US2] `frontend/src/history/historySync.ts`, `class HistorySync` in the shape of
   `PositionSync`: `setAccount(account)` (signing in flushes that account's queue), `record(account,
   slug, event)` (enqueue, then flush two seconds later, debounced), `flush()` (per book, batches of
   `BATCH_SIZE` oldest first, outcomes applied with `dequeue` and `dropBook`), `start(isPlaying)`
   attaching `pagehide`, `visibilitychange` to hidden (keepalive, one batch), `online`, and a 60 s
   interval that flushes while `isPlaying()`; `forget(account)`. Doc comment cites research R7
-- [ ] T050 [US2] `frontend/src/history/HistoryProvider.tsx` (research R11): owns one `HistorySync`
+- [X] T050 [US2] `frontend/src/history/HistoryProvider.tsx` (research R11): owns one `HistorySync`
   and one `HistoryRecorder` whose `emit` calls `sync.record` for the account the provider was told
   and upserts into the held entry; context value `{ store, read(slug, account), record: { …the
   recorder's methods, each taking the account first }, deviceId(account), flush(), forget(account)
@@ -395,7 +395,7 @@ event is there once, in order, with its place; «Слухати звідси» w
   queue, by id, higher revision winning; everything dropped when the account changes. A hook
   `useBookHistory(slug, { refresh })` like `useBookNotes`. Mount it in `frontend/src/root.tsx`
   between `NotesProvider` and `PlayerProvider`, with a comment on why there
-- [ ] T051 [US2] Wire the recorder in `frontend/src/player/PlayerProvider.tsx` (research R6), always
+- [X] T051 [US2] Wire the recorder in `frontend/src/player/PlayerProvider.tsx` (research R6), always
   passing the signed-in account and doing nothing for a visitor: `onPlaying` → `playing`; the
   `onPause` branch that is a real pause → `paused`; `onEnded` auto-advance → `chapterAdvanced` and
   last chapter → `ended`; `checkSleep`'s stop and the end-of-chapter timer hold → `timerStopped`

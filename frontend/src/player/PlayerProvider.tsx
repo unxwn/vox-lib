@@ -9,6 +9,7 @@ import {
 } from 'react'
 import type { BookDetail } from '../api/catalogue'
 import { useSession } from '../account/useSession'
+import { useHistoryActions } from '../history/HistoryProvider'
 import { isJump, samePlace, type JumpCause, type Place } from '../history/places'
 import {
   cleared,
@@ -495,6 +496,32 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
   const [sync] = useState(() => new PositionSync())
 
+  // The history's recorder and delivery (012 research R6). Every call passes the
+  // signed-in account from `accountRef`, which is the session's, and does
+  // nothing for a visitor, who has no history.
+  const history = useHistoryActions()
+  const accountRef = useRef<string | null>(null)
+  /**
+   * Set when the sleep timer's stop has been recorded as a `timerStop`, so the
+   * `pause` it causes is not also recorded as a pause (research R5).
+   */
+  const stopRecorded = useRef(false)
+  const recordNow = useCallback((act: (owner: string) => void) => {
+    const owner = accountRef.current
+
+    if (owner !== null) {
+      act(owner)
+    }
+  }, [])
+  /** The place the player is at, from its own refs, for the recorder's refresh and stops. */
+  const placeOf = useCallback((): Place | null => {
+    const current = loaded.current
+
+    return current === null
+      ? null
+      : { chapterPosition: current.position, offsetSeconds: Math.floor(lastKnownTime.current) }
+  }, [])
+
   // A live region added when it first speaks is often missed, so this one is
   // always there and only its text changes. Repeating the same text clears it
   // first, or nothing would be announced the second time.
@@ -745,6 +772,13 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     const now = performance.now()
 
     if (due(sleep.timer, now)) {
+      const stoppedAt = placeOf()
+
+      if (stoppedAt !== null) {
+        stopRecorded.current = true
+        recordNow((owner) => history.record.timerStopped(owner, stoppedAt))
+      }
+
       applySleep(TIMER_OFF)
       pause()
       restoreVolume()
@@ -761,7 +795,18 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     }
 
     sleep.refresh(now, isFading)
-  }, [announce, applySleep, fadingNow, pause, restoreVolume, sleep, stepFade])
+  }, [
+    announce,
+    applySleep,
+    fadingNow,
+    history,
+    pause,
+    placeOf,
+    recordNow,
+    restoreVolume,
+    sleep,
+    stepFade,
+  ])
 
   useEffect(() => {
     sleepCheck.current = checkSleep
@@ -838,6 +883,18 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       if (newBook) {
         wayBack.set(cleared())
         wayBackPending.current = null
+
+        // The old book's last place, then the end of its segment and of a
+        // pause that was pending (research R5).
+        const leaving = placeOf()
+
+        recordNow((owner) => {
+          if (leaving !== null) {
+            history.record.progress(owner, leaving)
+          }
+
+          history.record.bookChanged()
+        })
       }
 
       if (startedOnce.current && say) {
@@ -890,7 +947,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
       void load(target, resumeAt ?? 0, usePrefetched)
     },
-    [addresses, announce, detach, load, progress, sync, wayBack],
+    [addresses, announce, detach, history, load, placeOf, progress, recordNow, sync, wayBack],
   )
 
   /**
@@ -977,6 +1034,16 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         return
       }
 
+      // The same jump, for the history. A segment that was playing carries on
+      // from the new place, which the element may not say with a `playing`.
+      recordNow((owner) => {
+        history.record.jumped(owner, current.book.slug, from, to, cause)
+
+        if (wantsToPlay.current) {
+          history.record.playing(owner, current.book.slug, to)
+        }
+      })
+
       wayBackPending.current = ANNOUNCEMENTS.wayBack(
         from,
         to.chapterPosition,
@@ -984,7 +1051,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       )
       queueMicrotask(sayPending)
     },
-    [placeNow, sayPending, wayBack],
+    [history, placeNow, recordNow, sayPending, wayBack],
   )
 
   /**
@@ -1326,8 +1393,11 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       await sync.save()
     }
 
-    await sync.flush()
-  }, [pause, sync])
+    // A pause still pending is committed, so signing out loses nothing.
+    history.record.hidden()
+
+    await Promise.all([sync.flush(), history.flush()])
+  }, [history, pause, sync])
 
   const clear = useCallback(() => {
     const audio = audioRef.current
@@ -1343,6 +1413,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     finished.current = false
     addresses.reset()
     sync.forget()
+    recordNow((owner) => history.forget(owner))
     wayBack.set(cleared())
     wayBackPending.current = null
     lastTick.current = null
@@ -1362,13 +1433,14 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     window.clearTimeout(repeatTimer.current)
     spoken.current = ''
     setAnnouncement('')
-  }, [addresses, applySleep, progress, restoreVolume, sync, wayBack])
+  }, [addresses, applySleep, history, progress, recordNow, restoreVolume, sync, wayBack])
 
   // Saving runs only for somebody signed in (P3 scenario 8), and signing in,
   // on page load or on this page, sends what was left queued.
   const account = session.state === 'signedIn' ? session.email : null
 
   useEffect(() => {
+    accountRef.current = account
     sync.setAccount(account)
   }, [account, sync])
 
@@ -1386,9 +1458,27 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   }
 
   useEffect(
-    () => sync.start(snapshotReader({ loaded, lastKnownTime, finished, wantsToPlay })),
-    [sync],
+    () =>
+      sync.start(snapshotReader({ loaded, lastKnownTime, finished, wantsToPlay }), () => {
+        // Every fifteen seconds: the open segment's end moves, and a pause
+        // that has lasted two minutes becomes an event (research R5).
+        const at = placeOf()
+        const slug = loaded.current?.book.slug
+
+        recordNow((owner) => {
+          if (at !== null && slug !== undefined && wantsToPlay.current && !switching.current) {
+            history.record.playing(owner, slug, at)
+            history.record.progress(owner, at)
+          }
+
+          history.record.tick()
+        })
+      }),
+    [history, placeOf, recordNow, sync],
   )
+
+  // The history's delivery: every minute while playing, and on the page being hidden.
+  useEffect(() => history.attach(() => wantsToPlay.current), [history])
 
   // The remembered speed, read once in the browser: storage does not exist
   // while the document is being prerendered.
@@ -1452,6 +1542,18 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       }
 
       lastTick.current = null
+      stopRecorded.current = false
+
+      const at = placeOf()
+
+      if (at !== null) {
+        recordNow((owner) =>
+          history.record.playing(owner, loaded.current!.book.slug, {
+            ...at,
+            offsetSeconds: Math.floor(audio.currentTime),
+          }),
+        )
+      }
 
       addresses.resetRecovery()
       wantsToPlay.current = true
@@ -1513,7 +1615,9 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     }
 
     const onPause = () => {
-      if (loaded.current === null || switching.current) {
+      const current = loaded.current
+
+      if (current === null || switching.current) {
         return
       }
 
@@ -1527,6 +1631,18 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       // `ended` decides what follows; so does a failed request, and recovery
       // decides what follows that.
       if (!audio.ended && audio.error === null) {
+        // A stop the sleep timer made was recorded as that, not as a pause.
+        if (stopRecorded.current) {
+          stopRecorded.current = false
+        } else {
+          recordNow((owner) =>
+            history.record.paused(owner, {
+              chapterPosition: current.position,
+              offsetSeconds: Math.floor(audio.currentTime),
+            }),
+          )
+        }
+
         wantsToPlay.current = false
         setState((previous) =>
           previous.status === 'playing'
@@ -1584,7 +1700,13 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       )
       const next = current.book.chapters[index + 1]
 
+      const endedAt = placeOf()
+
       if (next === undefined) {
+        if (endedAt !== null) {
+          recordNow((owner) => history.record.ended(owner, endedAt))
+        }
+
         wantsToPlay.current = false
         finished.current = true
         setState((previous) => ({ ...previous, status: 'finished', playing: false }))
@@ -1600,6 +1722,10 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       // heard and the book page offers to continue from it. Only the timer's
       // stop is said, not the chapter it holds.
       if (sleep.timer.kind === 'chapter') {
+        if (endedAt !== null) {
+          recordNow((owner) => history.record.timerStopped(owner, endedAt))
+        }
+
         switchTo({ book: current.book, position: next.position }, true, undefined, {
           play: false,
           announce: false,
@@ -1608,6 +1734,11 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         announce(ANNOUNCEMENTS.sleepTimerStopped)
         return
       }
+
+      // The marker for the history; the segment carries on across it (SC-003).
+      recordNow((owner) =>
+        history.record.chapterAdvanced(owner, { chapterPosition: next.position, offsetSeconds: 0 }),
+      )
 
       // FR-005, on the address fetched in the last minute.
       switchTo({ book: current.book, position: next.position }, true)
@@ -1692,8 +1823,11 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     announce,
     applySleep,
     checkSleep,
+    history,
     load,
+    placeOf,
     progress,
+    recordNow,
     restoreVolume,
     sleep,
     stopWith,

@@ -1,6 +1,8 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type Ref } from 'react'
 import type { BookDetail } from '../api/catalogue'
 import { NoteIcon } from '../components/icons'
+import { HistoryTab } from '../history/HistoryTab'
+import { HISTORY_TEXT } from '../history/messages'
 import { PlayerChapterList } from '../player/PlayerChapterList'
 import { clockTime } from '../player/timeInWords'
 import { useProgress } from '../player/usePlayer'
@@ -9,13 +11,14 @@ import { useNoteComposer } from './NoteSheet'
 import { NoteList } from './NoteList'
 import { useBookNotes } from './NotesProvider'
 
-type Tab = 'chapters' | 'notes'
+type Tab = 'chapters' | 'notes' | 'history'
 
-const TABS: readonly Tab[] = ['chapters', 'notes']
+const TABS: readonly Tab[] = ['chapters', 'notes', 'history']
 
 /**
  * The panel beside the player's controls: the chapter list, and for a
- * signed-in listener the tab bar «Розділи» / «Нотатки» over it (011 FR-009).
+ * signed-in listener the tab bar «Розділи» / «Нотатки» / «Історія» over it (011
+ * FR-009, 012 research R13).
  * Signed out there is no tab bar and no note control of any kind (FR-021), and
  * the panel is the chapter list it always was. A note being written when the
  * session ends is the one thing that keeps the tabs (`kept`): they go when it
@@ -71,7 +74,11 @@ function TabbedPanel({
 }) {
   const ids = useId()
   const [selected, setSelected] = useState<Tab>('chapters')
-  const tabs = useRef<Record<Tab, HTMLButtonElement | null>>({ chapters: null, notes: null })
+  const tabs = useRef<Record<Tab, HTMLButtonElement | null>>({
+    chapters: null,
+    notes: null,
+    history: null,
+  })
   const { notes } = useBookNotes(book.slug)
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
@@ -102,7 +109,7 @@ function TabbedPanel({
       <div
         className="player-tabs"
         role="tablist"
-        aria-label="Розділи і нотатки"
+        aria-label={HISTORY_TEXT.tabListName}
         onKeyDown={onKeyDown}
       >
         <button
@@ -136,6 +143,21 @@ function TabbedPanel({
           Нотатки
           {notes.length > 0 && <span className="count">{notes.length}</span>}
         </button>
+        <button
+          ref={(element) => {
+            tabs.current.history = element
+          }}
+          id={tabId('history')}
+          type="button"
+          role="tab"
+          className="player-tab"
+          aria-selected={selected === 'history'}
+          aria-controls={panelId('history')}
+          tabIndex={selected === 'history' ? 0 : -1}
+          onClick={() => setSelected('history')}
+        >
+          {HISTORY_TEXT.tab}
+        </button>
       </div>
 
       <div
@@ -156,6 +178,15 @@ function TabbedPanel({
         hidden={selected !== 'notes'}
       >
         {selected === 'notes' && <NotesTab book={book} />}
+      </div>
+
+      <div
+        id={panelId('history')}
+        role="tabpanel"
+        aria-labelledby={tabId('history')}
+        hidden={selected !== 'history'}
+      >
+        {selected === 'history' && <HistoryTab book={book} />}
       </div>
     </div>
   )

@@ -108,9 +108,10 @@ export class PositionSync {
    * Attaches the player, read whenever a report is made, and the triggers it
    * does not see, and returns what detaches them. Hiding the page is a save as
    * well as closing it, because on a phone it is the last event reliably
-   * delivered before a backgrounded page is discarded (research R8).
+   * delivered before a backgrounded page is discarded (research R8). `onTick`
+   * runs with every beat of the timer, playing or not.
    */
-  start(read: () => Snapshot | null): () => void {
+  start(read: () => Snapshot | null, onTick?: () => void): () => void {
     this.read = read
 
     const onHide = () => void this.save({ keepalive: true })
@@ -124,6 +125,9 @@ export class PositionSync {
       if (this.read()?.playing === true) {
         void this.save()
       }
+
+      // The history's refresh rides on this timer, so there is one (012 R6).
+      onTick?.()
     }, SAVE_EVERY_MS)
 
     window.addEventListener('pagehide', onHide)

@@ -106,6 +106,14 @@ export interface paths {
     /** Remove one of the caller's notes */
     delete: operations["DeleteBookNote"];
   };
+  "/api/account/listening-history/{bookSlug}": {
+    /** List the caller's listening history on one book, newest first */
+    get: operations["ListListeningHistory"];
+  };
+  "/api/account/listening-history/{bookSlug}/events": {
+    /** Deliver events of the caller's listening to one book; safe to repeat */
+    post: operations["RecordListeningEvents"];
+  };
 }
 
 export type webhooks = Record<string, never>;
@@ -216,6 +224,46 @@ export interface components {
         [key: string]: string[];
       };
     };
+    /** @enum {unknown} */
+    JumpCause: "note" | "chapter" | "slider" | "history" | "back" | "forward" | "";
+    ListeningEvent: {
+      /** Format: uuid */
+      id: string;
+      kind: components["schemas"]["ListeningEventKind"];
+      cause: null | components["schemas"]["JumpCause"];
+      from: null | components["schemas"]["Place"];
+      to: components["schemas"]["Place"];
+      /** Format: date-time */
+      occurredAt: string;
+      /** Format: date-time */
+      endedAt: string;
+      /** Format: int32 */
+      durationSeconds: null | number;
+      /** Format: int32 */
+      revision: number;
+      /** Format: uuid */
+      deviceId: string;
+    };
+    /** @enum {unknown} */
+    ListeningEventKind: "segment" | "pause" | "jump" | "chapterAdvanced" | "timerStop" | "continued";
+    ListeningEventRequest: {
+      id: null | string;
+      kind: null | string;
+      cause: null | string;
+      from: null | components["schemas"]["PlaceRequest"];
+      to: null | components["schemas"]["PlaceRequest"];
+      /** Format: date-time */
+      occurredAt: null | string;
+      /** Format: date-time */
+      endedAt: null | string;
+      /** Format: int32 */
+      durationSeconds: null | number;
+      /** Format: int32 */
+      revision: null | number;
+    };
+    ListeningHistory: {
+      items: components["schemas"]["ListeningEvent"][];
+    };
     ListeningPosition: {
       /** Format: int32 */
       chapterPosition: number;
@@ -283,6 +331,18 @@ export interface components {
       token: null | string;
       password: null | string;
     };
+    Place: {
+      /** Format: int32 */
+      chapterPosition: number;
+      /** Format: int32 */
+      offsetSeconds: number;
+    };
+    PlaceRequest: {
+      /** Format: int32 */
+      chapterPosition: null | number;
+      /** Format: int32 */
+      offsetSeconds: null | number;
+    };
     ProblemDetails: {
       type?: null | string;
       title?: null | string;
@@ -290,6 +350,13 @@ export interface components {
       status?: null | number;
       detail?: null | string;
       instance?: null | string;
+    };
+    RecordEventsRequest: {
+      deviceId: null | string;
+      events: null | components["schemas"]["ListeningEventRequest"][];
+    };
+    RecordEventsResult: {
+      rejected: string[];
     };
     RecordingAccess: {
       url: string;
@@ -1013,6 +1080,69 @@ export interface operations {
       /** @description Unauthorized */
       401: {
         content: never;
+      };
+    };
+  };
+  /** List the caller's listening history on one book, newest first */
+  ListListeningHistory: {
+    parameters: {
+      path: {
+        bookSlug: string;
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["ListeningHistory"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        content: never;
+      };
+      /** @description Not Found */
+      404: {
+        content: {
+          "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+    };
+  };
+  /** Deliver events of the caller's listening to one book; safe to repeat */
+  RecordListeningEvents: {
+    parameters: {
+      path: {
+        bookSlug: string;
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["RecordEventsRequest"];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["RecordEventsResult"];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        content: {
+          "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        content: never;
+      };
+      /** @description Not Found */
+      404: {
+        content: {
+          "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
       };
     };
   };

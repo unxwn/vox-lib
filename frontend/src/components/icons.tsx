@@ -216,6 +216,17 @@ export function NoteIcon(props: StrokeIconProps) {
   )
 }
 
+/** A clock face with its hand turned back: the history tab's empty state. */
+export function HistoryIcon(props: StrokeIconProps) {
+  return (
+    <StrokeIcon {...props}>
+      <path d="M4 12a8 8 0 1 0 2.4-5.7" />
+      <path d="M4 4v4h4" />
+      <path d="M12 8v4l3 2" />
+    </StrokeIcon>
+  )
+}
+
 /** A pencil, from the canvas's note cards: «Змінити нотатку». */
 export function EditIcon(props: StrokeIconProps) {
   return (

@@ -325,7 +325,9 @@ test.describe('the player controls, signed in', () => {
 
     // Signed in, the chapter list sits under a tab bar (011 FR-009) and has no
     // heading of its own; «Розділи» is the tab selected on opening.
-    await expect(expanded.getByRole('tablist', { name: 'Розділи і нотатки' })).toBeVisible()
+    await expect(
+      expanded.getByRole('tablist', { name: 'Розділи, нотатки та історія' }),
+    ).toBeVisible()
     await expect(expanded.getByRole('tab', { name: 'Розділи' })).toHaveAttribute(
       'aria-selected',
       'true',
