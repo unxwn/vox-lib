@@ -74,6 +74,23 @@ public static class AccountProblems
             Status = StatusCodes.Status410Gone,
         };
 
+    /// <summary>
+    /// A sign-in from a browser that already holds a session. Refused rather
+    /// than carried out, because carrying it out would keep the session the
+    /// request arrived with: the cookie handler renews an existing server-side
+    /// session in place, so a cookie planted beforehand (session fixation) or
+    /// left by the last person would belong to whoever signed in. The site signs
+    /// out first and then signs in, which starts a session with a new key.
+    /// </summary>
+    public static ProblemDetails AlreadySignedIn() =>
+        new()
+        {
+            Type = "https://vox-lib/problems/already-signed-in",
+            Title = "Ви вже увійшли",
+            Detail = "Цей браузер уже має відкритий сеанс. Вийдіть, щоб увійти знову.",
+            Status = StatusCodes.Status409Conflict,
+        };
+
     public static ProblemDetails AntiforgeryFailed() =>
         new()
         {

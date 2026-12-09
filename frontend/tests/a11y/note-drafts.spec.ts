@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type BrowserContext, type Page } from '@playwright/test'
 import { goodPassword } from './account-support'
 import { BOOK } from './pages'
-import { signIn } from './session-fixture'
+import { freshSession, signIn } from './session-fixture'
 import { endSessionUnderPage, waitForHydration } from './support'
 
 /**
@@ -156,6 +156,10 @@ test.beforeAll(async ({ browser }) => {
 
 test.describe('a note and the end of a session', () => {
   test.use({ storageState: STATE })
+
+  test.beforeEach(async ({ context }) => {
+    await freshSession(context, email)
+  })
 
   test('the save says what happened, offers two ways forward, takes focus and keeps the text', async ({
     page,

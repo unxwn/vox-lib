@@ -41,6 +41,11 @@ feature. VoiceOver on iOS and TalkBack on Android, each journey recorded in that
   seconds, so something remounts the dock in a loop. Run the suite with
   `--trace=retain-on-failure` until it fails and read the trace. `catalogue.spec.ts` "focus moves
   to the results heading when the page changes" fails the same way, beyond the HMR duplicate case.
+- **The slider's total can lag a refined duration by seconds** (seen 2026-12-09): a variable bit
+  rate recording's duration is an estimate the browser refines as it loads, and `PlayerProvider`
+  ignores `durationchange` while `switching`, so a paused chapter can say «1:52:37 з 1:52:39» at its
+  end. `player-controls.spec.ts` "End reaches the chapter's exact end" fails on it under the full
+  run. Fits 014 (player polish).
 - **Dead CSS**: `.search__controls`, `.search__input`, `.search__form` in `catalogue.css`.
 - **Search without scripts**: `/search` is not prerendered, so with JavaScript off a search lands
   on an empty page.
