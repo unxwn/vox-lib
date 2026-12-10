@@ -171,6 +171,47 @@ test.describe('one book', () => {
     ).toBeNull()
   })
 
+  for (const width of [1440, 390]) {
+    test(`«Зберегти» stands right after «Слухати», with the explanation under both, at ${width}`, async ({
+      page,
+    }) => {
+      // 017: the explanation used to make the listen area a paragraph wide, and
+      // «Зберегти» stood far off beside it. Now the buttons are one row and every
+      // line of words takes a line of its own.
+      await page.setViewportSize({ width, height: 900 })
+      await page.goto(BOOK)
+      await waitForHydration(page)
+
+      const main = page.getByRole('main')
+      const listen = main.getByRole('button', { name: /^Слухати/ })
+      const save = main.getByRole('button', { name: 'Зберегти в мою бібліотеку' })
+
+      await listen.click()
+      const explanation = main.getByText('Щоб слухати, увійдіть або створіть обліковий запис.')
+      await expect(explanation).toBeVisible()
+
+      const [l, s, e] = await Promise.all(
+        [listen, save, explanation].map(async (it) => (await it.boundingBox())!),
+      )
+      expect(Math.abs(s.y - l.y)).toBeLessThan(2)
+      expect(s.x - (l.x + l.width)).toBeGreaterThan(0)
+      expect(s.x - (l.x + l.width)).toBeLessThan(25)
+      expect(e.y).toBeGreaterThan(l.y + l.height)
+    })
+  }
+
+  test('a book with no recording says so above «Зберегти»', async ({ page }) => {
+    await page.goto(`/books/${COMPILED_BOOK}`)
+    await waitForHydration(page)
+
+    const main = page.getByRole('main')
+    const sentence = await main.getByText('Аудіо для цієї книжки незабаром.').boundingBox()
+    const save = await main.getByRole('button', { name: 'Зберегти в мою бібліотеку' }).boundingBox()
+
+    expect(save!.y).toBeGreaterThan(sentence!.y + sentence!.height)
+    expect(Math.abs(save!.x - sentence!.x)).toBeLessThan(2)
+  })
+
   test('a book with no recording says so, and offers no way to listen', async ({ page }) => {
     await page.goto(`/books/${COMPILED_BOOK}`)
     await waitForHydration(page)
@@ -214,6 +255,13 @@ test.describe('one book', () => {
         await credit.evaluate((element) => element.closest('[lang]')?.getAttribute('lang')),
       ).toBe('uk')
     }
+
+    // 017: a book not in Ukrainian says its language, on the facts line and in
+    // the details panel; a Ukrainian one says neither.
+    await expect(page.locator('.book-hero__facts')).toHaveText(/, англійська$/)
+    await expect(
+      page.getByRole('complementary', { name: 'Деталі' }).locator('dt', { hasText: /^Мова$/ }),
+    ).toHaveCount(1)
   })
 
   test('an unknown book says what could not be found and offers a way back', async ({ page }) => {

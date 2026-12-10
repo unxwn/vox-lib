@@ -147,11 +147,19 @@
   --track: #2a2f41;
 
   /* Laid over the blurred cover behind the book page's hero: the ground at
-     60%, which with --player-backdrop bounds how bright any pixel behind the
+     72%, which with --hero-backdrop bounds how bright any pixel behind the
      hero's text can get (006 research R4). Not a surface and not under the
      contrast lint, because nothing here can measure text over an image;
      hero-contrast.spec.ts samples the rendered pixels instead. */
-  --hero-scrim: rgb(7 13 34 / 60%);
+  --hero-scrim: rgb(7 13 34 / 72%);
+  /* The same ground, lighter, in a halo around the cover, where nothing textual
+     stands, so the cover's own colours show there (017). The scrim deepens
+     from this to --hero-scrim before any text starts. */
+  --hero-scrim-light: rgb(7 13 34 / 20%);
+  /* The hero's backdrop: the cover repeated across the band and blurred into
+     its colours, brighter than the player's so each book has a tone of its
+     own (017). hero-contrast.spec.ts holds the text over it to its floor. */
+  --hero-backdrop: blur(40px) saturate(260%) brightness(75%);
 
   /* A scrollbar's thumb (011 R10), on the page and in every scrolling panel.
      A thumb is a non-text boundary, so it is held at 3:1 against both fills it

@@ -2,7 +2,7 @@ import type { Ref } from 'react'
 import { useLocation } from 'react-router'
 import type { BookDetail } from '../api/catalogue'
 import { breadcrumbsFor } from '../catalogue/breadcrumbs'
-import { chaptersInWords, languageName } from '../catalogue/facts'
+import { chaptersInWords, shownLanguage } from '../catalogue/facts'
 import type { BookProgress as Progress } from '../catalogue/progress'
 import { formatRunningTime } from '../catalogue/runningTime'
 import type { SavedPosition } from '../catalogue/useSavedPosition'
@@ -52,6 +52,7 @@ type BookHeroProps = {
  */
 export function BookHero({ book, saved, progress, headingRef, listenRef }: BookHeroProps) {
   const { pathname } = useLocation()
+  const language = shownLanguage(book.language)
   const sources = book.cover?.sources ?? []
   const smallest =
     sources.length > 0 ? sources.reduce((a, b) => (a.width <= b.width ? a : b)) : undefined
@@ -84,13 +85,14 @@ export function BookHero({ book, saved, progress, headingRef, listenRef }: BookH
               <AuthorLinks authors={book.authors} lang={book.language} />
             </p>
 
-            {/* One sentence-like line, read as written: «12 год 18 хв, 8 розділів,
-                українська». The language is lowercased because it is mid-line
-                here, where the details panel's value stands alone (011 FR-028). */}
+            {/* One sentence-like line, read as written: «12 год 18 хв, 8 розділів»,
+                with «, англійська» after it for a book not in Ukrainian (017).
+                The language is lowercased because it is mid-line here, where
+                the details panel's value stands alone (011 FR-028). */}
             <p className="book-hero__facts">
               {formatRunningTime(book.totalRunningTimeSeconds)},{' '}
-              {chaptersInWords(book.chapterCount)},{' '}
-              {languageName(book.language).toLocaleLowerCase('uk')}
+              {chaptersInWords(book.chapterCount)}
+              {language !== null && `, ${language.toLocaleLowerCase('uk')}`}
             </p>
 
             {/*

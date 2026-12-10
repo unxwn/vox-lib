@@ -11,6 +11,15 @@ export function chaptersInWords(count: number): string {
 }
 
 /**
+ * The language a book's page names, or null for Ukrainian (017): the whole
+ * catalogue is Ukrainian, so saying so on every book tells nobody anything. A
+ * book in another language still says which.
+ */
+export function shownLanguage(code: string): string | null {
+  return code === 'uk' ? null : languageName(code)
+}
+
+/**
  * A language's Ukrainian name, capitalised to stand alone: «Українська»,
  * «Англійська». From the platform's own list rather than a table here, so a
  * book in a language nobody thought to add still gets a name. The code itself
