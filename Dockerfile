@@ -21,7 +21,7 @@ RUN dotnet publish backend/src/VoxLib.Api -c Release -o /out
 # `localhost` is the container and the API the workflow started is not there.
 # The origins are build arguments because the pages carry them (og:url, the
 # sitemap), so an image is built for one environment.
-FROM node:24 AS web-build
+FROM node:25 AS web-build
 ARG VOXLIB_API_ORIGIN=http://localhost:5080
 ARG VOXLIB_SITE_ORIGIN=http://localhost:5173
 ENV CI=true
