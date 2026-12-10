@@ -652,8 +652,11 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
    */
   const noteEpoch = useRef(0)
   const lastKnownTime = useRef(0)
-  /** Where each book was closed, for the rest of the visit (015 R9). */
-  const closedPlaces = useRef(new Map<string, ListeningPosition>())
+  /**
+   * Where each book was closed, for the rest of the visit (015 R9), with the
+   * account that closed it: a place is that account's and nobody else's.
+   */
+  const closedPlaces = useRef(new Map<string, { owner: string; place: ListeningPosition }>())
   /** True once the last chapter has played to its end, until anything moves the position. */
   const finished = useRef(false)
   /**
@@ -903,6 +906,19 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
    */
   const applyVolume = useCallback(() => {
     const gain = chosenGain()
+
+    // The book's element belongs to the fade while one is on: it carries on
+    // from the new choice and puts that back, and nothing here may write over
+    // it or read it back as if it were the choice.
+    if (fade.current !== null) {
+      fade.current = { before: gain }
+
+      if (previewRef.current !== null && Math.abs(previewRef.current.volume - gain) > 0.001) {
+        previewRef.current.volume = gain
+      }
+
+      return
+    }
 
     for (const element of [audioRef.current, previewRef.current]) {
       if (element !== null && Math.abs(element.volume - gain) > 0.001) {
@@ -1583,10 +1599,16 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     (value: number) => {
       interrupt()
 
-      const next = fromSlider(volume.read().choice, value)
+      const before = volume.read().choice
+      const next = fromSlider(before, value)
 
       volume.setChoice(next)
-      writeVolume(next)
+
+      // A drag fires on every `input` event, and most leave the choice as it was.
+      if (next.level !== before.level || next.muted !== before.muted) {
+        writeVolume(next)
+      }
+
       applyVolume()
     },
     [applyVolume, interrupt, volume],
@@ -1828,11 +1850,14 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
     if (account !== null && place !== null) {
       closedPlaces.current.set(current.book.slug, {
-        chapterPosition: place.chapterPosition,
-        offsetSeconds: place.offsetSeconds,
-        finished: finished.current,
-        updatedAt: new Date().toISOString(),
-        deviceId: null,
+        owner: account,
+        place: {
+          chapterPosition: place.chapterPosition,
+          offsetSeconds: place.offsetSeconds,
+          finished: finished.current,
+          updatedAt: new Date().toISOString(),
+          deviceId: null,
+        },
       })
     }
 
@@ -1847,11 +1872,6 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
     return { text }
   }, [announce, applySleep, history, placeOf, recordNow, sync, unload])
-
-  const closedPlace = useCallback(
-    (slug: string): ListeningPosition | null => closedPlaces.current.get(slug) ?? null,
-    [],
-  )
 
   // The preview element is attached to its player once it exists. The player's
   // own place is not the preview's, so when one ends by itself a platform that
@@ -1874,9 +1894,27 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const account = session.state === 'signedIn' ? session.email : null
 
   useEffect(() => {
+    if (accountRef.current !== account) {
+      // A session that ended under the page never went through `clear`, and
+      // whoever signs in next must not be offered the first account's places.
+      closedPlaces.current.clear()
+    }
+
     accountRef.current = account
     sync.setAccount(account)
   }, [account, sync])
+
+  // Read during render, so it answers for the account of this render rather
+  // than the one the effect above last saw, and changes with it so that what
+  // reads it renders again.
+  const closedPlace = useCallback(
+    (slug: string): ListeningPosition | null => {
+      const closed = closedPlaces.current.get(slug)
+
+      return closed !== undefined && closed.owner === account ? closed.place : null
+    },
+    [account],
+  )
 
   // Signed in again after the session ended under the player: «Сеанс
   // завершився» and its «Увійти» are no longer true, so the player waits,

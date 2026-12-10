@@ -3,8 +3,15 @@ import { expect, test, type Page } from '@playwright/test'
 import { luminanceOf } from './colour'
 import { setPosition } from './library-fixture'
 import { BOOK, uncheckedContrast } from './pages'
+import { goodPassword } from './account-support'
 import { signIn } from './session-fixture'
-import { collapsePlayer, expandPlayer, expectListenName, waitForHydration } from './support'
+import {
+  collapsePlayer,
+  endSessionUnderPage,
+  expandPlayer,
+  expectListenName,
+  waitForHydration,
+} from './support'
 
 /**
  * Closing the current book (015 US2), against the real stack: «Закрити», the
@@ -549,5 +556,58 @@ test.describe('closing the book, signed in', () => {
       })
       .toBeGreaterThanOrEqual(64)
     await collapsePlayer(page)
+  })
+})
+
+test.describe('a closed place belongs to the account that closed it', () => {
+  test.use({ storageState: undefined, viewport: { width: 1440, height: 900 } })
+
+  test('is not offered to the next account to sign in on the same page', async ({ browser }) => {
+    // Their own contexts: signing in over a session ends it on the server, and the
+    // saved state of the file's other tests must not be what that changes.
+    const second = await browser.newContext({ storageState: undefined })
+    const other = await signIn(await second.newPage())
+
+    await second.close()
+
+    const context = await browser.newContext({ storageState: undefined })
+    const page = await context.newPage()
+
+    await signIn(page)
+    await start(page)
+    await pauseAt(page, 65)
+    await closeItem(page).click()
+    await expect(page.locator(REGION)).toHaveCount(0)
+    await expectListenName(
+      page.getByRole('main').locator('.listen__button').first(),
+      'Продовжити: Вступ, 1 хвилина 5 секунд',
+      TITLE,
+    )
+
+    // The session ends under the page, as it does by expiry or in another tab, so
+    // the site's own sign-out, which forgets the place, never runs.
+    await endSessionUnderPage(page)
+    await inSite(page, '/library')
+    await expect(page.locator('.session-menu__slot[data-session="anonymous"]')).toBeAttached()
+    await page.unrouteAll({ behavior: 'ignoreErrors' })
+
+    await inSite(page, '/sign-in')
+    await waitForHydration(page)
+    await page.getByLabel('Адреса електронної пошти').fill(other)
+    await page.getByLabel('Пароль').fill(goodPassword)
+    await page.getByRole('button', { name: 'Увійти' }).click()
+    await expect(page.locator('.session-menu__slot[data-session="signedIn"]')).toBeVisible({
+      timeout: 30_000,
+    })
+
+    // Still the same visit, so a place that was not dropped would still be here.
+    await inSite(page, BOOK_PATH)
+    await expect(page.getByRole('main').locator('.listen__button').first()).not.toHaveText(
+      /^Продовжити/,
+    )
+    await inSite(page, '/')
+    await expect(page.locator('.landing__continue .continue__button')).toHaveCount(0)
+
+    await context.close()
   })
 })
