@@ -183,7 +183,7 @@ about layout, content or focus.
 - **The suite's default hides motion bugs.** It is meant to; `motion.spec.ts` exists for them. A new
   spec that needs motion opts in explicitly.
 - **React's view transition waits for images.** Up to 500 ms for covers in view (R12). Measured in
-  T0xx of tasks.md; over 50 ms, US6 is removed.
+  T039 of tasks.md; over 50 ms, US6 is removed.
 - **Router and arrival scrolling.** The router scrolls to the hash in its own layout effect; the
   inline `scroll-behavior` makes that glide, and the hook's later call takes over. If a future
   router version stops scrolling to the hash, the hook's call alone still glides to the centre.
