@@ -90,11 +90,9 @@ test.describe('the book page for anybody', () => {
       'href',
       '/authors/dzhoko-villink',
     )
-    // 011 FR-028: one comma-joined line, the language lowercased, no eyebrow
-    // above the title and no separator glyphs to hide from a reader.
-    await expect(hero(page).locator('.book-hero__facts')).toHaveText(
-      '12 год 18 хв, 8 розділів, українська',
-    )
+    // 011 FR-028: one comma-joined line, no eyebrow above the title and no
+    // separator glyphs to hide from a reader; no language for a Ukrainian book (017).
+    await expect(hero(page).locator('.book-hero__facts')).toHaveText('12 год 18 хв, 8 розділів')
     await expect(hero(page).locator('.book-hero__kind')).toHaveCount(0)
     await expect(hero(page).getByText('Аудіокнига', { exact: true })).toHaveCount(0)
 
@@ -105,7 +103,7 @@ test.describe('the book page for anybody', () => {
     ).toBeVisible()
   })
 
-  test('the details panel lists the credits, running time, chapters and language, and no narrator', async ({
+  test('the details panel lists the credits, running time and chapters, and no language or narrator', async ({
     page,
   }) => {
     await page.goto(BOOK_PATH)
@@ -124,7 +122,7 @@ test.describe('the book page for anybody', () => {
     )
     await expect(value('Тривалість')).toHaveText('12 год 18 хв')
     await expect(value('Розділів')).toHaveText('8')
-    await expect(value('Мова')).toHaveText('Українська')
+    await expect(details.locator('dt', { hasText: 'Мова' })).toHaveCount(0)
     await expect(details.locator('dt', { hasText: 'Озвучує' })).toHaveCount(0)
   })
 

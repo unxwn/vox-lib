@@ -1,6 +1,6 @@
 import { useId } from 'react'
 import type { BookDetail } from '../api/catalogue'
-import { languageName } from '../catalogue/facts'
+import { shownLanguage } from '../catalogue/facts'
 import { formatRunningTime } from '../catalogue/runningTime'
 import { AuthorLinks } from './AuthorLink'
 
@@ -18,6 +18,7 @@ import { AuthorLinks } from './AuthorLink'
 export function BookDetailsPanel({ book }: { book: BookDetail }) {
   const headingId = useId()
   const narrator = book.narrator ?? null
+  const language = shownLanguage(book.language)
 
   return (
     <aside className="book-details" aria-labelledby={headingId}>
@@ -39,10 +40,13 @@ export function BookDetailsPanel({ book }: { book: BookDetail }) {
           <dt>Розділів</dt>
           <dd>{book.chapterCount}</dd>
         </div>
-        <div>
-          <dt>Мова</dt>
-          <dd>{languageName(book.language)}</dd>
-        </div>
+        {/* Only for a book not in Ukrainian, as on the facts line (017). */}
+        {language !== null && (
+          <div>
+            <dt>Мова</dt>
+            <dd>{language}</dd>
+          </div>
+        )}
         {narrator !== null && (
           <div>
             <dt>Озвучує</dt>

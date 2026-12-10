@@ -833,28 +833,56 @@
   background-repeat: no-repeat;
 }
 
-/* Scaled past the hero's edges, because a blur fades towards transparent at
-   the edge of what it blurs and would leave a pale rim. --player-backdrop caps
-   how bright any pixel can get, and the solid scrim above it lowers that cap
-   again (research R4); hero-contrast.spec.ts measures the result. */
+/* The cover at the band's height, repeated across it and blurred into its own
+   colours (017). Stretched to the width instead, as it was, a 2:3 cover showed
+   a sixth of itself enlarged six times, and every book came out one flat
+   colour. Past the hero's edges, because a blur fades towards transparent at
+   the edge of what it blurs and would leave a pale rim. --hero-backdrop caps how
+   bright any pixel can get, and the scrim above it lowers that cap again where
+   the text is (research R4); hero-contrast.spec.ts measures the result. */
 .book-hero__backdrop::before {
   content: '';
   position: absolute;
-  inset: 0;
+  inset: -20%;
   background-image: inherit;
   background-position: center;
-  background-size: cover;
-  filter: var(--player-backdrop);
-  transform: scale(1.2);
+  background-repeat: repeat-x;
+  background-size: auto 100%;
+  filter: var(--hero-backdrop);
 }
 
-/* A solid colour, never a gradient: a gradient is a background-image, and one
-   on the page would leave every contrast result near it unchecked. */
+/* Full over everything that has text, and lighter only in a halo around the
+   cover, where nothing textual stands, so the cover's own colours glow there
+   (017). The halo is placed on the cover itself: 140px in from the content
+   column's edge (half the 280px cover) and 23rem down, the cover's centre
+   below the trail; on a phone the 200px cover's. It ends before the title on
+   the right and below the trail above. A gradient here is a background-image on
+   a pseudo-element, which axe does not test; the hero is the one place its
+   contrast results are incomplete already, and hero-contrast.spec.ts measures
+   the text by its pixels over the worst covers there can be. */
 .book-hero__backdrop::after {
   content: '';
   position: absolute;
   inset: 0;
-  background-color: var(--hero-scrim);
+  background-image: radial-gradient(
+    12rem 15rem at
+      max(calc(var(--space-4) + 140px), calc(50% - var(--content-max) / 2 + var(--space-4) + 140px))
+      23rem,
+    var(--hero-scrim-light) 0%,
+    var(--hero-scrim-light) 45%,
+    var(--hero-scrim) 100%
+  );
+}
+
+@media (max-width: 39.99em) {
+  .book-hero__backdrop::after {
+    background-image: radial-gradient(
+      8rem 10rem at calc(var(--space-4) + 100px) 19.5rem,
+      var(--hero-scrim-light) 0%,
+      var(--hero-scrim-light) 45%,
+      var(--hero-scrim) 100%
+    );
+  }
 }
 
 /* Decoration, and dropped with the rest of it when a visitor asks for more
@@ -947,6 +975,40 @@
   align-items: flex-start;
   gap: var(--space-3);
   margin-top: var(--space-3);
+}
+
+/*
+ * «Зберегти» always directly after the last listen button (017). The two
+ * controls' wrappers give their children to this row, so the buttons line up
+ * as one group and every line of words takes a line of its own: below the row
+ * for the explanations a visitor opens and for a save's message, above it for
+ * the sentence a book with no recording has. Before, the listen area's
+ * explanation made it as wide as a paragraph and «Зберегти» stood far off to
+ * its right, or followed that sentence in the middle of a line. Tab order is
+ * the document's, unchanged: each explanation's links still follow the button
+ * that opened it (005 FR-008).
+ */
+.book-hero__actions .listen:not(.listen--absent),
+.book-hero__actions .save {
+  display: contents;
+}
+
+.book-hero__actions .listen__explanation,
+.book-hero__actions .save__explanation,
+.book-hero__actions .save .status {
+  order: 1;
+  flex: 1 0 100%;
+}
+
+/* An empty message takes no line, so the row has no gap under it. It stays in
+   the tree, because a live region has to exist before what it announces. */
+.book-hero__actions .save .status:empty {
+  position: absolute;
+}
+
+.book-hero__actions .listen--absent {
+  order: -1;
+  flex: 1 0 100%;
 }
 
 /*
