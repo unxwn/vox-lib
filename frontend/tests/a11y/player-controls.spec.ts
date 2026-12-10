@@ -249,8 +249,16 @@ test.describe('the player controls, signed in', () => {
     // (006 ui §8, 011 FR-001).
     await expect(region.getByRole('group', { name: 'Дії програвача' })).toHaveCount(0)
     // The position is said in words by the slider in the view; the bar's
-    // line and clock are for the eye only.
-    await expect(region.getByRole('slider')).toHaveCount(0)
+    // line and clock are for the eye only. The bar's only slider is the volume's,
+    // which a computer's bar holds from 60em and this 1280 wide one has room for
+    // (015 FR-008).
+    await expect(region.getByRole('slider', { name: 'Позиція в розділі' })).toHaveCount(0)
+    const volumeInBar = region
+      .locator('.player__bar')
+      .getByRole('group', { name: 'Гучність', exact: true })
+    await expect(volumeInBar).toHaveCount(1)
+    await expect(volumeInBar.getByRole('button', { name: 'Вимкнути звук' })).toHaveCount(1)
+    await expect(volumeInBar.getByRole('slider', { name: 'Рівень гучності' })).toHaveCount(1)
     await expect(region.locator('.player__progress')).toHaveAttribute('aria-hidden', 'true')
     await expect(region.locator('.player__clock')).toHaveAttribute('aria-hidden', 'true')
 
@@ -341,9 +349,14 @@ test.describe('the player controls, signed in', () => {
     }
     await expect(expanded.locator('button[aria-current="true"]')).toHaveAccessibleName('Вступ')
 
-    // While expanded, the bar renders none of the transport or speed controls.
+    // While expanded, the bar renders none of the transport or speed controls,
+    // and the volume is the view's, never the bar's as well (015 FR-008, FR-009).
     await expect(region.locator('.player__bar button')).toHaveCount(1)
     await expect(region.locator('.player__bar .player__rate')).toHaveCount(0)
+    await expect(
+      region.locator('.player__bar').getByRole('group', { name: 'Гучність' }),
+    ).toHaveCount(0)
+    await expect(expanded.getByRole('group', { name: 'Гучність', exact: true })).toHaveCount(1)
     expect(duplicates(await controlsInTree(page)), 'no control twice, expanded').toEqual([])
   })
 
@@ -521,7 +534,7 @@ test.describe('the player controls, signed in', () => {
 
     // Escape inside the view collapses it, and focus goes back to the toggle
     // rather than being left on a control that is no longer there.
-    await expanded.getByRole('slider').focus()
+    await expanded.getByRole('slider', { name: 'Позиція в розділі' }).focus()
     await page.keyboard.press('Escape')
     await expect(toggle(page)).toHaveAttribute('aria-expanded', 'false')
     await expect(expanded).toBeHidden()
@@ -1075,7 +1088,7 @@ test.describe('the player controls, signed in', () => {
       .click({ force: true })
     await expect(expanded.getByRole('button', { name: /^Таймер сну: ще/ })).toBeVisible()
 
-    await expanded.getByRole('slider').focus()
+    await expanded.getByRole('slider', { name: 'Позиція в розділі' }).focus()
     await page.waitForTimeout(3_000)
     await toggle(page).focus()
     await page.waitForTimeout(2_000)

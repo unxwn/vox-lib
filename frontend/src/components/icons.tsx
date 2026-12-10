@@ -273,6 +273,28 @@ export function PlusIcon(props: StrokeIconProps) {
   )
 }
 
+/** Lucide "volume-2", the speaker and two waves, as 015 contracts/ui.md section 4 gives it. */
+export function VolumeIcon(props: StrokeIconProps) {
+  return (
+    <StrokeIcon {...props}>
+      <path d="M11 5 6 9H2v6h4l5 4z" />
+      <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+      <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+    </StrokeIcon>
+  )
+}
+
+/** Lucide "volume-x", the speaker and a cross, as 015 contracts/ui.md section 4 gives it. */
+export function VolumeMutedIcon(props: StrokeIconProps) {
+  return (
+    <StrokeIcon {...props}>
+      <path d="M11 5 6 9H2v6h4l5 4z" />
+      <path d="m22 9-6 6" />
+      <path d="m16 9 6 6" />
+    </StrokeIcon>
+  )
+}
+
 /** The canvas's own moon, for the sleep timer (009 contracts/ui.md section 5). */
 export function MoonIcon(props: StrokeIconProps) {
   return (

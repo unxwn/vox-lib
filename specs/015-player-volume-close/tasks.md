@@ -24,13 +24,13 @@ then one visit to `http://localhost:5173/`.
 
 ## Phase 1: Setup
 
-- [ ] T001 Read `CLAUDE.md` (Gotchas in full), `.specify/memory/constitution.md`, and in
+- [x] T001 Read `CLAUDE.md` (Gotchas in full), `.specify/memory/constitution.md`, and in
   `specs/015-player-volume-close/`: spec.md, research.md, data-model.md, contracts/ui.md. Read
   `frontend/src/player/PlayerProvider.tsx` (`restoreVolume`, `stepFade`, `interrupt`, `clear`,
   `switchTo`, the element events effect, the context value) and `frontend/src/player/Player.tsx`
   whole. Confirm `curl -s localhost:5080/health` answers and `http://localhost:5173/` serves; if
   not, start `pnpm dev` as the rules above say
-- [ ] T002 Baseline: run `pnpm --filter frontend exec playwright test tests/a11y/player-controls.spec.ts
+- [x] T002 Baseline: run `pnpm --filter frontend exec playwright test tests/a11y/player-controls.spec.ts
   tests/a11y/player-layout.spec.ts tests/a11y/player-sleep-timer.spec.ts` and note any failure that
   exists before this feature (docs/BACKLOG.md lists known flaky ones), so it is not mistaken for a
   regression later
@@ -52,7 +52,7 @@ touch context or where volume writes are ignored; the fade gives back the chosen
 
 ### Tests first
 
-- [ ] T003 [P] [US1] Create `frontend/tests/unit/volume.test.ts` modelled on
+- [x] T003 [P] [US1] Create `frontend/tests/unit/volume.test.ts` modelled on
   `frontend/tests/unit/playbackRate.test.ts` (same `node:test` imports, the same `useStorage`
   stand-in and `afterEach`), importing from `../../src/player/volume.ts`. Cases:
   `DEFAULT_VOLUME` is `{ level: 100, muted: false }`;
@@ -74,7 +74,7 @@ touch context or where volume writes are ignored; the fade gives back the chosen
   with an object whose `volume` getter always returns 1 and setter ignores → false; with a setter
   that throws → false.
   Run `pnpm --filter frontend test:unit`: it fails (no module)
-- [ ] T004 [P] [US1] Create `frontend/tests/a11y/player-volume.spec.ts`. Serial, one signed-in session
+- [x] T004 [P] [US1] Create `frontend/tests/a11y/player-volume.spec.ts`. Serial, one signed-in session
   for the file exactly as `player-sleep-timer.spec.ts` does (`STATE =
   'test-results/player-volume-state.json'`, `beforeAll` with `signIn`, `test.use({ storageState:
   STATE })`); each test's fresh context starts with no `voxlib.volume`, and a reload inside a test
@@ -136,7 +136,7 @@ touch context or where volume writes are ignored; the fade gives back the chosen
   `window.__ignoreVolume = true`, focus the slider and press ArrowLeft: the group is gone from the
   bar, `expandPlayer`, and it is not in the view either.
   Run it: it fails
-- [ ] T005 [P] [US1] In `frontend/tests/a11y/player-sleep-timer.spec.ts`, after the test «fades the
+- [x] T005 [P] [US1] In `frontend/tests/a11y/player-sleep-timer.spec.ts`, after the test «fades the
   same with reduced motion asked for (FR-020)», add two tests using the file's helpers
   (`page.clock.install()` before navigation, `playUnderFrozenClock`, `choose`, `runUntilLeft`,
   `runFor`, `audio`, `volume`, `pill`, `recordAnnouncements`, `OFF`), each with an init script
@@ -152,7 +152,7 @@ touch context or where volume writes are ignored; the fade gives back the chosen
   named «Таймер сну: вимкнено», `said()` equals `[OFF]`; `runFor(page, 60_000)` → still playing at
   0.55.
   Run them: they fail
-- [ ] T006 [P] [US1] In `frontend/tests/a11y/player-controls.spec.ts`, test «names every control as
+- [x] T006 [P] [US1] In `frontend/tests/a11y/player-controls.spec.ts`, test «names every control as
   the contract gives it, each once, in both states»: replace
   `await expect(region.getByRole('slider')).toHaveCount(0)` with
   `await expect(region.getByRole('slider', { name: 'Позиція в розділі' })).toHaveCount(0)` and,
@@ -163,7 +163,7 @@ touch context or where volume writes are ignored; the fade gives back the chosen
 
 ### Implementation
 
-- [ ] T007 [US1] Create `frontend/src/player/volume.ts` (data-model.md section 1, research R2, R3):
+- [x] T007 [US1] Create `frontend/src/player/volume.ts` (data-model.md section 1, research R2, R3):
   `VolumeChoice`, `DEFAULT_VOLUME`, `VOLUME_STEP`, `sliderValue`, `fromSlider`, `toggleMute`,
   `gainOf`, `muteActionName`, `percentInWords` (using `formFor` imported from `./timeInWords.ts` with
   forms `['відсоток', 'відсотки', 'відсотків']`), `percentLabel`, `parseVolume`, `readVolume`,
@@ -171,11 +171,11 @@ touch context or where volume writes are ignored; the fade gives back the chosen
   `probeVolume(element: { volume: number }): boolean`. A module doc comment in the style of
   `playbackRate.ts`: why the level is never 0, why per device, why the probe (iOS and iPadOS accept
   the write and read back 1). T003 passes
-- [ ] T008 [P] [US1] Add `VolumeIcon` and `VolumeMutedIcon` to `frontend/src/components/icons.tsx`
+- [x] T008 [P] [US1] Add `VolumeIcon` and `VolumeMutedIcon` to `frontend/src/components/icons.tsx`
   after `PlusIcon`, as `StrokeIconProps` icons whose paths are copied verbatim from contracts/ui.md
   section 4, each with a one-line doc comment naming Lucide's icon and 015 contracts/ui.md as the
   source
-- [ ] T009 [US1] In `frontend/src/player/PlayerProvider.tsx` (research R1, R3, R4; data-model.md
+- [x] T009 [US1] In `frontend/src/player/PlayerProvider.tsx` (research R1, R3, R4; data-model.md
   section 2):
   1. Beside `SleepTimerStore`, export `VolumeView = { choice: VolumeChoice; offered: boolean }`,
      `VolumeSource` (`read`, `subscribe`) and a `VolumeStore` class holding `choice`,
@@ -204,9 +204,9 @@ touch context or where volume writes are ignored; the fade gives back the chosen
   8. Context: add `volume: VolumeSource`, `setVolume`, `toggleMute` to `PlayerContextValue`, with doc
      comments, and to the value object.
   Nothing else in the timer changes
-- [ ] T010 [US1] In `frontend/src/player/usePlayer.ts` add `useVolume(): VolumeView`, as
+- [x] T010 [US1] In `frontend/src/player/usePlayer.ts` add `useVolume(): VolumeView`, as
   `useSleepTimer` is written
-- [ ] T011 [US1] Create `frontend/src/player/VolumeControl.tsx` (research R5, contracts/ui.md section
+- [x] T011 [US1] Create `frontend/src/player/VolumeControl.tsx` (research R5, contracts/ui.md section
   1): `export function VolumeControl({ variant }: { variant: 'bar' | 'view' })`; returns null unless
   `useVolume().offered`. Renders `<div role="group" aria-label="Гучність" className={\`volume
   volume--${variant}\${variant === 'bar' ? ' player__roomy-only' : ''}\`} data-muted={value === 0 ?
@@ -225,13 +225,13 @@ touch context or where volume writes are ignored; the fade gives back the chosen
   comment: where each variant sits and why, the name being the action (no `aria-pressed`, as
   play and pause), why the slider is «Рівень гучності» and not «Гучність», why the percent is
   aria-hidden, no shortcuts (FR-012)
-- [ ] T012 [US1] In `frontend/src/player/Player.tsx`: import `VolumeControl`; in `.player__aside`,
+- [x] T012 [US1] In `frontend/src/player/Player.tsx`: import `VolumeControl`; in `.player__aside`,
   inside the `!expanded` fragment, render `<VolumeControl variant="bar" />` between `<BarClock />`
   and `<SpeedControl variant="bar" />`; in the view's `.player__panel`, render `<VolumeControl
   variant="view" />` right after the `.player__transport--large` div and before the
   `.player-dock` div. Add a sentence to the component's doc comment under "No control exists twice":
   the volume is in the bar from 60em while the view is closed, and in the view otherwise
-- [ ] T013 [US1] Styles in `frontend/src/styles/player.css`, a new section `/* --- Volume (015)
+- [x] T013 [US1] Styles in `frontend/src/styles/player.css`, a new section `/* --- Volume (015)
   --- */` after the speed pill's: `.volume` (inline-flex, `align-items: center`, `gap:
   var(--space-2)`, `position: relative`); `.volume__slider` (`accent-color: var(--action)`,
   `min-height: var(--target-min)`, `margin: 0`); `.volume--bar .volume__slider { width: 6rem; }`;
@@ -247,7 +247,7 @@ touch context or where volume writes are ignored; the fade gives back the chosen
   .player__roomy-only { display: none; } }` with a comment pointing to research R6;
   `@media (forced-colors: active) { .volume__bubble { border-color: CanvasText; } }`. Tokens only.
   Restart `pnpm dev`
-- [ ] T014 [US1] Run `pnpm --filter frontend test:unit`, then `pnpm --filter frontend exec
+- [x] T014 [US1] Run `pnpm --filter frontend test:unit`, then `pnpm --filter frontend exec
   playwright test tests/a11y/player-volume.spec.ts tests/a11y/player-sleep-timer.spec.ts
   tests/a11y/player-controls.spec.ts tests/a11y/player-layout.spec.ts
   tests/a11y/target-size.spec.ts`; fix until green (a failure T002 recorded as existing is not this

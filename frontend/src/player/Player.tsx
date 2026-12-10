@@ -19,6 +19,7 @@ import { SkipButton } from './SkipButton'
 import { SpeedControl } from './SpeedSheet'
 import { clockTime } from './timeInWords'
 import { usePlayer, useProgress, useWayBack } from './usePlayer'
+import { VolumeControl } from './VolumeControl'
 import { WayBackControl } from './WayBackControl'
 
 /**
@@ -37,7 +38,9 @@ import { WayBackControl } from './WayBackControl'
  * **No control exists twice.** While the view is open the bar renders none of
  * its transport or speed controls, because the view has them; below `40em` the
  * bar's skip forward, clock and speed are hidden, because the view has those
- * too. The way back (012) follows the same rule: it is the next control after
+ * too. The volume (015) is in the bar from 60em while the view is closed, and
+ * in the view otherwise, and nowhere at all where it is not offered. The way
+ * back (012) follows the same rule: it is the next control after
  * the play button, in the bar's transport or the view's, whichever is drawn,
  * and the section says `data-way-back` while it is offered so the bar can make
  * room for its second line. Every button is an icon with its name in `aria-label`, and the names
@@ -278,6 +281,7 @@ export function Player() {
           {!expanded && (
             <>
               <BarClock />
+              <VolumeControl variant="bar" />
               <SpeedControl variant="bar" />
             </>
           )}
@@ -404,6 +408,8 @@ export function Player() {
                         icon={<NextChapterIcon size={26} className="player__icon" />}
                       />
                     </div>
+
+                    <VolumeControl variant="view" />
 
                     {/*
                       The dock (011 research R6): one row of equal items, each

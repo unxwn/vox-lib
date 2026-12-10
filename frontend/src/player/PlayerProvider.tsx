@@ -21,6 +21,7 @@ import {
   WAY_BACK_NONE,
   type WayBack,
 } from '../history/wayBack'
+import { useFinePointer } from '../useFinePointer'
 import { useHydrated } from '../useHydrated'
 import { chapterNumberIn } from './chapterNumber'
 import * as mediaSession from './mediaSession'
@@ -49,6 +50,16 @@ import {
   type SleepTimer,
   type SleepTimerView,
 } from './sleepTimer'
+import {
+  DEFAULT_VOLUME,
+  fromSlider,
+  gainOf,
+  probeVolume,
+  readVolume,
+  toggleMute as toggledMute,
+  writeVolume,
+  type VolumeChoice,
+} from './volume'
 
 /** The states in data-model.md, "Player state". */
 export type PlayerStatus =
@@ -150,6 +161,66 @@ class SleepTimerStore implements SleepTimerSource {
 
     if (next !== this.current) {
       this.current = next
+      this.listeners.forEach((listener) => listener())
+    }
+  }
+}
+
+/** What the volume control shows, and whether it is offered at all. */
+export type VolumeView = { choice: VolumeChoice; offered: boolean }
+
+/** The volume, for `useSyncExternalStore`. */
+export type VolumeSource = {
+  read: () => VolumeView
+  subscribe: (listener: () => void) => () => void
+}
+
+/**
+ * The volume choice and whether the control is offered (015 research R1, R3),
+ * kept apart from `PlayerState` for the reason `SleepTimerStore` is: a drag
+ * changes it on every `input` event, and in state it would re-render everything
+ * that reads the player, the book page included.
+ *
+ * Offered means a hovering fine pointer and a browser that honours volume
+ * writes. Each is false until it has been found true, so the control is never
+ * offered on a guess. It notifies only when what a reader sees changes.
+ */
+class VolumeStore implements VolumeSource {
+  private choice: VolumeChoice = DEFAULT_VOLUME
+  private finePointer = false
+  private honoured = false
+  private current: VolumeView = { choice: DEFAULT_VOLUME, offered: false }
+  private readonly listeners = new Set<() => void>()
+
+  read = (): VolumeView => this.current
+
+  subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener)
+    return () => {
+      this.listeners.delete(listener)
+    }
+  }
+
+  setChoice(choice: VolumeChoice): void {
+    this.choice = choice
+    this.refresh()
+  }
+
+  setFinePointer(finePointer: boolean): void {
+    this.finePointer = finePointer
+    this.refresh()
+  }
+
+  setHonoured(honoured: boolean): void {
+    this.honoured = honoured
+    this.refresh()
+  }
+
+  private refresh(): void {
+    const offered = this.finePointer && this.honoured
+
+    if (offered !== this.current.offered || this.choice !== this.current.choice) {
+      this.current = { choice: this.choice, offered }
       this.listeners.forEach((listener) => listener())
     }
   }
@@ -320,6 +391,17 @@ export type PlayerContextValue = {
   fullPlayerRequests: FullPlayerRequestSource
   /** The sleep timer as its control shows it (009). */
   sleepTimer: SleepTimerSource
+  /** The volume choice, and whether the control is offered on this device (015). */
+  volume: VolumeSource
+  /**
+   * Moves the volume to a slider value, 0 to 100 (015 FR-004, FR-005): any
+   * level above 0 unmutes at that level, 0 mutes and keeps the level. Applied
+   * at once to the book and the note preview, remembered on this device, and
+   * the listener's own action: it ends a sleep timer that is fading (FR-011).
+   */
+  setVolume: (value: number) => void
+  /** Mutes, or brings back the level that was chosen; ends a fade as `setVolume` does. */
+  toggleMute: () => void
   /** The way back after a jump, for its control (012). */
   wayBack: WayBackSource
   /**
@@ -501,11 +583,13 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const [addresses] = useState(() => new RecordingAddresses())
   const [progress] = useState(() => new ProgressStore())
   const [sleep] = useState(() => new SleepTimerStore())
+  const [volume] = useState(() => new VolumeStore())
   const [fullPlayer] = useState(() => new FullPlayerRequests())
   const [wayBack] = useState(() => new WayBackStore())
   /**
-   * The volume the element had when a fade began, while one is on, and whether
-   * the element refused to take a lower one for this stop (research R5).
+   * The volume the fade began from, which is the listener's chosen one, while
+   * a fade is on, and whether the element refused to take a lower one for this
+   * stop (research R5).
    */
   const fade = useRef<{ before: number } | null>(null)
   const fadeRefused = useRef(false)
@@ -775,45 +859,84 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     [audioPlaying],
   )
 
-  /** Puts the volume back and forgets the fade, however it ended (FR-021). */
+  /**
+   * What the elements' volume should be: the listener's choice where the
+   * control is offered, and full everywhere else, so a device without the
+   * control is never left silent with no way back (015 FR-010).
+   */
+  const chosenGain = useCallback(() => {
+    const { choice, offered } = volume.read()
+
+    return offered ? gainOf(choice) : 1
+  }, [volume])
+
+  /**
+   * Puts the chosen volume on the book's element and the note preview's (015
+   * FR-007), skipping a write that would change nothing so that a platform
+   * that ignores writes is not asked again and again. Where the control is
+   * offered the book's element is read back, and a write that did not take
+   * ends the control for the rest of the visit (FR-002).
+   */
+  const applyVolume = useCallback(() => {
+    const gain = chosenGain()
+
+    for (const element of [audioRef.current, previewRef.current]) {
+      if (element !== null && Math.abs(element.volume - gain) > 0.001) {
+        element.volume = gain
+      }
+    }
+
+    const book = audioRef.current
+
+    if (volume.read().offered && book !== null && Math.abs(book.volume - gain) > 0.01) {
+      volume.setHonoured(false)
+    }
+  }, [chosenGain, volume])
+
+  /** Puts the chosen volume back and forgets the fade, however it ended (FR-021, 015 FR-011). */
   const restoreVolume = useCallback(() => {
     if (audioRef.current !== null && fade.current !== null) {
-      audioRef.current.volume = fade.current.before
+      audioRef.current.volume = chosenGain()
     }
 
     fade.current = null
     fadeRefused.current = false
-  }, [])
+  }, [chosenGain])
 
   /**
-   * One step of the fade: the volume the element had when it began, times the
-   * curve at the time left. Read back after every write, because iOS accepts
-   * the write and ignores it; then the fade is dropped for this stop and the
-   * stop itself comes at the same moment (FR-023). The site sets the volume
-   * nowhere else.
+   * One step of the fade: the chosen volume, times the curve at the time
+   * left. Read back after every write, because iOS accepts the write and
+   * ignores it; then the fade is dropped for this stop and the stop itself
+   * comes at the same moment (FR-023), and the control, if there was one, goes
+   * (015 FR-002). The site sets the volume nowhere else but here and in
+   * `applyVolume`, both from `chosenGain`.
    */
-  const stepFade = useCallback((timer: SleepTimer, now: number) => {
-    const audio = audioRef.current
+  const stepFade = useCallback(
+    (timer: SleepTimer, now: number) => {
+      const audio = audioRef.current
 
-    if (audio === null || fadeRefused.current) {
-      return
-    }
+      if (audio === null || fadeRefused.current) {
+        return
+      }
 
-    const left = timer.kind === 'minutes' ? remaining(timer, now) : chapterRemainingMs(audio)
-    const before = fade.current?.before ?? audio.volume
-    const gain = before * fadeGain(left)
+      const left = timer.kind === 'minutes' ? remaining(timer, now) : chapterRemainingMs(audio)
+      const before = fade.current?.before ?? chosenGain()
+      const gain = before * fadeGain(left)
 
-    audio.volume = gain
+      audio.volume = gain
 
-    if (Math.abs(audio.volume - gain) > 0.01) {
-      audio.volume = before
-      fade.current = null
-      fadeRefused.current = true
-      return
-    }
+      if (Math.abs(audio.volume - gain) > 0.01) {
+        audio.volume = before
+        fade.current = null
+        fadeRefused.current = true
+        volume.setHonoured(false)
+        return
+      }
 
-    fade.current = { before }
-  }, [])
+      fade.current = { before }
+    },
+    [chosenGain, volume],
+  )
 
   /**
    * Replaces the timer and keeps the interval in step with it: one exists
@@ -1422,6 +1545,35 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     [interrupt, setRate],
   )
 
+  /**
+   * A volume or mute change is a person's action, so it ends a fade first
+   * (015 FR-011): `interrupt` puts the old choice back and says the timer is
+   * off, and the new choice is applied after it, so the new choice stands. A
+   * drag calls this on every `input` event, and only the first can find a fade.
+   */
+  const setVolume = useCallback(
+    (value: number) => {
+      interrupt()
+
+      const next = fromSlider(volume.read().choice, value)
+
+      volume.setChoice(next)
+      writeVolume(next)
+      applyVolume()
+    },
+    [applyVolume, interrupt, volume],
+  )
+
+  const toggleMute = useCallback(() => {
+    interrupt()
+
+    const next = toggledMute(volume.read().choice)
+
+    volume.setChoice(next)
+    writeVolume(next)
+    applyVolume()
+  }, [applyVolume, interrupt, volume])
+
   const actPause = useCallback(() => {
     interrupt()
     pause()
@@ -1647,6 +1799,36 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
   // The history's delivery: every minute while playing, and on the page being hidden.
   useEffect(() => history.attach(() => wantsToPlay.current), [history])
+
+  // The volume (015): what the device remembers and whether its browser honours
+  // writes, found once after hydration, and the pointer, followed as it changes
+  // (a laptop folded into a tablet loses the control). The store tells
+  // `applyVolume` when what is offered or chosen changes, which also puts the
+  // volume back to full when the control goes.
+  const finePointer = useFinePointer()
+
+  useEffect(() => {
+    if (!hydrated) {
+      return
+    }
+
+    volume.setHonoured(probeVolume(document.createElement('audio')))
+    volume.setChoice(readVolume())
+  }, [hydrated, volume])
+
+  useEffect(() => {
+    volume.setFinePointer(finePointer)
+  }, [finePointer, volume])
+
+  useEffect(() => {
+    if (!hydrated) {
+      return
+    }
+
+    applyVolume()
+
+    return volume.subscribe(applyVolume)
+  }, [applyVolume, hydrated, volume])
 
   // The remembered speed, read once in the browser: storage does not exist
   // while the document is being prerendered.
@@ -2035,6 +2217,9 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         openFullPlayer: fullPlayer.emit,
         fullPlayerRequests: fullPlayer,
         sleepTimer: sleep,
+        volume,
+        setVolume,
+        toggleMute,
         wayBack,
         takeWayBack: actTakeWayBack,
         setSleepTimer,
