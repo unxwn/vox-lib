@@ -1,6 +1,6 @@
 import { VolumeIcon, VolumeMutedIcon } from '../components/icons'
 import { usePlayer, useVolume } from './usePlayer'
-import { muteActionName, percentInWords, percentLabel, sliderValue } from './volume'
+import { afterArrow, muteActionName, percentInWords, percentLabel, sliderValue } from './volume'
 
 /**
  * «Гучність»: a speaker button and a slider in one named group (015 FR-003,
@@ -18,9 +18,9 @@ import { muteActionName, percentInWords, percentLabel, sliderValue } from './vol
  * ambiguous. The slider is «Рівень гучності» and not «Гучність», which the
  * group already says, so a screen reader does not read the word twice. The
  * percent beside it is `aria-hidden` for the same reason: the slider's value
- * text says it in words. The native range gives the arrows, Home, End and Page
- * keys with no code of ours, and nothing outside these two controls handles a
- * key (FR-012).
+ * text says it in words. The range steps by one, so a drag is smooth, and the
+ * arrows are ours, by five (`afterArrow`); Home, End and the Page keys are the
+ * native range's. Nothing outside these two controls handles a key (FR-012).
  */
 export function VolumeControl({ variant }: { variant: 'bar' | 'view' }) {
   const { setVolume, toggleMute } = usePlayer()
@@ -55,11 +55,19 @@ export function VolumeControl({ variant }: { variant: 'bar' | 'view' }) {
           className="volume__slider"
           min={0}
           max={100}
-          step={5}
+          step={1}
           value={value}
           aria-label="Рівень гучності"
           aria-valuetext={percentInWords(value)}
           onChange={(event) => setVolume(Number(event.currentTarget.value))}
+          onKeyDown={(event) => {
+            const next = afterArrow(value, event.key)
+
+            if (next !== null) {
+              event.preventDefault()
+              setVolume(next)
+            }
+          }}
         />
         {variant === 'bar' && (
           <span

@@ -262,6 +262,9 @@
   --sheet-width: 23rem;
   /* The moment editor stands wider than the other sheets: a slider and four nudges in a row. */
   --sheet-width-editor: 26rem;
+  /* The speed sheet too: seven segments in one row, each wide enough for «1,75×»
+     at body size with room on both sides, and «звичайна» under the 1×. */
+  --sheet-width-speed: 33rem;
 
   /* The phone navigation drawer's width (011 research R7), which the stylesheet
      caps at 85% of the screen so a sliver of the page stays to press on. */

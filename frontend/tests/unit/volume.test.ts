@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { afterEach, describe, test } from 'node:test'
 import {
+  afterArrow,
   DEFAULT_VOLUME,
   fromSlider,
   gainOf,
@@ -62,10 +63,23 @@ describe('the choice', () => {
     assert.deepEqual(fromSlider({ level: 60, muted: true }, 5), { level: 5, muted: false })
   })
 
-  test('a value off the step is snapped, and clamped to 0 to 100', () => {
-    assert.deepEqual(fromSlider({ level: 60, muted: false }, 43), { level: 45, muted: false })
+  test('any whole level is kept, a fraction is rounded, and 0 to 100 is clamped', () => {
+    assert.deepEqual(fromSlider({ level: 60, muted: false }, 43), { level: 43, muted: false })
+    assert.deepEqual(fromSlider({ level: 60, muted: false }, 43.6), { level: 44, muted: false })
     assert.deepEqual(fromSlider({ level: 60, muted: false }, 120), { level: 100, muted: false })
     assert.deepEqual(fromSlider({ level: 60, muted: false }, -5), { level: 60, muted: true })
+  })
+
+  test('an arrow moves five, within 0 to 100; other keys are left to the range', () => {
+    assert.equal(afterArrow(43, 'ArrowRight'), 48)
+    assert.equal(afterArrow(43, 'ArrowUp'), 48)
+    assert.equal(afterArrow(43, 'ArrowLeft'), 38)
+    assert.equal(afterArrow(43, 'ArrowDown'), 38)
+    assert.equal(afterArrow(98, 'ArrowRight'), 100)
+    assert.equal(afterArrow(2, 'ArrowLeft'), 0)
+    assert.equal(afterArrow(0, 'ArrowRight'), 5)
+    assert.equal(afterArrow(43, 'Home'), null)
+    assert.equal(afterArrow(43, 'PageUp'), null)
   })
 
   test('the button flips mute and keeps the level', () => {
@@ -123,7 +137,7 @@ describe('readVolume and writeVolume', () => {
   test('anything invalid is the default', () => {
     for (const stored of [
       '{"level":0,"muted":false}',
-      '{"level":42,"muted":false}',
+      '{"level":42.5,"muted":false}',
       '{"level":105,"muted":false}',
       '{"level":"40","muted":false}',
       '{"level":40}',
