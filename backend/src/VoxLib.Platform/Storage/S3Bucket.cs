@@ -121,6 +121,12 @@ internal sealed class S3Bucket : IDisposable
             // SeaweedFS, and turning it off to suit one of them is the kind of
             // development-only branch this adapter exists without.
             DisableDefaultChecksumValidation = true,
+
+            // R2 refuses aws-chunked streaming signatures with "STREAMING-AWS4-
+            // HMAC-SHA256-PAYLOAD not implemented". Unchunked, the SDK hashes
+            // the whole (seekable) stream first and the payload stays signed;
+            // SeaweedFS accepts both, so this is no development-only branch.
+            UseChunkEncoding = false,
         };
 
         if (cacheControl is not null)
