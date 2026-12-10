@@ -33,7 +33,7 @@ Focus order is document order. The heading takes focus on every opening.
 | ---------------- | ------- | ---------------------------------------------- | ---------------------- | ----------------------- |
 | from 80em (1280) | 3       | `clamp(12rem, 40dvh, 28rem)` wide, 2:3         | `--player-panel-wide`  | by container (R6)       |
 | 60em to 80em     | 2       | above the stage, height from what is left       | `--player-panel`       | by container            |
-| below 60em       | 1       | below «Згорнути», height from what is left      | full width, at bottom  | by container (3 below 40em) |
+| below 60em       | 1       | below «Згорнути», height from what is left      | full width, at bottom  | by container (3 on phones) |
 
 - Three columns: «Згорнути» in a row of its own at the top left; below it cover, controls and panel,
   gaps `--space-8` (48 px), padding `--space-5` (24) at the top and `--space-6` (32) at the sides
@@ -54,8 +54,13 @@ Focus order is document order. The heading takes focus on every opening.
 ## 3. The backdrop and the scrim
 
 - Behind the view: the cover, `filter: var(--player-backdrop)`, filling the view.
-- `.player__stage`: background `var(--player-scrim)`, radius `--radius-lg`, a soft edge in the same
-  token. Nothing else in the view is translucent.
+- `.player__stage`: background `var(--player-scrim)`, radius `--radius-lg`, padding `--space-4`
+  (`--space-3` below 45em tall), a soft edge in the same token. Nothing else in the view is
+  translucent.
+- The backdrop's box reaches `--space-12` beyond the view on every side, clipped by the view, so its
+  blurred rim is off screen; `aria-hidden`, no pointer events, not selectable.
+- Focus inside the view: the site's ring plus a `--ground` halo under it (R7), so the ring keeps 3:1
+  over any cover.
 - `prefers-contrast: more` and `forced-colors: active`: no backdrop; the view is `--ground`.
 - Floors (pixel test): text 4.5, large text 3, icons and the slider 3, over white, yellow and
   magenta covers; a bare patch of backdrop at least 1.5 × `--ground`'s luminance, keeping the hue.

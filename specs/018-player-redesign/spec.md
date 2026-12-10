@@ -79,9 +79,10 @@ owner's decisions that are written into the requirements directly.
 - Q: "Two columns down to the existing phone breakpoint": which breakpoint, 40em (640 pixels, where
   the dock becomes rows of three) or 60em (960 pixels, where the view becomes one column today)? →
   A: 60em. From 960 to 1279 pixels wide the view is two columns; below 960 it is one column, with the
-  dock in one row from 40em and in rows of three below it, as today. Reason: at 640 pixels a 340
-  pixel panel beside the controls leaves them about 260 pixels, and the transport row alone needs
-  about 324; 60em is where the view already changes today, so nothing else moves (FR-005, FR-006).
+  dock in one row where its column has room for six whole words and in rows of three where it has
+  not, which is every phone (see Assumptions). Reason: at 640 pixels a 340 pixel panel beside the
+  controls leaves them about 260 pixels, and the transport row alone needs about 324; 60em is where
+  the view already changes today (FR-005, FR-006, FR-010).
 - Q: The bar's toggle is hidden while the view is open, so focus cannot stay on it as it does today
   (006 FR-031). Where does focus go when the view opens, and what is «Згорнути»? → A: Every opening
   moves focus to the view's heading (the chapter's title), as opening from a book page's start
@@ -120,10 +121,12 @@ owner's decisions that are written into the requirements directly.
 - Q: How is "opened by keyboard" told apart from "opened by pointer or touch" for a sheet, and what
   does a screen reader's activation count as? → A: By the activation itself: a press made with the
   Enter or Space key opens the sheet with focus on its first option, as today; any other press
-  (mouse, pen, finger, and a screen reader's double tap on a phone, which arrives as a touch) opens
-  it with focus on the sheet's title, with no ring drawn. Reason: the title is where VoiceOver and
-  TalkBack should start reading a sheet that has just appeared, and a keyboard user keeps exactly
-  today's behaviour (FR-025 to FR-027).
+  (mouse, pen, finger, and VoiceOver's double tap on a phone, which arrives as a touch) opens it
+  with focus on the sheet's title, with no ring drawn. A screen reader whose activation the browser
+  reports as a key press (VoiceOver on a Mac, NVDA, possibly TalkBack) gets the keyboard path, which
+  also keeps focus inside the sheet. Reason: the title is where a phone screen reader should start
+  reading a sheet that has just appeared, and a keyboard user keeps exactly today's behaviour
+  (FR-025 to FR-027).
 
 A second pass over the spec (ambiguity scan, same day, same authority):
 
@@ -400,7 +403,9 @@ element and whether a ring is drawn; open the timer sheet and look at «Свій
 - **FR-013**: Under the controls, a darker layer (a scrim) MUST lie between the backdrop and the
   text, so every text in the view reaches at least 4.5:1, or 3:1 for large text, and every control's
   icon or boundary at least 3:1, against the pixels actually behind it, over any cover: proved over a
-  pure white, a saturated yellow and a saturated magenta cover.
+  pure white, a saturated yellow and a saturated magenta cover. The keyboard focus indicator of
+  every control in the view MUST keep at least 3:1 against what surrounds it over the same covers,
+  a yellow cover included.
 - **FR-014**: The panel, the row of actions, «Згорнути» and every sheet MUST stay opaque, so the
   automated contrast checks measure them as they do today. Only the block from the view's heading
   to the volume row may sit on the scrim, and it is the only place in the view the automated checks
@@ -510,8 +515,10 @@ element and whether a ring is drawn; open the timer sheet and look at «Свій
 
 - "Fits one screen" is judged at the default text size and at the sizes in SC-001; larger text may
   make the view scroll inside itself (FR-008), never the page.
-- The phone keeps the existing 40em rule for the dock (rows of three below it) inside the one-column
-  layout.
+- The row of actions decides its rows by the width it is given: one row where it has at least the
+  32rem six whole words need (015), rows of three otherwise, which is every phone. Between about
+  544 and 959 pixels wide the one-column view therefore has one row where today it has rows of
+  three below 640.
 - The panel's tabs, their contents (chapters, notes, history) and their behaviour are unchanged; only
   where the panel sits and that it scrolls by itself are new.
 - The volume control's rules (015: computers only, in the view while it is open) are unchanged.

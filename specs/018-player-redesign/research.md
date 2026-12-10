@@ -127,17 +127,22 @@ the full table):
   two columns), `--player-panel`, `--player-panel-wide`, `--player-panel-peek` (the tabs plus one
   row, computed from their tokens), and the backdrop tokens of R7. `--player-art`,
   `--player-art-narrow` and `--player-chapters` go if nothing else reads them.
-- **Fitting.** At 375 × 667 one column holds «Згорнути» 44, the stage about 290 (title, byline,
-  slider and times, transport), the dock's two rows 136 and the panel's peek about 124, with 12 px
-  gaps: the cover gets about 90 px of height, above the 80 px floor. Below 45em tall the gaps step
-  down from `--space-3` to `--space-2`. If the floor still cannot be met the view scrolls inside
+- **Fitting.** At 375 × 667 one column holds the top padding 8, «Згорнути» 44, the stage about 230
+  (heading 26, byline 26, slider and times 62, transport 68, with `--space-2` gaps and `--space-3`
+  padding for the scrim), the dock's two rows 136 and the panel's peek about 124, with four
+  `--space-2` gaps between rows: 574 px, which leaves the cover about 93 px of height, above the
+  80 px floor. That needs the tighter spacing: below 45em tall the gaps step down from `--space-3`
+  to `--space-2` and the stage's padding from `--space-4` to `--space-3`; with the roomier values
+  the cover would get under 60 px. If the floor still cannot be met the view scrolls inside
   itself (`.player__scroller`, kept for this), never the page; at the five SC-001 sizes it must not.
   The tuning lever, if a measurement disagrees, is the floor and the gaps, not hiding controls.
 - **The dock's rows** come from a container query on the stage's column (`container-type:
   inline-size` on the wrapper of stage and dock, `@container (width < 32rem)` for rows of three),
   replacing the two width bands in today's media query (`max-width: 39.99em`, and `60em to 69.99em`).
   At 1280 the controls column is about 400 px and gets rows of three; at 1440 about 520 px and one
-  row; at 1024 about 604 px and one row; below 40em rows of three as today. The 015 arithmetic for
+  row; at 1024 about 604 px and one row; on every phone rows of three; in one column from about 544
+  px wide one row (today rows of three below 640; six items there are at least 85 px each, more than
+  the 77.5 «Збережено» needs). The 015 arithmetic for
   «Збережено» (77.5 px) is unchanged: one row only where the column is at least 32rem.
 
 **Rejected**: viewport-height units for every gap (unreadable when text is enlarged); hiding the
@@ -151,7 +156,13 @@ width now depends on the viewport's height through the cover, so only the column
 
 - `--player-backdrop` becomes `blur(3rem) saturate(220%) brightness(80%)`, the starting point; the
   hero's (017) is `blur(40px) saturate(260%) brightness(75%)`. The backdrop `<img>` keeps `alt=""`
-  and gains `aria-hidden="true"`; it already sits behind everything and takes no pointer events.
+  and gains `aria-hidden="true"`, `pointer-events: none` and `user-select: none` (FR-012).
+- **The blurred edge.** A blur fades towards the box's edges, where it samples nothing, so a backdrop
+  exactly the view's size is dark at its rim. The backdrop's box reaches `--space-12` beyond the
+  view on every side (`inset: calc(-1 * var(--space-12))`), clipped by the view's `overflow:
+  hidden`. Today's comment forbids that because the box then reached over the bar and axe reported
+  the bar's text as overlapped (`bgOverlap`); with the bar hidden while the view is open, nothing
+  readable lies outside the view.
 - A new `--player-scrim` (starting at `rgb(7 13 34 / 72%)`, the hero's value) is the background of
   `.player__stage`, with `border-radius: var(--radius-lg)` and a soft edge drawn by a box shadow of
   the same token, so the backdrop shows at full brightness beside the cover, in the gutters, above
@@ -167,10 +178,19 @@ width now depends on the viewport's height through the cover, so only the column
   stage (floor 3, the icon's colour being its button's computed `color`), and the slider's box
   (floor 3, against `--action`, the colour its filled part and thumb are drawn in). It then makes
   the text, the icons and the slider transparent, screenshots, and computes the worst ratio over
-  every pixel under each box. It also samples a patch of backdrop where nothing is drawn (beside
-  the cover at desktop, beside «Згорнути» on a phone) for spec clarification 8: luminance at least
-  1.5 times `--ground`, and the fixture's hue (magenta: red and blue each at least twice green;
-  yellow: red and green each at least twice blue).
+  every pixel under each box. It also samples a 9 × 9 patch of backdrop where nothing is drawn
+  (desktop: centred on the cover horizontally, midway between «Згорнути»'s bottom and the cover's
+  top; phone: midway between the view's left edge and the cover's, at the cover's vertical centre)
+  for spec clarification 8: luminance at least 1.5 times `--ground`, and the fixture's hue
+  (magenta: red and blue each at least twice green; yellow: red and green each at least twice
+  blue).
+- **The focus ring over a bright cover.** `--focus` is a light yellow; on a yellow backdrop around
+  «Згорнути», or on the scrim's light rim, it would vanish. Inside `.player__view`, `:focus-visible`
+  adds a dark halo under the ring: `box-shadow: 0 0 0 calc(var(--focus-offset) + var(--focus-width)
+  + 2px) var(--ground)`, so the ring always has `--ground` on both sides (the two-colour indicator
+  of WCAG technique C40; `--focus` on darker than `--ground-grain-hi` is already an enforced pair).
+  The pixel test focuses «Згорнути» and the play button by keyboard over each fixture and compares
+  the ring's pixels with the 2 px band just outside it, floor 3.
 - **The axe allowance**: `uncheckedContrast()` in `frontend/tests/a11y/pages.ts` gains
   `.player__stage` beside `.book-hero`, and nothing else; `player-layout.spec.ts`'s
   `contrastInRegion` gets the same exception for the expanded states. «Згорнути», the dock, the
@@ -241,7 +261,9 @@ arrive as touches) fire it with `detail` at least 1; VoiceOver on a Mac (VO-Spac
 with `detail` 0, so a screen reader at a computer lands on the first option as today (spec edge
 case). All five sheets follow the rule: speed (dock item and bar pill), timer, skip step, note (the dock
 item and the notes tab's button, through `compose(opener, restored, openedBy)` in `NoteSheet.tsx`)
-and the moment editor (`MomentButton`'s `onPress`, in `NoteSheet.tsx` and `NoteList.tsx`). The
+and the moment editor (`MomentButton`'s `onPress`, in `NoteSheet.tsx` and `NoteList.tsx`).
+Whether TalkBack's double tap reports `detail` 0 or 1 is not documented; either path keeps focus
+inside the sheet, and the manual pass records which one it takes. The
 note sheet opened by a tap therefore no longer puts the caret in the text field: the listener taps
 the field, which on a phone is also what raises the keyboard.
 

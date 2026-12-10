@@ -110,8 +110,10 @@ scrolling, «Згорнути» and Escape with focus where it belongs.
   `data-player-open`, and the bar is hidden while the view is open; with the session ended under
   the open view (`endSessionUnderPage`) the view shows «Увійти» once and the page has exactly one
   link named «Увійти» in the player region (R12); with the playing chapter set to the last of the
-  eight at 390 × 844, its row is inside the panel's visible box after opening (R10). Run it: it
-  fails
+  eight at 390 × 844, its row is inside the panel's visible box after opening (R10); after opening
+  by a click the heading does not match `:focus-visible` (FR-003); with «Нотатки» selected and focus
+  on that tab, resizing from 1440 × 900 to 1100 × 800 to 600 × 800 keeps the tab selected and
+  focused (spec edge case). Run it: it fails
 
 ### Implementation
 
@@ -185,7 +187,8 @@ view's heading; keep every other assertion. Run each file after editing it.
   scrolls inside itself at 375 by 667» with a test that the view's box is the viewport and nothing
   but the panel's list scrolls (or delete it, since `player-one-screen.spec.ts` covers it, saying
   so in the commit); rewrite the dock rows test for the container query: one row at 1440 × 900 and
-  1024 × 768, rows of three at 1280 × 800 and at 390, words whole, with and without the book saved;
+  1024 × 768 and at 600 × 800, rows of three at 1280 × 800 and at 390, words whole, with and
+  without the book saved;
   update «keeps only cover, titles, skip back, play/pause and the toggle in the bar at 375» only if
   it reads the expanded state; and «draws the way back between the transport and the dock in the
   expanded view» for the stage
@@ -230,11 +233,14 @@ measured on pixels; none under more contrast or forced colours.
   slider's box with `--action` read from the root (floor 3). Make text, those `svg`s and the
   slider transparent (`color`, `-webkit-text-fill-color`, `visibility: hidden` on `svg` and the
   `input[type="range"]`), screenshot, and assert the worst ratio over every pixel under each box.
-  Also sample a 9 × 9 patch where nothing is drawn (desktop: halfway between the view's left edge
-  and the cover's, at the cover's vertical centre; phone: between «Згорнути»'s right edge and the
-  viewport's right edge, at its vertical centre): mean luminance at least 1.5 × `--ground`'s, and
+  Also sample a 9 × 9 patch where nothing is drawn (R7: desktop centred on the cover horizontally,
+  midway between «Згорнути»'s bottom and the cover's top; phone midway between the view's left edge
+  and the cover's, at the cover's vertical centre): mean luminance at least 1.5 × `--ground`'s, and
   for magenta mean red and mean blue each at least twice mean green, for yellow mean red and mean
-  green each at least twice mean blue. Failure messages name `--player-backdrop` and
+  green each at least twice mean blue. And the focus ring (R7): with the text visible again, focus
+  «Згорнути» and then the play button by keyboard (Tab from the heading, Shift+Tab to «Згорнути»),
+  screenshot, and require at least 3:1 between the ring's pixels (the `--focus-width` band at
+  `--focus-offset` outside the element's box) and the 2 px band just outside the ring. Failure messages name `--player-backdrop` and
   `--player-scrim`. Run it: the brightness and hue checks fail (today's backdrop is near black)
 - [ ] T019 [P] [US2] `frontend/tests/a11y/pages.ts`: `uncheckedContrast` excuses nodes inside
   `.book-hero` or `.player__stage` and nothing else; doc comment names `player-contrast.spec.ts` as
@@ -246,11 +252,14 @@ measured on pixels; none under more contrast or forced colours.
   the view's computed background is `--ground`; axe's contrast passes over the stage there with no
   incomplete (the backdrop is gone, so nothing excuses it)
 - [ ] T021 [US2] `frontend/src/player/Player.tsx`: the backdrop `img` gains `aria-hidden="true"`
-  and its comment says it is decoration (Constitution I, 018 FR-012). `tokens.css`:
+  and its comment says it is decoration (Constitution I, 018 FR-012); in `player.css` it gets
+  `pointer-events: none; user-select: none` and `inset: calc(-1 * var(--space-12))` with the size to
+  match, clipped by the view's `overflow: hidden` (R7, rewrite the old comment about the box
+  reaching over the bar); `.player__view :focus-visible` adds the `--ground` halo of R7. `tokens.css`:
   `--player-backdrop: blur(3rem) saturate(220%) brightness(80%)` with its comment rewritten (no
   longer "a tint of the ground"; text sits on the scrim, proved by pixels). `player.css`:
   `.player__stage` background `var(--player-scrim)`, `border-radius: var(--radius-lg)`, padding
-  `var(--space-4)`, a soft edge from a `box-shadow` in the same token; under
+  `var(--space-4)` (`var(--space-3)` below 45em tall, R6's arithmetic), a soft edge from a `box-shadow` in the same token; under
   `@media (prefers-contrast: more), (forced-colors: active)` `.player__backdrop { display: none; }`
   and the view's background `--ground`. Restart `pnpm dev`; run T018 to T020 and tune
   `--player-backdrop` and `--player-scrim` until all pass with margin over the three fixtures
