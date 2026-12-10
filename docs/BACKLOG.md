@@ -143,8 +143,8 @@ feature. VoiceOver on iOS and TalkBack on Android, each journey recorded in that
   `contrast.spec.ts` to the regions under text, and revise 014's clarification 5 and R7. Preview code is commit `daa2157` on
   the branch `feature/worn-ground-preview`; nothing is built until the reworked variant is approved.
 - **Final brand name**: switch `SITE_NAME` in `frontend/src/brand.ts` and `Brand.cs`.
-- **Player: desktop volume control.** A volume slider on desktop only: iOS ignores the volume a page
-  sets, so on phones the hardware buttons stay the control.
+- ~~**Player: desktop volume control.** A volume slider on desktop only: iOS ignores the volume a page
+  sets, so on phones the hardware buttons stay the control.~~ Done in 015 (#95).
 - **Player: skip back and forward buttons.** Larger (010), and possibly an icon with no number in
   it: a press skips the standard 10 seconds and a «−10» floats up to say so. A long press (or a right
   click on a computer) opens a choice of −5, −10, −30 and so on, plus a control that rolls back slowly
@@ -171,6 +171,39 @@ feature. VoiceOver on iOS and TalkBack on Android, each journey recorded in that
   far a PWA can go here compared with an installed app. Extends the offline downloads (V2) above and
   `docs/ARCHITECTURE.md` "Offline playback position".
 - **Statistics** (з розмови про дипломну).
+
+## Presenting the project
+
+Talking points the owner wants ready whenever the project is shown (added 2026-12-10). In
+Ukrainian, as they will be said.
+
+- **Доступність як головна риса.** Керування продумане для людей з порушенням зору: сайт
+  повністю сумісний з VoiceOver і TalkBack, працює з клавіатури, у режимі високої контрастності
+  та примусових кольорів, а автоматичні перевірки (axe) стоять на кожній сторінці.
+- **Непомітність для ботів на старті.** Багато уваги приділено тому, щоб сайт не могли
+  знайти й автоматично вичислити, що на ньому транслюються аудіокнижки без ліцензії.
+- **Марракеська угода.** Досліджувалося, чи можна спертися на Марракеський договір (доступ до
+  творів для людей з порушенням зору), але нюансів виявилося забагато, тож питання поки відкладене.
+- **Баланс.** Старався тримати рівновагу між кількістю корисних функцій, зручністю інтерфейсу й
+  дизайном.
+- **Безпека й надійність стеку.** Використовуються найбільші гравці та найпоширеніші бібліотеки:
+  .NET і ASP.NET Core, PostgreSQL (Neon), React, React Router, Vite, Node.js, Fly.io, Cloudflare R2,
+  Brevo. Оновлення приходять регулярно (Dependabot, CI на кожну зміну), тож систему можна безпечно
+  оновлювати.
+- **Швидкість.** Думав про те, щоб сайт не лагав: сторінки каталогу готуються заздалегідь,
+  обкладинки стиснуті, аудіо віддається напряму зі сховища.
+- **Перший такий проєкт.** Для мене це перший проєкт такого масштабу: як студент вчився й
+  пробував нове.
+- **Масштабування.** Зараз усе на безплатних планах. Перед публікацією на широку аудиторію
+  треба перейти на платні плани й підготуватися, або спершу показати сайт невеликому колу людей і
+  масштабувати поступово.
+
+Before the demonstration to Залізняк:
+
+- Переглянути й знати, як швидко закинути на сервер аудіофайли до книжок, якщо він їх дасть, щоб
+  усе швидко запрацювало і він міг затестувати. Інструкція: `docs/DEPLOYMENT.md`, крок 5 і
+  «Add or change a book» (інструмент `upload-recordings`). Пройти це один раз заздалегідь, на
+  пробних файлах.
 
 ## Questions to answer
 
