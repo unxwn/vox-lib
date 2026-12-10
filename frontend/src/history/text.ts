@@ -1,11 +1,5 @@
 import { formatRunningTime } from '../catalogue/runningTime.ts'
-import {
-  chapterTitle,
-  joinHeard,
-  joinShown,
-  placePieces,
-  type NamedChapters,
-} from '../player/chapterNames.ts'
+import { chapterTitle, placePieces, type NamedChapters } from '../player/chapterNames.ts'
 import { clockTime } from '../player/timeInWords.ts'
 import type { HistoryEvent } from './event.ts'
 import { CAUSE_TEXT, HISTORY_TEXT, MONTHS_GENITIVE } from './messages.ts'
@@ -22,7 +16,9 @@ import type { Place } from './places.ts'
  * An entry's sentence in parts (016 R3): `lead` is the words before the colon,
  * `first` the pieces after it and `after` those after the arrow, or null for an
  * entry with one place. The list puts the arrow, which is `aria-hidden`, between
- * the two, and draws the pieces of a place apart with `Separated`.
+ * the two, and draws the pieces of a place apart with `Separated`: this is what
+ * the list renders from, so the entry link's accessible name is asserted in the
+ * browser, against what the page really builds from it.
  */
 export type EntryParts = { lead: string; first: string[]; after: string[] | null }
 
@@ -64,25 +60,6 @@ export function entryParts(event: HistoryEvent, book: NamedChapters): EntryParts
         after: event.from === null ? null : placePieces(book, event.to),
       }
   }
-}
-
-/** «Слухали: Частина 1, розділ 2 · 0:32 → 5:54», as it is drawn, with a plain arrow. */
-export function entrySentence(event: HistoryEvent, book: NamedChapters): string {
-  const { lead, first, after } = entryParts(event, book)
-  const start = `${lead}: ${joinShown(first)}`
-
-  return after === null ? start : `${start} → ${joinShown(after)}`
-}
-
-/**
- * «Слухали: Частина 1, розділ 2, 0:32 до 5:54», as it is heard, which is also
- * the entry link's accessible name.
- */
-export function entryHeard(event: HistoryEvent, book: NamedChapters): string {
-  const { lead, first, after } = entryParts(event, book)
-  const start = `${lead}: ${joinHeard(first)}`
-
-  return after === null ? start : `${start} ${HISTORY_TEXT.to.trim()} ${joinHeard(after)}`
 }
 
 /**

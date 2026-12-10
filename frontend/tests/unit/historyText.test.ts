@@ -1,17 +1,9 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 import type { HistoryEvent } from '../../src/history/event.ts'
-import { CAUSE_TEXT } from '../../src/history/messages.ts'
-import {
-  dayHeading,
-  entryHeard,
-  entryParts,
-  entrySentence,
-  groupByDay,
-  playPlace,
-  whenLine,
-} from '../../src/history/text.ts'
-import type { NamedChapters } from '../../src/player/chapterNames.ts'
+import { CAUSE_TEXT, HISTORY_TEXT } from '../../src/history/messages.ts'
+import { dayHeading, entryParts, groupByDay, playPlace, whenLine } from '../../src/history/text.ts'
+import { joinHeard, joinShown, type NamedChapters } from '../../src/player/chapterNames.ts'
 
 /** 012 contracts/ui.md section 2: what each entry says, in the words the list uses. */
 
@@ -51,6 +43,26 @@ function make(partial: Partial<HistoryEvent> & Pick<HistoryEvent, 'kind'>): Hist
     deviceId: 'device',
     ...partial,
   }
+}
+
+/**
+ * An entry's parts read as a sentence: «Слухали: Частина 1, розділ 2 · 0:32 → 5:54».
+ * A reading aid for these tests; the list renders from `entryParts` itself, and
+ * the entry link's real accessible name is asserted in the browser.
+ */
+function entrySentence(event: HistoryEvent, book: NamedChapters): string {
+  const { lead, first, after } = entryParts(event, book)
+  const start = `${lead}: ${joinShown(first)}`
+
+  return after === null ? start : `${start} → ${joinShown(after)}`
+}
+
+/** The same as it is heard, with «до» for the arrow. */
+function entryHeard(event: HistoryEvent, book: NamedChapters): string {
+  const { lead, first, after } = entryParts(event, book)
+  const start = `${lead}: ${joinHeard(first)}`
+
+  return after === null ? start : `${start} ${HISTORY_TEXT.to.trim()} ${joinHeard(after)}`
 }
 
 /** Both texts of an entry: what is drawn, and what is heard and is the link's name. */

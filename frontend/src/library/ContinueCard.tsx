@@ -63,7 +63,11 @@ export function ContinueCard({ entry, headingLevel }: ContinueCardProps) {
   const kind = listenKind(loadedHere, player.state, position)
   const text = KIND_TEXT[kind]
 
-  const elapsed = elapsedInWords(position.offsetSeconds)
+  // The offset is read where the chapter is: from the player while the book is
+  // loaded, as `useBookProgress` above already re-renders the card to follow it.
+  const elapsed = elapsedInWords(
+    loadedHere ? player.progress.read().elapsed : position.offsetSeconds,
+  )
   const name =
     text === 'Продовжити' && found !== undefined
       ? `Продовжити «${book.title}»: ${chapterTitle === undefined ? '' : `${chapterTitle}, `}${elapsed}`

@@ -38,7 +38,15 @@ async function newest(page: Page, count: number) {
 
   await expect(whats.nth(count - 1)).toBeVisible()
 
-  return (await heardTexts(whats)).slice(0, count)
+  const texts = (await heardTexts(whats)).slice(0, count)
+
+  // The link's real accessible name, which the browser builds, is the heard text:
+  // the hidden comma and «до» must not bring a space of their own (016 R2).
+  for (const [at, text] of texts.entries()) {
+    await expect(whats.nth(at).getByRole('link')).toHaveAccessibleName(text)
+  }
+
+  return texts
 }
 
 function audioState(page: Page) {
