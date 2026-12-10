@@ -9,7 +9,7 @@
 #     --build-arg VOXLIB_SITE_ORIGIN=https://example.test \
 #     --build-arg SOURCE_REVISION=<sha> .
 
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS api-build
+FROM mcr.microsoft.com/dotnet/sdk:11.0 AS api-build
 WORKDIR /src
 COPY global.json ./
 COPY backend ./backend
