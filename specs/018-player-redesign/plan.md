@@ -161,7 +161,7 @@ What 018 guarantees, and 019 must keep:
 - **Sheets opened by `click()` now focus the title.** Specs that click a dock item and expect focus
   on a chip, the note field or the editor's slider must press Enter instead, or expect the title.
   Searched by `toBeFocused` near a dock click; any missed one fails loudly.
-- **Fitting 375 × 667.** The arithmetic leaves the cover about 10 px above its floor (R6). If the
+- **Fitting 375 × 667.** The arithmetic leaves the cover about 13 px above its floor, and only with the tighter spacing below 45em tall (R6). If the
   measurement disagrees, tune the floor and the gaps; never hide a control or let the page scroll.
 - **The scrim and the pixel test.** The backdrop's brightness and the scrim's opacity pull against
   each other; the hero needed the same tuning (017). Tune tokens until both the contrast floors and
