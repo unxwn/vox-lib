@@ -340,16 +340,17 @@ test.describe('the sleep timer, signed in', () => {
     await expect(timer).toHaveAttribute('aria-expanded', 'false')
     await expect(sheet(page)).toHaveCount(0)
 
-    // Speed, then the timer, the note, 008's «Зберегти», then the skip step:
-    // the dock's order (011 FR-001).
+    // Speed, then the timer, the note, 008's «Зберегти», the skip step, and
+    // 015's «Закрити» last: the dock's order (011 FR-001).
     const dock = expanded.getByRole('group', { name: 'Дії програвача' }).getByRole('button')
 
-    await expect(dock).toHaveCount(5)
+    await expect(dock).toHaveCount(6)
     await expect(dock.nth(0)).toHaveAccessibleName(/^Швидкість: /)
     await expect(dock.nth(1)).toHaveAccessibleName(/^Таймер сну: /)
     await expect(dock.nth(2)).toHaveAccessibleName('Нотатка')
     await expect(dock.nth(3)).toHaveAccessibleName('Зберегти в мою бібліотеку')
     await expect(dock.nth(4)).toHaveAccessibleName(/^Крок перемотки: /)
+    await expect(dock.nth(5)).toHaveAccessibleName('Закрити книжку')
 
     // Nothing about it is live (FR-024). The one live region left in the
     // dock is «Зберегти»'s own, which speaks only when it is pressed.
@@ -1004,6 +1005,58 @@ test.describe('the sleep timer, signed in', () => {
     await choose(page, '15 хв')
     await runUntilLeft(page, 5)
     expect(await volume(page)).toBeCloseTo(0.25, 1)
+  })
+
+  test('fades from the chosen volume and gives exactly it back (015 FR-011)', async ({ page }) => {
+    await page.addInitScript(() =>
+      localStorage.setItem('voxlib.volume', '{"level":50,"muted":false}'),
+    )
+    await page.clock.install()
+    await playUnderFrozenClock(page)
+
+    await choose(page, '15 хв')
+    await expect.poll(() => volume(page)).toBeCloseTo(0.5, 2)
+
+    // The existing fade's 0.25 at five seconds left, halved by the choice.
+    await runUntilLeft(page, 5)
+    expect(await volume(page)).toBeCloseTo(0.125, 2)
+
+    await page.clock.runFor(5000)
+    await expect.poll(async () => (await audio(page)).paused).toBe(true)
+    expect(await volume(page)).toBe(0.5)
+
+    await player(page).getByRole('button', { name: 'Відтворити' }).first().click()
+    await expectPlaying(page)
+    expect(await volume(page)).toBe(0.5)
+  })
+
+  test('a volume change during the fade ends the timer, and the new volume stands (015 FR-011)', async ({
+    page,
+  }) => {
+    await page.addInitScript(() =>
+      localStorage.setItem('voxlib.volume', '{"level":50,"muted":false}'),
+    )
+    await page.clock.install()
+    await playUnderFrozenClock(page)
+    const expanded = await view(page)
+    const said = await recordAnnouncements(page)
+
+    await choose(page, '15 хв')
+    await runUntilLeft(page, 5)
+    expect(await volume(page)).toBeLessThan(0.25)
+
+    const range = expanded.getByRole('slider', { name: 'Рівень гучності', exact: true })
+
+    await range.focus()
+    await page.keyboard.press('ArrowRight')
+
+    expect(await volume(page)).toBeCloseTo(0.55, 2)
+    await expect(pill(page)).toHaveAccessibleName('Таймер сну: вимкнено')
+    expect(await said()).toEqual([OFF])
+
+    await runFor(page, 60_000)
+    expect((await audio(page)).paused).toBe(false)
+    expect(await volume(page)).toBeCloseTo(0.55, 2)
   })
 
   test('fades the last seconds of a chapter under «До кінця розділу», and restores the volume at the stop', async ({

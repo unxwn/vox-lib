@@ -9,6 +9,7 @@ import {
 } from 'react'
 import type { BookDetail } from '../api/catalogue'
 import { useSession } from '../account/useSession'
+import type { ListeningPosition } from '../api/listening'
 import { useHistoryActions } from '../history/HistoryProvider'
 import { readOwnPlace } from '../history/device'
 import { isJump, samePlace, type JumpCause, type Place } from '../history/places'
@@ -21,6 +22,7 @@ import {
   WAY_BACK_NONE,
   type WayBack,
 } from '../history/wayBack'
+import { useFinePointer } from '../useFinePointer'
 import { useHydrated } from '../useHydrated'
 import { chapterNumberIn } from './chapterNumber'
 import * as mediaSession from './mediaSession'
@@ -49,6 +51,17 @@ import {
   type SleepTimer,
   type SleepTimerView,
 } from './sleepTimer'
+import { clockTime } from './timeInWords'
+import {
+  DEFAULT_VOLUME,
+  fromSlider,
+  gainOf,
+  probeVolume,
+  readVolume,
+  toggleMute as toggledMute,
+  writeVolume,
+  type VolumeChoice,
+} from './volume'
 
 /** The states in data-model.md, "Player state". */
 export type PlayerStatus =
@@ -150,6 +163,66 @@ class SleepTimerStore implements SleepTimerSource {
 
     if (next !== this.current) {
       this.current = next
+      this.listeners.forEach((listener) => listener())
+    }
+  }
+}
+
+/** What the volume control shows, and whether it is offered at all. */
+export type VolumeView = { choice: VolumeChoice; offered: boolean }
+
+/** The volume, for `useSyncExternalStore`. */
+export type VolumeSource = {
+  read: () => VolumeView
+  subscribe: (listener: () => void) => () => void
+}
+
+/**
+ * The volume choice and whether the control is offered (015 research R1, R3),
+ * kept apart from `PlayerState` for the reason `SleepTimerStore` is: a drag
+ * changes it on every `input` event, and in state it would re-render everything
+ * that reads the player, the book page included.
+ *
+ * Offered means a hovering fine pointer and a browser that honours volume
+ * writes. Each is false until it has been found true, so the control is never
+ * offered on a guess. It notifies only when what a reader sees changes.
+ */
+class VolumeStore implements VolumeSource {
+  private choice: VolumeChoice = DEFAULT_VOLUME
+  private finePointer = false
+  private honoured = false
+  private current: VolumeView = { choice: DEFAULT_VOLUME, offered: false }
+  private readonly listeners = new Set<() => void>()
+
+  read = (): VolumeView => this.current
+
+  subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener)
+    return () => {
+      this.listeners.delete(listener)
+    }
+  }
+
+  setChoice(choice: VolumeChoice): void {
+    this.choice = choice
+    this.refresh()
+  }
+
+  setFinePointer(finePointer: boolean): void {
+    this.finePointer = finePointer
+    this.refresh()
+  }
+
+  setHonoured(honoured: boolean): void {
+    this.honoured = honoured
+    this.refresh()
+  }
+
+  private refresh(): void {
+    const offered = this.finePointer && this.honoured
+
+    if (offered !== this.current.offered || this.choice !== this.current.choice) {
+      this.current = { choice: this.choice, offered }
       this.listeners.forEach((listener) => listener())
     }
   }
@@ -320,6 +393,17 @@ export type PlayerContextValue = {
   fullPlayerRequests: FullPlayerRequestSource
   /** The sleep timer as its control shows it (009). */
   sleepTimer: SleepTimerSource
+  /** The volume choice, and whether the control is offered on this device (015). */
+  volume: VolumeSource
+  /**
+   * Moves the volume to a slider value, 0 to 100 (015 FR-004, FR-005): any
+   * level above 0 unmutes at that level, 0 mutes and keeps the level. Applied
+   * at once to the book and the note preview, remembered on this device, and
+   * the listener's own action: it ends a sleep timer that is fading (FR-011).
+   */
+  setVolume: (value: number) => void
+  /** Mutes, or brings back the level that was chosen; ends a fade as `setVolume` does. */
+  toggleMute: () => void
   /** The way back after a jump, for its control (012). */
   wayBack: WayBackSource
   /**
@@ -374,6 +458,21 @@ export type PlayerContextValue = {
    * and removes the player. For after signing out.
    */
   clear: () => void
+  /**
+   * Ends listening to the book (015 FR-015): stops, saves the place at once as
+   * leaving the page does, ends the sleep timer and the way back, and removes
+   * the player. Returns what was said, for the message that shows it, or null
+   * when nothing was loaded. Only ever from a person's action.
+   */
+  close: () => { text: string } | null
+  /**
+   * The place a book was closed at, for the rest of the visit, or null (015
+   * FR-017). It wins over every read of the book's saved place until the book
+   * is played again or the listener signs out, because a read made a moment
+   * after closing can arrive before the save, and a list read when its page
+   * opened is older still.
+   */
+  closedPlace: (slug: string) => ListeningPosition | null
 }
 
 export const PlayerContext = createContext<PlayerContextValue | null>(null)
@@ -397,6 +496,11 @@ export const ANNOUNCEMENTS = {
   signedOut: 'Сеанс завершився. Увійдіть, щоб слухати далі.',
   sleepTimerStopped: 'Таймер сну зупинив відтворення.',
   sleepTimerOff: 'Таймер сну вимкнено.',
+  /** «Книжку закрито. Місце збережено: Вступ, 12:05.», said once as the player goes (015 FR-019). */
+  closed: (chapter: string, time: string) =>
+    `Книжку закрито. Місце збережено: ${chapter}, ${time}.`,
+  /** With the session ended nothing is saved, so nothing is said to have been. */
+  closedUnsaved: 'Книжку закрито.',
   /** «Можна повернутися до 27:10, розділ 4.», said once after a jump. */
   wayBack: offerSentence,
   /** «Продовжено з іншого пристрою. Можна повернутися до 0:30, розділ 1.» */
@@ -501,11 +605,13 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const [addresses] = useState(() => new RecordingAddresses())
   const [progress] = useState(() => new ProgressStore())
   const [sleep] = useState(() => new SleepTimerStore())
+  const [volume] = useState(() => new VolumeStore())
   const [fullPlayer] = useState(() => new FullPlayerRequests())
   const [wayBack] = useState(() => new WayBackStore())
   /**
-   * The volume the element had when a fade began, while one is on, and whether
-   * the element refused to take a lower one for this stop (research R5).
+   * The volume the fade began from, which is the listener's chosen one, while
+   * a fade is on, and whether the element refused to take a lower one for this
+   * stop (research R5).
    */
   const fade = useRef<{ before: number } | null>(null)
   const fadeRefused = useRef(false)
@@ -546,6 +652,11 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
    */
   const noteEpoch = useRef(0)
   const lastKnownTime = useRef(0)
+  /**
+   * Where each book was closed, for the rest of the visit (015 R9), with the
+   * account that closed it: a place is that account's and nobody else's.
+   */
+  const closedPlaces = useRef(new Map<string, { owner: string; place: ListeningPosition }>())
   /** True once the last chapter has played to its end, until anything moves the position. */
   const finished = useRef(false)
   /**
@@ -775,45 +886,97 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     [audioPlaying],
   )
 
-  /** Puts the volume back and forgets the fade, however it ended (FR-021). */
+  /**
+   * What the elements' volume should be: the listener's choice where the
+   * control is offered, and full everywhere else, so a device without the
+   * control is never left silent with no way back (015 FR-010).
+   */
+  const chosenGain = useCallback(() => {
+    const { choice, offered } = volume.read()
+
+    return offered ? gainOf(choice) : 1
+  }, [volume])
+
+  /**
+   * Puts the chosen volume on the book's element and the note preview's (015
+   * FR-007), skipping a write that would change nothing so that a platform
+   * that ignores writes is not asked again and again. Where the control is
+   * offered the book's element is read back, and a write that did not take
+   * ends the control for the rest of the visit (FR-002).
+   */
+  const applyVolume = useCallback(() => {
+    const gain = chosenGain()
+
+    // The book's element belongs to the fade while one is on: it carries on
+    // from the new choice and puts that back, and nothing here may write over
+    // it or read it back as if it were the choice.
+    if (fade.current !== null) {
+      fade.current = { before: gain }
+
+      if (previewRef.current !== null && Math.abs(previewRef.current.volume - gain) > 0.001) {
+        previewRef.current.volume = gain
+      }
+
+      return
+    }
+
+    for (const element of [audioRef.current, previewRef.current]) {
+      if (element !== null && Math.abs(element.volume - gain) > 0.001) {
+        element.volume = gain
+      }
+    }
+
+    const book = audioRef.current
+
+    if (volume.read().offered && book !== null && Math.abs(book.volume - gain) > 0.01) {
+      volume.setHonoured(false)
+    }
+  }, [chosenGain, volume])
+
+  /** Puts the chosen volume back and forgets the fade, however it ended (FR-021, 015 FR-011). */
   const restoreVolume = useCallback(() => {
     if (audioRef.current !== null && fade.current !== null) {
-      audioRef.current.volume = fade.current.before
+      audioRef.current.volume = chosenGain()
     }
 
     fade.current = null
     fadeRefused.current = false
-  }, [])
+  }, [chosenGain])
 
   /**
-   * One step of the fade: the volume the element had when it began, times the
-   * curve at the time left. Read back after every write, because iOS accepts
-   * the write and ignores it; then the fade is dropped for this stop and the
-   * stop itself comes at the same moment (FR-023). The site sets the volume
-   * nowhere else.
+   * One step of the fade: the chosen volume, times the curve at the time
+   * left. Read back after every write, because iOS accepts the write and
+   * ignores it; then the fade is dropped for this stop and the stop itself
+   * comes at the same moment (FR-023), and the control, if there was one, goes
+   * (015 FR-002). The site sets the volume nowhere else but here and in
+   * `applyVolume`, both from `chosenGain`.
    */
-  const stepFade = useCallback((timer: SleepTimer, now: number) => {
-    const audio = audioRef.current
+  const stepFade = useCallback(
+    (timer: SleepTimer, now: number) => {
+      const audio = audioRef.current
 
-    if (audio === null || fadeRefused.current) {
-      return
-    }
+      if (audio === null || fadeRefused.current) {
+        return
+      }
 
-    const left = timer.kind === 'minutes' ? remaining(timer, now) : chapterRemainingMs(audio)
-    const before = fade.current?.before ?? audio.volume
-    const gain = before * fadeGain(left)
+      const left = timer.kind === 'minutes' ? remaining(timer, now) : chapterRemainingMs(audio)
+      const before = fade.current?.before ?? chosenGain()
+      const gain = before * fadeGain(left)
 
-    audio.volume = gain
+      audio.volume = gain
 
-    if (Math.abs(audio.volume - gain) > 0.01) {
-      audio.volume = before
-      fade.current = null
-      fadeRefused.current = true
-      return
-    }
+      if (Math.abs(audio.volume - gain) > 0.01) {
+        audio.volume = before
+        fade.current = null
+        fadeRefused.current = true
+        volume.setHonoured(false)
+        return
+      }
 
-    fade.current = { before }
-  }, [])
+      fade.current = { before }
+    },
+    [chosenGain, volume],
+  )
 
   /**
    * Replaces the timer and keeps the interval in step with it: one exists
@@ -971,6 +1134,10 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       // Another book is never a jump: its way back is gone, and a sentence
       // still waiting for the old book's jump is never said.
       const newBook = loaded.current !== null && loaded.current.book.slug !== target.book.slug
+
+      // Played again: its place is the player's from here on, not the one it was
+      // closed at (015 FR-017).
+      closedPlaces.current.delete(target.book.slug)
 
       if (newBook) {
         wayBack.set(cleared())
@@ -1422,6 +1589,41 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     [interrupt, setRate],
   )
 
+  /**
+   * A volume or mute change is a person's action, so it ends a fade first
+   * (015 FR-011): `interrupt` puts the old choice back and says the timer is
+   * off, and the new choice is applied after it, so the new choice stands. A
+   * drag calls this on every `input` event, and only the first can find a fade.
+   */
+  const setVolume = useCallback(
+    (value: number) => {
+      interrupt()
+
+      const before = volume.read().choice
+      const next = fromSlider(before, value)
+
+      volume.setChoice(next)
+
+      // A drag fires on every `input` event, and most leave the choice as it was.
+      if (next.level !== before.level || next.muted !== before.muted) {
+        writeVolume(next)
+      }
+
+      applyVolume()
+    },
+    [applyVolume, interrupt, volume],
+  )
+
+  const toggleMute = useCallback(() => {
+    interrupt()
+
+    const next = toggledMute(volume.read().choice)
+
+    volume.setChoice(next)
+    writeVolume(next)
+    applyVolume()
+  }, [applyVolume, interrupt, volume])
+
   const actPause = useCallback(() => {
     interrupt()
     pause()
@@ -1550,7 +1752,14 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     await Promise.all([sync.flush(), history.flush()])
   }, [history, pause, sync])
 
-  const clear = useCallback(() => {
+  /**
+   * Everything that puts the player back to nothing loaded, shared by `clear`
+   * and `close`: the element is emptied, every ref and store forgets the book,
+   * the timer and the way back go, and the player is removed from the page.
+   * What it leaves alone is what signing out adds and closing must not do: the
+   * account's undelivered positions and history, and what the live region says.
+   */
+  const unload = useCallback(() => {
     const audio = audioRef.current
 
     loadToken.current++
@@ -1564,8 +1773,6 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     startOnMetadata.current = null
     finished.current = false
     addresses.reset()
-    sync.forget()
-    recordNow((owner) => history.forget(owner))
     wayBack.set(cleared())
     wayBackPending.current = null
     lastTick.current = null
@@ -1582,10 +1789,89 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     progress.set(0, 0)
     // The speed belongs to the device, not to the session, so it outlives one.
     setState({ ...IDLE, rate: rate.current })
+  }, [addresses, applySleep, previewer, progress, restoreVolume, wayBack])
+
+  const clear = useCallback(() => {
+    sync.forget()
+    recordNow((owner) => history.forget(owner))
+    closedPlaces.current.clear()
+    unload()
     window.clearTimeout(repeatTimer.current)
     spoken.current = ''
     setAnnouncement('')
-  }, [addresses, applySleep, history, previewer, progress, recordNow, restoreVolume, sync, wayBack])
+  }, [history, recordNow, sync, unload])
+
+  /**
+   * Closes the book (015 R8). The place is saved here and the pause recorded
+   * here, because the element's own events find nothing loaded once `unload`
+   * has run and would do neither. The save is the one leaving the page makes,
+   * queued on the device first and sent with `keepalive`, so a press on a slow
+   * connection does not wait for it: the player goes at once. The closed place
+   * is kept for the rest of the visit (R9), but only with an account, and what
+   * is said says "saved" only then, because with the session ended nothing is
+   * sent, and the place queued when it ended is what the next sign-in sends.
+   */
+  const close = useCallback((): { text: string } | null => {
+    const current = loaded.current
+    const audio = audioRef.current
+
+    if (current === null) {
+      return null
+    }
+
+    // The freshest place there is: the element's own, when it holds this
+    // chapter and nothing is waiting to be applied. Otherwise the place the
+    // player was asked to start from is the one that stands.
+    if (
+      audio !== null &&
+      !switching.current &&
+      startOnMetadata.current === null &&
+      audio.readyState > 0
+    ) {
+      lastKnownTime.current = audio.currentTime
+    }
+
+    const place = placeOf()
+    const wasPlaying = wantsToPlay.current
+    const title = titleOf(current)
+    const account = accountRef.current
+
+    wantsToPlay.current = false
+    applySleep(TIMER_OFF)
+    void sync.save({ keepalive: true })
+    recordNow((owner) => {
+      if (wasPlaying && place !== null) {
+        history.record.paused(owner, place)
+      }
+
+      history.record.bookChanged()
+    })
+    void history.flush()
+
+    if (account !== null && place !== null) {
+      closedPlaces.current.set(current.book.slug, {
+        owner: account,
+        place: {
+          chapterPosition: place.chapterPosition,
+          offsetSeconds: place.offsetSeconds,
+          finished: finished.current,
+          updatedAt: new Date().toISOString(),
+          deviceId: null,
+        },
+      })
+    }
+
+    unload()
+
+    const text =
+      account !== null && place !== null
+        ? ANNOUNCEMENTS.closed(title, clockTime(place.offsetSeconds))
+        : ANNOUNCEMENTS.closedUnsaved
+
+    announce(text)
+
+    return { text }
+  }, [announce, applySleep, history, placeOf, recordNow, sync, unload])
 
   // The preview element is attached to its player once it exists. The player's
   // own place is not the preview's, so when one ends by itself a platform that
@@ -1608,9 +1894,27 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const account = session.state === 'signedIn' ? session.email : null
 
   useEffect(() => {
+    if (accountRef.current !== account) {
+      // A session that ended under the page never went through `clear`, and
+      // whoever signs in next must not be offered the first account's places.
+      closedPlaces.current.clear()
+    }
+
     accountRef.current = account
     sync.setAccount(account)
   }, [account, sync])
+
+  // Read during render, so it answers for the account of this render rather
+  // than the one the effect above last saw, and changes with it so that what
+  // reads it renders again.
+  const closedPlace = useCallback(
+    (slug: string): ListeningPosition | null => {
+      const closed = closedPlaces.current.get(slug)
+
+      return closed !== undefined && closed.owner === account ? closed.place : null
+    },
+    [account],
+  )
 
   // Signed in again after the session ended under the player: «Сеанс
   // завершився» and its «Увійти» are no longer true, so the player waits,
@@ -1647,6 +1951,36 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
   // The history's delivery: every minute while playing, and on the page being hidden.
   useEffect(() => history.attach(() => wantsToPlay.current), [history])
+
+  // The volume (015): what the device remembers and whether its browser honours
+  // writes, found once after hydration, and the pointer, followed as it changes
+  // (a laptop folded into a tablet loses the control). The store tells
+  // `applyVolume` when what is offered or chosen changes, which also puts the
+  // volume back to full when the control goes.
+  const finePointer = useFinePointer()
+
+  useEffect(() => {
+    if (!hydrated) {
+      return
+    }
+
+    volume.setHonoured(probeVolume(document.createElement('audio')))
+    volume.setChoice(readVolume())
+  }, [hydrated, volume])
+
+  useEffect(() => {
+    volume.setFinePointer(finePointer)
+  }, [finePointer, volume])
+
+  useEffect(() => {
+    if (!hydrated) {
+      return
+    }
+
+    applyVolume()
+
+    return volume.subscribe(applyVolume)
+  }, [applyVolume, hydrated, volume])
 
   // The remembered speed, read once in the browser: storage does not exist
   // while the document is being prerendered.
@@ -2035,6 +2369,9 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         openFullPlayer: fullPlayer.emit,
         fullPlayerRequests: fullPlayer,
         sleepTimer: sleep,
+        volume,
+        setVolume,
+        toggleMute,
         wayBack,
         takeWayBack: actTakeWayBack,
         setSleepTimer,
@@ -2046,6 +2383,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         announce,
         pauseAndSave,
         clear,
+        close,
+        closedPlace,
       }}
     >
       {children}

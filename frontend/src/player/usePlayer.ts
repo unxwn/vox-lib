@@ -1,7 +1,12 @@
 import { useContext, useSyncExternalStore } from 'react'
 import { wayBackText } from '../history/wayBack'
 import { chapterNumberIn } from './chapterNumber'
-import { PlayerContext, type PlayerContextValue, type Progress } from './PlayerProvider'
+import {
+  PlayerContext,
+  type PlayerContextValue,
+  type Progress,
+  type VolumeView,
+} from './PlayerProvider'
 import type { SleepTimerView } from './sleepTimer'
 
 /** The player mounted in `root.tsx`, for the book page, the session menu and the player region. */
@@ -33,6 +38,16 @@ export function useSleepTimer(): SleepTimerView {
   const { sleepTimer } = usePlayer()
 
   return useSyncExternalStore(sleepTimer.subscribe, sleepTimer.read, sleepTimer.read)
+}
+
+/**
+ * The volume choice and whether the control is offered here, re-rendering only
+ * when either changes, so a drag renders the volume controls and nothing else.
+ */
+export function useVolume(): VolumeView {
+  const { volume } = usePlayer()
+
+  return useSyncExternalStore(volume.subscribe, volume.read, volume.read)
 }
 
 /**

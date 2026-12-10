@@ -38,8 +38,11 @@ type ContinueCardProps = {
  * the button is its own.
  */
 export function ContinueCard({ entry, headingLevel }: ContinueCardProps) {
-  const { book, position } = entry
+  const { book } = entry
   const player = usePlayer()
+  // A book closed in this visit continues from where it was closed, which is
+  // newer than the list this card was read with (015 FR-017).
+  const position = player.closedPlace(book.slug) ?? entry.position
   const loadedHere = player.state.book?.slug === book.slug
 
   // The item is a read the page already made, so progress takes it as one: the

@@ -33,7 +33,9 @@ export type SavedPosition = {
  * FR-040): read only for somebody signed in, on a book that can be listened to
  * and is not loaded in the player; read again whenever that becomes true, so
  * returning to the book after listening to another one shows where this one was
- * left; and never show another book's answer.
+ * left; and never show another book's answer. A book that was closed in this
+ * visit is the exception: it is not read at all, and the place it was closed at
+ * is the answer until it is played again or the person signs out (015 FR-017).
  */
 export function useSavedPosition(book: BookDetail): SavedPosition {
   const { session } = useSession()
@@ -43,7 +45,10 @@ export function useSavedPosition(book: BookDetail): SavedPosition {
   const reading = useRef<{ slug: string; result: Promise<PositionResult> } | null>(null)
 
   const loadedHere = player.state.book?.slug === book.slug
-  const reads = session.state === 'signedIn' && book.hasRecording && !loadedHere
+  // A book closed in this visit is offered at the place it was closed at, not
+  // at what a read finds, which may be the save before it (015 FR-017).
+  const closed = player.closedPlace(book.slug)
+  const reads = session.state === 'signedIn' && book.hasRecording && !loadedHere && closed === null
 
   // An answer read before is not shown again once it may be stale: the read
   // that follows replaces it.
@@ -78,6 +83,10 @@ export function useSavedPosition(book: BookDetail): SavedPosition {
       reading.current?.slug === book.slug ? reading.current.result : listeningPosition(book.slug),
     [book.slug],
   )
+
+  if (closed !== null && session.state === 'signedIn' && !loadedHere) {
+    return { status: 'ready', position: closed, read: async () => ({ ok: true, value: closed }) }
+  }
 
   if (!reads) {
     return { status: 'idle', position: null, read }

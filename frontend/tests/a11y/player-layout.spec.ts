@@ -439,7 +439,7 @@ test.describe('the player region', () => {
           )
         const viewport = await page.evaluate(() => window.innerWidth)
 
-        expect(items.length).toBe(5)
+        expect(items.length).toBe(6)
         for (const item of items) {
           expect(item.height).toBeGreaterThanOrEqual(MINIMUM)
           expect(item.left).toBeGreaterThanOrEqual(0)
@@ -449,49 +449,95 @@ test.describe('the player region', () => {
     })
   }
 
-  // SC-001: the dock is one row of equal items at every width the site is
-  // designed for, whatever its items say.
-  for (const width of [320, 390, 768, 1440]) {
-    test(`keeps the dock to one row of equal items, none overflowing, at ${width} pixels`, async ({
-      page,
-    }) => {
-      await page.setViewportSize({ width, height: 900 })
-      await startPlayback(page, `/books/${BOOK}`, true, 'longest')
+  // SC-001, as 015 clarification 1 amends it: the dock is equal items with
+  // whole words at every width the site is designed for, whatever its items
+  // say, in one row from 40em and in rows of three below it. Measured with the
+  // timer's longest word and again with the book saved, whose «Збережено» is
+  // the widest word the row ever holds.
+  for (const width of [320, 390, 768, 1024, 1440]) {
+    for (const saved of [false, true]) {
+      test(`keeps the dock to equal items with whole words, one row from 40em and rows of three on phones and in the narrow two-column view, at ${width} pixels${saved ? ' with the book saved' : ''}`, async ({
+        page,
+      }) => {
+        await page.setViewportSize({ width, height: 900 })
+        await startPlayback(page, `/books/${BOOK}`, true, 'longest')
 
-      const dock = await page.locator(`${REGION} .player-dock`).evaluate((element) => {
-        const items = [...element.querySelectorAll<HTMLElement>('.dock-item')]
-        const inner = element.getBoundingClientRect()
+        const dockItem = page
+          .locator(REGION)
+          .getByRole('group', { name: 'Дії програвача' })
+          .locator('.dock-item')
 
-        return {
-          count: items.length,
-          tops: new Set(items.map((item) => Math.round(item.getBoundingClientRect().top))).size,
-          heights: new Set(items.map((item) => Math.round(item.getBoundingClientRect().height)))
-            .size,
-          widths: items.map((item) => item.getBoundingClientRect().width),
-          // The word fits its item, and the item fits the dock.
-          clipped: items
-            .filter((item) => {
-              const word = item.querySelector<HTMLElement>('.dock-item__word')!
-              const box = item.getBoundingClientRect()
+        if (saved) {
+          // Whatever the account's last test left behind: start from unsaved.
+          if (
+            (await dockItem.nth(3).getAttribute('aria-label')) === 'Збережено в моїй бібліотеці'
+          ) {
+            await dockItem.nth(3).click()
+            await expect(dockItem.nth(3)).toHaveAccessibleName('Зберегти в мою бібліотеку')
+          }
 
-              return (
-                word.scrollWidth > word.clientWidth ||
-                box.left < inner.left ||
-                box.right > inner.right
-              )
-            })
-            .map((item) => item.getAttribute('aria-label')),
-          inViewport: inner.left >= 0 && inner.right <= window.innerWidth,
+          await dockItem.nth(3).click()
+          await expect(
+            page.locator(REGION).getByRole('button', { name: 'Збережено в моїй бібліотеці' }),
+          ).toBeVisible()
+        }
+
+        const dock = await page.locator(`${REGION} .player-dock`).evaluate((element) => {
+          const items = [...element.querySelectorAll<HTMLElement>('.dock-item')]
+          const inner = element.getBoundingClientRect()
+          const tops = items.map((item) => Math.round(item.getBoundingClientRect().top))
+
+          return {
+            count: items.length,
+            tops: new Set(tops).size,
+            perRow: [...new Set(tops)].map((top) => tops.filter((at) => at === top).length),
+            heights: new Set(items.map((item) => Math.round(item.getBoundingClientRect().height)))
+              .size,
+            widths: items.map((item) => item.getBoundingClientRect().width),
+            // The word fits its item, and the item fits the dock.
+            clipped: items
+              .filter((item) => {
+                const word = item.querySelector<HTMLElement>('.dock-item__word')!
+                const box = item.getBoundingClientRect()
+
+                return (
+                  word.scrollWidth > word.clientWidth ||
+                  box.left < inner.left ||
+                  box.right > inner.right
+                )
+              })
+              .map((item) => item.getAttribute('aria-label')),
+            inViewport: inner.left >= 0 && inner.right <= window.innerWidth,
+          }
+        })
+
+        expect(dock.count).toBe(6)
+
+        // Rows of three on a phone, and where the view is two columns and the
+        // panel is narrower than six items need (60em to 70em).
+        if (width >= 640 && !(width >= 960 && width < 1120)) {
+          expect(dock.tops, 'one row').toBe(1)
+        } else {
+          expect(dock.tops, 'two rows').toBe(2)
+          expect(dock.perRow, 'three to a row').toEqual([3, 3])
+        }
+
+        expect(dock.heights, 'one height').toBe(1)
+        expect(Math.max(...dock.widths) - Math.min(...dock.widths), 'equal widths').toBeLessThan(
+          1.5,
+        )
+        expect(dock.clipped).toEqual([])
+        expect(dock.inViewport).toBe(true)
+
+        if (saved) {
+          // Put back, so the tests after this one in the serial file see «Зберегти».
+          await dockItem.nth(3).click()
+          await expect(
+            page.locator(REGION).getByRole('button', { name: 'Зберегти в мою бібліотеку' }),
+          ).toBeVisible()
         }
       })
-
-      expect(dock.count).toBe(5)
-      expect(dock.tops, 'one row').toBe(1)
-      expect(dock.heights, 'one height').toBe(1)
-      expect(Math.max(...dock.widths) - Math.min(...dock.widths), 'equal widths').toBeLessThan(1.5)
-      expect(dock.clipped).toEqual([])
-      expect(dock.inViewport).toBe(true)
-    })
+    }
   }
 
   for (const { name, path } of PAGES) {
