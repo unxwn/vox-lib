@@ -281,7 +281,7 @@ Escape.
    there.
 3. **Given** the message shown, **When** the listener presses «Продовжити слухати», **Then** the book
    plays from «Вступ», 0:02, the bar is back, the full view is not open, the message is gone, and
-   focus is on the bar's «Пауза».
+   focus is on the bar's play button (named «Пауза» once the recording plays).
 4. **Given** the message shown, **When** the listener presses its ×, or presses Escape with focus
    inside it, **Then** it goes and focus is on the page's main heading.
 5. **Given** the message shown, **When** the listener follows a link to another page, or starts any
@@ -453,7 +453,7 @@ element and whether a ring is drawn; open the timer sheet and look at «Свій
   politely, by the player's region, and MUST NOT be a live region itself.
 - **FR-031**: «Продовжити слухати» MUST resume the closed book at the saved place, as a «Продовжити
   слухати» card does, start playback, show the bar and not open the full view; the message MUST go
-  and focus MUST move to the bar's play button, now «Пауза». It MUST offer no way back and MUST be
+  and focus MUST move to the bar's play button. It MUST offer no way back and MUST be
   recorded in the history as a card's press is (clarification 12).
 - **FR-032**: The × and Escape (with focus inside the message) MUST remove the message and move focus
   to the page's main heading, or the main content where there is none.
