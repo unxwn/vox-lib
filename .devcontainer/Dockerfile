@@ -33,6 +33,21 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends ffmpeg espeak-ng \
  && rm -rf /var/lib/apt/lists/*
 
+# The PostgreSQL client tools (psql, pg_dump, pg_restore) for checking the
+# production database and for the restore drill in
+# specs/010-production-deployment/quickstart.md. The major version must match
+# the production server's (18 on Neon): pg_restore refuses a dump made by a
+# newer pg_dump, and Ubuntu's own package is older, so this comes from the
+# PostgreSQL project's repository. Raise the number when Neon's server moves.
+RUN install -d /usr/share/postgresql-common/pgdg \
+ && curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc \
+      https://www.postgresql.org/media/keys/ACCC4CF8.asc \
+ && echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(. /etc/os-release && echo "$VERSION_CODENAME")-pgdg main" \
+      > /etc/apt/sources.list.d/pgdg.list \
+ && apt-get update \
+ && apt-get install -y --no-install-recommends postgresql-client-18 \
+ && rm -rf /var/lib/apt/lists/*
+
 # The .NET base image forces polling file watchers, a safe default for bind
 # mounts from Windows/macOS where inotify events do not propagate. This
 # workspace lives on an ext4 Docker volume where inotify works natively, so
