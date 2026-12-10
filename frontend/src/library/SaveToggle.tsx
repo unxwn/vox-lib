@@ -80,7 +80,13 @@ export function SaveToggle({ slug, variant }: SaveToggleProps) {
     setOpen((previous) => !previous)
   }
 
-  const returnTo = encodeURIComponent(`${pathname}${search}`).replaceAll('%2F', '/')
+  // The prerender renders a page at its directory address, `/books/x/`, and
+  // hydration does not repair an attribute that differs, so the trailing slash
+  // is dropped here rather than left to depend on which render wrote the link.
+  const returnTo = encodeURIComponent(`${pathname.replace(/(.)\/$/, '$1')}${search}`).replaceAll(
+    '%2F',
+    '/',
+  )
 
   return (
     <div className={`save save--${variant}`}>

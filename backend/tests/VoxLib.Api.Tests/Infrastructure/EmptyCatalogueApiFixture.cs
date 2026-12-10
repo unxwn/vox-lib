@@ -4,9 +4,10 @@ using VoxLib.Dal.Persistence;
 namespace VoxLib.Api.Tests.Infrastructure;
 
 /// <summary>
-/// The application over a catalogue with nothing in it. The seeder runs at
-/// startup and only when the catalogue is empty, so emptying it afterwards is
-/// how this state is reached without giving the application a test-only switch.
+/// The application over a catalogue with nothing in it. The synchronisation
+/// runs at startup and makes the catalogue match the repository, so emptying it
+/// afterwards is how this state is reached without giving the application a
+/// test-only switch.
 /// </summary>
 public sealed class EmptyCatalogueApiFixture : ApiFixture
 {

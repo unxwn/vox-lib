@@ -1,0 +1,16 @@
+[
+  { "path": "/page/1", "status": 301, "location": "/books" },
+  { "path": "/page/1/", "status": 301, "location": "/books" },
+  { "path": "/page/2", "status": 301, "location": "/books/page/2" },
+  { "path": "/page/3/", "status": 301, "location": "/books/page/3" },
+  { "path": "/page/3?x=1", "status": 301, "location": "/books/page/3?x=1" },
+  { "path": "/page/abc", "status": 200 },
+  { "path": "/covers/missing.svg", "status": 404 },
+  { "path": "/covers/boiarynia.svg", "status": 404 },
+  { "path": "/fonts/missing.woff2", "status": 404 },
+  { "path": "/", "status": 200 },
+  { "path": "/books", "status": 200 },
+  { "path": "/books/stratehiia-i-taktyka-liderstva", "status": 200 },
+  { "path": "/books/some-slug", "status": 200 },
+  { "path": "/account", "status": 200 }
+]

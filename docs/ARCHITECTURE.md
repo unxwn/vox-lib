@@ -68,7 +68,9 @@ Access is behind an interface in `VoxLib.Model` with the implementation in
 `S3CoverStorage` in `VoxLib.Platform/Storage/`, on `AWSSDK.S3`. The development
 stand-in changed from MinIO to SeaweedFS mid-feature — MinIO's community edition
 was archived in February 2026 — and the change cost five configuration values and
-no code at all. That is the same swap R2 will be.
+no code at all. That is the same swap R2 was: it is live now (`010-production-deployment`), with
+the covers, the audio and the daily database copy in three buckets, and again only
+configuration changed.
 
 `ICoverStorage` has three members, and the absences are the contract: no signing,
 no delete, no list, no bucket administration and no `GetAsync`. It is therefore
@@ -139,9 +141,12 @@ cannot live in the application at all:
 
 Both rules are written once in `frontend/site-rules.ts` and installed as
 dev-server middleware by `frontend/vite/site-rules-plugin.ts`, ahead of React
-Router's own. **Whatever eventually serves the build has to be configured from
-that same table**; until there is such a host, the two requirements are proved
-against the dev server only, and that is a stated limit rather than an oversight.
+Router's own. **Whatever serves the build has to apply that same table.** The
+production host is the API itself: it serves the built frontend from `Site:Root`
+and reads the redirects from `site-rules.json`, which the build generates from
+the table. Both hosts are proved by one list of cases,
+`frontend/tests/site-rules-cases.json`, run by `site-rules.test.ts` against the
+table and by `SiteRulesParityTests` against the production host.
 
 ## 7. Known Sharp Edges
 
@@ -340,7 +345,7 @@ device and offers the way back to the place this one left.
 
 Feedback (`Feedback/`) is the API's first background service. `FeedbackIntake` stores a message
 first and makes one bounded attempt to email it, so the visitor's confirmation never depends on
-mail; `FeedbackDeliveryWorker` then wakes once a minute, retries what is due on a schedule held in
+mail; `FeedbackDeliveryWorker` then makes a pass at start and once a minute after, retries what is due on a schedule held in
 `DeliverySchedule`, and deletes messages after 90 days. It is a timer over the table rather than a
 queue because the table already is the queue and survives a restart: a claim is one
 `UPDATE ... FOR UPDATE SKIP LOCKED` that moves the next attempt a lease ahead, so two instances never
@@ -378,3 +383,41 @@ growth is then a change to one method rather than an audit of every call site.
 **Deliberately not doing yet:** aggregate roots, domain events, specifications, CQRS,
 MediatR. None of them have a problem to solve at this size. Add them when something
 concrete demands it.
+
+## 10. Deployment
+
+Specified in `specs/010-production-deployment/`; the owner's guide and the costs are in
+[DEPLOYMENT.md](./DEPLOYMENT.md).
+
+**One container, one machine.** The image holds the API and the built frontend, and ASP.NET Core
+serves both (`Site/`): the generated pages and assets, the redirect and file-shaped `404` rules
+above, the security and indexing headers. It runs as one Fly.io machine in Frankfurt, next to the
+database, stopped when idle and started by the next request. One machine, because a second
+would split the in-memory rate limiter; no CDN, because one can only sit in front of a domain we
+control and the `fly.dev` address is not one. The domain move is configuration plus a rerun of
+the deploy (the build bakes the site origin and the cover addresses into the pages).
+
+**The services around it.** PostgreSQL on Neon, in the same region. Cloudflare R2 for audio
+(private, signed addresses), covers (public, on the provider's development address until the
+domain) and backups. Brevo for email. Each sits behind the interface it had in development, so
+none of them changed code.
+
+**The release step.** The platform runs `VoxLib.Api.dll release` on a temporary machine with the new
+image and the real settings before any traffic moves, and a non-zero exit leaves the old machine
+serving. It checks the required settings, applies migrations, synchronises the catalogue, stores
+the covers whose content changed, and checks that every recording the repository declares is in
+storage. A serving machine never migrates or seeds; it only refuses to run against a schema older
+than it expects. Because the old release keeps serving while the schema changes, every migration
+has to be written to run against the previous release's code.
+
+**The repository is the catalogue.** `books.json` and `authors.json` are synchronised into the
+database on every release, matching people and books by slug and chapters by position, and
+changing nothing that already agrees. Nothing is deleted: a book that leaves the files is
+withdrawn to a draft and comes back as the same book with the same listening positions. The
+recordings are not in the repository; the owner uploads them with `upload-recordings`, which writes
+their keys into `books.json`.
+
+**Releasing.** The Deploy workflow follows a green CI run on `main`, builds the image once, deploys
+it, and then checks the live site's `/health` revision and pages. Run by hand with a revision, it
+deploys an earlier image: that is rollback. The Backup workflow copies the database daily to a
+private bucket for 30 days, and the Wake workflow starts the site hourly so scheduled work runs.

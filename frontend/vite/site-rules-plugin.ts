@@ -11,10 +11,10 @@ import { looksLikeAFile, redirectFor } from '../site-rules.js'
  * document and a 200, so anything running after it can only ever change a
  * response that has already said "this address is fine".
  *
- * The honest limit is worth stating here as well as in the plan: this serves
- * the dev server and the Playwright suite. Production hosting does not exist
- * yet, and when it does it is configured from the same table rather than from
- * this file.
+ * This serves the dev server and the Playwright suite. The production host is
+ * the API (`VoxLib.Api/Site/SiteRules.cs`), which reads the same table from the
+ * `site-rules.json` the build writes, and `frontend/tests/site-rules-cases.json`
+ * holds both hosts to one list of cases.
  */
 export function siteRules(): Plugin {
   return {

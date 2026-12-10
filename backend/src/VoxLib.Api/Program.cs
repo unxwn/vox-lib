@@ -8,13 +8,16 @@ using Microsoft.EntityFrameworkCore;
 using VoxLib.Api.Account;
 using VoxLib.Api.Author;
 using VoxLib.Api.Book;
+using VoxLib.Api.Commands;
 using VoxLib.Api.Feedback;
 using VoxLib.Api.History;
+using VoxLib.Api.Hosting;
 using VoxLib.Api.Library;
 using VoxLib.Api.Listening;
 using VoxLib.Api.Notes;
 using VoxLib.Api.OpenApi;
 using VoxLib.Api.Search;
+using VoxLib.Api.Site;
 using VoxLib.Dal.Account;
 using VoxLib.Dal.Book;
 using VoxLib.Dal.Feedback;
@@ -44,6 +47,10 @@ using VoxLib.Platform.Email;
 using VoxLib.Platform.Storage;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// One line per entry: the platform collects standard output line by line, and
+// a request log that wraps is a request log nobody can search (research R19).
+builder.Logging.AddSimpleConsole(options => options.SingleLine = true);
 
 builder.Services.AddOpenApi(options =>
     options.AddSchemaTransformer<IntegerSchemaTransformer>());
@@ -77,7 +84,7 @@ builder.Services.AddScoped<IBookCatalogue, BookCatalogue>();
 builder.Services.AddScoped<IAuthorRepository, AuthorRepository>();
 builder.Services.AddScoped<IAuthorCatalogue, AuthorCatalogue>();
 builder.Services.AddScoped<ICatalogueSuggestions, CatalogueSuggestions>();
-builder.Services.AddScoped<CatalogueSeeder>();
+builder.Services.AddScoped<CatalogueSync>();
 
 // Cover storage. Singleton because the S3 client is one connection pool, and
 // scoping it would build one per request.
@@ -93,6 +100,7 @@ builder.Services.Configure<AudioStorageOptions>(
     builder.Configuration.GetSection(AudioStorageOptions.Section));
 builder.Services.AddSingleton<IAudioStorage, S3AudioStorage>();
 builder.Services.AddScoped<RecordingSeeder>();
+builder.Services.AddScoped<RecordingCheck>();
 builder.Services.AddScoped<RecordingAccess>();
 builder.Services.AddScoped<IListeningPositionStore, ListeningPositionStore>();
 builder.Services.AddScoped<ListeningProgress>();
@@ -400,34 +408,43 @@ builder.Services.AddCors(options =>
         .AllowCredentials());
 });
 
+// Strict-Transport-Security on HTTPS responses only, which behind the platform's
+// proxy means the scheme ClientAddress restored. The defaults skip localhost,
+// which a test host and the local production run both are, and nothing on the
+// platform needs skipping.
+builder.Services.AddHsts(options =>
+{
+    options.MaxAge = TimeSpan.FromSeconds(
+        builder.Configuration.GetValue("Hsts:MaxAgeSeconds", 31536000));
+    options.IncludeSubDomains = builder.Configuration.GetValue("Hsts:IncludeSubDomains", false);
+    options.ExcludedHosts.Clear();
+});
+
+// First, so it is outermost: host filtering is itself a start-up filter and
+// has to see the rewritten host (Hosting/HealthHost.cs).
+builder.Services.Insert(
+    0,
+    ServiceDescriptor.Transient<Microsoft.AspNetCore.Hosting.IStartupFilter, HealthHost>());
+
 var app = builder.Build();
 
+// A verb runs and exits without serving, and an instance that must not run says
+// so with an exit code. Everything that can refuse happens here, before the
+// pipeline is built (contracts/commands.md, contracts/hosting.md section 8).
+if (await PrepareAsync(app, args) is { } exitCode)
+{
+    return exitCode;
+}
+
+// After the verbs, so only a serving instance says it: a release never mails.
 if (!feedbackRecipient.IsConfigured)
 {
     app.Logger.LogWarning(
         "Feedback:Recipient is not configured; feedback is stored and not emailed.");
 }
 
-// Bring the schema up to date and populate an empty catalogue before serving.
-// Migrating at startup is convenient while one instance runs; it is normally
-// replaced by an explicit deployment step once more than one does, and that is
-// worth revisiting before the first real deployment.
-await using (var startup = app.Services.CreateAsyncScope())
-{
-    await startup.ServiceProvider.GetRequiredService<VoxLibDbContext>().Database.MigrateAsync();
-    await startup.ServiceProvider.GetRequiredService<CatalogueSeeder>().SeedAsync();
-
-    // Beside the catalogue seeder, and guarded per object rather than per run:
-    // the bucket and the database are separate volumes with separate lifetimes.
-    await startup.ServiceProvider.GetRequiredService<CoverSeeder>().SeedAsync();
-
-    // Relative to the content root, so the same setting works from dotnet watch
-    // and from the test host. Empty means there is nothing to upload.
-    var recordings = app.Configuration["Audio:SeedDirectory"] is { Length: > 0 } relative
-        ? Path.GetFullPath(relative, app.Environment.ContentRootPath)
-        : null;
-    await startup.ServiceProvider.GetRequiredService<RecordingSeeder>().SeedAsync(recordings);
-}
+// First, so everything after it sees the real client address and scheme.
+app.UseClientAddress();
 
 // A query parameter that will not parse is the caller's mistake, and the
 // framework already says so by throwing BadHttpRequestException with a 400 on
@@ -449,17 +466,23 @@ if (app.Environment.IsDevelopment())
 }
 else
 {
+    app.UseHsts();
+
     // Only redirect in non-dev: the container's http profile has no https port,
     // and enabling it there produces "failed to determine the https port" warnings.
     app.UseHttpsRedirection();
 }
 
+app.UseSecurityHeaders();
+app.UseRequestLog();
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 
 // FR-028 and Principle IV: robots.txt is advisory and is never the protection.
-// Every response about an account says so, whatever it is.
+// Every response under /api/ says so, whatever it is: the catalogue's JSON is not
+// a page anyone should find in an index, and the pages built from it are
+// (research R9).
 //
 // Set when the response starts rather than now, because a request that ends in
 // an exception is answered by the handler above, and that clears the response
@@ -467,7 +490,7 @@ app.UseAuthorization();
 // checks.
 app.Use(async (context, next) =>
 {
-    if (context.Request.Path.StartsWithSegments("/api/account"))
+    if (context.Request.Path.StartsWithSegments("/api"))
     {
         context.Response.OnStarting(state =>
         {
@@ -479,7 +502,20 @@ app.Use(async (context, next) =>
     await next();
 });
 
-app.MapGet("/health", () => Results.Ok(new { status = "ok", utc = DateTimeOffset.UtcNow }))
+// Installed after the API's own rules and before its endpoints, and only where a
+// build output exists (the image). Development has Vite instead.
+if (app.Configuration["Site:Root"] is { Length: > 0 })
+{
+    app.UseSiteHosting();
+}
+
+// The image's revision, read once: what the deployment workflow compares to know
+// the new release is the one answering (FR-021). Still no database access.
+var revision = app.Configuration["SOURCE_REVISION"] is { Length: > 0 } built
+    ? built
+    : "development";
+
+app.MapGet("/health", () => Results.Ok(new { status = "ok", utc = DateTimeOffset.UtcNow, revision }))
    .WithName("Health");
 
 app.MapBookEndpoints();
@@ -494,6 +530,85 @@ app.MapListeningHistoryEndpoints();
 app.MapFeedbackEndpoints();
 
 app.Run();
+return 0;
+
+static async Task<int?> PrepareAsync(WebApplication app, string[] args)
+{
+    try
+    {
+        // A bare word that is not a verb is refused rather than ignored, so a typo in
+        // the platform's release command cannot start a server instead; configuration
+        // arguments such as key=value pass through (Commands/CommandLine.cs).
+        switch (CommandLine.Classify(args))
+        {
+            case CommandLine.Kind.Release:
+                return await ReleaseCommand.RunAsync(app.Services, Console.Out);
+
+            case CommandLine.Kind.UploadRecordings:
+                // The books path and the owner's folder are relative to the
+                // repository root, and dotnet run starts in the project directory.
+                Directory.SetCurrentDirectory(
+                    UploadRecordingsCommand.RepositoryRoot(Directory.GetCurrentDirectory()));
+
+                return await UploadRecordingsCommand.RunAsync(
+                    app.Services.GetRequiredService<IAudioStorage>(),
+                    args[1..],
+                    UploadRecordingsCommand.DefaultBooksPath,
+                    Console.Out);
+
+            case CommandLine.Kind.Unknown:
+                Console.Error.WriteLine(
+                    $"Unknown command '{args[0]}'. The commands are: {CommandLine.Verbs}.");
+                return 1;
+        }
+
+        await using var startup = app.Services.CreateAsyncScope();
+
+        if (app.Environment.IsDevelopment())
+        {
+            // Bring the schema up to date and make the catalogue match the repository before serving.
+            await startup.ServiceProvider.GetRequiredService<VoxLibDbContext>().Database.MigrateAsync();
+            await startup.ServiceProvider.GetRequiredService<CatalogueSync>().SyncAsync(CatalogueSource.Embedded());
+
+            // Beside the catalogue sync, and guarded per object rather than per run:
+            // the bucket and the database are separate volumes with separate lifetimes.
+            await startup.ServiceProvider.GetRequiredService<CoverSeeder>().SeedAsync();
+
+            // Relative to the content root, so the same setting works from dotnet watch
+            // and from the test host. Empty means there is nothing to upload.
+            var recordings = app.Configuration["Audio:SeedDirectory"] is { Length: > 0 } relative
+                ? Path.GetFullPath(relative, app.Environment.ContentRootPath)
+                : null;
+            await startup.ServiceProvider.GetRequiredService<RecordingSeeder>().SeedAsync(recordings);
+        }
+        else
+        {
+            // Production never migrates or seeds on start: the release step does,
+            // once, before traffic moves (research R10). A serving machine only
+            // refuses to run against a schema older than it expects.
+            await StartupChecks.RunAsync(startup.ServiceProvider, app.Configuration, app.Logger);
+        }
+
+        // What the pipeline below would otherwise refuse on, said here so that it
+        // too becomes an exit code.
+        ClientAddress.Validate(app.Configuration);
+
+        if (app.Configuration["Site:Root"] is { Length: > 0 } root)
+        {
+            SiteRules.Load(Path.GetFullPath(root));
+        }
+
+        return null;
+    }
+    catch (StartupRefused refused)
+    {
+        app.Logger.LogCritical(
+            "Refusing to start, exit code {ExitCode}: {Reason}",
+            refused.ExitCode,
+            refused.Message);
+        return refused.ExitCode;
+    }
+}
 
 // Exposes the implicit Program class generated from top-level statements so that
 // WebApplicationFactory<Program> in the test project can boot the real app.

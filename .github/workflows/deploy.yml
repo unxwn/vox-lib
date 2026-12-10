@@ -1,0 +1,230 @@
+# Builds the production image and releases it to Fly.io, then checks the live
+# site. See specs/010-production-deployment/contracts/workflows.md.
+#
+# Starts by itself when CI has finished green on a push to main (a separate
+# workflow rather than a job in ci.yml, so the ruleset's job names stay as they
+# are and pull requests never deploy). Run by hand, it builds the ref it is run
+# on; with `revision` set it skips the build and deploys that existing image,
+# which is how a bad release is undone (research R16, R17).
+name: Deploy
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      revision:
+        description: 'Deploy this existing image (a full sha) instead of building'
+        required: false
+
+# One release at a time, in the order of the merges, and never one cancelled
+# halfway: a newer one waits. GitHub keeps one run pending per group, so three
+# quick merges release the first and the third, and the third contains the second.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  # What this run releases: the commit CI checked, the revision asked for, or the
+  # commit a by-hand run was started on.
+  REVISION: ${{ github.event.workflow_run.head_sha || inputs.revision || github.sha }}
+
+jobs:
+  build:
+    name: build image
+    runs-on: ubuntu-latest
+
+    # Only a green CI run on a push, never a pull request's, and not when an
+    # existing image was asked for.
+    if: >-
+      (github.event_name == 'workflow_run'
+      && github.event.workflow_run.conclusion == 'success'
+      && github.event.workflow_run.event == 'push')
+      || (github.event_name == 'workflow_dispatch' && inputs.revision == '')
+
+    permissions:
+      contents: read
+      packages: write
+
+    # The frontend is prerendered by reading the catalogue from a running API, so
+    # this job needs the database and the API, exactly as the CI frontend job
+    # does. The data is the repository's own catalogue, seeded into an empty
+    # database, never production's (research R3).
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: voxlib
+          POSTGRES_PASSWORD: voxlib
+          POSTGRES_DB: voxlib
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U voxlib -d voxlib"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+
+    env:
+      VOXLIB_DB_CONNECTION: Host=localhost;Port=5432;Database=voxlib;Username=voxlib;Password=voxlib
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.REVISION }}
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      # The cover addresses in the prerendered pages are composed from this
+      # setting, so the build API is given production's public address for covers.
+      # It reads no cover and writes none: the address is all it uses.
+      - name: Start the API for the prerender
+        env:
+          Covers__PublicBaseUrl: ${{ vars.COVERS_PUBLIC_URL }}
+        run: |
+          dotnet run --project backend/src/VoxLib.Api --launch-profile http > /tmp/api.log 2>&1 &
+          for _ in $(seq 1 60); do
+            if curl -fsS http://localhost:5080/health > /dev/null 2>&1; then
+              echo "API is up"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "The API did not become healthy in time:"
+          cat /tmp/api.log
+          exit 1
+
+      - name: Name the image
+        id: image
+        run: |
+          repository="${GITHUB_REPOSITORY,,}"
+          echo "name=ghcr.io/${repository}:${REVISION}" >> "$GITHUB_OUTPUT"
+
+      # The host network, so that `localhost:5080` inside the build is the API
+      # started above (research R2). If the runner refuses that, the fallback is
+      # to build the frontend here and copy it into the image: see R2.
+      - name: Build the image
+        run: >
+          docker build --network host
+          --build-arg VOXLIB_API_ORIGIN=http://localhost:5080
+          --build-arg VOXLIB_SITE_ORIGIN=${{ vars.SITE_ORIGIN }}
+          --build-arg SOURCE_REVISION=${{ env.REVISION }}
+          --tag ${{ steps.image.outputs.name }}
+          .
+
+      - name: Push the image
+        env:
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$REGISTRY_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker push "${{ steps.image.outputs.name }}"
+
+      - name: Show API log on failure
+        if: failure()
+        run: cat /tmp/api.log || true
+
+  deploy:
+    name: deploy
+    needs: build
+    runs-on: ubuntu-latest
+    environment: production
+
+    # After a build, or straight away when an existing image was asked for. Not
+    # after a build that was skipped because CI had not passed.
+    if: >-
+      ${{ !cancelled() && (needs.build.result == 'success'
+      || (github.event_name == 'workflow_dispatch' && inputs.revision != '')) }}
+
+    outputs:
+      image: ${{ steps.image.outputs.name }}
+
+    steps:
+      # flyctl reads fly.toml for the release command and the machine's shape.
+      # The revision's own, so a rollback runs with the configuration it had.
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.REVISION }}
+
+      - name: Name the image
+        id: image
+        run: |
+          repository="${GITHUB_REPOSITORY,,}"
+          echo "name=ghcr.io/${repository}:${REVISION}" >> "$GITHUB_OUTPUT"
+
+      - uses: superfly/flyctl-actions/setup-flyctl@master
+
+      # The platform runs `release` on a temporary machine first, and a non-zero
+      # exit from it fails this step and leaves the running site as it was.
+      - name: Deploy the image
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: flyctl deploy --image "${{ steps.image.outputs.name }}" --app "${{ vars.FLY_APP }}"
+
+  # The release step proved the database and the catalogue; this proves the
+  # public address serves the new revision and that its pages hold their content.
+  verify:
+    name: verify
+    needs: deploy
+    runs-on: ubuntu-latest
+
+    # Not the implicit success(): that is false when any job further up the chain
+    # was skipped, and a rollback skips `build`, which is exactly the run whose
+    # result matters most to check.
+    if: ${{ !cancelled() && needs.deploy.result == 'success' }}
+
+    steps:
+      - name: Wait for the new revision
+        env:
+          ORIGIN: ${{ vars.SITE_ORIGIN }}
+        run: |
+          while true; do
+            live=$(curl -fsS --max-time 10 "$ORIGIN/health" 2>/dev/null | jq -r .revision 2>/dev/null || true)
+            if [ "$live" = "$REVISION" ]; then
+              echo "$ORIGIN serves $REVISION"
+              break
+            fi
+            if [ "$SECONDS" -ge 300 ]; then
+              echo "After 5 minutes $ORIGIN still serves '${live:-nothing}', not $REVISION."
+              exit 1
+            fi
+            sleep 5
+          done
+
+      - name: Request the pages
+        env:
+          ORIGIN: ${{ vars.SITE_ORIGIN }}
+        run: |
+          fail() { echo "VERIFY FAILED: $1"; exit 1; }
+
+          # A document must be 200 and hold its generated heading, so a site that
+          # answers with an empty shell or an error page does not pass.
+          document() {
+            body=$(curl -sS --max-time 20 -w '\n%{http_code}' "$ORIGIN$1") || fail "$1 did not answer"
+            [ "${body##*$'\n'}" = 200 ] || fail "$1 answered ${body##*$'\n'}"
+            grep -q '<h1' <<< "$body" || fail "$1 has no heading"
+          }
+
+          # The first book address in the sitemap, so no slug is written here. Each
+          # answer is read into a variable first: with pipefail, a pipe ended early
+          # by `head` fails a check that matched.
+          sitemap=$(curl -fsS "$ORIGIN/sitemap.xml") || fail "/sitemap.xml did not answer"
+          book=$(grep -o '<loc>[^<]*/books/[^<]*</loc>' <<< "$sitemap" \
+            | { grep -v '/books/page/' || true; } \
+            | sed -n '1{s|<loc>[^/]*//[^/]*||;s|</loc>||;p}') || true
+          [ -n "$book" ] || fail "the sitemap lists no book"
+
+          document /
+          document /books
+          document "$book"
+
+          status=$(curl -sS -o /dev/null -w '%{http_code}' "$ORIGIN/api/books?page=1")
+          [ "$status" = 200 ] || fail "/api/books?page=1 answered $status"
+
+          echo "The live site serves $REVISION and its pages answer."

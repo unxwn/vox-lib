@@ -1,0 +1,12 @@
+{
+  "redirects": [
+    {
+      "from": "^\\/page\\/1\\/?$",
+      "to": "/books"
+    },
+    {
+      "from": "^\\/page\\/(\\d+)\\/?$",
+      "to": "/books/page/$1"
+    }
+  ]
+}

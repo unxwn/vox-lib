@@ -96,7 +96,9 @@ test.describe('sharing a link', () => {
 
     expect(robots).toMatch(/^\s*User-agent:\s*\*/m)
     expect(robots).toMatch(/^\s*Allow:\s*\//m)
-    expect(robots).toMatch(/^\s*Sitemap:\s*\/sitemap\.xml/m)
+    // Relative in the committed file the dev server serves, absolute in the build
+    // output the production host serves (the build writes the origin in).
+    expect(robots).toMatch(/^\s*Sitemap:\s*(https?:\/\/\S+)?\/sitemap\.xml/m)
 
     // It must not list the pages that stay out. Naming them here would publish
     // the exact list of addresses worth looking at to anyone who reads the file.

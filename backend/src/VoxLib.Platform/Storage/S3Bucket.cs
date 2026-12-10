@@ -58,11 +58,28 @@ internal sealed class S3Bucket : IDisposable
 
     public bool IsConfigured => _client is not null;
 
-    public async Task<bool> ExistsAsync(string key, CancellationToken cancellationToken) =>
-        await StoredAtAsync(key, cancellationToken) is not null;
-
     /// <summary>When the object was last stored, or null when there is none.</summary>
-    public async Task<DateTimeOffset?> StoredAtAsync(string key, CancellationToken cancellationToken)
+    public async Task<DateTimeOffset?> StoredAtAsync(string key, CancellationToken cancellationToken) =>
+        await GetObjectMetadataAsync(key, cancellationToken) is { } metadata
+            ? metadata.LastModified is { } stored
+                ? new DateTimeOffset(stored.ToUniversalTime())
+                : DateTimeOffset.MinValue
+            : null;
+
+    /// <summary>The value stored under one user metadata name, or null when there is none.</summary>
+    public async Task<string?> StoredMetadataAsync(
+        string key,
+        string name,
+        CancellationToken cancellationToken) =>
+        await GetObjectMetadataAsync(key, cancellationToken) is { } metadata
+            && metadata.Metadata[name] is { Length: > 0 } value
+            ? value
+            : null;
+
+    /// <summary>The object's metadata, or null on a 404 or when no endpoint is configured.</summary>
+    private async Task<GetObjectMetadataResponse?> GetObjectMetadataAsync(
+        string key,
+        CancellationToken cancellationToken)
     {
         if (_client is null)
         {
@@ -71,11 +88,7 @@ internal sealed class S3Bucket : IDisposable
 
         try
         {
-            var metadata = await _client.GetObjectMetadataAsync(_bucket, key, cancellationToken);
-
-            return metadata.LastModified is { } stored
-                ? new DateTimeOffset(stored.ToUniversalTime())
-                : DateTimeOffset.MinValue;
+            return await _client.GetObjectMetadataAsync(_bucket, key, cancellationToken);
         }
         catch (AmazonS3Exception missing) when (missing.StatusCode == HttpStatusCode.NotFound)
         {
@@ -88,6 +101,7 @@ internal sealed class S3Bucket : IDisposable
         Stream content,
         string contentType,
         string? cacheControl,
+        IReadOnlyDictionary<string, string>? metadata,
         CancellationToken cancellationToken)
     {
         if (_client is null)
@@ -107,11 +121,22 @@ internal sealed class S3Bucket : IDisposable
             // SeaweedFS, and turning it off to suit one of them is the kind of
             // development-only branch this adapter exists without.
             DisableDefaultChecksumValidation = true,
+
+            // R2 refuses aws-chunked streaming signatures with "STREAMING-AWS4-
+            // HMAC-SHA256-PAYLOAD not implemented". Unchunked, the SDK hashes
+            // the whole (seekable) stream first and the payload stays signed;
+            // SeaweedFS accepts both, so this is no development-only branch.
+            UseChunkEncoding = false,
         };
 
         if (cacheControl is not null)
         {
             request.Headers.CacheControl = cacheControl;
+        }
+
+        foreach (var (name, value) in metadata ?? new Dictionary<string, string>())
+        {
+            request.Metadata[name] = value;
         }
 
         await _client.PutObjectAsync(request, cancellationToken);

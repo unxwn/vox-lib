@@ -118,6 +118,38 @@ public class FeedbackSenderAndWorkerTests
         Assert.False(worker.ExecuteTask!.IsFaulted);
     }
 
+    [Fact]
+    public async Task A_pass_happens_at_start_without_the_clock_advancing()
+    {
+        var store = new CancelledCommandStore();
+        var services = new ServiceCollection()
+            .AddSingleton<IFeedbackStore>(store)
+            .AddSingleton<FeedbackMail>()
+            .AddSingleton<IEmailSender>(new SwitchableEmailSenderStub())
+            .AddSingleton(new FeedbackRecipient("owner@feedback.test"))
+            .AddSingleton(TimeProvider.System)
+            .AddLogging()
+            .AddScoped<FeedbackDelivery>()
+            .BuildServiceProvider();
+
+        var worker = new FeedbackDeliveryWorker(
+            services.GetRequiredService<IServiceScopeFactory>(),
+            new StoppedTimeProvider(),
+            NullLogger<FeedbackDeliveryWorker>.Instance);
+
+        await worker.StartAsync(CancellationToken.None);
+
+        try
+        {
+            // The timer never fires, so only a pass ahead of the first wait can claim.
+            await store.Claiming.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        }
+        finally
+        {
+            await worker.StopAsync(CancellationToken.None);
+        }
+    }
+
     /// <summary>Fails the way Npgsql does when its command is cancelled: with something else.</summary>
     private sealed class CancelledCommandStore : IFeedbackStore
     {
@@ -179,6 +211,27 @@ public class FeedbackSenderAndWorkerTests
         }
 
         private sealed class ImmediateTimer : ITimer
+        {
+            public bool Change(TimeSpan dueTime, TimeSpan period) => true;
+
+            public void Dispose()
+            {
+            }
+
+            public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+        }
+    }
+
+    /// <summary>A clock that never moves: its timers are created and never fire.</summary>
+    private sealed class StoppedTimeProvider : TimeProvider
+    {
+        public override ITimer CreateTimer(
+            TimerCallback callback,
+            object? state,
+            TimeSpan dueTime,
+            TimeSpan period) => new StoppedTimer();
+
+        private sealed class StoppedTimer : ITimer
         {
             public bool Change(TimeSpan dueTime, TimeSpan period) => true;
 

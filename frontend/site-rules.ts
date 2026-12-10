@@ -3,10 +3,12 @@
  * written once.
  *
  * They are here rather than inside the Vite plugin because they are not a
- * development concern: the same table has to be configured on the production
+ * development concern: the same table has to be applied by the production
  * host, and a rule written twice is a rule that drifts. The plugin in
- * `vite/site-rules-plugin.ts` imports this; the host configuration, when there
- * is a host, is generated from or checked against it.
+ * `vite/site-rules-plugin.ts` imports this; the build writes it to
+ * `site-rules.json` (`scripts/write-site-rules.mjs`), which the production host
+ * (`VoxLib.Api/Site/SiteRules.cs`) reads, and both are held to the cases in
+ * `tests/site-rules-cases.json`.
  *
  * Neither rule can be implemented inside the application. A single-page build
  * has no process of its own: by the time React Router sees an address, the

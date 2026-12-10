@@ -155,6 +155,82 @@ jobs:
       - name: Typecheck and build
         run: pnpm --filter frontend build
 
+      # The production image, built against the same running API (hence the host
+      # network: see the Dockerfile), and started in Production mode to check what
+      # the unit tests cannot: that the layers fit together, that the binary finds
+      # its site and its ICU, and that it answers as the host contract says. The
+      # database is already migrated by the API above, which is why `release` is
+      # not run here.
+      - name: Build the production image
+        run: >
+          docker build --network host
+          --build-arg VOXLIB_API_ORIGIN=http://localhost:5080
+          --build-arg SOURCE_REVISION=${{ github.sha }}
+          --tag vox-lib:ci
+          .
+
+      - name: Smoke the production image
+        run: |
+          docker run --detach --name vox-lib-smoke --network host \
+            --env ASPNETCORE_ENVIRONMENT=Production \
+            --env VOXLIB_DB_CONNECTION="$VOXLIB_DB_CONNECTION" \
+            --env App__BaseAddress=http://localhost:8080 \
+            --env AllowedHosts=localhost \
+            --env ReverseProxy__Mode=None \
+            --env Covers__ServiceUrl=http://localhost:9000 \
+            --env Covers__PublicBaseUrl=http://localhost:9000/vox-lib-covers \
+            --env Covers__AccessKey=placeholder \
+            --env Covers__SecretKey=placeholder \
+            --env Audio__ServiceUrl=http://localhost:9000 \
+            --env Audio__AccessKey=placeholder \
+            --env Audio__SecretKey=placeholder \
+            --env Smtp__Host=localhost \
+            --env Smtp__User=placeholder \
+            --env Smtp__Password=placeholder \
+            --env Smtp__FromAddress=no-reply@vox-lib.local \
+            vox-lib:ci
+
+          for _ in $(seq 1 30); do
+            curl -fsS http://localhost:8080/health > /dev/null 2>&1 && break
+            sleep 1
+          done
+
+          # Each answer is read into a variable first. Piping curl into grep -q
+          # can end the pipe early, and with pipefail that fails a check that matched.
+          fail() { echo "SMOKE FAILED: $1"; exit 1; }
+          headers() { curl -sS -o /dev/null -D - "http://localhost:8080$1" | tr -d '\r'; }
+
+          revision=$(curl -fsS http://localhost:8080/health | jq -r .revision)
+          [ "$revision" = "${{ github.sha }}" ] || fail "/health reports revision '$revision'"
+
+          moved=$(headers /page/2)
+          grep -iq '^HTTP/.* 301' <<< "$moved" || fail "/page/2 is not a 301"
+          grep -iq '^location: /books/page/2' <<< "$moved" || fail "/page/2 does not go to /books/page/2"
+
+          missing=$(headers /missing.png)
+          grep -iq '^HTTP/.* 404' <<< "$missing" || fail "/missing.png is not a 404"
+
+          account=$(headers /account)
+          grep -iq '^x-robots-tag: noindex' <<< "$account" || fail "/account is not noindex"
+          page=$(curl -fsS http://localhost:8080/account)
+          grep -iq '<html' <<< "$page" || fail "/account is not the fallback document"
+
+          books=$(headers /books)
+          if grep -iq '^x-robots-tag' <<< "$books"; then fail "/books is marked for no indexing"; fi
+          grep -iq '^content-security-policy' <<< "$books" || fail "/books has no content policy"
+
+          catalogue=$(curl -fsS http://localhost:8080/books)
+          asset=$(grep -o '/assets/[^"]*\.js' <<< "$catalogue" | head -n1)
+          [ -n "$asset" ] || fail "/books names no script"
+          script=$(headers "$asset")
+          grep -iq 'cache-control:.*immutable' <<< "$script" || fail "$asset is not immutable"
+
+          echo "The production image answers as the host contract says."
+
+      - name: Show the production image log on failure
+        if: failure()
+        run: docker logs vox-lib-smoke || true
+
       - name: Show API log on failure
         if: failure()
         run: cat /tmp/api.log || true

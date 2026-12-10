@@ -36,6 +36,17 @@ public abstract class ApiFixture : IAsyncLifetime
     public HttpClient CreateClient() => Factory.CreateClient();
 
     /// <summary>
+    /// For the tests whose subject is a redirect: the default client follows it,
+    /// and then the redirect itself is never seen.
+    /// </summary>
+    public HttpClient CreateClientWithoutRedirects() =>
+        Factory.CreateClient(
+            new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactoryClientOptions
+            {
+                AllowAutoRedirect = false,
+            });
+
+    /// <summary>
     /// The running application's services, for the few assertions that are about
     /// what is stored rather than about what is served.
     /// </summary>
@@ -46,6 +57,8 @@ public abstract class ApiFixture : IAsyncLifetime
 
     public async Task InitializeAsync()
     {
+        await BeforeStartAsync();
+
         _factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
         {
             builder.UseSetting(DatabaseConnection.EnvironmentVariable, ConnectionString);
@@ -86,6 +99,13 @@ public abstract class ApiFixture : IAsyncLifetime
 
         await database.Database.EnsureDeletedAsync();
     }
+
+    /// <summary>
+    /// Runs once, before the application starts, for a fixture whose application
+    /// refuses to start unless the database is already prepared: production does
+    /// not migrate on start, so its host needs the schema in place first.
+    /// </summary>
+    protected virtual Task BeforeStartAsync() => Task.CompletedTask;
 
     /// <summary>
     /// Runs once, after the application has started and seeded, for a fixture

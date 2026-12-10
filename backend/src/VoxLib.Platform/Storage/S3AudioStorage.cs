@@ -47,7 +47,7 @@ public sealed class S3AudioStorage : IAudioStorage, IDisposable
         Stream content,
         string contentType,
         CancellationToken cancellationToken) =>
-        _bucket.PutAsync(recordingKey, content, contentType, NoStore, cancellationToken);
+        _bucket.PutAsync(recordingKey, content, contentType, NoStore, metadata: null, cancellationToken);
 
     public void Dispose() => _bucket.Dispose();
 }

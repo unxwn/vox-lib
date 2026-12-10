@@ -29,6 +29,22 @@ updates:
         patterns: ['*']
         update-types: ['minor', 'patch']
 
+  # The three base images in the Dockerfile.
+  - package-ecosystem: 'docker'
+    directory: '/'
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: 'build(deps)'
+    groups:
+      docker-security:
+        applies-to: security-updates
+        patterns: ['*']
+      docker:
+        applies-to: version-updates
+        patterns: ['*']
+        update-types: ['minor', 'patch']
+
   - package-ecosystem: 'nuget'
     directory: '/backend'
     schedule:

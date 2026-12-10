@@ -1,0 +1,52 @@
+# Starts the site every hour and holds it for five minutes, so scheduled work in
+# the application gets its turn while nobody is visiting. See
+# specs/010-production-deployment/contracts/workflows.md and research R18.
+#
+# Minute 17 avoids the top of the hour, when GitHub's scheduler is busiest. The
+# schedule is best effort and, in a public repository, stops after 60 days without
+# activity; the owner's guide says where to see the last run.
+name: Wake
+
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: wake
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  wake:
+    name: wake
+    runs-on: ubuntu-latest
+
+    steps:
+      # The first request starts a stopped machine, which can take several seconds.
+      - name: Start the site
+        env:
+          ORIGIN: ${{ vars.SITE_ORIGIN }}
+        run: |
+          started=$SECONDS
+          until body=$(curl -fsS --max-time 10 "$ORIGIN/health" 2>/dev/null); do
+            if [ $((SECONDS - started)) -ge 60 ]; then
+              echo "$ORIGIN did not answer within 60 seconds."
+              exit 1
+            fi
+            sleep 5
+          done
+          echo "Cold start: $((SECONDS - started)) seconds"
+          echo "Revision: $(jq -r .revision <<< "$body")"
+
+      # Hold it up, so any task due each minute runs at least a few times.
+      - name: Keep the site up for five minutes
+        env:
+          ORIGIN: ${{ vars.SITE_ORIGIN }}
+        run: |
+          for minute in 1 2 3 4 5; do
+            sleep 60
+            curl -fsS --max-time 10 "$ORIGIN/health" > /dev/null
+            echo "Minute $minute: answered"
+          done

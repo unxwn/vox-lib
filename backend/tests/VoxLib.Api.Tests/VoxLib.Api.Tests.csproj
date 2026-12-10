@@ -32,4 +32,12 @@
     <EmbeddedResource Include="Infrastructure\sample-catalogue.json" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- A minimal frontend build, for the tests of the production host. It is
+         files on disk rather than resources because the host serves a
+         directory. site-rules.json in it is generated from
+         frontend/site-rules.ts, and site-rules.test.ts fails when it drifts. -->
+    <Content Include="Infrastructure\TestSite\**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>
