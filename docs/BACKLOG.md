@@ -20,6 +20,7 @@ feature. VoiceOver on iOS and TalkBack on Android, each journey recorded in that
 | 007 feedback form    | `specs/007-feedback-form/manual-verification.md`: screen readers, a real reply, AutoFill     |
 | 008 personal library | `specs/008-personal-library/quickstart.md` "Manual pass": the save toggle, the library, home |
 | 009 sleep timer      | `specs/009-sleep-timer/manual-verification.md`: locked screen, then screen readers           |
+| 015 volume and close | `specs/015-player-volume-close/manual-verification.md`: VoiceOver, TalkBack, a real iPad     |
 
 ## Technical debt and checks
 
@@ -50,6 +51,9 @@ feature. VoiceOver on iOS and TalkBack on Android, each journey recorded in that
   The held value now keeps the top of the range and is clamped only when shown. The test now also
   waits for nothing more than that: the element's own position stays where End put it, and the
   browser's estimate of the length may overshoot the real one (6757 became 6768 while it read on).
+- **A «Продовжити слухати» card of a book left by starting another is stale** (found while planning
+  015, research R9): a book that was not closed but replaced keeps showing the place its list was
+  read with until the page reloads. Closing does not have it, because the closed place wins.
 - **Dead CSS**: `.search__controls`, `.search__input`, `.search__form` in `catalogue.css`.
 - **Search without scripts**: `/search` is not prerendered, so with JavaScript off a search lands
   on an empty page.
@@ -68,16 +72,16 @@ feature. VoiceOver on iOS and TalkBack on Android, each journey recorded in that
 - ~~**Sleep timer**: drawn on the design canvas, left out of 006.~~ Done in 009.
 - **Narrator data**: the details panel already shows «Озвучує» once a book records one.
 - **Catalogue sorting, filters, layout and page size choice**: per the canvas comment, together.
-- **Volume control in the player, on computers only** (owner, 2026-12-08): design and build a
+- ~~**Volume control in the player, on computers only** (owner, 2026-12-08): design and build a
   control that changes the book's volume. Phones have none: their hardware buttons do it, and iOS
   and iPadOS Safari ignore writes to `HTMLMediaElement.volume` anyway (the sleep timer's fade
   already meets this). Open questions: where it sits in the bar and the expanded player, slider or
   steps, whether it is remembered per device, and what decides "a computer" (a fine pointer and
-  hover, not the width).
-- **Closing the current book** (owner, 2026-12-08): design the control and the process that ends
+  hover, not the width).~~ Done in 015.
+- ~~**Closing the current book** (owner, 2026-12-08): design the control and the process that ends
   listening to the current book and takes the player off the screen. Open questions: whether the
   position is saved first, whether the book stays in «Продовжити слухати», and how a closed player
-  is brought back.
+  is brought back.~~ Done in 015.
 - **API versioning** (owner asked, 2026-12-08): no version in the address while the only client is
   the site, which is built and deployed with the API. Introduce it with the first client that is
   not (a mobile app, a partner): unversioned `/api/...` stays as v1, breaking changes go to

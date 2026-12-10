@@ -361,6 +361,28 @@ just added>`, and restart the dev server rather than hunting the CSS. Touching t
   to the end it had when the press happened, so a browser that refined the length mid-press left the
   total stale; the held value is now clamped at display time only.
 
+- **The site writes `HTMLMediaElement.volume` in two places only, `applyVolume` and the sleep
+  timer's fade, both from `chosenGain()`.** The volume control is offered only for a hovering fine
+  pointer whose browser passes `probeVolume`, and everywhere else the gain is 1, so a device without
+  the control is never left silent. A spec that pins the prototype's `volume` (getter 1, setter
+  ignored) therefore makes the control absent from the start, and `applyVolume` skips a write that
+  would change nothing, which keeps the FR-023 test's write count of 2. A native range has no
+  `aria-valuenow` attribute, so a spec reads it with `toHaveValue`. The bubble's position is an
+  inline `left`, because `check-design-tokens.mjs` requires every `var()` in a stylesheet to name a
+  token, and a custom property set from script has none.
+
+- **Closing the book saves and records the pause itself, because the element's events find nothing
+  loaded once `unload()` has run.** `close()` in `PlayerProvider.tsx` keeps the place in
+  `closedPlaces` for the rest of the visit, and `useSavedPosition`, `ContinueCard` and the card
+  badge prefer it over any read until the book plays again (`switchTo`) or the listener signs out
+  (`clear()`). A spec that wants it must navigate in-site (`__reactRouterDataRouter.navigate`), since
+  a `goto` ends the visit and with it the closed place. The dock has six items, «Закрити» last, in
+  one row from 40em and in rows of three below it and from 60em to 70em, where the panel is too
+  narrow for six. The closing message, `.player-closed`, comes back from axe as
+  `elmPartiallyObscured` where page text lies beneath it, as the avatar panel does;
+  `player-close.spec.ts` allows that one reason for that one node and measures its pair from
+  computed style.
+
 ## What this project is
 
 **vox-lib is an audiobook library website.** It is intended to grow into a real,

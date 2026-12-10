@@ -220,21 +220,28 @@ test.describe('closing the book, signed in', () => {
 
     await expectListenName(button, 'Продовжити: Вступ, 1 хвилина 5 секунд', TITLE)
 
+    // Once the delayed save lands, the server holds the closed place, give or take a second.
     await expect
       .poll(
         async () => {
           const response = await page.request.get(POSITION_PATH)
 
-          return response.ok() ? ((await response.json()) as { offsetSeconds: number }) : null
+          if (!response.ok()) {
+            return null
+          }
+
+          const saved = (await response.json()) as {
+            chapterPosition: number
+            offsetSeconds: number
+          }
+
+          return saved.chapterPosition === 1 && Math.abs(saved.offsetSeconds - 65) <= 1
+            ? 'the closed place'
+            : saved
         },
         { timeout: 10_000 },
       )
-      .toMatchObject({ chapterPosition: 1 })
-    const saved = (await (await page.request.get(POSITION_PATH)).json()) as {
-      offsetSeconds: number
-    }
-
-    expect(Math.abs(saved.offsetSeconds - 65)).toBeLessThanOrEqual(1)
+      .toBe('the closed place')
 
     await button.click()
     await expect(region(page)).toBeVisible()

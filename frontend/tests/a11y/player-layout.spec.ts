@@ -454,9 +454,9 @@ test.describe('the player region', () => {
   // say, in one row from 40em and in rows of three below it. Measured with the
   // timer's longest word and again with the book saved, whose «Збережено» is
   // the widest word the row ever holds.
-  for (const width of [320, 390, 768, 1440]) {
+  for (const width of [320, 390, 768, 1024, 1440]) {
     for (const saved of [false, true]) {
-      test(`keeps the dock to equal items with whole words, one row from 40em and rows of three below, at ${width} pixels${saved ? ' with the book saved' : ''}`, async ({
+      test(`keeps the dock to equal items with whole words, one row from 40em and rows of three on phones and in the narrow two-column view, at ${width} pixels${saved ? ' with the book saved' : ''}`, async ({
         page,
       }) => {
         await page.setViewportSize({ width, height: 900 })
@@ -468,6 +468,14 @@ test.describe('the player region', () => {
           .locator('.dock-item')
 
         if (saved) {
+          // Whatever the account's last test left behind: start from unsaved.
+          if (
+            (await dockItem.nth(3).getAttribute('aria-label')) === 'Збережено в моїй бібліотеці'
+          ) {
+            await dockItem.nth(3).click()
+            await expect(dockItem.nth(3)).toHaveAccessibleName('Зберегти в мою бібліотеку')
+          }
+
           await dockItem.nth(3).click()
           await expect(
             page.locator(REGION).getByRole('button', { name: 'Збережено в моїй бібліотеці' }),
@@ -505,7 +513,9 @@ test.describe('the player region', () => {
 
         expect(dock.count).toBe(6)
 
-        if (width >= 640) {
+        // Rows of three on a phone, and where the view is two columns and the
+        // panel is narrower than six items need (60em to 70em).
+        if (width >= 640 && !(width >= 960 && width < 1120)) {
           expect(dock.tops, 'one row').toBe(1)
         } else {
           expect(dock.tops, 'two rows').toBe(2)

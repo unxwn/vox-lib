@@ -64,8 +64,8 @@ Dock order: «Швидкість», «Таймер», «Нотатка» (signed
 
 | Width        | Dock layout                                                                                   |
 | ------------ | --------------------------------------------------------------------------------------------- |
-| from 40em    | one row of equal items, `.player-dock` `max-width: 32rem`                                     |
-| below 40em   | rows of three equal items (`flex: 0 0 calc((100% - 2 * 2px) / 3)`), centred, `row-gap: var(--space-1)`; six items are 3 + 3, five are 3 + 2 |
+| from 40em    | one row of equal items, `.player-dock` `max-width: 32rem`, except from 60em to 70em (below)   |
+| below 40em, and from 60em to 70em | rows of three equal items (`flex: 0 0 calc((100% - 2 * 2px) / 3)`), centred, `row-gap: var(--space-1)`; six items are 3 + 3, five are 3 + 2. The second range is where the view is two columns and the panel (455 to 529 px) is narrower than the six items need (found in the screenshots: at 1024 «Збережено» was cut) |
 
 Must hold at 320, 390, 768 and 1440: every word whole (`scrollWidth <= clientWidth`) with the book
 saved («Збережено») and with the timer's longest word («До кінця»); every item at least 44 px tall

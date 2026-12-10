@@ -826,9 +826,8 @@
  * On a phone the panel gives up its side padding to the dock, which then
  * reaches across the whole panel, and the dock's own padding and gaps shrink.
  * Six items in one row would be 59px each at 390px, and «Зберегти» needs 64 and
- * «Збережено» 78, so below 40em the dock is rows of three equal items, centred,
- * so six are 3 + 3 and five (no note item) are 3 + 2: at 320px an item is about
- * 94px. That ends the 011 clip too, where five items at 320px were 57px and a
+ * «Збережено» 78, so below 40em the dock is rows of three equal items (the
+ * block after this one): at 320px an item is about 94px. That ends the 011 clip too, where five items at 320px were 57px and a
  * saved book's «Збережено» was cut to an ellipsis. Below 22em the words are
  * 11px; from there up they are 12px. That is also why the skip item says «Крок»
  * and not «Перемотка», which is 71px at 12px and fits no phone.
@@ -843,11 +842,23 @@
   }
 
   .player-dock {
-    column-gap: 2px;
-    row-gap: var(--space-1);
-    justify-content: center;
     width: calc(100% + 2 * var(--space-2));
     padding: var(--space-1);
+  }
+}
+
+/*
+ * Rows of three equal items, centred, so six are 3 + 3 and five (no note item)
+ * are 3 + 2. On a phone, and also where the view is two columns and the panel
+ * is still narrower than the 32rem the six need: from 60em to 70em the panel
+ * is 455px to 529px, and at 1024px a saved book's «Збережено» was cut to an
+ * ellipsis in a row of six (77px an item against the 77.5 it needs).
+ */
+@media (max-width: 39.99em), (min-width: 60em) and (max-width: 69.99em) {
+  .player-dock {
+    justify-content: center;
+    column-gap: 2px;
+    row-gap: var(--space-1);
   }
 
   .dock-item {

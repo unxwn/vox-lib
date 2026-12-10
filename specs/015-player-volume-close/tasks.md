@@ -449,7 +449,7 @@ US2).
 
 ## Phase 5: Polish and cross-cutting
 
-- [ ] T025 [P] Update `CLAUDE.md` Gotchas: one entry for the volume (the site writes
+- [x] T025 [P] Update `CLAUDE.md` Gotchas: one entry for the volume (the site writes
   `HTMLMediaElement.volume` only in `applyVolume` and the fade, both from `chosenGain()`; a spec
   that pins the prototype's `volume` makes the control absent, and `applyVolume` skips equal writes
   so the FR-023 write count holds; the control is offered only for a hovering fine pointer that
@@ -458,23 +458,23 @@ US2).
   again; a spec that wants it must navigate in-site, since a `goto` ends the visit), and amend the
   dock's facts where CLAUDE.md states them (six items, rows of three below 40em). Then `pnpm exec
   prettier --write CLAUDE.md` and `pnpm exec prettier --check CLAUDE.md`
-- [ ] T026 [P] In `docs/BACKLOG.md`: strike out «Volume control in the player, on computers only»
+- [x] T026 [P] In `docs/BACKLOG.md`: strike out «Volume control in the player, on computers only»
   and «Closing the current book» with «Done in 015.» as the done items are; add under "Technical
   debt" that a «Продовжити слухати» card of a book left by starting another (not closed) still
   shows the place its list was read with until the page reloads (found while planning 015, research
   R9); add the 015 screen reader pass to the deferred table (`specs/015-player-volume-close/
   manual-verification.md`)
-- [ ] T027 [P] Create `specs/015-player-volume-close/manual-verification.md` in the style of
+- [x] T027 [P] Create `specs/015-player-volume-close/manual-verification.md` in the style of
   `specs/014-player-polish/manual-verification.md`: VoiceOver on macOS with Safari (the group, the
   button's name changing, the slider's value text, no control on the iPad), VoiceOver on iOS and
   TalkBack on Android (closing: «Закрити книжку» in the row, the announcement, focus on the heading,
   «Продовжити» afterwards); and a real iPad with a trackpad showing no volume control
-- [ ] T028 Run the full checks once: `dotnet format backend/VoxLib.slnx --verify-no-changes`,
+- [x] T028 Run the full checks once: `dotnet format backend/VoxLib.slnx --verify-no-changes`,
   `dotnet test backend/VoxLib.slnx`, `pnpm --filter frontend test:unit`, `pnpm format:check && pnpm
   lint && pnpm build`, and the whole browser suite `pnpm --filter frontend test:a11y` (restart the
   API first: the account rate limit is in memory). Fix anything this feature broke; record anything
   T002 found already failing
-- [ ] T029 Screenshots, checked by eye (owner rule): write a throwaway Playwright script under
+- [x] T029 Screenshots, checked by eye (owner rule): write a throwaway Playwright script under
   `frontend/test-results/015-screens/` (gitignored, never committed) that, signed in as in
   `session-fixture.ts`, captures every page of `PAGES_IN_SCOPE` (`frontend/tests/a11y/pages.ts`) at
   1440 × 900, 1024 × 768 and 390 × 844, full page, with the player bar on screen (start the book
@@ -484,7 +484,7 @@ US2).
   short, a control off its row, colour that leaves the roles. Fix what is wrong and capture again.
   List in `manual-verification.md` the date, the widths and "checked by eye, nothing wrong" or what
   was fixed
-- [ ] T030 Tick every task here, and commit `docs: record the 015 verification`
+- [x] T030 Tick every task here, and commit `docs: record the 015 verification`
 
 ---
 

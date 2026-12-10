@@ -166,11 +166,11 @@ test.describe('choosing the skip intervals, signed in', () => {
     await expect(opener).toHaveAttribute('aria-haspopup', 'dialog')
     await expect(opener).toHaveAttribute('aria-expanded', 'false')
 
-    // The last item of the dock, after «Зберегти» and so last in the tab order.
+    // The item of the dock after «Зберегти», before 015's «Закрити», which ends the row.
     const last = await view.evaluate((element) => {
       const items = [...element.querySelectorAll('.player-dock button')]
 
-      return items[items.length - 1]?.getAttribute('aria-label')
+      return items[items.length - 2]?.getAttribute('aria-label')
     })
     expect(last).toBe('Крок перемотки: назад 10 секунд, вперед 10 секунд')
 
