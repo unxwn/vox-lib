@@ -110,10 +110,18 @@ export function Player() {
 
   useEffect(
     () =>
-      fullPlayerRequests.subscribe((opener) => {
-        returnFocus.current = opener
-        focusHeading.current = true
-        setExpanded(true)
+      fullPlayerRequests.subscribe((request) => {
+        if (request.kind === 'open') {
+          returnFocus.current = request.opener
+          focusHeading.current = true
+          setExpanded(true)
+          return
+        }
+
+        // A followed link: focus belongs to its destination (016 R12).
+        returnFocus.current = null
+        focusHeading.current = false
+        setExpanded(false)
       }),
     [fullPlayerRequests],
   )

@@ -2,6 +2,8 @@ import { useEffect, useRef } from 'react'
 import { useLocation, useNavigate, useNavigationType } from 'react-router'
 import type { BookDetail } from '../api/catalogue'
 import { loadBook, type BookState } from '../catalogue/book'
+import { CHAPTERS_ANCHOR_ID } from '../catalogue/chapterAnchor'
+import { arrivalTarget, useChapterArrival } from '../catalogue/useChapterArrival'
 import { chaptersInWords } from '../catalogue/facts'
 import { bookMeta } from '../catalogue/meta'
 import { formatRunningTime } from '../catalogue/runningTime'
@@ -107,6 +109,7 @@ function Book({ book }: { book: BookDetail }) {
   const navigationType = useNavigationType()
   const location = useLocation()
   const headingRef = useRef<HTMLHeadingElement>(null)
+  useChapterArrival()
   const listenRef = useRef<HTMLButtonElement>(null)
   const fromSignIn = (location.state as { focus?: string } | null)?.focus === 'listen'
   // Read once here for everything on the page that depends on it (research R3).
@@ -137,10 +140,15 @@ function Book({ book }: { book: BookDetail }) {
       return
     }
 
+    // An address that names a chapter hands focus to it instead (016 FR-018).
+    if (arrivalTarget(location.hash) !== null) {
+      return
+    }
+
     const target = fromSignIn ? (listenRef.current ?? headingRef.current) : headingRef.current
 
     target?.focus()
-  }, [navigationType, book.slug, fromSignIn])
+  }, [navigationType, book.slug, fromSignIn, location.hash])
 
   return (
     <div className="book">
@@ -175,7 +183,9 @@ function Book({ book }: { book: BookDetail }) {
 
           <section className="book__chapters">
             <div className="book__section-head">
-              <h2 className="book__section">Розділи</h2>
+              <h2 className="book__section" id={CHAPTERS_ANCHOR_ID} tabIndex={-1}>
+                Розділи
+              </h2>
               {book.chapterCount > 0 && (
                 <p className="book__section-note">
                   {chaptersInWords(book.chapterCount)},{' '}

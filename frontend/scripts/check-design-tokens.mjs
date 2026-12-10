@@ -94,6 +94,11 @@ const CONTRAST_FLOORS = [
   // region in a scrolling panel (FR-030).
   ['--scroll-thumb', '--ground', 3, '011 FR-030, a scrollbar thumb in the gutter'],
   ['--scroll-thumb', '--surface', 3, '011 FR-030, a scrollbar thumb in a panel'],
+
+  // 016: the bar on a chapter row arrived at from the history. --link on
+  // --surface-raised is already enforced at 4.5 above.
+  ['--link', '--ground', 3, '016 FR-019, the arrival bar on a chapter row'],
+  ['--link', '--badge-listen', 3, '016 FR-019, the arrival bar on the stopped row'],
 ]
 
 /**

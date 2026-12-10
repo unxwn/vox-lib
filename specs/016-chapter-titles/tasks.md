@@ -349,14 +349,14 @@ from the book page's own section, by pointer and by keyboard; «Слухати �
 
 ### Tests first
 
-- [ ] T022 [P] [US3] Create `frontend/tests/unit/chapterAnchor.test.ts` importing from
+- [x] T022 [P] [US3] Create `frontend/tests/unit/chapterAnchor.test.ts` importing from
   `../../src/catalogue/chapterAnchor.ts`: `chapterAnchorId(3)` → «chapter-3»; `CHAPTERS_ANCHOR_ID`
   → «chapters»; `chapterHref('stratehiia-i-taktyka-liderstva', 3)` →
   «/books/stratehiia-i-taktyka-liderstva#chapter-3»; `chapterHref('a b', null)` → «/books/a%20b#chapters»;
   `chapterFromHash('#chapter-3')` → 3; `'#chapter-12'` → 12; null for `''`, `'#'`, `'#chapters'`,
   `'#chapter-0'`, `'#chapter-03'`, `'#chapter-x'`, `'#chapter-3a'`, `'chapter-3'`, `'#main'`. Run
   it: it fails
-- [ ] T023 [P] [US3] Create `frontend/tests/a11y/history-link.spec.ts`. Serial, one signed-in
+- [x] T023 [P] [US3] Create `frontend/tests/a11y/history-link.spec.ts`. Serial, one signed-in
   session for the file (`STATE = 'test-results/history-link-state.json'`) and helpers as T009
   (copy them, plus `heardText`, `expandPlayer`, `collapsePlayer` from `support.ts`). `beforeAll`
   after sign-in: in one page, `startChapter(page, 'Частина 1, розділ 2')`, listen 4 s, pause; that
@@ -427,9 +427,9 @@ from the book page's own section, by pointer and by keyboard; «Слухати �
 
 ### Implementation
 
-- [ ] T024 [US3] Create `frontend/src/catalogue/chapterAnchor.ts` per data-model.md section 4 (no
+- [x] T024 [US3] Create `frontend/src/catalogue/chapterAnchor.ts` per data-model.md section 4 (no
   imports, doc comment citing 016 R9). T022 passes
-- [ ] T025 [US3] Full-player collapse (data-model.md section 5, research R12) in
+- [x] T025 [US3] Full-player collapse (data-model.md section 5, research R12) in
   `frontend/src/player/PlayerProvider.tsx`: export `FullPlayerRequest`, change
   `FullPlayerRequestSource` and `FullPlayerRequests` to carry it, `openFullPlayer: (opener) =>
   fullPlayer.emit({ kind: 'open', opener })`, and add `collapseFullPlayer` to the context type (doc
@@ -437,7 +437,7 @@ from the book page's own section, by pointer and by keyboard; «Слухати �
   branches: `open` as today; `collapse` sets `returnFocus.current = null`, `focusHeading.current =
   false`, `setExpanded(false)`. Grep `frontend/src` and `frontend/tests` for `fullPlayerRequests` and
   `openFullPlayer` and confirm no other subscriber needs changing
-- [ ] T026 [US3] In `frontend/src/components/ChapterList.tsx` every `<li>` gets
+- [x] T026 [US3] In `frontend/src/components/ChapterList.tsx` every `<li>` gets
   `id={chapterAnchorId(chapter.position)}` and `tabIndex={-1}`; `const hydrated = useHydrated()`
   (from `../useHydrated`), `const { hash } = useLocation()` (react-router), `const arrived = hydrated
   ? chapterFromHash(hash) : null`; the row whose position equals `arrived` adds the class
@@ -445,7 +445,7 @@ from the book page's own section, by pointer and by keyboard; «Слухати �
   paragraph: arriving from a history entry (016 FR-018, FR-019, R11), why after hydration and not
   `:target`. In `frontend/src/routes/book.tsx` the «Розділи» `<h2>` gets `id={CHAPTERS_ANCHOR_ID}`
   and `tabIndex={-1}`
-- [ ] T027 [US3] In `frontend/src/styles/catalogue.css`, after the `aria-current` rule, add the
+- [x] T027 [US3] In `frontend/src/styles/catalogue.css`, after the `aria-current` rule, add the
   `.chapters__item--arrived` rules of contracts/ui.md section 4 (the phone padding inside the
   existing `max-width: 39.99em` block, the forced-colours rule inside the existing forced-colours
   block), with a comment: the mark of a chapter arrived at from the history, a shape not a colour,
@@ -454,7 +454,7 @@ from the book page's own section, by pointer and by keyboard; «Слухати �
   row']` and `['--link', '--badge-listen', 3, '016 FR-019, the arrival bar on the stopped row']`;
   add the same two pairs, with their measured ratios (11.04, 8.92), to the contrast table in
   `specs/003-visual-identity/data-model.md` in its existing format. `pnpm lint` passes
-- [ ] T028 [US3] Create `frontend/src/catalogue/useChapterArrival.ts`: `export function
+- [x] T028 [US3] Create `frontend/src/catalogue/useChapterArrival.ts`: `export function
   useChapterArrival(): void` per research R10, with `useLocation` and `useNavigationType`; an
   exported helper `arrivalTarget(hash: string): HTMLElement | null` returning
   `document.getElementById(chapterAnchorId(n))` for `chapterFromHash(hash) === n`, the
@@ -464,7 +464,7 @@ from the book page's own section, by pointer and by keyboard; «Слухати �
   `frontend/src/routes/book.tsx` call `useChapterArrival()` in `Book`, and make the existing
   arrival effect return early when `arrivalTarget(location.hash) !== null` (add `location.hash` to
   its dependencies). Comment the early return: the destination takes focus instead (016 FR-018)
-- [ ] T029 [US3] The entry as a link (contracts/ui.md section 2, research R8): in
+- [x] T029 [US3] The entry as a link (contracts/ui.md section 2, research R8): in
   `frontend/src/history/HistoryList.tsx` wrap the sentence's content in `<Link
   className="history-entry__link" to={chapterHref(book.slug, playable ? place.chapterPosition :
   null)} onClick={follow}>`, where `follow(event)` calls `player.collapseFullPlayer()` only when
@@ -474,7 +474,7 @@ from the book page's own section, by pointer and by keyboard; «Слухати �
   `frontend/src/styles/player.css` apply the style table of contracts/ui.md section 2 next to the
   existing `.history-entry` rules (the forced-colours line inside the existing forced-colours block
   of that section), with comments as `.book-card` has
-- [ ] T030 [US3] In `frontend/tests/a11y/listening-history.spec.ts` change the temporary filter from
+- [x] T030 [US3] In `frontend/tests/a11y/listening-history.spec.ts` change the temporary filter from
   T010 (line 357) to `.filter({ has: page.getByRole('link', { name: /^Слухали: Вступ, 0:00 / }) })`.
   Restart `pnpm dev`; run `pnpm --filter frontend test:unit` and `pnpm --filter frontend exec
   playwright test tests/a11y/history-link.spec.ts tests/a11y/chapter-titles.spec.ts

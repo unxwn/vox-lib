@@ -2091,6 +2091,7 @@
 }
 
 .history-entry {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -2115,6 +2116,44 @@
   line-height: 1.4;
 }
 
+/* The sentence is a link, stretched over the whole entry like a book card's
+   title, with «Слухати звідси» lifted above it (016 R8). A flex box at least a
+   target high, so its own box is a 44px target. */
+.history-entry__link {
+  display: flex;
+  align-items: center;
+  min-height: var(--target-min);
+  color: var(--heading);
+  text-decoration: none;
+}
+
+.history-entry__link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.history-entry:hover {
+  background-color: var(--surface);
+}
+
+.history-entry:hover .history-entry__link {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+/* The card draws the focus ring, as .book-card does: the link's own outline
+   keeps its width and goes transparent. */
+.history-entry:has(.history-entry__link:focus-visible) {
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: var(--focus-offset);
+}
+
+.history-entry__link:focus-visible {
+  outline-color: transparent;
+}
+
 /* The arrow between two places, as generated content: not a text node, so axe
    has no one-character text to give up on. */
 .history-entry__arrow::before {
@@ -2130,6 +2169,8 @@
 
 /* «Слухати звідси»: a 44px pill, the same as a note's moment. */
 .history-entry__play {
+  position: relative;
+  z-index: 1;
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
@@ -2157,6 +2198,10 @@
 @media (forced-colors: active) {
   .player-tab[aria-selected='true'] {
     border: 2px solid Highlight;
+  }
+
+  .history-entry:has(.history-entry__link:focus-visible) {
+    outline-color: Highlight;
   }
 
   .sheet__button--primary {

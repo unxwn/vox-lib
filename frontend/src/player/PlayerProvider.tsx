@@ -228,28 +228,39 @@ class VolumeStore implements VolumeSource {
 }
 
 /**
- * Requests, from the book page's start controls, that the full player open
- * (014 R6). One way and nothing remembered: the request is delivered to the
- * player region if it is listening and is gone otherwise, so a request that
- * finds no listener cannot open the view later, on some other page.
+ * What the book page's start controls and a history entry ask of the full
+ * player (014 R6, 016 R12): to open, with focus given back to `opener` when it
+ * closes, or to fold, owing focus to nobody because the destination of a
+ * followed link takes it.
+ */
+export type FullPlayerRequest = { kind: 'open'; opener: HTMLElement | null } | { kind: 'collapse' }
+
+/**
+ * Requests to the player region. One way and nothing remembered: a request is
+ * delivered to the player region if it is listening and is gone otherwise, so a
+ * request that finds no listener cannot open the view later, on some other page.
  */
 export type FullPlayerRequestSource = {
-  subscribe: (listener: (opener: HTMLElement | null) => void) => () => void
+  subscribe: (listener: (request: FullPlayerRequest) => void) => () => void
 }
 
 class FullPlayerRequests implements FullPlayerRequestSource {
-  private readonly listeners = new Set<(opener: HTMLElement | null) => void>()
+  private readonly listeners = new Set<(request: FullPlayerRequest) => void>()
 
-  subscribe = (listener: (opener: HTMLElement | null) => void): (() => void) => {
+  subscribe = (listener: (request: FullPlayerRequest) => void): (() => void) => {
     this.listeners.add(listener)
     return () => {
       this.listeners.delete(listener)
     }
   }
 
-  emit = (opener: HTMLElement | null): void => {
-    this.listeners.forEach((listener) => listener(opener))
+  private emit(request: FullPlayerRequest): void {
+    this.listeners.forEach((listener) => listener(request))
   }
+
+  open = (opener: HTMLElement | null): void => this.emit({ kind: 'open', opener })
+
+  collapse = (): void => this.emit({ kind: 'collapse' })
 }
 
 /** The way back, for `useSyncExternalStore`. */
@@ -388,6 +399,8 @@ export type PlayerContextValue = {
    * leaves the view as it was (FR-008).
    */
   openFullPlayer: (opener: HTMLElement | null) => void
+  /** Folds the full player to its bar, owing focus to nobody (016 FR-017). A no-op when folded. */
+  collapseFullPlayer: () => void
   /** Where the player region hears those requests. */
   fullPlayerRequests: FullPlayerRequestSource
   /** The sleep timer as its control shows it (009). */
@@ -2358,7 +2371,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         seek: actSeek,
         setRate: actSetRate,
         progress,
-        openFullPlayer: fullPlayer.emit,
+        openFullPlayer: fullPlayer.open,
+        collapseFullPlayer: fullPlayer.collapse,
         fullPlayerRequests: fullPlayer,
         sleepTimer: sleep,
         volume,

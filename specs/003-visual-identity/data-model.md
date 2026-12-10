@@ -108,6 +108,8 @@ case for light text.
 | heading on surface | 13.06:1 | 3:1 | FR-006, large text |
 | link on surface | 8.30:1 | 4.5:1 | FR-006 |
 | link on raised surface | 6.80:1 | 4.5:1 | FR-006 |
+| link on ground, the arrival bar on a chapter row | 11.04:1 | 3:1 | 016 FR-019 |
+| link on the stopped row's tint, the same bar | 8.92:1 | 3:1 | 016 FR-019 |
 | error text on surface | 7.20:1 | 4.5:1 | FR-006, FR-021 |
 | body text on ground, worst case | 14.68:1 | 4.5:1 | FR-006 |
 | muted text on ground, worst case | 9.15:1 | 4.5:1 | FR-006 |

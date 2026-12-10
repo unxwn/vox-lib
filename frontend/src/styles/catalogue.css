@@ -1439,6 +1439,18 @@
   border-color: var(--action);
 }
 
+/* The chapter arrived at from a history entry (016 FR-019, R11): a bar at the
+   inline start, so the mark is a shape and not a colour, and in --link, which
+   no other row state uses, so it combines with the playing row's edge and the
+   stopped row's tint without hiding either. The padding gives back the three
+   pixels the bar adds beside the row's own 1px edge, so nothing moves. Still:
+   no animation, no transition, whatever the motion preference. */
+/* Two classes, so the playing row's `border-color` does not repaint the bar. */
+.chapters__item.chapters__item--arrived {
+  border-inline-start: 4px solid var(--link);
+  padding-inline-start: calc(var(--space-3) - 3px);
+}
+
 .chapters__play {
   display: inline-flex;
   align-items: center;
@@ -1498,6 +1510,10 @@
     border-color: Highlight;
   }
 
+  .chapters__item.chapters__item--arrived {
+    border-inline-start-color: CanvasText;
+  }
+
   .chapters__item--stopped {
     border-color: CanvasText;
   }
@@ -1519,6 +1535,10 @@
       'name name'
       'progress duration';
     padding-inline: var(--space-2);
+  }
+
+  .chapters__item.chapters__item--arrived {
+    padding-inline-start: calc(var(--space-2) - 3px);
   }
 
   .chapters__list--listen .chapters__item {

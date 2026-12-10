@@ -1,8 +1,11 @@
 import type { BookDetail } from '../api/catalogue'
+import { useLocation } from 'react-router'
 import { useSession } from '../account/useSession'
+import { chapterAnchorId, chapterFromHash } from '../catalogue/chapterAnchor'
 import type { BookProgress, ChapterProgress } from '../catalogue/progress'
 import { formatRunningTime } from '../catalogue/runningTime'
 import { usePlayer } from '../player/usePlayer'
+import { useHydrated } from '../useHydrated'
 import { ChapterPlayIcon } from './icons'
 
 type ChapterListProps = {
@@ -46,6 +49,13 @@ function heardPercent(state: ChapterProgress | undefined): number | null {
  * its position to a screen reader, and titles such as «Частина 1, розділ 2»
  * carry numbers of their own.
  *
+ * **Arriving from the history** (016 FR-014, FR-018, FR-019). Every row has an
+ * address of its own, `chapter-<position>`, and focusable by script, so a
+ * history entry's link can lead to it. The row the address names is marked with
+ * a bar at its start, set after hydration from the router's location and not
+ * with `:target`, which does not follow `pushState` and would leave the
+ * previous row marked as well (016 R11).
+ *
  * **Progress, in words as well as drawn** (006 ui section 7, FR-015, FR-016).
  * A chapter heard to the end and the one the person stopped in each carry a
  * bar, hidden from assistive technology, and the same fact as text inside the
@@ -63,6 +73,11 @@ export function ChapterList({ book, progress }: ChapterListProps) {
   const marks =
     progress.kind === 'started' || progress.kind === 'finished' ? progress.chapters : undefined
   const stopped = progress.kind === 'started' ? progress.stopped : undefined
+  // Only once hydrated: the prerendered document has no hash, so reading the
+  // location earlier would disagree with it (016 R11).
+  const hydrated = useHydrated()
+  const { hash } = useLocation()
+  const arrived = hydrated ? chapterFromHash(hash) : null
 
   if (chapters.length === 0) {
     return (
@@ -83,11 +98,20 @@ export function ChapterList({ book, progress }: ChapterListProps) {
         const current = canListen && chapter.position === loaded
         const heard = heardPercent(marks?.get(chapter.position))
         const stoppedHere = chapter.position === stopped
+        const className = [
+          'chapters__item',
+          stoppedHere && 'chapters__item--stopped',
+          chapter.position === arrived && 'chapters__item--arrived',
+        ]
+          .filter(Boolean)
+          .join(' ')
 
         return (
           <li
             key={chapter.position}
-            className={stoppedHere ? 'chapters__item chapters__item--stopped' : 'chapters__item'}
+            id={chapterAnchorId(chapter.position)}
+            tabIndex={-1}
+            className={className}
             aria-current={current ? 'true' : undefined}
           >
             {canListen && (

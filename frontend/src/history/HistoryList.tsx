@@ -1,5 +1,7 @@
-import { Fragment, useId, useMemo, type ReactNode } from 'react'
+import { Fragment, useId, useMemo, type MouseEvent, type ReactNode } from 'react'
+import { Link } from 'react-router'
 import type { BookDetail } from '../api/catalogue'
+import { chapterHref } from '../catalogue/chapterAnchor'
 import { PlaySmallIcon } from '../components/icons'
 import { Separated } from '../components/Separated'
 import { joinHeard, placePieces } from '../player/chapterNames'
@@ -24,6 +26,12 @@ import { entryParts, groupByDay, playPlace, whenParts } from './text'
  * chapter is named by its title and never by a number (016 R2, R3). The button is named by its visible text and then the place,
  * so voice control can say what it sees, and a list of buttons can be told
  * apart. It is absent when the place's chapter is no longer in the book.
+ *
+ * The whole entry is a link to the chapter on the book page (016 FR-014 to
+ * FR-017): the sentence is the link, its `::after` stretched over the card, and
+ * «Слухати звідси» is lifted above it, the `BookCard` pattern. The link's name
+ * is the heard sentence. An entry whose chapter has gone leads to the list's
+ * heading, and has no button.
  */
 export function HistoryList({
   book,
@@ -34,8 +42,23 @@ export function HistoryList({
   events: readonly HistoryEvent[]
   isOtherDevice: (event: HistoryEvent) => boolean
 }) {
-  const { resume, unlock } = usePlayer()
+  const { collapseFullPlayer, resume, unlock } = usePlayer()
   const groups = useMemo(() => groupByDay(events, new Date()), [events])
+
+  // A plain primary click folds the full player first, so the page behind it is
+  // no longer inert when the destination takes focus (016 FR-017, R12). A
+  // modified click opens the address elsewhere and leaves the player as it was.
+  function follow(event: MouseEvent<HTMLAnchorElement>) {
+    if (
+      event.button === 0 &&
+      !event.metaKey &&
+      !event.ctrlKey &&
+      !event.shiftKey &&
+      !event.altKey
+    ) {
+      collapseFullPlayer()
+    }
+  }
 
   return (
     <>
@@ -52,14 +75,23 @@ export function HistoryList({
             return (
               <li key={event.id} className="history-entry">
                 <p className="history-entry__what">
-                  {lead}: <Separated pieces={first} />
-                  {after !== null && (
-                    <>
-                      <span className="history-entry__arrow" aria-hidden="true" />
-                      <span className="visually-hidden">{HISTORY_TEXT.to}</span>
-                      <Separated pieces={after} />
-                    </>
-                  )}
+                  <Link
+                    className="history-entry__link"
+                    to={chapterHref(book.slug, playable ? place.chapterPosition : null)}
+                    onClick={follow}
+                  >
+                    {/* One item inside the flex link, so the pieces read as one sentence. */}
+                    <span>
+                      {lead}: <Separated pieces={first} />
+                      {after !== null && (
+                        <>
+                          <span className="history-entry__arrow" aria-hidden="true" />
+                          <span className="visually-hidden">{HISTORY_TEXT.to}</span>
+                          <Separated pieces={after} />
+                        </>
+                      )}
+                    </span>
+                  </Link>
                 </p>
                 <p className="history-entry__when">
                   {parts.map((part, at) => (

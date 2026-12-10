@@ -354,7 +354,7 @@ test.describe('the history, signed in', () => {
     await openHistory(page)
 
     const earlier = entries(page)
-      .filter({ hasText: /Слухали: Вступ/ })
+      .filter({ has: page.getByRole('link', { name: /^Слухали: Вступ, 0:00 / }) })
       .first()
     const play = earlier.getByRole('button', { name: /^Слухати звідси: Вступ, / })
 
