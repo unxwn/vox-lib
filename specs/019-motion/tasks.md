@@ -188,7 +188,10 @@ that existing motions take their timing from tokens.
   the first frame (`requestAnimationFrame` then read); at 1440 its `opacity` is below 1. Also: close
   by the backdrop and by a choice («1,25×»), same end; the note's moment editor opened and closed
   leaves the note sheet open and focus on the editor's opener; a press on the dock straight after
-  closing a sheet at 390 reaches the dock item under the leaving sheet. Run it: it fails
+  closing a sheet at 390 reaches the dock item under the leaving sheet; a press on a chip straight
+  after opening «Швидкість» (during its entrance) changes the speed (FR-004); pressing the opener
+  again within 100 ms of Escape leaves the dialog `open`, not `inert`, with focus inside it, and
+  after `settle` it is still in the document (FR-008). Run it: it fails
 - [ ] T014 [US2] In the same file, describe "menus": the drawer at 390 (open by «Меню»: running
   animation, close button focused; Escape: not `open`, `inert`, «Меню» focused, page reachable,
   gone after `settle`); the avatar panel at 1440 signed in (`openAccountPanel`: running animation,
@@ -202,8 +205,11 @@ that existing motions take their timing from tokens.
   effect call `dialog.close()` if it is open, set `inert` and `data-leaving`, and give focus back
   to the opener through a `giveBack()` shared with the unmount cleanup and guarded by a ref so it
   runs once (the opener still read at that moment, the 016 gotcha). `onCancel`, the close button and
-  the backdrop keep calling `onClose`. Update the doc comment's "Closing, whichever way it happens"
-  paragraph: the close is at once, the picture leaves after (019 FR-017, R5)
+  the backdrop keep calling `onClose`. When `leaving` turns false again (reopened during its exit,
+  FR-008), call `showModal()` again, clear `inert` and `data-leaving`, and focus as on open; the
+  dialog is still displayed, so its transition turns back from where it is. Update the doc
+  comment's "Closing, whichever way it happens" paragraph: the close is at once, the picture leaves
+  after (019 FR-017, R5)
 - [ ] T016 [P] [US2] Wrap each sheet in `<Leaving open={...}>` instead of `{open && ...}`:
   `frontend/src/player/SpeedSheet.tsx`, `frontend/src/player/SleepTimerControl.tsx`,
   `frontend/src/player/PlayerSettings.tsx`, `frontend/src/notes/NoteSheet.tsx` (the note sheet
@@ -219,7 +225,8 @@ that existing motions take their timing from tokens.
   `-exit` tokens, easings `--ease-enter` and `--ease-exit`. T013 passes
 - [ ] T018 [US2] In `frontend/src/components/NavDrawer.tsx` do what T015 did (read `useLeaving`,
   `exitRef` when supported, close, `inert`, focus back to «Меню» at once through a shared guarded
-  `giveBack()`); in `frontend/src/components/MenuButton.tsx` wrap it in `<Leaving open={open}>`. In
+  `giveBack()`, and `showModal()` with the close button focused again when reopened during the
+  exit); in `frontend/src/components/MenuButton.tsx` wrap it in `<Leaving open={open}>`. In
   `frontend/src/styles/shell.css` replace the `nav-drawer-in` keyframes with the transition of
   contracts/motion.md (`translate: 100% 0` in and out, `display` and `overlay` allow-discrete,
   backdrop fading); remove the `prefers-reduced-motion: no-preference` wrapper that held the
@@ -420,7 +427,8 @@ off 016's arrival is unchanged.
   (not committed) using Playwright with motion on, a cold cache (new context each run) and 10 runs
   each, measure the time from the click on a catalogue card to the book page's heading being
   focused, and from the book page to an author page, with the boundary and with it removed. Record
-  the medians in the commit message. If either median difference is over 50 ms, revert T036 to T038,
+  the medians in the commit message. If either median difference is over 50 ms, or T036 (d) fails
+  because a press during the fade is lost (FR-002), revert T036 to T038,
   mark US6 as not shipped in `docs/BACKLOG.md` with the numbers, and continue with the Polish phase
 
 **Checkpoint**: pages cross-fade without holding anything back, or the story is recorded as not

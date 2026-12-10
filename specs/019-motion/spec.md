@@ -347,11 +347,12 @@ position and the address are what they are today, and that Back and Forward stil
   its controls can be pressed and focused, and a screen reader reads it.
 - **FR-005**: A focused element MUST NOT be hidden by an arriving element, and MAY be covered by a
   leaving element only for the duration of that exit. The focus ring itself MUST NOT be animated.
-- **FR-006**: Durations MUST be short: 150 to 200 milliseconds for a change of state (hover, press,
-  selection, colour), 200 to 300 milliseconds for a menu, a panel, a sheet, the drawer, the closing
-  message and the page cross-fade, and 300 to 350 milliseconds for the full player. The two
+- **FR-006**: Durations MUST be short. Entrances: 150 to 200 milliseconds for a change of state
+  (hover, press, selection, colour), 200 to 300 milliseconds for a menu, a panel, a sheet, the
+  drawer, the closing message and the page cross-fade, and 300 to 350 milliseconds for the full
+  player. An exit MUST be no longer than its entrance and no shorter than 150 milliseconds. The two
   exceptions are the skip confirmation (about one second, FR-021) and the arrival's light (about
-  three and a half seconds in all, FR-018). An exit MUST be no longer than its entrance.
+  three and a half seconds in all, FR-019).
 - **FR-007**: Every duration and every easing MUST come from one named set, shared by the whole site,
   so that the site's motion is changed in one place and nothing uses a value of its own.
 - **FR-008**: A second request that reverses a motion before it ends MUST turn it back from where it
