@@ -1175,11 +1175,36 @@
  * The speed sheet (2026-12-08): one row of seven equal segments, joined into a
  * single control, 1× in bold with its caption under the figure. At 320px the
  * sheet leaves 288px, so a segment is 41px wide: the figures are small and
- * the check sits above them rather than beside them.
+ * the check sits above them rather than beside them. From 40em the sheet is
+ * wider than the others (`--sheet-width-speed`), so a segment is about 70px
+ * and the figures are at body size; on a phone it is as wide as the screen.
  */
+@media (min-width: 40em) {
+  .speed-sheet {
+    left: clamp(
+      var(--space-4),
+      calc(var(--sheet-anchor-x) - var(--sheet-width-speed) / 2),
+      calc(100vw - var(--sheet-width-speed) - var(--space-4))
+    );
+    width: var(--sheet-width-speed);
+  }
+
+  /* Beats `.sheet[data-centered]`, which would otherwise keep the narrower width. */
+  .speed-sheet[data-centered] {
+    left: 0;
+    width: var(--sheet-width-speed);
+  }
+}
+
 .chips--speed {
   grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 0;
+}
+
+/* Taller than a plain chip, so the figure, its check and the caption under 1×
+   each have room rather than touching. */
+.chips--speed .chip {
+  min-height: 3.5rem;
 }
 
 .chips--speed .chip {
@@ -1252,6 +1277,17 @@
 .chips--speed .chip__note {
   font-size: 0.625rem;
   letter-spacing: 0;
+}
+
+/* After the rules above, which they override where the sheet is wide. */
+@media (min-width: 40em) {
+  .chips--speed .chip__face {
+    font-size: var(--text-base);
+  }
+
+  .chips--speed .chip__note {
+    font-size: 0.75rem;
+  }
 }
 
 .chip__note {

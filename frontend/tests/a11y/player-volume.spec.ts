@@ -150,6 +150,24 @@ test.describe('the volume control, signed in', () => {
     await expect(controls.getByRole('button')).toHaveAccessibleName('Вимкнути звук')
   })
 
+  test('a drag stops on any whole percent, and an arrow then moves five from there', async ({
+    page,
+  }) => {
+    await start(page)
+
+    const range = slider(group(bar(page)))
+
+    await range.fill('43')
+    await expect(range).toHaveValue('43')
+    for (const volume of await volumes(page)) {
+      expect(volume).toBeCloseTo(0.43, 2)
+    }
+
+    await range.focus()
+    await page.keyboard.press('ArrowRight')
+    await expect(range).toHaveValue('48')
+  })
+
   test('mutes and gives back the level', async ({ page }) => {
     await start(page)
     await reach(page, 60)

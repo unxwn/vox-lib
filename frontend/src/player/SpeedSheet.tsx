@@ -71,7 +71,13 @@ function SpeedSheet({
   const checked = useRef<HTMLInputElement>(null)
 
   return (
-    <PlayerSheet title="Швидкість" opener={opener} onClose={onClose} initialFocus={checked}>
+    <PlayerSheet
+      title="Швидкість"
+      opener={opener}
+      onClose={onClose}
+      initialFocus={checked}
+      className="speed-sheet"
+    >
       <fieldset className="sheet__group">
         <legend className="visually-hidden">Швидкість відтворення</legend>
         {/*
