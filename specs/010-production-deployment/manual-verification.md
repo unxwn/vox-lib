@@ -28,7 +28,7 @@ pull request.
 | 7 GitHub                      | 20 minutes     |      | `BACKUP_DATABASE_URL` first held the quoted `Host=...` form, which `psql` refused. The guide now spells out the `postgresql://` form, with Neon's `require&channel_binding=require` instead of `verify-full` |
 | 8 The first release           | 25 minutes     |      | The package was public from the start (public repository), so the predicted pull failure never came; the real failure was the quoted connection string. `fly.toml` named the app in #99. Release output on success is only in `fly logs`. Guide corrected |
 | 9 Check everything once       | 20 minutes     |      |                  |
-| Whether Neon granted the role |                |      |                  |
+| Whether Neon granted the role |                |      | Accepted; the backup runs as `voxlib_backup` |
 
 The row about the role records whether `GRANT pg_read_all_data` was accepted; if not, the guide says
 which role the backup used instead.
