@@ -3,7 +3,7 @@ import { expect, test, type BrowserContext, type Page } from '@playwright/test'
 import { BOOK } from './pages'
 import { pressSignOut, signIn } from './session-fixture'
 import { clearSingleChapterBook, seedSingleChapterBook } from './single-chapter-fixture'
-import { collapsePlayer, waitForHydration } from './support'
+import { collapsePlayer, heardText, waitForHydration } from './support'
 
 /**
  * User Story 1 of 012: a way back after a jump (FR-001 to FR-007, research R1 to
@@ -113,9 +113,9 @@ async function collapse(page: Page) {
   await expect(toggle).toHaveAttribute('aria-expanded', 'false')
 }
 
-/** «Повернутися до 1:02:03, розділ 4» as seconds and a chapter number, or null for no chapter. */
-function parse(text: string): { seconds: number; chapter: number | null } {
-  const found = /^Повернутися до ([\d:]+)(?:, розділ (\d+))?$/.exec(text.trim())
+/** «Повернутися до 1:02:03, Частина 1, розділ 3» as seconds and a chapter title, or null for no chapter. */
+function parse(text: string): { seconds: number; chapter: string | null } {
+  const found = /^Повернутися до ([\d:]+)(?:, (.+))?$/.exec(text.trim())
 
   if (found === null) {
     throw new Error(`Not a way back: «${text}»`)
@@ -123,13 +123,13 @@ function parse(text: string): { seconds: number; chapter: number | null } {
 
   const seconds = found[1].split(':').reduce((sum, part) => sum * 60 + Number(part), 0)
 
-  return { seconds, chapter: found[2] === undefined ? null : Number(found[2]) }
+  return { seconds, chapter: found[2] ?? null }
 }
 
 async function offered(page: Page) {
   await expect(wayBack(page)).toBeVisible()
 
-  return parse((await wayBack(page).textContent()) ?? '')
+  return parse(await heardText(wayBack(page)))
 }
 
 /** Opens the «Нотатки» tab of the expanded view and presses the note at 0:20. */
@@ -248,9 +248,11 @@ test.describe('the way back', () => {
     // In the expanded view: the place left, in the chapter it was in.
     const left = await offered(page)
 
-    expect(left.chapter).toBe(2)
+    expect(left.chapter).toBe('Частина 1, розділ 1')
     near(left.seconds, before)
-    await expect(wayBack(page)).toHaveAccessibleName(/^Повернутися до \d+:\d\d, розділ 2$/)
+    await expect(wayBack(page)).toHaveAccessibleName(
+      /^Повернутися до \d+:\d\d, Частина 1, розділ 1$/,
+    )
 
     // In the bar once the view closes, and exactly once on the page.
     await collapse(page)
@@ -259,7 +261,7 @@ test.describe('the way back', () => {
 
     // Said once, joined to the chapter's own announcement.
     await expect(announcements(page)).toHaveText(
-      /^Розділ: Вступ\. Можна повернутися до \d+:\d\d, розділ 2\.$/,
+      /^Розділ: Вступ\. Можна повернутися до \d+:\d\d, Частина 1, розділ 1\.$/,
     )
     expect((await said()).filter((text) => text.includes('Можна повернутися'))).toHaveLength(1)
     await expect(player(page)).toHaveAttribute('data-way-back', 'true')
@@ -283,7 +285,7 @@ test.describe('the way back', () => {
     await expect(control).toHaveAttribute('data-direction', 'forward')
     const forward = await offered(page)
 
-    expect(forward.chapter).toBe(1)
+    expect(forward.chapter).toBe('Вступ')
     expect(forward.seconds).toBeGreaterThanOrEqual(NOTE_AT)
     expect(forward.seconds).toBeLessThanOrEqual(NOTE_AT + 10)
 
@@ -368,7 +370,7 @@ test.describe('the way back', () => {
 
     const first = await offered(page)
 
-    expect(first.chapter).toBe(2)
+    expect(first.chapter).toBe('Частина 1, розділ 1')
     near(first.seconds, before)
 
     // SC-001, through a chapter button.
@@ -388,7 +390,7 @@ test.describe('the way back', () => {
 
     const second = await offered(page)
 
-    expect(second.chapter).toBe(3)
+    expect(second.chapter).toBe('Частина 1, розділ 2')
   })
 
   test('it is one Tab from play, in the bar and in the view, and a keyboard jump keeps focus', async ({
@@ -405,7 +407,7 @@ test.describe('the way back', () => {
     await expect(wayBack(page)).toBeVisible()
     const left = await offered(page)
 
-    expect(left.chapter).toBe(1)
+    expect(left.chapter).toBe('Вступ')
 
     // The bar: play, then the way back (SC-002).
     await player(page).locator('.player__bar').getByRole('button', { name: 'Пауза' }).focus()
@@ -425,7 +427,7 @@ test.describe('the way back', () => {
     await page.keyboard.press('Enter')
     await expect(player(page).locator('.player__heading')).toHaveText(THIRD_CHAPTER)
     await expect(chapter).toBeFocused()
-    expect((await offered(page)).chapter).toBe(2)
+    expect((await offered(page)).chapter).toBe('Частина 1, розділ 1')
   })
 
   test('it is offered with the chapter list of the book page, and returns within a second', async ({
@@ -444,7 +446,7 @@ test.describe('the way back', () => {
 
     const left = await offered(page)
 
-    expect(left.chapter).toBe(1)
+    expect(left.chapter).toBe('Вступ')
     near(left.seconds, before)
 
     await wayBack(page).click()

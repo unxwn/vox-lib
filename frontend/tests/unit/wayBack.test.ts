@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 import { isJump, samePlace, type Place } from '../../src/history/places.ts'
+import type { NamedChapters } from '../../src/player/chapterNames.ts'
 import {
   cleared,
   heard,
@@ -9,7 +10,7 @@ import {
   offerSentence,
   used,
   WAY_BACK_NONE,
-  wayBackText,
+  wayBackPieces,
   type WayBack,
 } from '../../src/history/wayBack.ts'
 
@@ -131,30 +132,47 @@ describe('the transitions', () => {
 })
 
 describe('the words', () => {
-  const numberOf = (chapterPosition: number) => chapterPosition
+  const TITLES = [
+    'Вступ',
+    'Частина 1, розділ 1',
+    'Частина 1, розділ 2',
+    'Частина 1, розділ 3',
+    'Частина 2, розділ 1',
+    'Частина 2, розділ 2',
+    'Частина 2, розділ 3',
+    'Частина 2, розділ 4',
+  ]
+  const EIGHT: NamedChapters = {
+    chapters: TITLES.map((title, index) => ({ position: index + 1, title })),
+  }
+  const ONE: NamedChapters = { chapters: [{ position: 1, title: 'Повний запис' }] }
 
-  test('another chapter names its number', () => {
-    assert.equal(wayBackText(at(4, 1630), 2, numberOf), 'Повернутися до 27:10, розділ 4')
+  test('another chapter is named by its title, after the time', () => {
+    assert.deepEqual(wayBackPieces(at(3, 1630), 2, EIGHT), [
+      'Повернутися до 27:10',
+      'Частина 1, розділ 2',
+    ])
+    assert.deepEqual(wayBackPieces(at(1, 3723), 4, EIGHT), ['Повернутися до 1:02:03', 'Вступ'])
   })
 
   test('the same chapter names only the time', () => {
-    assert.equal(wayBackText(at(4, 1630), 4, numberOf), 'Повернутися до 27:10')
+    assert.deepEqual(wayBackPieces(at(3, 1630), 3, EIGHT), ['Повернутися до 27:10'])
   })
 
   test('the time is a clock, with hours from an hour', () => {
-    assert.equal(wayBackText(at(1, 185), 1, numberOf), 'Повернутися до 3:05')
-    assert.equal(wayBackText(at(1, 3723), 1, numberOf), 'Повернутися до 1:02:03')
+    assert.deepEqual(wayBackPieces(at(1, 185), 1, EIGHT), ['Повернутися до 3:05'])
   })
 
-  test('the chapter number is whatever the book says it is', () => {
+  test('a book of one chapter never names it', () => {
+    assert.deepEqual(wayBackPieces(at(1, 1630), 1, ONE), ['Повернутися до 27:10'])
+  })
+
+  test('the offer sentence adds the lead, a comma and a full stop', () => {
     assert.equal(
-      wayBackText(at(40, 5), 2, (position) => position - 36),
-      'Повернутися до 0:05, розділ 4',
+      offerSentence(at(3, 1630), 2, EIGHT),
+      'Можна повернутися до 27:10, Частина 1, розділ 2.',
     )
-  })
-
-  test('the offer sentence adds the lead and a full stop', () => {
-    assert.equal(offerSentence(at(4, 1630), 2, numberOf), 'Можна повернутися до 27:10, розділ 4.')
-    assert.equal(offerSentence(at(4, 1630), 4, numberOf), 'Можна повернутися до 27:10.')
+    assert.equal(offerSentence(at(3, 1630), 3, EIGHT), 'Можна повернутися до 27:10.')
+    assert.equal(offerSentence(at(1, 1630), 1, ONE), 'Можна повернутися до 27:10.')
   })
 })

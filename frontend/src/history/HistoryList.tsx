@@ -1,8 +1,8 @@
 import { Fragment, useId, useMemo, type ReactNode } from 'react'
 import type { BookDetail } from '../api/catalogue'
 import { PlaySmallIcon } from '../components/icons'
-import { chapterNumberIn } from '../player/chapterNumber'
-import { clockTime } from '../player/timeInWords'
+import { Separated } from '../components/Separated'
+import { joinHeard, placePieces } from '../player/chapterNames'
 import { usePlayer } from '../player/usePlayer'
 import type { HistoryEvent } from './event'
 import { HISTORY_TEXT } from './messages'
@@ -19,8 +19,9 @@ import { entryParts, groupByDay, playPlace, whenParts } from './text'
  * The arrow between two places is decoration, drawn as generated content on an
  * `aria-hidden` span (axe reads a one-character text node as `shortTextContent`
  * and so as an incomplete contrast check), and a visually hidden « до » stands
- * in for it, so a screen reader hears «розділ 4, 27:10 до
- * розділ 2, 3:05». The button is named by its visible text and then the place,
+ * in for it, so a screen reader hears «Частина 1, розділ 2, 27:10 до Вступ,
+ * 3:05» while the eye reads «Частина 1, розділ 2 · 27:10 → Вступ · 3:05»: a
+ * chapter is named by its title and never by a number (016 R2, R3). The button is named by its visible text and then the place,
  * so voice control can say what it sees, and a list of buttons can be told
  * apart. It is absent when the place's chapter is no longer in the book.
  */
@@ -34,12 +35,6 @@ export function HistoryList({
   isOtherDevice: (event: HistoryEvent) => boolean
 }) {
   const { resume, unlock } = usePlayer()
-  const numberOf = useMemo(() => {
-    const index = chapterNumberIn(book)
-
-    // An entry whose chapter has gone keeps its text, with the position it had.
-    return (position: number) => index(position) || position
-  }, [book])
   const groups = useMemo(() => groupByDay(events, new Date()), [events])
 
   return (
@@ -47,7 +42,7 @@ export function HistoryList({
       {groups.map((group) => (
         <HistoryDay key={group.key} heading={group.heading}>
           {group.events.map((event) => {
-            const { lead, after } = entryParts(event, numberOf)
+            const { lead, first, after } = entryParts(event, book)
             const place = playPlace(event)
             const playable = book.chapters.some(
               (chapter) => chapter.position === place.chapterPosition,
@@ -57,12 +52,12 @@ export function HistoryList({
             return (
               <li key={event.id} className="history-entry">
                 <p className="history-entry__what">
-                  {lead}
+                  {lead}: <Separated pieces={first} />
                   {after !== null && (
                     <>
                       <span className="history-entry__arrow" aria-hidden="true" />
                       <span className="visually-hidden">{HISTORY_TEXT.to}</span>
-                      {after}
+                      <Separated pieces={after} />
                     </>
                   )}
                 </p>
@@ -79,7 +74,7 @@ export function HistoryList({
                   <button
                     type="button"
                     className="history-entry__play"
-                    aria-label={`${HISTORY_TEXT.playFrom}: розділ ${numberOf(place.chapterPosition)}, ${clockTime(place.offsetSeconds)}`}
+                    aria-label={`${HISTORY_TEXT.playFrom}: ${joinHeard(placePieces(book, place))}`}
                     onClick={() => {
                       // First, inside the gesture, as everywhere playback starts.
                       unlock()

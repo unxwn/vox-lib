@@ -305,7 +305,7 @@ test.describe('keeping playback alive', () => {
     await expect(player(page)).toContainText('Частина 1, розділ 3')
     // Picked from the book page's list, which is a jump (012), so the way back is said with it.
     await expect(announcements(page)).toHaveText(
-      /^Розділ: Частина 1, розділ 3\. Можна повернутися до \d+:\d\d, розділ 1\.$/,
+      /^Розділ: Частина 1, розділ 3\. Можна повернутися до \d+:\d\d, Вступ\.$/,
     )
     await expect(page.getByRole('main').locator('li[aria-current="true"]')).toContainText(
       'Частина 1, розділ 3',

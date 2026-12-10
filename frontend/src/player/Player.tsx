@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react'
 import { Link, useLocation } from 'react-router'
+import type { BookDetail } from '../api/catalogue'
 import {
   CloseIcon,
   CollapseIcon,
@@ -12,6 +13,7 @@ import {
 import { SaveToggle } from '../library/SaveToggle'
 import { NoteDockItem } from '../notes/NoteSheet'
 import { ChaptersAndNotes } from '../notes/NotesTab'
+import { chapterCounter } from './chapterNames'
 import { DockItem } from './DockItem'
 import { ANNOUNCEMENTS, problemText } from './PlayerProvider'
 import { SkipStepControl } from './PlayerSettings'
@@ -426,7 +428,7 @@ export function Player() {
                       )}
                     </p>
 
-                    <ViewPosition chapterNumber={index + 1} chapterCount={chapters.length} />
+                    <ViewPosition book={book} chapterPosition={state.chapterPosition} />
 
                     <div className="player__transport player__transport--large">
                       <ChapterButton
@@ -559,13 +561,7 @@ function BarClock() {
   )
 }
 
-function ViewPosition({
-  chapterNumber,
-  chapterCount,
-}: {
-  chapterNumber: number
-  chapterCount: number
-}) {
+function ViewPosition({ book, chapterPosition }: { book: BookDetail; chapterPosition: number }) {
   const { seek } = usePlayer()
   const { elapsed, duration } = useProgress()
 
@@ -573,7 +569,7 @@ function ViewPosition({
     <PositionSlider
       elapsed={elapsed}
       duration={duration}
-      chapterOf={`Розділ ${chapterNumber} з ${chapterCount}`}
+      chapterOf={chapterCounter(book, chapterPosition)}
       onSeek={(seconds, kind) => seek(seconds, kind === 'move' ? { cause: 'slider' } : undefined)}
     />
   )

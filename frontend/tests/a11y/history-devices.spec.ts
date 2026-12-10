@@ -3,7 +3,7 @@ import { expect, test, type Browser, type BrowserContext, type Page } from '@pla
 import { readFileSync, writeFileSync } from 'node:fs'
 import { BOOK } from './pages'
 import { signIn } from './session-fixture'
-import { waitForHydration, collapsePlayer } from './support'
+import { waitForHydration, collapsePlayer, heardText } from './support'
 
 /**
  * User Story 3 of 012: the history on every device, the continuation from
@@ -281,22 +281,22 @@ test('continuing from the other device is an entry, and offers the way back to t
   await expect.poll(async () => (await audioState(page)).paused, { timeout: 10_000 }).toBe(false)
 
   await expect(wayBack(page)).toBeVisible()
-  await expect(wayBack(page)).toHaveText(/^Повернутися до 0:3\d, розділ 1$/)
+  await expect(wayBack(page)).toHaveAccessibleName(/^Повернутися до 0:3\d, Вступ$/)
   await expect
     .poll(() => page.evaluate(() => (window as unknown as { __said: string[] }).__said))
     .toContainEqual(
-      expect.stringMatching(
-        /^Продовжено з іншого пристрою\. Можна повернутися до 0:3\d, розділ 1\.$/,
-      ),
+      expect.stringMatching(/^Продовжено з іншого пристрою\. Можна повернутися до 0:3\d, Вступ\.$/),
     )
 
   await openHistory(page)
   await expect(entries(page).filter({ hasText: 'Продовжили з іншого пристрою' })).toHaveCount(1)
-  await expect(
-    entries(page)
-      .filter({ hasText: 'Продовжили з іншого пристрою' })
-      .locator('.history-entry__what'),
-  ).toHaveText(/^Продовжили з іншого пристрою: розділ 1, 0:3\d\s*→?\s*до?\s*розділ 2, 2:\d\d$/)
+  expect(
+    await heardText(
+      entries(page)
+        .filter({ hasText: 'Продовжили з іншого пристрою' })
+        .locator('.history-entry__what'),
+    ),
+  ).toMatch(/^Продовжили з іншого пристрою: Вступ, 0:3\d до Частина 1, розділ 1, 2:\d\d$/)
 
   await pause(page)
   await leave(page, again.context, 'b')
@@ -322,12 +322,14 @@ test('a device with no place of its own continues with an entry that has no from
   await expect(wayBack(page)).toHaveCount(0)
 
   await openHistory(page)
-  await expect(
-    entries(page)
-      .filter({ hasText: 'Продовжили з іншого пристрою' })
-      .first()
-      .locator('.history-entry__what'),
-  ).toHaveText(/^Продовжили з іншого пристрою: розділ \d, \d+:\d\d$/)
+  expect(
+    await heardText(
+      entries(page)
+        .filter({ hasText: 'Продовжили з іншого пристрою' })
+        .first()
+        .locator('.history-entry__what'),
+    ),
+  ).toMatch(/^Продовжили з іншого пристрою: (Вступ|Частина \d, розділ \d), \d+:\d\d$/)
   await expect(wayBack(page)).toHaveCount(0)
 
   await pause(page)

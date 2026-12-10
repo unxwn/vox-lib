@@ -96,3 +96,26 @@ export async function collapsePlayer(page: Page) {
 
   await expect(toggle).toHaveAttribute('aria-expanded', 'false')
 }
+
+/**
+ * What a screen reader hears of a text built from `Separated` and the history's
+ * arrow: the text with every `aria-hidden` part taken out (the dot and the
+ * arrow), so a spec compares words and not a drawn separator. Whitespace is
+ * collapsed, because the visually hidden commas and « до » carry their own spaces.
+ */
+export async function heardText(locator: Locator): Promise<string> {
+  return (await heardTexts(locator))[0] ?? ''
+}
+
+/** `heardText` of every match, read in one go, so a list that changes between reads cannot skew them. */
+export async function heardTexts(locator: Locator): Promise<string[]> {
+  return locator.evaluateAll((elements) =>
+    elements.map((element) => {
+      const copy = element.cloneNode(true) as HTMLElement
+
+      copy.querySelectorAll('[aria-hidden="true"]').forEach((hidden) => hidden.remove())
+
+      return (copy.textContent ?? '').replace(/\s+/g, ' ').trim()
+    }),
+  )
+}

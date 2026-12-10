@@ -1,3 +1,9 @@
+import {
+  chapterTitle,
+  joinHeard,
+  namesChapter,
+  type NamedChapters,
+} from '../player/chapterNames.ts'
 import { clockTime } from '../player/timeInWords.ts'
 import type { Place } from './places.ts'
 
@@ -78,29 +84,31 @@ export function cleared(): WayBack {
 }
 
 /**
- * What the control says, and so what it is named: «Повернутися до 27:10, розділ
- * 4», or without the chapter when the target is in the one already playing.
- * `numberOf` is a chapter's number in the book, the one «Розділ 2 з 8» uses.
+ * What the control says, in pieces (016 R4): «Повернутися до 27:10», then the
+ * chapter's title when the target is in another chapter than the one playing and
+ * the book names its chapters. Drawn «Повернутися до 27:10 · Частина 1, розділ
+ * 2» and named «Повернутися до 27:10, Частина 1, розділ 2».
  */
-export function wayBackText(
+export function wayBackPieces(
   target: Place,
   currentChapterPosition: number,
-  numberOf: (chapterPosition: number) => number,
-): string {
+  book: NamedChapters,
+): string[] {
   const time = `Повернутися до ${clockTime(target.offsetSeconds)}`
 
-  return target.chapterPosition === currentChapterPosition
-    ? time
-    : `${time}, розділ ${numberOf(target.chapterPosition)}`
+  return target.chapterPosition !== currentChapterPosition &&
+    namesChapter(book, target.chapterPosition)
+    ? [time, chapterTitle(book, target.chapterPosition)]
+    : [time]
 }
 
-/** The same, as the polite announcement says it: «Можна повернутися до 27:10, розділ 4.» */
+/** The same, as the polite announcement says it: «Можна повернутися до 27:10, Частина 1, розділ 2.» */
 export function offerSentence(
   target: Place,
   currentChapterPosition: number,
-  numberOf: (chapterPosition: number) => number,
+  book: NamedChapters,
 ): string {
-  const text = wayBackText(target, currentChapterPosition, numberOf)
+  const text = joinHeard(wayBackPieces(target, currentChapterPosition, book))
 
   return `Можна ${text.charAt(0).toLowerCase()}${text.slice(1)}.`
 }

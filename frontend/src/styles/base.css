@@ -210,6 +210,20 @@ a {
   border: 0;
 }
 
+/*
+ * The same, for a word that sits inside running text (016 R2). `.visually-hidden`
+ * is absolutely positioned, and a browser puts a space around such an element
+ * when it builds an accessible name, so «27:10» followed by a hidden comma
+ * came out as «27:10 , Частина 1». This one stays inline, so the name is
+ * exactly the words and the comma; it is clipped, and its own width is taken
+ * back so nothing is left blank where it is.
+ */
+.visually-hidden-inline {
+  margin-inline-end: -1ch;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 /* --- Focus --------------------------------------------------------------- */
 
 /*

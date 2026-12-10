@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, type RefObject } from 'react'
 import { WayBackIcon } from '../components/icons'
+import { Separated } from '../components/Separated'
 import { usePlayer, useWayBack } from './usePlayer'
 
 /**
@@ -52,7 +53,7 @@ export function WayBackControl({ fallback }: { fallback: RefObject<HTMLButtonEle
       onClick={takeWayBack}
     >
       <WayBackIcon size={20} direction={offer.direction} className="way-back__icon" />
-      {offer.text}
+      <Separated pieces={offer.pieces} />
     </button>
   )
 }

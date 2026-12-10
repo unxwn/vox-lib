@@ -1,6 +1,5 @@
 import { useContext, useSyncExternalStore } from 'react'
-import { wayBackText } from '../history/wayBack'
-import { chapterNumberIn } from './chapterNumber'
+import { wayBackPieces } from '../history/wayBack'
 import {
   PlayerContext,
   type PlayerContextValue,
@@ -56,7 +55,7 @@ export function useVolume(): VolumeView {
  * goes, and not as the minute it lasts runs down; the text follows the chapter
  * that is playing, which names or leaves out the target's chapter.
  */
-export function useWayBack(): { direction: 'back' | 'forward'; text: string } | null {
+export function useWayBack(): { direction: 'back' | 'forward'; pieces: string[] } | null {
   const { wayBack, state } = usePlayer()
   const offer = useSyncExternalStore(wayBack.subscribe, wayBack.read, wayBack.read)
 
@@ -66,6 +65,6 @@ export function useWayBack(): { direction: 'back' | 'forward'; text: string } | 
 
   return {
     direction: offer.direction,
-    text: wayBackText(offer.target, state.chapterPosition, chapterNumberIn(state.book)),
+    pieces: wayBackPieces(offer.target, state.chapterPosition, state.book),
   }
 }

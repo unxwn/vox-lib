@@ -30,7 +30,7 @@ replacement of «розділ <n>» below uses this table.
 
 ## Phase 1: Setup
 
-- [ ] T001 Read `CLAUDE.md` (Gotchas in full), `.specify/memory/constitution.md`, and in
+- [x] T001 Read `CLAUDE.md` (Gotchas in full), `.specify/memory/constitution.md`, and in
   `specs/016-chapter-titles/`: spec.md, research.md, data-model.md, contracts/ui.md. Read whole:
   `frontend/src/history/text.ts`, `frontend/src/history/wayBack.ts`,
   `frontend/src/history/HistoryList.tsx`, `frontend/src/player/chapterNumber.ts`,
@@ -41,7 +41,7 @@ replacement of «розділ <n>» below uses this table.
   `frontend/src/player/Player.tsx` the `fullPlayerRequests` subscription, the return-focus effect
   and `ViewPosition`. Confirm `curl -s localhost:5080/health` answers and `http://localhost:5173/`
   serves; if not, start `pnpm dev` as the rules above say
-- [ ] T002 Baseline: run `pnpm --filter frontend test:unit` and `pnpm --filter frontend exec
+- [x] T002 Baseline: run `pnpm --filter frontend test:unit` and `pnpm --filter frontend exec
   playwright test tests/a11y/listening-history.spec.ts tests/a11y/way-back.spec.ts
   tests/a11y/history-devices.spec.ts tests/a11y/player-controls.spec.ts`; note any failure that
   exists before this feature (docs/BACKLOG.md lists known flaky ones), so it is not mistaken for a
@@ -53,7 +53,7 @@ replacement of «розділ <n>» below uses this table.
 
 **Purpose**: the naming module, the separator component and one spec helper that every story uses.
 
-- [ ] T003 Create `frontend/tests/unit/chapterNames.test.ts` (`node:test`, `node:assert/strict`,
+- [x] T003 Create `frontend/tests/unit/chapterNames.test.ts` (`node:test`, `node:assert/strict`,
   importing from `../../src/player/chapterNames.ts`). Fixtures: `EIGHT` = the eight titles above with
   positions 1 to 8 in book order; `SHUFFLED` = the same chapters listed 3, 1, 2, 4 to 8 (titles are
   found by position, not by index); `ONE` = `{ chapters:
@@ -70,17 +70,17 @@ replacement of «розділ <n>» below uses this table.
   function for `EIGHT` matches `/розділ \d/` except the titles themselves (assert
   `placePieces(EIGHT, …)[0]` equals the title exactly). Run `pnpm --filter frontend test:unit`: it
   fails (no module)
-- [ ] T004 Create `frontend/src/player/chapterNames.ts` exactly as data-model.md section 1: the
+- [x] T004 Create `frontend/src/player/chapterNames.ts` exactly as data-model.md section 1: the
   types `NamedChapters` and `PlaceLike`, the constants `GONE_CHAPTER`, `SHOWN_SEPARATOR`,
   `HEARD_SEPARATOR`, and `chapterTitle`, `namesChapter`, `placePieces`, `joinShown`, `joinHeard`,
   `chapterCounter`. Import only `clockTime` from `./timeInWords.ts`. Doc comment at the top citing
   016 R1 and R2 and saying it is pure so Node's type stripping runs its tests. T003 passes
-- [ ] T005 [P] Create `frontend/src/components/Separated.tsx`: `export function Separated({ pieces }:
+- [x] T005 [P] Create `frontend/src/components/Separated.tsx`: `export function Separated({ pieces }:
   { pieces: readonly string[] })` returning a fragment of the pieces with, before every piece but
   the first, `<span aria-hidden="true"> · </span><span className="visually-hidden">, </span>`
   (keys by index). Doc comment: shown with a centred dot, heard with a comma, because titles hold
   commas (016 R2); the history's details line uses the same pair
-- [ ] T006 [P] In `frontend/tests/a11y/support.ts` add `export async function heardText(locator:
+- [x] T006 [P] In `frontend/tests/a11y/support.ts` add `export async function heardText(locator:
   Locator): Promise<string>`: `locator.evaluate` that clones the element, removes every descendant
   matching `[aria-hidden="true"]`, and returns its `textContent` with `/\s+/g` collapsed to one space
   and trimmed. Doc comment: what a screen reader hears of a text built from `Separated` and the
@@ -101,7 +101,7 @@ eight-chapter book; a one-chapter book names no chapter; a gone chapter is «р�
 
 ### Tests first
 
-- [ ] T007 [P] [US1] Rewrite the entry tests of `frontend/tests/unit/historyText.test.ts` for
+- [x] T007 [P] [US1] Rewrite the entry tests of `frontend/tests/unit/historyText.test.ts` for
   `entryParts(event, book)`, `entrySentence(event, book)` and the new `entryHeard(event, book)`.
   Replace `const same = (position) => position` with the `EIGHT` and `ONE` fixtures of T003 (copied
   into this file, typed as `NamedChapters` imported from `../../src/player/chapterNames.ts`). Keep
@@ -131,7 +131,7 @@ eight-chapter book; a one-chapter book names no chapter; a gone chapter is «р�
   and a guard test: for every event above built on `EIGHT`, `entrySentence` does not match
   `/(^|[^,] )розділ \d/` (no «розділ <n>» that is not inside a title).
   Run `pnpm --filter frontend test:unit`: it fails
-- [ ] T008 [P] [US1] In `frontend/tests/unit/wayBack.test.ts` replace the `wayBackText` import with
+- [x] T008 [P] [US1] In `frontend/tests/unit/wayBack.test.ts` replace the `wayBackText` import with
   `wayBackPieces`, keep `offerSentence`, and rewrite `describe('the words')` with the `EIGHT` and
   `ONE` fixtures: `wayBackPieces(at(3, 1630), 2, EIGHT)` → `['Повернутися до 27:10', 'Частина 1,
   розділ 2']`; `wayBackPieces(at(3, 1630), 3, EIGHT)` → `['Повернутися до 27:10']`;
@@ -141,7 +141,7 @@ eight-chapter book; a one-chapter book names no chapter; a gone chapter is «р�
   Частина 1, розділ 2.»; `offerSentence(at(3, 1630), 3, EIGHT)` → «Можна повернутися до 27:10.»;
   `offerSentence(at(1, 1630), 1, ONE)` → «Можна повернутися до 27:10.». Leave every state machine
   test as it is. Run it: it fails
-- [ ] T009 [P] [US1] Create `frontend/tests/a11y/chapter-titles.spec.ts` with US1's tests (US2's
+- [x] T009 [P] [US1] Create `frontend/tests/a11y/chapter-titles.spec.ts` with US1's tests (US2's
   are added in T019). Serial, one signed-in session for the file as `player-volume.spec.ts` does
   (`STATE = 'test-results/chapter-titles-state.json'`, `beforeAll` with `signIn`, `test.use({
   storageState: STATE })`). Helpers: `player(page)` = `page.getByRole('region', { name:
@@ -191,7 +191,7 @@ eight-chapter book; a one-chapter book names no chapter; a gone chapter is «р�
   `color-contrast` incompletes passed through `uncheckedContrast(page, incomplete)` from `pages.ts`
   are empty; in particular no `label-content-name-mismatch`.
   Run it: it fails
-- [ ] T010 [US1] Update the existing specs that assert a position number, using the title table at
+- [x] T010 [US1] Update the existing specs that assert a position number, using the title table at
   the top and `heardText` (T006) where a text is read from the DOM:
   `frontend/tests/a11y/listening-history.spec.ts`: change `newest()` to return `heardText` of each
   `.history-entry__what` (drop its `replace(' до ', ' → ')`); line 241 → `/^Пауза: Вступ, 0:\d\d$/`;
@@ -234,50 +234,50 @@ eight-chapter book; a one-chapter book names no chapter; a gone chapter is «р�
 
 ### Implementation
 
-- [ ] T011 [US1] In `frontend/src/history/text.ts`: remove `NumberOf` and `place()`; import
+- [x] T011 [US1] In `frontend/src/history/text.ts`: remove `NumberOf` and `place()`; import
   `chapterTitle`, `placePieces`, `joinShown`, `joinHeard` and the type `NamedChapters` from
   `../player/chapterNames.ts`; change `EntryParts` to `{ lead: string; first: string[]; after:
   string[] | null }` and `entryParts(event, book)` to research R3's table (the `segment` same-chapter
   test stays `from.chapterPosition === event.to.chapterPosition`, `after` then `[clockTime(to)]`);
   `entrySentence(event, book)` per data-model.md section 2 with « → »; add `entryHeard(event, book)`
   with « до ». Update the module doc comment (016 R3). T007 passes
-- [ ] T012 [US1] In `frontend/src/history/wayBack.ts`: replace `wayBackText` with
+- [x] T012 [US1] In `frontend/src/history/wayBack.ts`: replace `wayBackText` with
   `wayBackPieces(target, currentChapterPosition, book: NamedChapters): string[]` and change
   `offerSentence(target, currentChapterPosition, book)` per data-model.md section 3, importing
   `chapterTitle`, `namesChapter`, `joinHeard` and `NamedChapters` from `../player/chapterNames.ts`.
   Update both doc comments to the new examples («Повернутися до 27:10 · Частина 1, розділ 2»,
   «Можна повернутися до 27:10, Частина 1, розділ 2.»). T008 passes
-- [ ] T013 [US1] In `frontend/src/history/HistoryList.tsx`: remove the `numberOf` memo and the
+- [x] T013 [US1] In `frontend/src/history/HistoryList.tsx`: remove the `numberOf` memo and the
   `chapterNumberIn` import; render the sentence as `{lead}: <Separated pieces={first} />` and, when
   `after` is not null, the existing arrow span, the hidden « до » and `<Separated pieces={after} />`;
   name «Слухати звідси» `` `${HISTORY_TEXT.playFrom}: ${joinHeard(placePieces(book,
   place))}` ``. Rewrite the component's doc comment's example to «Частина 1, розділ 2, 27:10 до
   Вступ, 3:05» and drop the sentence about the position number
-- [ ] T014 [US1] In `frontend/src/player/usePlayer.ts`, `useWayBack()` returns `{ direction, pieces:
+- [x] T014 [US1] In `frontend/src/player/usePlayer.ts`, `useWayBack()` returns `{ direction, pieces:
   wayBackPieces(offer.target, state.chapterPosition, state.book) }` (drop `chapterNumberIn`); in
   `frontend/src/player/WayBackControl.tsx` render `<Separated pieces={offer.pieces} />` in place of
   `{offer.text}`. Grep `frontend/src` for other readers of `useWayBack().text` and move them to
   `pieces` (`Player.tsx` reads only `!== null`)
-- [ ] T015 [US1] In `frontend/src/player/PlayerProvider.tsx`: the two `chapterNumberIn(...)`
+- [x] T015 [US1] In `frontend/src/player/PlayerProvider.tsx`: the two `chapterNumberIn(...)`
   arguments to `ANNOUNCEMENTS.wayBack` become the book (`current.book`, `book`); update the doc
   comments of `wayBack` and `continued` to «Можна повернутися до 27:10, Частина 1, розділ 2.» and
   «Продовжено з іншого пристрою. Можна повернутися до 0:30, Вступ.»; `ANNOUNCEMENTS.closed` becomes
   `(place: string) => \`Книжку закрито. Місце збережено: ${place}.\``, and `close()` passes
   `joinHeard(placePieces(<the closing book>, place))` (read how `title` is computed there today and
   use the same book). Remove the `chapterNumberIn` import
-- [ ] T016 [US1] Counter: in `frontend/src/player/PositionSlider.tsx` type `chapterOf` as `string |
+- [x] T016 [US1] Counter: in `frontend/src/player/PositionSlider.tsx` type `chapterOf` as `string |
   null` (doc comment «3 з 8», or null for a book of one chapter) and render `<span>{chapterOf ??
   ''}</span>`; in `frontend/src/player/Player.tsx` `ViewPosition` takes `book` and `chapterPosition`
   and passes `chapterCounter(book, chapterPosition)`; the call site passes `book` and
   `state.chapterPosition` instead of `index + 1` and `chapters.length`
-- [ ] T017 [US1] One-chapter texts (contracts/ui.md section 6): in
+- [x] T017 [US1] One-chapter texts (contracts/ui.md section 6): in
   `frontend/src/components/ListenControl.tsx` the continue text is `` `Продовжити:
   ${offer.chapterTitle}, ${elapsedInWords(offer.offsetSeconds)}` `` when `book.chapters.length >
   1`, else `` `Продовжити: ${elapsedInWords(offer.offsetSeconds)}` ``; in
   `frontend/src/library/ContinueCard.tsx` the name drops `${chapterTitle}, ` for a one-chapter book
   and the `.continue__stopped` paragraph is not rendered for one. Use `namesChapter(book,
   position)` from `../player/chapterNames` for both, so the rule is the module's
-- [ ] T018 [US1] Delete `frontend/src/player/chapterNumber.ts`; `grep -rn "chapterNumber"
+- [x] T018 [US1] Delete `frontend/src/player/chapterNumber.ts`; `grep -rn "chapterNumber"
   frontend/src` finds nothing. Run `pnpm --filter frontend test:unit`, then `pnpm --filter frontend
   exec playwright test tests/a11y/chapter-titles.spec.ts tests/a11y/listening-history.spec.ts
   tests/a11y/way-back.spec.ts tests/a11y/history-devices.spec.ts tests/a11y/player-controls.spec.ts
