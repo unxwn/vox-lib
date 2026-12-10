@@ -1,2 +1,9 @@
 packages:
   - 'frontend'
+
+# openapi-typescript 6 pins undici 5, which carries 16 advisories and pulls in
+# @fastify/busboy with two more. Version 7 drops undici but needs the TypeScript 5
+# compiler API, which TypeScript 7 no longer ships. Remove this override when the
+# generator moves to a version that works with TypeScript 7.
+overrides:
+  openapi-typescript>undici: ^6.29.1
