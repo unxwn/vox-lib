@@ -37,3 +37,11 @@
 - Earlier requirements this feature amends: 006 FR-031 (focus no longer stays on the toggle when the
   view opens, FR-003), 014's sheets' initial focus (FR-025, FR-026), 015 FR-019 (the closing message
   gains controls and loses its six second timer, FR-030 to FR-035).
+- Cross-artifact analysis (2026-12-10, after tasks): fixed in the documents, the focus ring over a
+  bright cover (FR-013, R7, T018, T021), the phone arithmetic at 375 × 667 (R6, T021), the dock's
+  row rule now following the column's width rather than 40em (spec Assumptions, clarification 1, R6,
+  contract, T013), the backdrop's blurred rim and where the brightness patch is sampled (R7, T018,
+  T021), and TalkBack's activation, which may take the keyboard path (clarification 7, R11). Left as
+  noted risks: «Згорнути програвач» is an `aria-label` that contains rather than equals its drawn
+  word (R5); fitting 375 × 667 rests on arithmetic with about 13 px to spare (plan Risks); FR-037
+  (no animation, two elements) is proved only by the bar-hidden assertions and by review.
