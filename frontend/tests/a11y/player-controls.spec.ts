@@ -281,7 +281,7 @@ test.describe('the player controls, signed in', () => {
     await expect(slider).toHaveAttribute('step', '10')
     await expect(slider).toHaveAttribute('aria-valuetext', /^\d+ секунд\S* з 27 хвилин 40 секунд$/)
     await expect(expanded.locator('.player__times')).toHaveAttribute('aria-hidden', 'true')
-    await expect(expanded.locator('.player__times')).toContainText('Розділ 1 з 8')
+    await expect(expanded.locator('.player__times > span').nth(1)).toHaveText('1 з 8')
 
     await expect(button(expanded, 'Попередній розділ: Вступ, з початку')).toHaveCount(1)
     await expect(button(expanded, 'Назад на 10 секунд')).toHaveCount(1)
@@ -689,7 +689,7 @@ test.describe('the player controls, signed in', () => {
     await expect(expanded.getByRole('heading', { level: 2 }).first()).toHaveText(
       'Частина 1, розділ 1',
     )
-    await expect(expanded.locator('.player__times')).toContainText('Розділ 2 з 8')
+    await expect(expanded.locator('.player__times > span').nth(1)).toHaveText('2 з 8')
     await expect(expanded.locator('button[aria-current="true"]')).toHaveAccessibleName(
       'Частина 1, розділ 1',
     )
@@ -714,9 +714,11 @@ test.describe('the player controls, signed in', () => {
     expect(await said()).toEqual([
       expect.stringMatching(/^Розділ: Вступ\. Можна повернутися до \d+:\d\d\.$/),
       expect.stringMatching(
-        /^Розділ: Частина 1, розділ 1\. Можна повернутися до \d+:\d\d, розділ 1\.$/,
+        /^Розділ: Частина 1, розділ 1\. Можна повернутися до \d+:\d\d, Вступ\.$/,
       ),
-      expect.stringMatching(/^Розділ: Вступ\. Можна повернутися до \d+:\d\d, розділ 2\.$/),
+      expect.stringMatching(
+        /^Розділ: Вступ\. Можна повернутися до \d+:\d\d, Частина 1, розділ 1\.$/,
+      ),
     ])
 
     // The view stayed open throughout.
@@ -1059,7 +1061,7 @@ test.describe('the player controls, signed in', () => {
     // said with the chapter, once.
     expect(await said()).toEqual([
       expect.stringMatching(
-        /^Розділ: Частина 1, розділ 2\. Можна повернутися до \d+:\d\d, розділ 1\.$/,
+        /^Розділ: Частина 1, розділ 2\. Можна повернутися до \d+:\d\d, Вступ\.$/,
       ),
     ])
 
@@ -1107,7 +1109,7 @@ test.describe('the player controls, signed in', () => {
     // The next chapter is a jump, so its announcement carries the way back (012).
     expect(await said()).toEqual([
       expect.stringMatching(
-        /^Розділ: Частина 1, розділ 1\. Можна повернутися до \d+:\d\d, розділ 1\.$/,
+        /^Розділ: Частина 1, розділ 1\. Можна повернутися до \d+:\d\d, Вступ\.$/,
       ),
     ])
   })

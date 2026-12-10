@@ -4,6 +4,7 @@ import type { BookDetail } from '../api/catalogue'
 import type { ListeningPosition, PositionResult } from '../api/listening'
 import { readSession, useSession } from '../account/useSession'
 import type { SavedPosition } from '../catalogue/useSavedPosition'
+import { namesChapter } from '../player/chapterNames'
 import { elapsedInWords } from '../player/timeInWords'
 import { usePlayer } from '../player/usePlayer'
 import { PauseIcon, PlayIcon } from './icons'
@@ -147,7 +148,10 @@ export function ListenControl({ book, saved, buttonRef }: ListenControlProps) {
         ? 'Слухати знову з початку'
         : 'Відтворити'
     : offer.kind === 'continue'
-      ? `Продовжити: ${offer.chapterTitle}, ${elapsedInWords(offer.offsetSeconds)}`
+      ? // A book of one chapter does not name it (016 FR-009).
+        namesChapter(book, offer.chapterPosition)
+        ? `Продовжити: ${offer.chapterTitle}, ${elapsedInWords(offer.offsetSeconds)}`
+        : `Продовжити: ${elapsedInWords(offer.offsetSeconds)}`
       : offer.kind === 'again'
         ? 'Слухати знову з початку'
         : 'Слухати'

@@ -5,6 +5,7 @@ import { PauseIcon, PlayIcon } from '../components/icons'
 import { nameWithBook } from '../components/ListenControl'
 import { useBookProgress, type SavedPosition } from '../catalogue/useSavedPosition'
 import { listen, listenKind, type ListenKind } from './listenAction'
+import { namesChapter } from '../player/chapterNames'
 import { elapsedInWords } from '../player/timeInWords'
 import { usePlayer } from '../player/usePlayer'
 
@@ -55,14 +56,21 @@ export function ContinueCard({ entry, headingLevel }: ContinueCardProps) {
   const progress = useBookProgress(book, saved)
 
   const chapterPosition = loadedHere ? player.state.chapterPosition : position.chapterPosition
-  const chapterTitle = book.chapters.find((chapter) => chapter.position === chapterPosition)?.title
+  const found = book.chapters.find((chapter) => chapter.position === chapterPosition)?.title
+  // A book of one chapter does not name it (016 FR-009).
+  const chapterTitle = namesChapter(book, chapterPosition) ? found : undefined
 
   const kind = listenKind(loadedHere, player.state, position)
   const text = KIND_TEXT[kind]
 
+  // The offset is read where the chapter is: from the player while the book is
+  // loaded, as `useBookProgress` above already re-renders the card to follow it.
+  const elapsed = elapsedInWords(
+    loadedHere ? player.progress.read().elapsed : position.offsetSeconds,
+  )
   const name =
-    text === 'Продовжити' && chapterTitle !== undefined
-      ? `Продовжити «${book.title}»: ${chapterTitle}, ${elapsedInWords(position.offsetSeconds)}`
+    text === 'Продовжити' && found !== undefined
+      ? `Продовжити «${book.title}»: ${chapterTitle === undefined ? '' : `${chapterTitle}, `}${elapsed}`
       : nameWithBook(text, book)
 
   function press() {

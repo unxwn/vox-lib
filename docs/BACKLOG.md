@@ -21,6 +21,7 @@ feature. VoiceOver on iOS and TalkBack on Android, each journey recorded in that
 | 008 personal library | `specs/008-personal-library/quickstart.md` "Manual pass": the save toggle, the library, home |
 | 009 sleep timer      | `specs/009-sleep-timer/manual-verification.md`: locked screen, then screen readers           |
 | 015 volume and close | `specs/015-player-volume-close/manual-verification.md`: VoiceOver, TalkBack, a real iPad     |
+| 016 chapter titles   | `specs/016-chapter-titles/manual-verification.md`: VoiceOver, TalkBack                       |
 
 ## Technical debt and checks
 

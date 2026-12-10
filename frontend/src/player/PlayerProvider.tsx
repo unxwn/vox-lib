@@ -24,7 +24,7 @@ import {
 } from '../history/wayBack'
 import { useFinePointer } from '../useFinePointer'
 import { useHydrated } from '../useHydrated'
-import { chapterNumberIn } from './chapterNumber'
+import { joinHeard, placePieces } from './chapterNames'
 import * as mediaSession from './mediaSession'
 import { DEFAULT_RATE, readPlaybackRate, writePlaybackRate } from './playbackRate'
 import { PositionSync, type Snapshot } from './positionSync'
@@ -51,7 +51,6 @@ import {
   type SleepTimer,
   type SleepTimerView,
 } from './sleepTimer'
-import { clockTime } from './timeInWords'
 import {
   DEFAULT_VOLUME,
   fromSlider,
@@ -229,28 +228,39 @@ class VolumeStore implements VolumeSource {
 }
 
 /**
- * Requests, from the book page's start controls, that the full player open
- * (014 R6). One way and nothing remembered: the request is delivered to the
- * player region if it is listening and is gone otherwise, so a request that
- * finds no listener cannot open the view later, on some other page.
+ * What the book page's start controls and a history entry ask of the full
+ * player (014 R6, 016 R12): to open, with focus given back to `opener` when it
+ * closes, or to fold, owing focus to nobody because the destination of a
+ * followed link takes it.
+ */
+export type FullPlayerRequest = { kind: 'open'; opener: HTMLElement | null } | { kind: 'collapse' }
+
+/**
+ * Requests to the player region. One way and nothing remembered: a request is
+ * delivered to the player region if it is listening and is gone otherwise, so a
+ * request that finds no listener cannot open the view later, on some other page.
  */
 export type FullPlayerRequestSource = {
-  subscribe: (listener: (opener: HTMLElement | null) => void) => () => void
+  subscribe: (listener: (request: FullPlayerRequest) => void) => () => void
 }
 
 class FullPlayerRequests implements FullPlayerRequestSource {
-  private readonly listeners = new Set<(opener: HTMLElement | null) => void>()
+  private readonly listeners = new Set<(request: FullPlayerRequest) => void>()
 
-  subscribe = (listener: (opener: HTMLElement | null) => void): (() => void) => {
+  subscribe = (listener: (request: FullPlayerRequest) => void): (() => void) => {
     this.listeners.add(listener)
     return () => {
       this.listeners.delete(listener)
     }
   }
 
-  emit = (opener: HTMLElement | null): void => {
-    this.listeners.forEach((listener) => listener(opener))
+  private emit(request: FullPlayerRequest): void {
+    this.listeners.forEach((listener) => listener(request))
   }
+
+  open = (opener: HTMLElement | null): void => this.emit({ kind: 'open', opener })
+
+  collapse = (): void => this.emit({ kind: 'collapse' })
 }
 
 /** The way back, for `useSyncExternalStore`. */
@@ -389,6 +399,8 @@ export type PlayerContextValue = {
    * leaves the view as it was (FR-008).
    */
   openFullPlayer: (opener: HTMLElement | null) => void
+  /** Folds the full player to its bar, owing focus to nobody (016 FR-017). A no-op when folded. */
+  collapseFullPlayer: () => void
   /** Where the player region hears those requests. */
   fullPlayerRequests: FullPlayerRequestSource
   /** The sleep timer as its control shows it (009). */
@@ -496,14 +508,16 @@ export const ANNOUNCEMENTS = {
   signedOut: 'Сеанс завершився. Увійдіть, щоб слухати далі.',
   sleepTimerStopped: 'Таймер сну зупинив відтворення.',
   sleepTimerOff: 'Таймер сну вимкнено.',
-  /** «Книжку закрито. Місце збережено: Вступ, 12:05.», said once as the player goes (015 FR-019). */
-  closed: (chapter: string, time: string) =>
-    `Книжку закрито. Місце збережено: ${chapter}, ${time}.`,
+  /**
+   * «Книжку закрито. Місце збережено: Вступ, 12:05.», said once as the player goes
+   * (015 FR-019); «… Місце збережено: 12:05.» for a book of one chapter (016 FR-009).
+   */
+  closed: (place: string) => `Книжку закрито. Місце збережено: ${place}.`,
   /** With the session ended nothing is saved, so nothing is said to have been. */
   closedUnsaved: 'Книжку закрито.',
-  /** «Можна повернутися до 27:10, розділ 4.», said once after a jump. */
+  /** «Можна повернутися до 27:10, Частина 1, розділ 2.», said once after a jump. */
   wayBack: offerSentence,
-  /** «Продовжено з іншого пристрою. Можна повернутися до 0:30, розділ 1.» */
+  /** «Продовжено з іншого пристрою. Можна повернутися до 0:30, Вступ.» */
   continued: (offer: string) => `Продовжено з іншого пристрою. ${offer}`,
 } as const
 
@@ -1303,11 +1317,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         }
       })
 
-      wayBackPending.current = ANNOUNCEMENTS.wayBack(
-        from,
-        to.chapterPosition,
-        chapterNumberIn(current.book),
-      )
+      wayBackPending.current = ANNOUNCEMENTS.wayBack(from, to.chapterPosition, current.book)
       queueMicrotask(sayPending)
     },
     [history, placeNow, recordNow, sayPending, wayBack],
@@ -1510,11 +1520,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       if (own !== null && isJump(own, to)) {
         wayBack.set(jumped(wayBack.current, own, to))
         // Said in place of the chapter's own announcement: the last of a batch wins.
-        announce(
-          ANNOUNCEMENTS.continued(
-            ANNOUNCEMENTS.wayBack(own, chapterPosition, chapterNumberIn(book)),
-          ),
-        )
+        announce(ANNOUNCEMENTS.continued(ANNOUNCEMENTS.wayBack(own, chapterPosition, book)))
       }
     },
     [announce, history, noteJump, recordNow, switchTo, wayBack],
@@ -1833,7 +1839,6 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
     const place = placeOf()
     const wasPlaying = wantsToPlay.current
-    const title = titleOf(current)
     const account = accountRef.current
 
     wantsToPlay.current = false
@@ -1865,7 +1870,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
     const text =
       account !== null && place !== null
-        ? ANNOUNCEMENTS.closed(title, clockTime(place.offsetSeconds))
+        ? ANNOUNCEMENTS.closed(joinHeard(placePieces(current.book, place)))
         : ANNOUNCEMENTS.closedUnsaved
 
     announce(text)
@@ -2366,7 +2371,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         seek: actSeek,
         setRate: actSetRate,
         progress,
-        openFullPlayer: fullPlayer.emit,
+        openFullPlayer: fullPlayer.open,
+        collapseFullPlayer: fullPlayer.collapse,
         fullPlayerRequests: fullPlayer,
         sleepTimer: sleep,
         volume,

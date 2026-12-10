@@ -1,19 +1,28 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 import type { HistoryEvent } from '../../src/history/event.ts'
-import { CAUSE_TEXT } from '../../src/history/messages.ts'
-import {
-  dayHeading,
-  entryParts,
-  entrySentence,
-  groupByDay,
-  playPlace,
-  whenLine,
-} from '../../src/history/text.ts'
+import { CAUSE_TEXT, HISTORY_TEXT } from '../../src/history/messages.ts'
+import { dayHeading, entryParts, groupByDay, playPlace, whenLine } from '../../src/history/text.ts'
+import { joinHeard, joinShown, type NamedChapters } from '../../src/player/chapterNames.ts'
 
 /** 012 contracts/ui.md section 2: what each entry says, in the words the list uses. */
 
-const same = (position: number) => position
+const TITLES = [
+  'Вступ',
+  'Частина 1, розділ 1',
+  'Частина 1, розділ 2',
+  'Частина 1, розділ 3',
+  'Частина 2, розділ 1',
+  'Частина 2, розділ 2',
+  'Частина 2, розділ 3',
+  'Частина 2, розділ 4',
+]
+
+const EIGHT: NamedChapters = {
+  chapters: TITLES.map((title, index) => ({ position: index + 1, title })),
+}
+
+const ONE: NamedChapters = { chapters: [{ position: 1, title: 'Повний запис' }] }
 
 function local(month: number, day: number, hour = 12, minute = 0, year = 2026): string {
   return new Date(year, month - 1, day, hour, minute).toISOString()
@@ -36,56 +45,81 @@ function make(partial: Partial<HistoryEvent> & Pick<HistoryEvent, 'kind'>): Hist
   }
 }
 
+/**
+ * An entry's parts read as a sentence: «Слухали: Частина 1, розділ 2 · 0:32 → 5:54».
+ * A reading aid for these tests; the list renders from `entryParts` itself, and
+ * the entry link's real accessible name is asserted in the browser.
+ */
+function entrySentence(event: HistoryEvent, book: NamedChapters): string {
+  const { lead, first, after } = entryParts(event, book)
+  const start = `${lead}: ${joinShown(first)}`
+
+  return after === null ? start : `${start} → ${joinShown(after)}`
+}
+
+/** The same as it is heard, with «до» for the arrow. */
+function entryHeard(event: HistoryEvent, book: NamedChapters): string {
+  const { lead, first, after } = entryParts(event, book)
+  const start = `${lead}: ${joinHeard(first)}`
+
+  return after === null ? start : `${start} ${HISTORY_TEXT.to.trim()} ${joinHeard(after)}`
+}
+
+/** Both texts of an entry: what is drawn, and what is heard and is the link's name. */
+function said(event: HistoryEvent, book: NamedChapters) {
+  return { shown: entrySentence(event, book), heard: entryHeard(event, book) }
+}
+
+const pos = (chapterPosition: number, offsetSeconds: number) => ({ chapterPosition, offsetSeconds })
+
 describe('entry sentences', () => {
   test('a segment within one chapter names the chapter once', () => {
-    const event = make({
-      kind: 'segment',
-      from: { chapterPosition: 1, offsetSeconds: 0 },
-      to: { chapterPosition: 1, offsetSeconds: 2480 },
-      durationSeconds: 2480,
-    })
+    const event = make({ kind: 'segment', from: pos(3, 32), to: pos(3, 354) })
 
-    assert.deepEqual(entryParts(event, same), { lead: 'Слухали: розділ 1, 0:00', after: '41:20' })
-    assert.equal(entrySentence(event, same), 'Слухали: розділ 1, 0:00 → 41:20')
+    assert.deepEqual(entryParts(event, EIGHT), {
+      lead: 'Слухали',
+      first: ['Частина 1, розділ 2', '0:32'],
+      after: ['5:54'],
+    })
+    assert.deepEqual(said(event, EIGHT), {
+      shown: 'Слухали: Частина 1, розділ 2 · 0:32 → 5:54',
+      heard: 'Слухали: Частина 1, розділ 2, 0:32 до 5:54',
+    })
   })
 
   test('a segment across chapters names both', () => {
-    const event = make({
-      kind: 'segment',
-      from: { chapterPosition: 1, offsetSeconds: 0 },
-      to: { chapterPosition: 3, offsetSeconds: 720 },
-    })
+    const event = make({ kind: 'segment', from: pos(3, 2410), to: pos(4, 125) })
 
-    assert.equal(entrySentence(event, same), 'Слухали: розділ 1, 0:00 → розділ 3, 12:00')
+    assert.deepEqual(said(event, EIGHT), {
+      shown: 'Слухали: Частина 1, розділ 2 · 40:10 → Частина 1, розділ 3 · 2:05',
+      heard: 'Слухали: Частина 1, розділ 2, 40:10 до Частина 1, розділ 3, 2:05',
+    })
   })
 
-  test('chapter numbers come from the book, not the position', () => {
-    const event = make({ kind: 'pause', to: { chapterPosition: 7, offsetSeconds: 720 } })
+  test('a segment with no start falls back to where it ended', () => {
+    const event = make({ kind: 'segment', from: null, to: pos(3, 354) })
 
-    assert.equal(
-      entrySentence(event, () => 2),
-      'Пауза: розділ 2, 12:00',
-    )
+    assert.equal(entrySentence(event, EIGHT), 'Слухали: Частина 1, розділ 2 · 5:54 → 5:54')
   })
 
   test('the other kinds', () => {
+    assert.deepEqual(said(make({ kind: 'pause', to: pos(3, 354) }), EIGHT), {
+      shown: 'Пауза: Частина 1, розділ 2 · 5:54',
+      heard: 'Пауза: Частина 1, розділ 2, 5:54',
+    })
+    assert.equal(entryParts(make({ kind: 'pause', to: pos(3, 354) }), EIGHT).after, null)
+
+    const advanced = make({ kind: 'chapterAdvanced', to: pos(4, 0) })
+
+    assert.deepEqual(entryParts(advanced, EIGHT), {
+      lead: 'Почався',
+      first: ['Частина 1, розділ 3'],
+      after: null,
+    })
+    assert.equal(entrySentence(advanced, EIGHT), 'Почався: Частина 1, розділ 3')
     assert.equal(
-      entrySentence(make({ kind: 'pause', to: { chapterPosition: 2, offsetSeconds: 720 } }), same),
-      'Пауза: розділ 2, 12:00',
-    )
-    assert.equal(
-      entrySentence(
-        make({ kind: 'chapterAdvanced', to: { chapterPosition: 3, offsetSeconds: 0 } }),
-        same,
-      ),
-      'Почався розділ 3',
-    )
-    assert.equal(
-      entrySentence(
-        make({ kind: 'timerStop', to: { chapterPosition: 3, offsetSeconds: 1125 } }),
-        same,
-      ),
-      'Таймер сну зупинив: розділ 3, 18:45',
+      entrySentence(make({ kind: 'timerStop', to: pos(4, 1125) }), EIGHT),
+      'Таймер сну зупинив: Частина 1, розділ 3 · 18:45',
     )
   })
 
@@ -94,14 +128,14 @@ describe('entry sentences', () => {
       const event = make({
         kind: 'jump',
         cause: cause as keyof typeof CAUSE_TEXT,
-        from: { chapterPosition: 4, offsetSeconds: 1630 },
-        to: { chapterPosition: 2, offsetSeconds: 185 },
+        from: pos(1, 130),
+        to: pos(3, 20),
       })
 
-      assert.deepEqual(entryParts(event, same), {
-        lead: `${words}: розділ 4, 27:10`,
-        after: 'розділ 2, 3:05',
-      })
+      assert.equal(
+        entrySentence(event, EIGHT),
+        `${words}: Вступ · 2:10 → Частина 1, розділ 2 · 0:20`,
+      )
     }
 
     assert.equal(CAUSE_TEXT.note, 'Перехід з нотатки')
@@ -110,22 +144,68 @@ describe('entry sentences', () => {
     assert.equal(CAUSE_TEXT.history, 'Перехід з історії')
     assert.equal(CAUSE_TEXT.back, 'Повернення назад')
     assert.equal(CAUSE_TEXT.forward, 'Повернення вперед')
+    assert.match(
+      entrySentence(make({ kind: 'jump', cause: null, from: pos(1, 130), to: pos(3, 20) }), EIGHT),
+      /^Перехід повзунком: /,
+    )
   })
 
   test('a continuation with and without the place it came from', () => {
-    const to = { chapterPosition: 5, offsetSeconds: 120 }
+    assert.equal(
+      entrySentence(make({ kind: 'continued', from: pos(1, 30), to: pos(2, 120) }), EIGHT),
+      'Продовжили з іншого пристрою: Вступ · 0:30 → Частина 1, розділ 1 · 2:00',
+    )
+    assert.equal(
+      entryHeard(make({ kind: 'continued', from: pos(1, 30), to: pos(2, 120) }), EIGHT),
+      'Продовжили з іншого пристрою: Вступ, 0:30 до Частина 1, розділ 1, 2:00',
+    )
+    assert.equal(
+      entrySentence(make({ kind: 'continued', to: pos(2, 120) }), EIGHT),
+      'Продовжили з іншого пристрою: Частина 1, розділ 1 · 2:00',
+    )
+  })
 
+  test('a book of one chapter names no chapter', () => {
+    assert.deepEqual(said(make({ kind: 'segment', from: pos(1, 32), to: pos(1, 354) }), ONE), {
+      shown: 'Слухали: 0:32 → 5:54',
+      heard: 'Слухали: 0:32 до 5:54',
+    })
+    assert.equal(entrySentence(make({ kind: 'pause', to: pos(1, 354) }), ONE), 'Пауза: 5:54')
     assert.equal(
-      entrySentence(
-        make({ kind: 'continued', from: { chapterPosition: 4, offsetSeconds: 1630 }, to }),
-        same,
-      ),
-      'Продовжили з іншого пристрою: розділ 4, 27:10 → розділ 5, 2:00',
+      entrySentence(make({ kind: 'jump', cause: null, from: pos(1, 32), to: pos(1, 354) }), ONE),
+      'Перехід повзунком: 0:32 → 5:54',
+    )
+  })
+
+  test('a chapter the book no longer has is named as gone', () => {
+    assert.equal(
+      entrySentence(make({ kind: 'pause', to: pos(99, 354) }), EIGHT),
+      'Пауза: розділ, якого вже немає · 5:54',
     )
     assert.equal(
-      entrySentence(make({ kind: 'continued', to }), same),
-      'Продовжили з іншого пристрою: розділ 5, 2:00',
+      entrySentence(make({ kind: 'pause', to: pos(2, 354) }), ONE),
+      'Пауза: розділ, якого вже немає · 5:54',
     )
+    assert.equal(
+      entrySentence(make({ kind: 'chapterAdvanced', to: pos(99, 0) }), EIGHT),
+      'Почався: розділ, якого вже немає',
+    )
+  })
+
+  test('no sentence holds a chapter number, only titles', () => {
+    const events = [
+      make({ kind: 'segment', from: pos(3, 32), to: pos(4, 354) }),
+      make({ kind: 'pause', to: pos(8, 354) }),
+      make({ kind: 'jump', cause: 'note', from: pos(5, 130), to: pos(7, 20) }),
+      make({ kind: 'chapterAdvanced', to: pos(6, 0) }),
+      make({ kind: 'timerStop', to: pos(2, 1125) }),
+      make({ kind: 'continued', from: pos(1, 30), to: pos(3, 120) }),
+    ]
+
+    for (const event of events) {
+      assert.doesNotMatch(entrySentence(event, EIGHT), /(^|[^,] )розділ \d/)
+      assert.doesNotMatch(entryHeard(event, EIGHT), /(^|[^,] )розділ \d/)
+    }
   })
 })
 

@@ -1,4 +1,5 @@
 import { formatRunningTime } from '../catalogue/runningTime.ts'
+import { chapterTitle, placePieces, type NamedChapters } from '../player/chapterNames.ts'
 import { clockTime } from '../player/timeInWords.ts'
 import type { HistoryEvent } from './event.ts'
 import { CAUSE_TEXT, HISTORY_TEXT, MONTHS_GENITIVE } from './messages.ts'
@@ -7,62 +8,58 @@ import type { Place } from './places.ts'
 /**
  * The history as sentences (012 contracts/ui.md section 2): what each entry
  * says, which place «Слухати звідси» plays, the day headings and the line of
- * details. Pure, so the wording is tested without a page.
+ * details. Pure, so the wording is tested without a page. Chapters are named by
+ * their titles through `chapterNames` (016 R3), never by a number.
  */
-
-/** A chapter's number in the book, the one «Розділ 2 з 8» uses. */
-export type NumberOf = (chapterPosition: number) => number
 
 /**
- * An entry's sentence in two parts, so the list can put the arrow, which is
- * `aria-hidden`, between them and read « до » to a screen reader. `after` is
- * null for an entry with one place.
+ * An entry's sentence in parts (016 R3): `lead` is the words before the colon,
+ * `first` the pieces after it and `after` those after the arrow, or null for an
+ * entry with one place. The list puts the arrow, which is `aria-hidden`, between
+ * the two, and draws the pieces of a place apart with `Separated`: this is what
+ * the list renders from, so the entry link's accessible name is asserted in the
+ * browser, against what the page really builds from it.
  */
-export type EntryParts = { lead: string; after: string | null }
+export type EntryParts = { lead: string; first: string[]; after: string[] | null }
 
-function place(at: Place, numberOf: NumberOf): string {
-  return `розділ ${numberOf(at.chapterPosition)}, ${clockTime(at.offsetSeconds)}`
-}
-
-export function entryParts(event: HistoryEvent, numberOf: NumberOf): EntryParts {
+export function entryParts(event: HistoryEvent, book: NamedChapters): EntryParts {
   switch (event.kind) {
     case 'segment': {
       const from = event.from ?? event.to
 
       return {
-        lead: `Слухали: ${place(from, numberOf)}`,
+        lead: 'Слухали',
+        first: placePieces(book, from),
         after:
           from.chapterPosition === event.to.chapterPosition
-            ? clockTime(event.to.offsetSeconds)
-            : place(event.to, numberOf),
+            ? [clockTime(event.to.offsetSeconds)]
+            : placePieces(book, event.to),
       }
     }
     case 'pause':
-      return { lead: `Пауза: ${place(event.to, numberOf)}`, after: null }
+      return { lead: 'Пауза', first: placePieces(book, event.to), after: null }
     case 'jump':
       return {
-        lead: `${CAUSE_TEXT[event.cause ?? 'slider']}: ${place(event.from ?? event.to, numberOf)}`,
-        after: place(event.to, numberOf),
+        lead: CAUSE_TEXT[event.cause ?? 'slider'],
+        first: placePieces(book, event.from ?? event.to),
+        after: placePieces(book, event.to),
       }
     case 'chapterAdvanced':
-      return { lead: `Почався розділ ${numberOf(event.to.chapterPosition)}`, after: null }
+      // Always named, even in a book of one chapter: «Почався» alone says nothing.
+      return {
+        lead: 'Почався',
+        first: [chapterTitle(book, event.to.chapterPosition)],
+        after: null,
+      }
     case 'timerStop':
-      return { lead: `Таймер сну зупинив: ${place(event.to, numberOf)}`, after: null }
+      return { lead: 'Таймер сну зупинив', first: placePieces(book, event.to), after: null }
     case 'continued':
-      return event.from === null
-        ? { lead: `Продовжили з іншого пристрою: ${place(event.to, numberOf)}`, after: null }
-        : {
-            lead: `Продовжили з іншого пристрою: ${place(event.from, numberOf)}`,
-            after: place(event.to, numberOf),
-          }
+      return {
+        lead: 'Продовжили з іншого пристрою',
+        first: placePieces(book, event.from ?? event.to),
+        after: event.from === null ? null : placePieces(book, event.to),
+      }
   }
-}
-
-/** The whole sentence as text, with a plain arrow. */
-export function entrySentence(event: HistoryEvent, numberOf: NumberOf): string {
-  const { lead, after } = entryParts(event, numberOf)
-
-  return after === null ? lead : `${lead} → ${after}`
 }
 
 /**

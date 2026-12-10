@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type BrowserContext, type Page } from '@playwright/test'
 import { BOOK } from './pages'
 import { pressSignOut, signIn } from './session-fixture'
-import { waitForHydration, collapsePlayer } from './support'
+import { waitForHydration, collapsePlayer, heardTexts } from './support'
 
 /**
  * User Story 2 of 012: the history of listening to one book (FR-008 to FR-011,
@@ -38,9 +38,15 @@ async function newest(page: Page, count: number) {
 
   await expect(whats.nth(count - 1)).toBeVisible()
 
-  return (await whats.allTextContents())
-    .slice(0, count)
-    .map((text) => text.replace(/\s+/g, ' ').replace(' до ', ' → '))
+  const texts = (await heardTexts(whats)).slice(0, count)
+
+  // The link's real accessible name, which the browser builds, is the heard text:
+  // the hidden comma and «до» must not bring a space of their own (016 R2).
+  for (const [at, text] of texts.entries()) {
+    await expect(whats.nth(at).getByRole('link')).toHaveAccessibleName(text)
+  }
+
+  return texts
 }
 
 function audioState(page: Page) {
@@ -238,8 +244,8 @@ test.describe('the history, signed in', () => {
 
     const [pauseText, listened] = await newest(page, 2)
 
-    expect(pauseText).toMatch(/^Пауза: розділ 1, 0:\d\d$/)
-    expect(listened).toMatch(/^Слухали: розділ 1, 0:00 → 0:\d\d$/)
+    expect(pauseText).toMatch(/^Пауза: Вступ, 0:\d\d$/)
+    expect(listened).toMatch(/^Слухали: Вступ, 0:00 до 0:\d\d$/)
     await expect(entries(page)).toHaveCount(base + 2)
     await expect(
       historyPanel(page).getByRole('heading', { level: 3, name: 'Сьогодні' }),
@@ -282,7 +288,7 @@ test.describe('the history, signed in', () => {
 
     const [jump] = await newest(page, 1)
 
-    expect(jump).toMatch(/^Перехід з нотатки: розділ 2, 2:\d\d → розділ 1, 0:2\d$/)
+    expect(jump).toMatch(/^Перехід з нотатки: Частина 1, розділ 1, 2:\d\d до Вступ, 0:2\d$/)
     // Said by a screen reader as «до», with the arrow itself hidden from it.
     await expect(entries(page).first().locator('.history-entry__arrow')).toHaveAttribute(
       'aria-hidden',
@@ -324,11 +330,13 @@ test.describe('the history, signed in', () => {
     // What matters is that these two are the newest, and that no pause is one.
     const [first, second] = (await newest(page, 2)).sort()
 
-    expect(first).toMatch(/^Слухали: розділ 1, 0:00 → 0:\d\d$/)
-    expect(second).toMatch(/^Таймер сну зупинив: розділ 1, \d+:\d\d$/)
+    expect(first).toMatch(/^Слухали: Вступ, 0:00 до 0:\d\d$/)
+    expect(second).toMatch(/^Таймер сну зупинив: Вступ, \d+:\d\d$/)
   })
 
-  test('an automatic start of the next chapter is «Почався розділ 2»', async ({ page }) => {
+  test('an automatic start of the next chapter is «Почався: Частина 1, розділ 1»', async ({
+    page,
+  }) => {
     test.slow()
 
     await startChapter(page, FIRST_CHAPTER)
@@ -343,7 +351,7 @@ test.describe('the history, signed in', () => {
     )
     await player(page).getByRole('tab', { name: 'Історія' }).click()
 
-    expect(await newest(page, 2)).toContain('Почався розділ 2')
+    expect(await newest(page, 2)).toContain('Почався: Частина 1, розділ 1')
   })
 
   test('«Слухати звідси» moves playback there as a jump, and the way back undoes it', async ({
@@ -354,9 +362,9 @@ test.describe('the history, signed in', () => {
     await openHistory(page)
 
     const earlier = entries(page)
-      .filter({ hasText: /Слухали: розділ 1, 0:00/ })
+      .filter({ has: page.getByRole('link', { name: /^Слухали: Вступ, 0:00 / }) })
       .first()
-    const play = earlier.getByRole('button', { name: /^Слухати звідси: розділ 1, / })
+    const play = earlier.getByRole('button', { name: /^Слухати звідси: Вступ, / })
 
     await expect(play).toHaveText('Слухати звідси')
     await play.click()
@@ -366,7 +374,7 @@ test.describe('the history, signed in', () => {
     )
     await expect(player(page).getByRole('button', { name: /^Повернутися до / })).toBeVisible()
     await expect(play).toBeFocused()
-    expect((await newest(page, 1))[0]).toMatch(/^Перехід з історії: розділ 2, /)
+    expect((await newest(page, 1))[0]).toMatch(/^Перехід з історії: Частина 1, розділ 1, /)
   })
 
   test('a reload keeps every entry, and the server holds each id once', async ({

@@ -1159,7 +1159,7 @@ test.describe('the sleep timer, signed in', () => {
     const together = [
       expect.stringMatching(
         new RegExp(
-          `^${OFF} Розділ: Частина 1, розділ 1\\. Можна повернутися до \\d+:\\d\\d, розділ 1\\.$`,
+          `^${OFF} Розділ: Частина 1, розділ 1\\. Можна повернутися до \\d+:\\d\\d, Вступ\\.$`,
         ),
       ),
     ]
@@ -1208,7 +1208,7 @@ test.describe('the sleep timer, signed in', () => {
       .toEqual([
         OFF,
         expect.stringMatching(
-          /^Розділ: Частина 1, розділ 1\. Можна повернутися до \d+:\d\d, розділ 1\.$/,
+          /^Розділ: Частина 1, розділ 1\. Можна повернутися до \d+:\d\d, Вступ\.$/,
         ),
       ])
   })

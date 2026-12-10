@@ -4,8 +4,8 @@ import { clockTime, positionInWords } from './timeInWords'
 type PositionSliderProps = {
   elapsed: number
   duration: number
-  /** «Розділ {n} з {count}», shown between the two times. */
-  chapterOf: string
+  /** «3 з 8», shown between the two times, or null for a book of one chapter. */
+  chapterOf: string | null
   onSeek: (seconds: number, kind: SeekKind) => void
 }
 
@@ -150,7 +150,7 @@ export function PositionSlider({ elapsed, duration, chapterOf, onSeek }: Positio
       />
       <p className="player__times" aria-hidden="true">
         <span>{clockTime(shown)}</span>
-        <span>{chapterOf}</span>
+        <span>{chapterOf ?? ''}</span>
         <span>-{clockTime(end - shown)}</span>
       </p>
     </div>
