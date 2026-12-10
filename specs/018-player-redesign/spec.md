@@ -125,6 +125,35 @@ owner's decisions that are written into the requirements directly.
   TalkBack should start reading a sheet that has just appeared, and a keyboard user keeps exactly
   today's behaviour (FR-025 to FR-027).
 
+A second pass over the spec (ambiguity scan, same day, same authority):
+
+- Q: "Brighter and more colourful" has to be testable: what is measured? → A: Two things, on a patch
+  of backdrop where nothing is drawn: its luminance is at least 1.5 times the site's ground (as the
+  book hero's test already demands), and over a saturated cover it keeps the cover's hue: over the
+  magenta fixture the red and blue channels each at least twice the green, over the yellow one the
+  red and green each at least twice the blue. Reason: luminance alone would pass a grey wash, which
+  is exactly the near black the owner rejected, only lighter (FR-012, SC-003).
+- Q: Which part of the view may the automated contrast checks leave unmeasured, given that on a
+  phone the controls run the whole height? → A: One block, the same at every width: from the view's
+  heading down to the volume row (heading, «book · author», the position and its times, the
+  transport, the way back, the volume and the status line). «Згорнути», the row of actions, the
+  panel and every sheet stay opaque and measured. Reason: this is the text that sits on the scrim;
+  naming it as one block keeps the allowance as narrow as the book hero's and makes the pixel test
+  cover exactly what axe cannot (FR-013, FR-014).
+- Q: How much of the panel must show on a phone? → A: Its tabs and at least one whole row at 375 ×
+  667, and its tabs and at least two whole rows at 390 × 844, with the eight-chapter book and
+  nothing else offered. Reason: "peeks" has to be a number for the layout test, and one row is the
+  least that shows the list is there to be scrolled (FR-006, SC-001).
+- Q: What happens to the closing message when the listener signs out, or the session ends, while it
+  is shown? → A: It goes, as the closed place itself does (015 FR-017); focus, if it was inside,
+  moves to the page's main heading. Reason: «Продовжити слухати» would then promise a place the
+  next account does not own (FR-033).
+- Q: Does «Продовжити слухати» count as a jump the way back may undo, or as a continuation in the
+  history? → A: Neither: it resumes the book from its own saved place exactly as a «Продовжити
+  слухати» card does, so no way back is offered and the history records what a card's press
+  records. Reason: the listener returns to where they were; there is no other place to go back to
+  (FR-031).
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - The expanded player fits one screen, with nothing over it (Priority: P1)
@@ -346,7 +375,7 @@ element and whether a ring is drawn; open the timer sheet and look at «Свій
 - **FR-006**: From 960 to 1279 pixels wide (60em to 80em), the view MUST be two columns: the cover
   above the controls, and the panel at full height beside them. Below 960 pixels it MUST be one
   column: «Згорнути», the cover, the controls, and the panel last, taking the height that is left
-  (clarification 1).
+  and showing at least its tabs and one whole row (clarifications 1 and 10).
 - **FR-007**: The controls MUST be, in this order: the chapter's title (the view's heading); «book ·
   author»; the position slider with the line «elapsed · N з M · remaining» under it (016 FR-008,
   unchanged); the transport (previous chapter, skip back, play or pause, the way back when offered,
@@ -366,15 +395,16 @@ element and whether a ring is drawn; open the timer sheet and look at «Свій
 
 - **FR-012**: Behind the view, the book's cover MUST be shown blurred past recognition in its own
   colours: lighter than the site's ground and keeping the cover's hue, where no text or control sits
-  on it. It is decoration (Constitution I): it MUST be hidden from assistive technology and from
-  selection, and MUST never flash.
+  on it, as clarification 8 measures them. It is decoration (Constitution I): it MUST be hidden
+  from assistive technology and from selection, and MUST never flash.
 - **FR-013**: Under the controls, a darker layer (a scrim) MUST lie between the backdrop and the
   text, so every text in the view reaches at least 4.5:1, or 3:1 for large text, and every control's
   icon or boundary at least 3:1, against the pixels actually behind it, over any cover: proved over a
   pure white, a saturated yellow and a saturated magenta cover.
 - **FR-014**: The panel, the row of actions, «Згорнути» and every sheet MUST stay opaque, so the
-  automated contrast checks measure them as they do today. Only the controls column may sit on the
-  scrim, and it is the only place in the view the automated checks may leave unmeasured.
+  automated contrast checks measure them as they do today. Only the block from the view's heading
+  to the volume row may sit on the scrim, and it is the only place in the view the automated checks
+  may leave unmeasured (clarification 9).
 - **FR-015**: Under `prefers-contrast: more` and under forced colours, the backdrop MUST NOT be shown:
   the view's background is the site's plain ground. A book with no cover has the plain ground too.
 
@@ -423,12 +453,14 @@ element and whether a ring is drawn; open the timer sheet and look at «Свій
   politely, by the player's region, and MUST NOT be a live region itself.
 - **FR-031**: «Продовжити слухати» MUST resume the closed book at the saved place, as a «Продовжити
   слухати» card does, start playback, show the bar and not open the full view; the message MUST go
-  and focus MUST move to the bar's play button, now «Пауза».
+  and focus MUST move to the bar's play button, now «Пауза». It MUST offer no way back and MUST be
+  recorded in the history as a card's press is (clarification 12).
 - **FR-032**: The × and Escape (with focus inside the message) MUST remove the message and move focus
   to the page's main heading, or the main content where there is none.
 - **FR-033**: The message MUST NOT go by itself on a timer. It MUST go when dismissed, when any book
-  starts, or when the page's address changes (clarification 4). It MUST NOT be removed while it holds
-  focus, except by its own buttons.
+  starts, when the page's address changes, or when the account signs out or the session ends
+  (clarifications 4 and 11). It MUST NOT be removed while it holds focus, except by its own buttons
+  or by the session ending; when it goes with focus inside, focus MUST move as FR-032 says.
 - **FR-034**: With no saved place (the session had ended), the message MUST read «Книжку закрито.»
   and offer only the ×.
 - **FR-035**: The message MUST keep clear of the focused element and of the end of the page, as the
@@ -456,12 +488,14 @@ element and whether a ring is drawn; open the timer sheet and look at «Свій
 
 - **SC-001**: At 1440 × 900, 1280 × 800, 1024 × 768, 390 × 844 and 375 × 667, with the eight-chapter
   book, the view open and nothing else offered, 100 percent of the view's controls are inside the
-  viewport, the view does not scroll, the page behind does not scroll, and the bar is not shown.
+  viewport, the view does not scroll, the page behind does not scroll, the bar is not shown, and on
+  the two phones the panel shows its tabs and at least one (375 × 667) or two (390 × 844) whole rows.
 - **SC-002**: Folding the view takes one press («Згорнути» or Escape) from anywhere in it, and the bar
   is back in 100 percent of attempts, with focus on the opener or the bar's toggle.
 - **SC-003**: Over white, yellow and magenta covers at 1440 × 900 and 390 × 844, 0 text boxes in the
   view fall below 4.5:1 (3:1 large) and 0 control icons below 3:1, measured on rendered pixels; and a
-  patch of backdrop with nothing on it is at least 1.5 times as luminous as the site's ground.
+  patch of backdrop with nothing on it is at least 1.5 times as luminous as the site's ground and
+  keeps the cover's hue (clarification 8).
 - **SC-004**: Resetting the speed to 1× or switching a running timer off takes one press from the
   view, down from three.
 - **SC-005**: Continuing a closed book takes one press from the closing message, and the message is
