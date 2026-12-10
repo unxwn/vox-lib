@@ -110,9 +110,9 @@ States of one element:
 | leaving   | true      | true      | rendered, `inert`, `data-leaving`, exit runs         | `open` false with motion allowed    |
 
 Transitions: closed to open on `open` true; open to leaving on `open` false when motion is allowed
-and the element exists; open to closed on `open` false when motion is not allowed (same render);
-leaving to open on `open` true (generation counter incremented, the pending wait is ignored);
-leaving to closed when every animation with `effect.target === element` has settled
+and the element exists; leaving to open on `open` true, where a dialog calls `showModal()` again
+because it was closed at the start of its exit (R5); open to closed on `open` false when motion is not allowed (same render);
+the pending wait is then ignored (generation counter incremented); leaving to closed when every animation with `effect.target === element` has settled
 (`Promise.allSettled` over `finished`), or none exists, or `EXIT_FALLBACK_MS` has passed.
 
 ## 4. Attributes the CSS keys on
@@ -122,6 +122,7 @@ leaving to closed when every animation with `effect.target === element` has sett
 | a sheet (`<dialog>`)     | `[open]`                      | not `[open]`, `inert`, `data-leaving`           | `PlayerSheet`  |
 | the drawer (`<dialog>`)  | `[open]`                      | not `[open]`, `inert`, `data-leaving`           | `NavDrawer`    |
 | the full player's view   | not `[hidden]`                | `inert`, `data-leaving`                         | `Player`       |
+| the player region        |                               | `data-view-leaving` (the bar stacks above the view) | `Player`   |
 | the closing message      | rendered                      | `inert`, `data-leaving`                         | `Player`       |
 | the avatar panel         | not `[hidden]`                | `[hidden]`, `inert` (no presence, R7)           | `SessionMenu`  |
 | a chapter row            | `.chapters__item--arrived` from the hash | (no leaving; its light is an animation, section 6) | `ChapterList` |

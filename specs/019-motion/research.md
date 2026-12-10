@@ -131,6 +131,11 @@ and be painted under the page for its exit, so there the hook is told not to wai
 passes no `exitRef`, the element has no animations to wait for, and it unmounts at once. The
 entrance still runs there (`@starting-style` is supported).
 
+Reopened during its exit (the opener pressed again before the exit ends, FR-008), the sheet is the
+same mounted instance with `leaving` false again: it calls `showModal()` again, clears `inert` and
+`data-leaving` and focuses as on open; because the dialog is still displayed, `@starting-style`
+does not apply and the transition turns back from where it is.
+
 **Why**: closing first and animating a picture of what was there is the only order that keeps
 FR-002, FR-003 and FR-017: focus, modality and the accessibility tree change at the press; the
 motion is decoration over an element that is already gone in every sense but paint.
