@@ -220,7 +220,7 @@ jobs:
           grep -iq '^content-security-policy' <<< "$books" || fail "/books has no content policy"
 
           catalogue=$(curl -fsS http://localhost:8080/books)
-          asset=$(grep -om1 '/assets/[^"]*\.js' <<< "$catalogue")
+          asset=$(grep -o '/assets/[^"]*\.js' <<< "$catalogue" | head -n1)
           [ -n "$asset" ] || fail "/books names no script"
           script=$(headers "$asset")
           grep -iq 'cache-control:.*immutable' <<< "$script" || fail "$asset is not immutable"
