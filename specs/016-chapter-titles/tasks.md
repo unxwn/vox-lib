@@ -490,7 +490,7 @@ from the book page's own section, by pointer and by keyboard; «Слухати �
 
 ## Phase 6: Polish and cross-cutting
 
-- [ ] T031 [P] Update `CLAUDE.md` Gotchas with one entry: a chapter is named only through
+- [x] T031 [P] Update `CLAUDE.md` Gotchas with one entry: a chapter is named only through
   `frontend/src/player/chapterNames.ts` (title, gone words, the one-chapter rule), and a place is
   shown with « · » and heard with «, » through `Separated`, so a spec reads such text with
   `heardText` from `support.ts`, never `textContent`; the book page's chapter rows carry
@@ -498,7 +498,7 @@ from the book page's own section, by pointer and by keyboard; «Слухати �
   `:target` does not follow `pushState`, and a history entry is a stretched link with «Слухати
   звідси» lifted (the `BookCard` gotcha applies). Then `pnpm exec prettier --write CLAUDE.md` and
   `pnpm exec prettier --check CLAUDE.md`
-- [ ] T032 [P] Create `specs/016-chapter-titles/manual-verification.md` in the style of
+- [x] T032 [P] Create `specs/016-chapter-titles/manual-verification.md` in the style of
   `specs/015-player-volume-close/manual-verification.md`: VoiceOver on macOS with Safari, VoiceOver
   on iOS and TalkBack on Android: a history entry heard as «Слухали: Частина 1, розділ 2, 0:32 до
   5:54» (the dot not read), the way back's name and its announcement, the link in the rotor's links
@@ -506,12 +506,12 @@ from the book page's own section, by pointer and by keyboard; «Слухати �
   and the counter not read. In `docs/BACKLOG.md` add a row `| 016 chapter titles | \`specs/016-
   chapter-titles/manual-verification.md\`: VoiceOver, TalkBack |` to the deferred table, then
   `pnpm exec prettier --write docs/BACKLOG.md`
-- [ ] T033 Run the full checks once: `dotnet format backend/VoxLib.slnx --verify-no-changes`,
+- [x] T033 Run the full checks once: `dotnet format backend/VoxLib.slnx --verify-no-changes`,
   `dotnet test backend/VoxLib.slnx`, `pnpm --filter frontend test:unit`, `pnpm format:check && pnpm
   lint && pnpm build`, and the whole browser suite `pnpm --filter frontend test:a11y` (restart the
   API first: the account rate limit is in memory). Fix anything this feature broke; record anything
   T002 found already failing
-- [ ] T034 Screenshots, checked by eye (owner rule): write a throwaway Playwright script under
+- [x] T034 Screenshots, checked by eye (owner rule): write a throwaway Playwright script under
   `frontend/test-results/016-screens/` (gitignored, never committed) that, signed in as in
   `session-fixture.ts` with some history in the eight-chapter book (listen to «Частина 1, розділ 2»
   and «Вступ», jump once with the slider), captures at 1440 × 900, 1024 × 768 and 390 × 844, full
@@ -525,7 +525,7 @@ from the book page's own section, by pointer and by keyboard; «Слухати �
   the bar appeared, colour that leaves the roles. Fix what is wrong and capture again. List in
   `manual-verification.md` the date, the widths and "checked by eye, nothing wrong" or what was
   fixed
-- [ ] T035 Tick every task here, and commit `docs(web): record the 016 verification`
+- [x] T035 Tick every task here, and commit `docs(web): record the 016 verification`
 
 ---
 

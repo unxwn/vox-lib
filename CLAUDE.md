@@ -383,6 +383,21 @@ just added>`, and restart the dev server rather than hunting the CSS. Touching t
   `player-close.spec.ts` allows that one reason for that one node and measures its pair from
   computed style.
 
+- **A chapter is named only through `frontend/src/player/chapterNames.ts`, and a place is drawn with
+  « · » and heard with «, ».** The module owns the title, the words for a chapter that has gone
+  («розділ, якого вже немає») and the one-chapter rule (a book of one chapter names no chapter), so no
+  text asks for a position number. `Separated` draws the pieces, with the dot `aria-hidden` and the
+  comma as `.visually-hidden-inline`, inside one wrapping `<span>`: the absolutely positioned
+  `.visually-hidden` and a flex container around loose text both make a browser put a space in the
+  accessible name («27:10 , Частина 1»). A spec reads such text with `heardText` from `support.ts`,
+  never `textContent`, and reads a list of them with `heardTexts`, which takes them in one go. The book
+  page's chapter rows carry `id="chapter-<position>"`; the arrival mark follows the router's hash after
+  hydration, because `:target` does not follow `pushState`, and its rule is written with two classes so
+  the playing row's `border-color` does not repaint it. A history entry is a stretched link with
+  «Слухати звідси» lifted above it (the `BookCard` gotcha applies), so a spec clicks the details line
+  by coordinates, and a pause is held back two minutes, so a spec flushes with `pagehide` before it
+  looks for a segment.
+
 ## What this project is
 
 **vox-lib is an audiobook library website.** It is intended to grow into a real,

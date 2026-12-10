@@ -216,10 +216,11 @@ a {
  * when it builds an accessible name, so «27:10» followed by a hidden comma
  * came out as «27:10 , Частина 1». This one stays inline, so the name is
  * exactly the words and the comma; it is clipped, and its own width is taken
- * back so nothing is left blank where it is.
+ * back (a comma and a space in the site's face are 0.52em) so nothing is left
+ * blank where it is.
  */
 .visually-hidden-inline {
-  margin-inline-end: -1ch;
+  margin-inline-end: -0.52em;
   clip-path: inset(50%);
   white-space: nowrap;
 }
