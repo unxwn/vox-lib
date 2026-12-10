@@ -60,6 +60,23 @@ public sealed class UploadRecordingsCommandTests : IDisposable
             .First(book => book!["slug"]!.GetValue<string>() == slug)!["chapters"]!.AsArray();
 
     [Fact]
+    public void The_repository_root_is_found_from_the_project_directory_dotnet_run_starts_in()
+    {
+        Directory.CreateDirectory(Path.Combine(_directory, "backend"));
+        File.WriteAllText(Path.Combine(_directory, "backend", "VoxLib.slnx"), "<Solution />");
+        var project = Directory.CreateDirectory(
+            Path.Combine(_directory, "backend", "src", "VoxLib.Api")).FullName;
+
+        Assert.Equal(_directory, UploadRecordingsCommand.RepositoryRoot(project));
+    }
+
+    [Fact]
+    public void Without_a_repository_above_the_start_directory_is_kept()
+    {
+        Assert.Equal(_directory, UploadRecordingsCommand.RepositoryRoot(_directory));
+    }
+
+    [Fact]
     public async Task Files_with_unpadded_numbers_are_taken_in_number_order_not_name_order()
     {
         // 1, 10, 11, 2 ... is the name order; chapter 2 must still get 2.mp3.

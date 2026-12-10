@@ -545,6 +545,11 @@ static async Task<int?> PrepareAsync(WebApplication app, string[] args)
                 return await ReleaseCommand.RunAsync(app.Services, Console.Out);
 
             case CommandLine.Kind.UploadRecordings:
+                // The books path and the owner's folder are relative to the
+                // repository root, and dotnet run starts in the project directory.
+                Directory.SetCurrentDirectory(
+                    UploadRecordingsCommand.RepositoryRoot(Directory.GetCurrentDirectory()));
+
                 return await UploadRecordingsCommand.RunAsync(
                     app.Services.GetRequiredService<IAudioStorage>(),
                     args[1..],

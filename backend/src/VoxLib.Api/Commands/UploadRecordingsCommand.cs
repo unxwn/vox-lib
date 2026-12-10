@@ -29,6 +29,25 @@ public static class UploadRecordingsCommand
     /// <summary>Relative to the repository root, where the owner runs the command.</summary>
     public const string DefaultBooksPath = "backend/src/VoxLib.Dal/Seed/books.json";
 
+    /// <summary>
+    /// The nearest directory from <paramref name="start"/> upwards that holds
+    /// <c>backend/VoxLib.slnx</c>, or <paramref name="start"/> when none does.
+    /// <c>dotnet run --project</c> starts the process in the project directory,
+    /// not where the owner typed the command, so relative paths need this.
+    /// </summary>
+    public static string RepositoryRoot(string start)
+    {
+        for (var directory = new DirectoryInfo(start); directory is not null; directory = directory.Parent)
+        {
+            if (File.Exists(Path.Combine(directory.FullName, "backend", "VoxLib.slnx")))
+            {
+                return directory.FullName;
+            }
+        }
+
+        return start;
+    }
+
     private static readonly JsonSerializerOptions WriteOptions = new()
     {
         WriteIndented = true,
