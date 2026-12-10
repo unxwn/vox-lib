@@ -85,6 +85,13 @@ feature. VoiceOver on iOS and TalkBack on Android, each journey recorded in that
   and spends the 100 free compute hours, after which Neon suspends it until the month ends and
   the site is down. A fixed 2 CU on the free plan would make that worse, spending the hours in
   about 50 awake hours. See the Neon line of «What it costs» in `docs/DEPLOYMENT.md`.
+- **Move the services off the owner's personal accounts** (owner, 2026-12-10): while the site is in
+  development, Fly.io, Neon, Cloudflare R2, Brevo and GitHub run on the owner's own accounts and
+  personal mailbox, under the working name `vox-lib`, and the Brevo sender is that personal
+  address. The site itself shows «AUDIO library» for now. Later, together with the final brand name
+  and a domain: create a mailbox for the project, register or move each service to it under the
+  right names, authenticate the domain in Brevo and send from `no-reply@<domain>`, and point
+  `Feedback:Recipient` and the billing and failure notifications at it.
 
 ## Product: next features
 
