@@ -2134,11 +2134,13 @@
   border-radius: inherit;
 }
 
-.history-entry:hover {
+/* The card answers the pointer except over «Слухати звідси», which is its own
+   control and has its own hover. */
+.history-entry:hover:not(:has(.history-entry__play:hover)) {
   background-color: var(--surface);
 }
 
-.history-entry:hover .history-entry__link {
+.history-entry:hover:not(:has(.history-entry__play:hover)) .history-entry__link {
   text-decoration: underline;
   text-underline-offset: 0.2em;
 }

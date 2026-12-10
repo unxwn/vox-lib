@@ -135,6 +135,7 @@ test.describe('chapters named by their titles', () => {
       /^Пауза: Частина 1, розділ 2, 0:\d\d$/,
     )
     await expect(what.locator('[aria-hidden="true"]').first()).toHaveText('·')
+    await expect(what.locator('[lang]')).toHaveText([SECOND])
     await expect(
       segment.getByRole('button', { name: /^Слухати звідси: Частина 1, розділ 2, 0:\d\d$/ }),
     ).toBeVisible()
@@ -168,6 +169,8 @@ test.describe('chapters named by their titles', () => {
     await expect(wayBack).toBeVisible()
     await expect(wayBack).toHaveAccessibleName(/^Повернутися до 0:\d\d, Частина 1, розділ 2$/)
     expect(await heardText(wayBack)).toMatch(/^Повернутися до 0:\d\d, Частина 1, розділ 2$/)
+    // Only the title is in the book's language; the time stays in the page's.
+    await expect(wayBack.locator('[lang]')).toHaveText(SECOND)
     await expect(wayBack.locator('[aria-hidden="true"]').filter({ hasText: '·' })).toHaveCount(1)
     await expect
       .poll(async () => await said())

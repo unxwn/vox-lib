@@ -1,7 +1,7 @@
 import { Fragment, useId, useMemo, type MouseEvent, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import type { BookDetail } from '../api/catalogue'
-import { chapterHref } from '../catalogue/chapterAnchor'
+import { CHAPTER_ARRIVAL, chapterHref } from '../catalogue/chapterAnchor'
 import { PlaySmallIcon } from '../components/icons'
 import { Separated } from '../components/Separated'
 import { joinHeard, placePieces } from '../player/chapterNames'
@@ -78,16 +78,17 @@ export function HistoryList({
                   <Link
                     className="history-entry__link"
                     to={chapterHref(book.slug, playable ? place.chapterPosition : null)}
+                    state={CHAPTER_ARRIVAL}
                     onClick={follow}
                   >
                     {/* One item inside the flex link, so the pieces read as one sentence. */}
                     <span>
-                      {lead}: <Separated pieces={first} />
+                      {lead}: <Separated pieces={first} book={book} />
                       {after !== null && (
                         <>
                           <span className="history-entry__arrow" aria-hidden="true" />
                           <span className="visually-hidden">{HISTORY_TEXT.to}</span>
-                          <Separated pieces={after} />
+                          <Separated pieces={after} book={book} />
                         </>
                       )}
                     </span>

@@ -22,6 +22,35 @@ export function chapterHref(slug: string, position: number | null): string {
   return `/books/${encodeURIComponent(slug)}#${fragment}`
 }
 
+/**
+ * The state a link to a chapter carries (016 R10). A link to the address the page
+ * is already at is a REPLACE navigation in React Router, and so is told apart
+ * from an ordinary one only by this: arriving follows a link that carries it, on
+ * PUSH or on REPLACE, and never a reload or a step back or forward.
+ */
+export const CHAPTER_ARRIVAL = { chapterArrival: true } as const
+
+/** True for a location whose state is `CHAPTER_ARRIVAL`. */
+export function isChapterArrival(state: unknown): boolean {
+  return (
+    typeof state === 'object' &&
+    state !== null &&
+    (state as { chapterArrival?: unknown }).chapterArrival === true
+  )
+}
+
+/**
+ * Whether this navigation is a link followed inside the application: a PUSH, or
+ * a REPLACE that carries `CHAPTER_ARRIVAL`, which is what a history entry's link
+ * becomes when the page is already at its address (a second entry of the same
+ * chapter, or the player's list beside a page that shows the hash). A first
+ * load, back and forward are POP, and there the browser has already scrolled to
+ * the fragment and moved its focus start, and taking focus would fight it.
+ */
+export function isArrival(navigationType: string, state: unknown): boolean {
+  return navigationType === 'PUSH' || (navigationType === 'REPLACE' && isChapterArrival(state))
+}
+
 /** The position a hash names, `#chapter-3` giving 3, or null for anything else. */
 export function chapterFromHash(hash: string): number | null {
   const found = /^#chapter-([1-9]\d*)$/.exec(hash)

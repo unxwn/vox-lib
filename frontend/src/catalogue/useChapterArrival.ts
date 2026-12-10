@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { useLocation, useNavigationType } from 'react-router'
-import { CHAPTERS_ANCHOR_ID, chapterAnchorId, chapterFromHash } from './chapterAnchor'
+import { CHAPTERS_ANCHOR_ID, chapterAnchorId, chapterFromHash, isArrival } from './chapterAnchor'
 
 /**
  * What a book page's address points at (016 R9): a chapter's row for
@@ -25,16 +25,15 @@ export function arrivalTarget(hash: string): HTMLElement | null {
  *
  * Keyed on the navigation and not on the book, because a link from the book
  * page's own history section changes only the hash, leaving the page mounted.
- * Only on PUSH, which is a link followed inside the application: a first load,
- * back and forward are POP, and there the browser has already scrolled to the
- * fragment and moved its focus start, and taking focus would fight it.
+ * Acts on every press of such a link (`isArrival`), including one to the
+ * address the page is already at.
  */
 export function useChapterArrival(): void {
-  const { hash, key } = useLocation()
+  const { hash, key, state } = useLocation()
   const navigationType = useNavigationType()
 
   useEffect(() => {
-    if (navigationType !== 'PUSH') {
+    if (!isArrival(navigationType, state)) {
       return
     }
 

@@ -19,7 +19,7 @@ import { usePlayer, useWayBack } from './usePlayer'
  * as its ref detaches, which is before React removes it from the document.
  */
 export function WayBackControl({ fallback }: { fallback: RefObject<HTMLButtonElement | null> }) {
-  const { takeWayBack } = usePlayer()
+  const { takeWayBack, state } = usePlayer()
   const offer = useWayBack()
   const hadFocus = useRef(false)
 
@@ -53,7 +53,7 @@ export function WayBackControl({ fallback }: { fallback: RefObject<HTMLButtonEle
       onClick={takeWayBack}
     >
       <WayBackIcon size={20} direction={offer.direction} className="way-back__icon" />
-      <Separated pieces={offer.pieces} />
+      <Separated pieces={offer.pieces} book={state.book ?? undefined} />
     </button>
   )
 }

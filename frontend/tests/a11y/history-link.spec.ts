@@ -20,6 +20,7 @@ const POSITIONS = 'voxlib.pendingPositions'
 const SECOND = 'Частина 1, розділ 2'
 const ROW = '#chapter-3'
 const ENTRY = /^Слухали: Частина 1, розділ 2, 0:00 до 0:\d\d$/
+const PAUSE_ENTRY = /^Пауза: Частина 1, розділ 2, 0:\d\d$/
 const PLAY_FROM = /^Слухати звідси: Частина 1, розділ 2, 0:\d\d$/
 const BOOK_PATH = `/books/${BOOK}`
 
@@ -201,6 +202,36 @@ test.describe('a history entry leads to its chapter', () => {
     expect((await audioState(page)).time).toBeGreaterThanOrEqual(before)
   })
 
+  test('a second entry of the same chapter arrives as well, though the address does not change', async ({
+    page,
+  }) => {
+    await startChapter(page, SECOND)
+    await (await sectionLink(page)).click()
+    await expectArrived(page)
+
+    // Same address, so React Router makes this a replace; the row must still take focus.
+    const other = section(page).getByRole('link', { name: PAUSE_ENTRY }).first()
+
+    await other.scrollIntoViewIfNeeded()
+    await other.click()
+    await expect(page.locator(ROW)).toBeFocused()
+    await expectArrived(page)
+
+    // And the same entry again, after focus has gone elsewhere.
+    await page.getByRole('heading', { level: 1 }).focus()
+    await (await sectionLink(page)).click()
+    await expectArrived(page)
+  })
+
+  test('the player’s list arrives too, with the page already at the address', async ({ page }) => {
+    await startChapter(page, SECOND)
+    await (await sectionLink(page)).click()
+    await expectArrived(page)
+    await openHistory(page)
+    await entryLink(player(page)).click()
+    await expectArrived(page)
+  })
+
   test('«Слухати звідси» still plays from the place and does not navigate', async ({ page }) => {
     await openBook(page)
 
@@ -226,6 +257,23 @@ test.describe('a history entry leads to its chapter', () => {
     await expect.poll(async () => (await audioState(page)).paused, { timeout: 10_000 }).toBe(false)
     await expect(page).toHaveURL(new RegExp(`/books/${BOOK}$`))
     await expect(page.locator('.chapters__item--arrived')).toHaveCount(0)
+  })
+
+  test('the card answers the pointer, except over «Слухати звідси»', async ({ page }) => {
+    await openBook(page)
+
+    const entry = section(page)
+      .locator('.history-entry')
+      .filter({ has: page.getByRole('link', { name: ENTRY }) })
+      .first()
+    const link = entry.locator('.history-entry__link')
+    const underline = () => link.evaluate((element) => getComputedStyle(element).textDecorationLine)
+
+    await entry.scrollIntoViewIfNeeded()
+    await link.hover()
+    await expect.poll(underline).toBe('underline')
+    await entry.getByRole('button', { name: PLAY_FROM }).hover()
+    await expect.poll(underline).toBe('none')
   })
 
   test('the whole card is the link', async ({ page }) => {
