@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { readSession, useSession } from '../account/useSession'
 import { fetchBook, type BookSummary } from '../api/catalogue'
-import { listeningPosition, type ListeningPosition } from '../api/listening'
+import { listeningPosition, type ListeningPosition, type PositionResult } from '../api/listening'
 import { bookHref } from '../catalogue/book'
 import { formatRunningTime } from '../catalogue/runningTime'
 import { listen, listenKind, type ListenKind } from '../library/listenAction'
@@ -178,7 +178,9 @@ function useBadgeAction(book: BookSummary, loaded: boolean) {
 
   const signedIn = session.state === 'signedIn'
   const email = signedIn ? session.email : null
-  const position = heard?.slug === book.slug && signedIn ? heard.position : null
+  // A book closed in this visit is offered at the place it was closed at (015 FR-017).
+  const closed = player.closedPlace(book.slug)
+  const position = signedIn ? (closed ?? (heard?.slug === book.slug ? heard.position : null)) : null
 
   function warm() {
     if (email === null) {
@@ -187,7 +189,7 @@ function useBadgeAction(book: BookSummary, loaded: boolean) {
 
     if (!book.hasRecording) {
       saved.load(email)
-    } else if (!loaded) {
+    } else if (!loaded && closed === null) {
       void listeningPosition(book.slug).then((result) => {
         if (result.ok) {
           setHeard({ slug: book.slug, position: result.value })
@@ -235,7 +237,9 @@ function useBadgeAction(book: BookSummary, loaded: boolean) {
     // neither the chapters nor a position it can trust.
     const [detail, heardNow] = await Promise.all([
       fetchBook(book.slug),
-      listeningPosition(book.slug),
+      closed !== null
+        ? Promise.resolve<PositionResult>({ ok: true, value: closed })
+        : listeningPosition(book.slug),
     ])
 
     if (!detail.ok) {

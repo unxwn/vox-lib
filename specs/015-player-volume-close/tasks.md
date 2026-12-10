@@ -273,7 +273,7 @@ US2).
 
 ### Tests first
 
-- [ ] T015 [US2] Create `frontend/tests/a11y/player-close.spec.ts`, serial, one signed-in session
+- [x] T015 [US2] Create `frontend/tests/a11y/player-close.spec.ts`, serial, one signed-in session
   (`STATE = 'test-results/player-close-state.json'`, as T004). Constants: `REGION`, `BOOK_PATH`,
   `GRANT = /\/api\/books\/[^/]+\/chapters\/\d+\/recording$/`, `SESSION =
   /\/api\/account\/session$/`, `POSITION_PATH = \`/api/account/listening-positions/${BOOK}\``,
@@ -344,13 +344,13 @@ US2).
   view's «Пауза», close, `inSite(page, '/books')`; hover the book's card (the badge reads its
   continue word); press its badge: playback resumes with `currentTime >= 64`.
   Run it: it fails
-- [ ] T016 [P] [US2] In `frontend/tests/a11y/player-controls.spec.ts`, test «names every control as
+- [x] T016 [P] [US2] In `frontend/tests/a11y/player-controls.spec.ts`, test «names every control as
   the contract gives it, each once, in both states»: the dock has 6 buttons, texts `['1×',
   'Таймер', 'Нотатка', 'Зберегти', 'Крок', 'Закрити']`, names with «Закрити книжку» added last;
   replace `actions.getByRole('button').last()` named `/^Крок перемотки/` by `.nth(4)`; add that
   `.last()` is named «Закрити книжку» and has neither `aria-haspopup` nor `aria-pressed`. Grep the
   file for any other `toHaveCount(5)` on the dock and update it the same way. Run it: it fails
-- [ ] T017 [P] [US2] In `frontend/tests/a11y/player-layout.spec.ts`: in «fits 320 pixels without
+- [x] T017 [P] [US2] In `frontend/tests/a11y/player-layout.spec.ts`: in «fits 320 pixels without
   scrolling sideways on …», `expect(items.length).toBe(5)` becomes 6. Rewrite the SC-001 loop «keeps
   the dock to one row of equal items, none overflowing, at ${width} pixels» as «keeps the dock to
   equal items with whole words, one row from 40em and rows of three below, at ${width} pixels»
@@ -363,7 +363,7 @@ US2).
 
 ### Implementation
 
-- [ ] T018 [US2] In `frontend/src/player/PlayerProvider.tsx` (research R8, R9; data-model.md section
+- [x] T018 [US2] In `frontend/src/player/PlayerProvider.tsx` (research R8, R9; data-model.md section
   3):
   1. `ANNOUNCEMENTS.closed: (chapter: string, time: string) => \`Книжку закрито. Місце збережено:
      ${chapter}, ${time}.\`` and `ANNOUNCEMENTS.closedUnsaved: 'Книжку закрито.'`; import `clockTime`
@@ -385,20 +385,20 @@ US2).
   5. In `switchTo`, right after computing `newBook`, `closedPlaces.current.delete(target.book.slug)`
      (played again, FR-017).
   6. Context: `close`, `closedPlace` with doc comments, and in the value object.
-- [ ] T019 [P] [US2] In `frontend/src/catalogue/useSavedPosition.ts`, `useSavedPosition`: `const
+- [x] T019 [P] [US2] In `frontend/src/catalogue/useSavedPosition.ts`, `useSavedPosition`: `const
   closed = player.closedPlace(book.slug)`; `reads` also requires `closed === null`; before the
   `if (!reads)` return, when `closed !== null` and the session is signed in and the book is not
   loaded here, return `{ status: 'ready', position: closed, read: async () => ({ ok: true, value:
   closed }) }` (the `read` callback likewise returns it). Extend the doc comment with 015 FR-017
-- [ ] T020 [P] [US2] In `frontend/src/library/ContinueCard.tsx`: `const position =
+- [x] T020 [P] [US2] In `frontend/src/library/ContinueCard.tsx`: `const position =
   player.closedPlace(book.slug) ?? entry.position` (rename the destructured one to `entry.position`
   use), used for `saved`, the name, `listenKind` and `listen`. One comment line naming 015 FR-017
-- [ ] T021 [P] [US2] In `frontend/src/components/BookCard.tsx`, `useBadgeAction`: `const closed =
+- [x] T021 [P] [US2] In `frontend/src/components/BookCard.tsx`, `useBadgeAction`: `const closed =
   player.closedPlace(book.slug)`; `position` is `signedIn ? (closed ?? (heard?.slug === book.slug ?
   heard.position : null)) : null`; `warm()` skips the read when `closed !== null`; `pressListen()`
   uses `{ ok: true, value: closed }` in place of `listeningPosition(book.slug)` when `closed !==
   null`. One comment line naming 015 FR-017
-- [ ] T022 [US2] In `frontend/src/player/Player.tsx` (research R10, contracts/ui.md sections 2 and
+- [x] T022 [US2] In `frontend/src/player/Player.tsx` (research R10, contracts/ui.md sections 2 and
   3):
   1. Generalise `useKeepContentAboveTheBar`: `room` becomes `${window.innerHeight -
      element.getBoundingClientRect().top}px` while the element is `position: fixed` (for the bar,
@@ -426,7 +426,7 @@ US2).
      dock's comment to list six items and 015 FR-013.
   9. Update the component's doc comment: the second exception to "never moves focus" is closing the
      book, which moves it to the page's heading (015 FR-018).
-- [ ] T023 [US2] Styles in `frontend/src/styles/player.css`: `.player-dock` from 40em `max-width:
+- [x] T023 [US2] Styles in `frontend/src/styles/player.css`: `.player-dock` from 40em `max-width:
   32rem` (replace the 30rem, with the arithmetic of research R7 in the comment); in the existing
   `@media (max-width: 39.99em)` dock block, `.player-dock { justify-content: center; row-gap:
   var(--space-1); }` and `.dock-item { flex: 0 0 calc((100% - 2 * 2px) / 3); }`, and rewrite the
@@ -436,7 +436,7 @@ US2).
   animation: player-closed-in 200ms ease-out; } @keyframes player-closed-in { from { opacity: 0;
   transform: translateY(0.5rem); } } }`; `@media (forced-colors: active) { .player-closed {
   border-color: CanvasText; } }`. Tokens only. Restart `pnpm dev`
-- [ ] T024 [US2] Run `pnpm --filter frontend exec playwright test tests/a11y/player-close.spec.ts
+- [x] T024 [US2] Run `pnpm --filter frontend exec playwright test tests/a11y/player-close.spec.ts
   tests/a11y/player-controls.spec.ts tests/a11y/player-layout.spec.ts tests/a11y/player.spec.ts
   tests/a11y/home-continue.spec.ts tests/a11y/library.spec.ts tests/a11y/book-progress.spec.ts
   tests/a11y/account-sign-out.spec.ts tests/a11y/player-sleep-timer.spec.ts`; fix until green;

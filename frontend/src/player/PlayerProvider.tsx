@@ -9,6 +9,7 @@ import {
 } from 'react'
 import type { BookDetail } from '../api/catalogue'
 import { useSession } from '../account/useSession'
+import type { ListeningPosition } from '../api/listening'
 import { useHistoryActions } from '../history/HistoryProvider'
 import { readOwnPlace } from '../history/device'
 import { isJump, samePlace, type JumpCause, type Place } from '../history/places'
@@ -50,6 +51,7 @@ import {
   type SleepTimer,
   type SleepTimerView,
 } from './sleepTimer'
+import { clockTime } from './timeInWords'
 import {
   DEFAULT_VOLUME,
   fromSlider,
@@ -456,6 +458,21 @@ export type PlayerContextValue = {
    * and removes the player. For after signing out.
    */
   clear: () => void
+  /**
+   * Ends listening to the book (015 FR-015): stops, saves the place at once as
+   * leaving the page does, ends the sleep timer and the way back, and removes
+   * the player. Returns what was said, for the message that shows it, or null
+   * when nothing was loaded. Only ever from a person's action.
+   */
+  close: () => { text: string } | null
+  /**
+   * The place a book was closed at, for the rest of the visit, or null (015
+   * FR-017). It wins over every read of the book's saved place until the book
+   * is played again or the listener signs out, because a read made a moment
+   * after closing can arrive before the save, and a list read when its page
+   * opened is older still.
+   */
+  closedPlace: (slug: string) => ListeningPosition | null
 }
 
 export const PlayerContext = createContext<PlayerContextValue | null>(null)
@@ -479,6 +496,11 @@ export const ANNOUNCEMENTS = {
   signedOut: 'Сеанс завершився. Увійдіть, щоб слухати далі.',
   sleepTimerStopped: 'Таймер сну зупинив відтворення.',
   sleepTimerOff: 'Таймер сну вимкнено.',
+  /** «Книжку закрито. Місце збережено: Вступ, 12:05.», said once as the player goes (015 FR-019). */
+  closed: (chapter: string, time: string) =>
+    `Книжку закрито. Місце збережено: ${chapter}, ${time}.`,
+  /** With the session ended nothing is saved, so nothing is said to have been. */
+  closedUnsaved: 'Книжку закрито.',
   /** «Можна повернутися до 27:10, розділ 4.», said once after a jump. */
   wayBack: offerSentence,
   /** «Продовжено з іншого пристрою. Можна повернутися до 0:30, розділ 1.» */
@@ -630,6 +652,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
    */
   const noteEpoch = useRef(0)
   const lastKnownTime = useRef(0)
+  /** Where each book was closed, for the rest of the visit (015 R9). */
+  const closedPlaces = useRef(new Map<string, ListeningPosition>())
   /** True once the last chapter has played to its end, until anything moves the position. */
   const finished = useRef(false)
   /**
@@ -1094,6 +1118,10 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       // Another book is never a jump: its way back is gone, and a sentence
       // still waiting for the old book's jump is never said.
       const newBook = loaded.current !== null && loaded.current.book.slug !== target.book.slug
+
+      // Played again: its place is the player's from here on, not the one it was
+      // closed at (015 FR-017).
+      closedPlaces.current.delete(target.book.slug)
 
       if (newBook) {
         wayBack.set(cleared())
@@ -1702,7 +1730,14 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     await Promise.all([sync.flush(), history.flush()])
   }, [history, pause, sync])
 
-  const clear = useCallback(() => {
+  /**
+   * Everything that puts the player back to nothing loaded, shared by `clear`
+   * and `close`: the element is emptied, every ref and store forgets the book,
+   * the timer and the way back go, and the player is removed from the page.
+   * What it leaves alone is what signing out adds and closing must not do: the
+   * account's undelivered positions and history, and what the live region says.
+   */
+  const unload = useCallback(() => {
     const audio = audioRef.current
 
     loadToken.current++
@@ -1716,8 +1751,6 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     startOnMetadata.current = null
     finished.current = false
     addresses.reset()
-    sync.forget()
-    recordNow((owner) => history.forget(owner))
     wayBack.set(cleared())
     wayBackPending.current = null
     lastTick.current = null
@@ -1734,10 +1767,91 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     progress.set(0, 0)
     // The speed belongs to the device, not to the session, so it outlives one.
     setState({ ...IDLE, rate: rate.current })
+  }, [addresses, applySleep, previewer, progress, restoreVolume, wayBack])
+
+  const clear = useCallback(() => {
+    sync.forget()
+    recordNow((owner) => history.forget(owner))
+    closedPlaces.current.clear()
+    unload()
     window.clearTimeout(repeatTimer.current)
     spoken.current = ''
     setAnnouncement('')
-  }, [addresses, applySleep, history, previewer, progress, recordNow, restoreVolume, sync, wayBack])
+  }, [history, recordNow, sync, unload])
+
+  /**
+   * Closes the book (015 R8). The place is saved here and the pause recorded
+   * here, because the element's own events find nothing loaded once `unload`
+   * has run and would do neither. The save is the one leaving the page makes,
+   * queued on the device first and sent with `keepalive`, so a press on a slow
+   * connection does not wait for it: the player goes at once. The closed place
+   * is kept for the rest of the visit (R9), but only with an account, and what
+   * is said says "saved" only then, because with the session ended nothing is
+   * sent, and the place queued when it ended is what the next sign-in sends.
+   */
+  const close = useCallback((): { text: string } | null => {
+    const current = loaded.current
+    const audio = audioRef.current
+
+    if (current === null) {
+      return null
+    }
+
+    // The freshest place there is: the element's own, when it holds this
+    // chapter and nothing is waiting to be applied. Otherwise the place the
+    // player was asked to start from is the one that stands.
+    if (
+      audio !== null &&
+      !switching.current &&
+      startOnMetadata.current === null &&
+      audio.readyState > 0
+    ) {
+      lastKnownTime.current = audio.currentTime
+    }
+
+    const place = placeOf()
+    const wasPlaying = wantsToPlay.current
+    const title = titleOf(current)
+    const account = accountRef.current
+
+    wantsToPlay.current = false
+    applySleep(TIMER_OFF)
+    void sync.save({ keepalive: true })
+    recordNow((owner) => {
+      if (wasPlaying && place !== null) {
+        history.record.paused(owner, place)
+      }
+
+      history.record.bookChanged()
+    })
+    void history.flush()
+
+    if (account !== null && place !== null) {
+      closedPlaces.current.set(current.book.slug, {
+        chapterPosition: place.chapterPosition,
+        offsetSeconds: place.offsetSeconds,
+        finished: finished.current,
+        updatedAt: new Date().toISOString(),
+        deviceId: null,
+      })
+    }
+
+    unload()
+
+    const text =
+      account !== null && place !== null
+        ? ANNOUNCEMENTS.closed(title, clockTime(place.offsetSeconds))
+        : ANNOUNCEMENTS.closedUnsaved
+
+    announce(text)
+
+    return { text }
+  }, [announce, applySleep, history, placeOf, recordNow, sync, unload])
+
+  const closedPlace = useCallback(
+    (slug: string): ListeningPosition | null => closedPlaces.current.get(slug) ?? null,
+    [],
+  )
 
   // The preview element is attached to its player once it exists. The player's
   // own place is not the preview's, so when one ends by itself a platform that
@@ -2231,6 +2345,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         announce,
         pauseAndSave,
         clear,
+        close,
+        closedPlace,
       }}
     >
       {children}

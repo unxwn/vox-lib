@@ -497,7 +497,7 @@ test.describe('notes, signed in', () => {
   })
 
   for (const width of [320, 390]) {
-    test(`at ${width} pixels the dock holds five items on one row, and the composer rises from the bottom`, async ({
+    test(`at ${width} pixels the dock holds six items in two rows of three, and the composer rises from the bottom`, async ({
       page,
     }) => {
       await page.setViewportSize({ width, height: 844 })
@@ -507,8 +507,9 @@ test.describe('notes, signed in', () => {
         .locator('.player-dock .dock-item')
         .evaluateAll((items) => items.map((item) => Math.round(item.getBoundingClientRect().top)))
 
-      expect(row).toHaveLength(5)
-      expect(new Set(row).size, 'one row').toBe(1)
+      // 015 clarification 1: below 40em the row is two rows of three.
+      expect(row).toHaveLength(6)
+      expect(new Set(row).size, 'two rows').toBe(2)
 
       await dockNote(page).click()
 

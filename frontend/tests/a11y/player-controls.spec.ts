@@ -292,13 +292,14 @@ test.describe('the player controls, signed in', () => {
     // this order, each named for its state. Saving to the library (008) is a
     // toggle among them and is not in the bar.
     const actions = expanded.getByRole('group', { name: 'Дії програвача' })
-    await expect(actions.getByRole('button')).toHaveCount(5)
+    await expect(actions.getByRole('button')).toHaveCount(6)
     await expect(actions.getByRole('button')).toHaveText([
       '1×',
       'Таймер',
       'Нотатка',
       'Зберегти',
       'Крок',
+      'Закрити',
     ])
     const names = [
       'Швидкість: 1×',
@@ -306,6 +307,7 @@ test.describe('the player controls, signed in', () => {
       'Нотатка',
       'Зберегти в мою бібліотеку',
       'Крок перемотки: назад 10 секунд, вперед 10 секунд',
+      'Закрити книжку',
     ]
     for (const [at, name] of names.entries()) {
       await expect(actions.getByRole('button').nth(at)).toHaveAccessibleName(name)
@@ -318,7 +320,11 @@ test.describe('the player controls, signed in', () => {
       await expect(actions.getByRole('button').nth(opens)).toHaveAttribute('aria-expanded', 'false')
     }
     await expect(actions.getByRole('button').nth(3)).toHaveAttribute('aria-pressed', 'false')
-    await expect(actions.getByRole('button').last()).toHaveAccessibleName(/^Крок перемотки/)
+    await expect(actions.getByRole('button').nth(4)).toHaveAccessibleName(/^Крок перемотки/)
+    // Closing opens nothing and is no toggle (015 FR-013).
+    await expect(actions.getByRole('button').last()).toHaveAccessibleName('Закрити книжку')
+    await expect(actions.getByRole('button').last()).not.toHaveAttribute('aria-haspopup')
+    await expect(actions.getByRole('button').last()).not.toHaveAttribute('aria-pressed')
     await expect(
       region.locator('.player__bar').getByRole('button', { name: /збере/i }),
     ).toHaveCount(0)

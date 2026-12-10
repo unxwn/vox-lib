@@ -693,8 +693,10 @@
 /* --- The dock ------------------------------------------------------------- */
 
 /*
- * One row of equal items under the transport (011 research R6): speed, timer,
- * the note for a signed-in listener, save, skip step.
+ * Equal items under the transport (011 research R6): speed, timer, the note for
+ * a signed-in listener, save, skip step, and last «Закрити» (015 FR-013). One
+ * row from 40em; below it rows of three, see the block at the end of this
+ * section.
  * Items that share the row equally and may shrink to nothing (`flex: 1 1 0`
  * and `min-width: 0`) and a word that never wraps, so the row is one line at
  * any width from 320px, and every item is as tall as the next whatever it
@@ -712,7 +714,7 @@
   gap: 0 var(--space-1);
   box-sizing: border-box;
   width: 100%;
-  max-width: 30rem;
+  max-width: 32rem;
   padding: calc(var(--space-1) * 1.5);
   background-color: var(--surface-sunk);
   border: 1px solid var(--border-structural);
@@ -816,13 +818,20 @@
 }
 
 /*
+ * From 40em six items share one row inside `max-width: 32rem`: (512 - 12 - 2 -
+ * 20) / 6 = 79.7px each, against the 77.5px «Збережено» needs at 12px (73.5 and
+ * its 4px of padding; research R7). At the old 30rem they were 74px and the
+ * word was cut.
+ *
  * On a phone the panel gives up its side padding to the dock, which then
- * reaches across the whole panel, and the dock's own padding and gaps shrink:
- * five items at 320px have 57px each, and «Зберегти» at 11px is 54px wide.
- * Below 22em the words are 11px for the same reason; from there up they are
- * 12px, and the longest, «Зберегти», is 60px against the 63px item at 352px.
- * That is also why the skip item says «Крок» and not «Перемотка», which is
- * 71px at 12px and fits no phone.
+ * reaches across the whole panel, and the dock's own padding and gaps shrink.
+ * Six items in one row would be 59px each at 390px, and «Зберегти» needs 64 and
+ * «Збережено» 78, so below 40em the dock is rows of three equal items, centred,
+ * so six are 3 + 3 and five (no note item) are 3 + 2: at 320px an item is about
+ * 94px. That ends the 011 clip too, where five items at 320px were 57px and a
+ * saved book's «Збережено» was cut to an ellipsis. Below 22em the words are
+ * 11px; from there up they are 12px. That is also why the skip item says «Крок»
+ * and not «Перемотка», which is 71px at 12px and fits no phone.
  */
 @media (max-width: 39.99em) {
   .player__layout {
@@ -835,8 +844,14 @@
 
   .player-dock {
     column-gap: 2px;
+    row-gap: var(--space-1);
+    justify-content: center;
     width: calc(100% + 2 * var(--space-2));
     padding: var(--space-1);
+  }
+
+  .dock-item {
+    flex: 0 0 calc((100% - 2 * 2px) / 3);
   }
 }
 
@@ -847,6 +862,52 @@
 
   .dock-item__word--counting::after {
     font-size: 0.6875rem;
+  }
+}
+
+/* --- The closing message (015) --------------------------------------------- */
+
+/*
+ * What closing the book says, for six seconds where the player was (015
+ * FR-019). Opaque like every region that holds text, with no control in it, and
+ * not live: the provider's region says it. `Player` keeps the end of the page
+ * and any focused element clear of it, as it does for the bar.
+ */
+.player-closed {
+  position: fixed;
+  inset-inline: 0;
+  bottom: var(--space-4);
+  z-index: 1;
+  box-sizing: border-box;
+  width: fit-content;
+  max-width: min(30rem, calc(100% - 2 * var(--space-4)));
+  margin: 0 auto;
+  padding: var(--space-3) var(--space-4);
+  color: var(--text);
+  font-size: var(--text-sm);
+  text-align: center;
+  background-color: var(--surface-raised);
+  border: 1px solid var(--border-structural);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-region);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .player-closed {
+    animation: player-closed-in 200ms ease-out;
+  }
+
+  @keyframes player-closed-in {
+    from {
+      opacity: 0;
+      transform: translateY(0.5rem);
+    }
+  }
+}
+
+@media (forced-colors: active) {
+  .player-closed {
+    border-color: CanvasText;
   }
 }
 

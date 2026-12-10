@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react'
 import { Link, useLocation } from 'react-router'
 import {
+  CloseIcon,
   CollapseIcon,
   ExpandIcon,
   NextChapterIcon,
@@ -11,6 +12,7 @@ import {
 import { SaveToggle } from '../library/SaveToggle'
 import { NoteDockItem } from '../notes/NoteSheet'
 import { ChaptersAndNotes } from '../notes/NotesTab'
+import { DockItem } from './DockItem'
 import { ANNOUNCEMENTS, problemText } from './PlayerProvider'
 import { SkipStepControl } from './PlayerSettings'
 import { PositionSlider } from './PositionSlider'
@@ -30,10 +32,12 @@ import { WayBackControl } from './WayBackControl'
  * A named section, so it is a landmark (FR-004), rendered only once something
  * has been loaded in this visit. It never moves focus (FR-031): not on
  * appearing, not on a chapter change, not on finishing, not on an error, and
- * not on expanding or collapsing, which leave focus on the toggle. The one
+ * not on expanding or collapsing, which leave focus on the toggle. The first
  * exception is a request from the book page's start controls (014 FR-006): the
  * view opens, focus goes to its heading, and when the view closes, by any
- * route, focus goes back to the control that asked, if it is still there.
+ * route, focus goes back to the control that asked, if it is still there. The
+ * second is closing the book (015 FR-018): the player goes and focus moves to
+ * the page's main heading, because the control that was focused goes with it.
  *
  * **No control exists twice.** While the view is open the bar renders none of
  * its transport or speed controls, because the view has them; below `40em` the
@@ -63,6 +67,11 @@ export function Player() {
   const focusHeading = useRef(false)
   const viewId = useId()
   const [expanded, setExpanded] = useState(false)
+  // What closing the book said, shown for a few seconds where the player was
+  // (015 FR-019), and whether focus is still owed to the page's heading.
+  const [notice, setNotice] = useState<{ text: string; key: number } | null>(null)
+  const noticeRef = useRef<HTMLParagraphElement>(null)
+  const focusPage = useRef(false)
   const short = useShortViewport()
   const wayBackOffered = useWayBack() !== null
 
@@ -71,6 +80,11 @@ export function Player() {
   // Sign-out removes the player, and a player that comes back starts closed.
   if (book === null && expanded) {
     setExpanded(false)
+  }
+
+  // A book that starts again ends the message at once.
+  if (book !== null && notice !== null) {
+    setNotice(null)
   }
 
   // Following a link, the bar's «Увійти» among them, leads to a page the view
@@ -84,6 +98,7 @@ export function Player() {
   }
 
   useKeepContentAboveTheBar(region, book !== null)
+  useKeepContentAboveTheBar(noticeRef, book === null && notice !== null)
   // Only while the view covers the page. At a short viewport the bar and the
   // view are in flow, cover nothing, and leave the page as reachable as ever.
   useInertPage(book !== null && expanded && !short)
@@ -129,8 +144,35 @@ export function Player() {
     }
   }, [expanded])
 
+  // After the return-focus effect, for the same reason: the page is inert while
+  // the view is open, and React lifts that in this commit's cleanups before any
+  // of these setups run, so the heading can take focus.
+  useEffect(() => {
+    if (book === null && focusPage.current) {
+      focusPage.current = false
+      focusMainHeading()
+    }
+  }, [book])
+
+  // The message goes by itself.
+  useEffect(() => {
+    if (notice === null) {
+      return
+    }
+
+    const timer = window.setTimeout(() => setNotice(null), NOTICE_MS)
+
+    return () => window.clearTimeout(timer)
+  }, [notice])
+
   if (book === null) {
-    return null
+    // Not live: the provider's region already said it, as the bar's status
+    // lines are not live either, so it would be said twice.
+    return notice === null ? null : (
+      <p key={notice.key} ref={noticeRef} className="player-closed">
+        {notice.text}
+      </p>
+    )
   }
 
   const chapters = book.chapters
@@ -186,6 +228,22 @@ export function Player() {
     if (wasInView && returnFocus.current === null) {
       toggleButton.current?.focus()
     }
+  }
+
+  // The view's own focus is not owed anywhere after this: the page's heading
+  // takes it (015 FR-018), and the control that opened the view is not asked.
+  function closeBook() {
+    returnFocus.current = null
+    focusHeading.current = false
+
+    const outcome = player.close()
+
+    if (outcome === null) {
+      return
+    }
+
+    focusPage.current = true
+    setNotice({ text: outcome.text, key: Date.now() })
   }
 
   return (
@@ -412,11 +470,13 @@ export function Player() {
                     <VolumeControl variant="view" />
 
                     {/*
-                      The dock (011 research R6): one row of equal items, each
-                      an icon above the word that says its state. Speed, timer
-                      and skip step open a sheet of one shape; Save is a toggle.
-                      The note item is there for a signed-in listener only (FR-021),
-                      between the timer and Save.
+                      The dock (011 research R6): equal items, each an icon above
+                      the word that says its state, in one row from 40em and in
+                      rows of three below it (015 FR-013). Speed, timer and skip
+                      step open a sheet of one shape; Save is a toggle; «Закрити»
+                      is neither and is always last. The note item is there for
+                      a signed-in listener only (FR-021), between the timer and
+                      Save.
                     */}
                     <div className="player-dock" role="group" aria-label="Дії програвача">
                       <SpeedControl variant="dock" />
@@ -424,6 +484,12 @@ export function Player() {
                       <NoteDockItem book={book} fallback={toggleButton} />
                       <SaveToggle slug={book.slug} variant="dock" />
                       <SkipStepControl />
+                      <DockItem
+                        icon={<CloseIcon size={22} className="dock-item__icon" />}
+                        word={<span className="dock-item__word">Закрити</span>}
+                        name="Закрити книжку"
+                        onClick={closeBook}
+                      />
                     </div>
                   </div>
                 </div>
@@ -513,13 +579,38 @@ function ViewPosition({
   )
 }
 
+/** How long the closing message stays (015 FR-019). */
+const NOTICE_MS = 6000
+
 /**
- * While the bar is fixed to the bottom of the viewport, the body's bottom
- * padding is its height, so the end of the page, the footer included, scrolls
- * clear of it; and the document's scroll padding is the same, so an element
- * that takes focus is never scrolled underneath it (WCAG 2.4.11). When the bar
- * is static, at short viewports, it covers nothing and both are dropped, as
- * they are when there is no player at all.
+ * Focus for a page that has just lost the player's control: its first main
+ * heading, made focusable by script, or the main content if it has none.
+ */
+function focusMainHeading() {
+  const main = document.getElementById('main')
+  const heading = main?.querySelector<HTMLElement>('h1') ?? null
+
+  if (heading !== null) {
+    if (!heading.hasAttribute('tabindex')) {
+      heading.setAttribute('tabindex', '-1')
+    }
+
+    heading.focus()
+  } else {
+    main?.focus()
+  }
+}
+
+/**
+ * While the bar, or the closing message that takes its place, is fixed to the
+ * viewport, the body's bottom padding reaches from the element's top to the
+ * bottom of the viewport, so the end of the page, the footer included, scrolls clear of it;
+ * and the document's scroll padding is the same, so an element that takes focus
+ * is never scrolled underneath it (WCAG 2.4.11). That is the element's height
+ * plus the gap between it and the viewport's bottom: for the bar, whose bottom
+ * is the viewport's, its height. When the element is static, at short
+ * viewports, it covers nothing and both are dropped, as they are when there is
+ * nothing to keep clear of.
  */
 function useKeepContentAboveTheBar(region: React.RefObject<HTMLElement | null>, present: boolean) {
   useEffect(() => {
@@ -533,9 +624,10 @@ function useKeepContentAboveTheBar(region: React.RefObject<HTMLElement | null>, 
     const body = document.body
 
     const update = () => {
+      const box = element.getBoundingClientRect()
       const room =
         getComputedStyle(element).position === 'fixed'
-          ? `${element.getBoundingClientRect().height}px`
+          ? `${box.height + Math.max(0, window.innerHeight - box.bottom)}px`
           : ''
 
       root.style.scrollPaddingBottom = room

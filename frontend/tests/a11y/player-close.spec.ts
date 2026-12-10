@@ -1,0 +1,546 @@
+import AxeBuilder from '@axe-core/playwright'
+import { expect, test, type Page } from '@playwright/test'
+import { luminanceOf } from './colour'
+import { setPosition } from './library-fixture'
+import { BOOK, uncheckedContrast } from './pages'
+import { signIn } from './session-fixture'
+import { collapsePlayer, expandPlayer, expectListenName, waitForHydration } from './support'
+
+/**
+ * Closing the current book (015 US2), against the real stack: «Закрити», the
+ * last item of the expanded view's dock, stops, saves, unloads and removes the
+ * player, moves focus to the page's heading, says and shows the closing, and
+ * offers the closed place for the rest of the visit.
+ *
+ * Serial, with one session for the file, because signing in goes through a
+ * mailbox and is slow. A `goto` ends the visit and with it the closed place, so
+ * anything that must see the closed place moves in-site (`inSite`).
+ */
+
+const STATE = 'test-results/player-close-state.json'
+const REGION = 'section[aria-label="Програвач"]'
+const BOOK_PATH = `/books/${BOOK}`
+const GRANT = /\/api\/books\/[^/]+\/chapters\/\d+\/recording$/
+const SESSION = /\/api\/account\/session$/
+const POSITION_PATH = `/api/account/listening-positions/${BOOK}`
+const TITLE = 'Стратегія і тактика лідерства'
+
+function region(page: Page) {
+  return page.getByRole('region', { name: 'Програвач' })
+}
+
+function closeItem(page: Page) {
+  return region(page)
+    .getByRole('group', { name: 'Дії програвача' })
+    .getByRole('button', { name: 'Закрити книжку', exact: true })
+}
+
+/** Presses the book page's first listening button and waits for the sound. */
+async function listen(page: Page) {
+  await page.getByRole('main').locator('.listen__button').first().click()
+  await expect
+    .poll(() => page.evaluate(() => document.querySelector('audio')?.paused), { timeout: 10_000 })
+    .toBe(false)
+  await expandPlayer(page)
+}
+
+/**
+ * Opens the book page and starts its first chapter, whatever place an earlier
+ * test left saved. The view the press opened (014 FR-006) is left open.
+ */
+async function start(page: Page) {
+  await page.goto(BOOK_PATH)
+  await waitForHydration(page)
+  await expect(page.locator('.session-menu__slot[data-session="signedIn"]')).toBeAttached()
+  await page.getByRole('main').getByRole('button', { name: 'Слухати розділ Вступ' }).click()
+  await expect
+    .poll(() => page.evaluate(() => document.querySelector('audio')?.paused), { timeout: 10_000 })
+    .toBe(false)
+  await expandPlayer(page)
+}
+
+/** Lets the element play on to `seconds` and past it. */
+async function playTo(page: Page, seconds: number) {
+  await page.evaluate((at) => {
+    document.querySelector('audio')!.currentTime = at
+  }, seconds)
+  await expect
+    .poll(() => page.evaluate(() => document.querySelector('audio')!.currentTime), {
+      timeout: 10_000,
+    })
+    .toBeGreaterThanOrEqual(seconds)
+}
+
+/** Pauses from the view, then puts the paused element at exactly `seconds`. */
+async function pauseAt(page: Page, seconds: number) {
+  await region(page).getByRole('button', { name: 'Пауза', exact: true }).click()
+  await expect.poll(() => page.evaluate(() => document.querySelector('audio')!.paused)).toBe(true)
+  await page.evaluate((at) => {
+    document.querySelector('audio')!.currentTime = at
+  }, seconds)
+  await expect
+    .poll(() => page.evaluate(() => document.querySelector('audio')!.currentTime))
+    .toBe(seconds)
+}
+
+/** Every text the live region takes from now on, in order, empty ones left out. */
+async function recordAnnouncements(page: Page) {
+  await page.evaluate(() => {
+    const live = document.querySelector('body > [role="status"]')!
+    const said: string[] = []
+
+    ;(window as unknown as { __said: string[] }).__said = said
+    new MutationObserver(() => {
+      const text = live.textContent ?? ''
+
+      if (text !== '') {
+        said.push(text)
+      }
+    }).observe(live, { childList: true, characterData: true, subtree: true })
+  })
+
+  return () => page.evaluate(() => (window as unknown as { __said: string[] }).__said.slice())
+}
+
+/** Moves in the site without a reload, which would end the visit. */
+async function inSite(page: Page, path: string) {
+  await page.evaluate(
+    (to) =>
+      (
+        window as unknown as { __reactRouterDataRouter: { navigate: (to: string) => void } }
+      ).__reactRouterDataRouter.navigate(to),
+    path,
+  )
+  await expect(page).toHaveURL(new RegExp(`${path === '/' ? '/$' : `${path}$`}`))
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+}
+
+const PLACE_SAID = /^Книжку закрито\. Місце збережено: Вступ, 1:0[5-7]\.$/
+
+test.describe('closing the book, signed in', () => {
+  test.describe.configure({ mode: 'serial' })
+
+  test.beforeAll(async ({ browser }) => {
+    const context = await browser.newContext({ storageState: undefined })
+    await signIn(await context.newPage())
+    await context.storageState({ path: STATE })
+    await context.close()
+  })
+
+  test.use({ storageState: STATE, viewport: { width: 1440, height: 900 } })
+
+  for (const { width, height } of [
+    { width: 1440, height: 900 },
+    { width: 390, height: 844 },
+  ]) {
+    test(`closes from the last item of the row, with no question, and the player goes at ${width} pixels`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height })
+      await start(page)
+
+      const dock = region(page).getByRole('group', { name: 'Дії програвача' })
+
+      await expect(dock.getByRole('button').last()).toHaveAccessibleName('Закрити книжку')
+      await expect(closeItem(page)).toHaveText('Закрити')
+      await expect(closeItem(page)).not.toHaveAttribute('aria-pressed')
+      await expect(closeItem(page)).not.toHaveAttribute('aria-haspopup')
+
+      await closeItem(page).click()
+
+      await expect(page.locator(REGION)).toHaveCount(0)
+      await expect(page.getByRole('dialog')).toHaveCount(0)
+      expect(
+        await page.evaluate(() => ({
+          paused: document.querySelector('audio')!.paused,
+          src: document.querySelector('audio')!.hasAttribute('src'),
+          metadata: navigator.mediaSession.metadata,
+        })),
+      ).toEqual({ paused: true, src: false, metadata: null })
+    })
+  }
+
+  test('moves focus to the page heading, and says and shows where the book was left', async ({
+    page,
+  }) => {
+    await start(page)
+    await playTo(page, 65)
+    const said = await recordAnnouncements(page)
+
+    await closeItem(page).click()
+
+    await expect.poll(said).toHaveLength(1)
+    expect((await said())[0]).toMatch(PLACE_SAID)
+
+    const message = page.locator('.player-closed')
+
+    await expect(message).toBeVisible()
+    await expect(message).toHaveText(PLACE_SAID)
+
+    const heading = page.locator('#main h1').first()
+
+    await expect(heading).toBeFocused()
+    await expect(heading).toHaveAttribute('tabindex', '-1')
+
+    const [messageBox, headingBox] = await Promise.all([
+      message.boundingBox(),
+      heading.boundingBox(),
+    ])
+
+    expect(messageBox).not.toBeNull()
+    expect(headingBox).not.toBeNull()
+    expect(
+      messageBox!.y >= headingBox!.y + headingBox!.height ||
+        messageBox!.y + messageBox!.height <= headingBox!.y,
+      'the message does not cover the heading',
+    ).toBe(true)
+
+    await page.waitForTimeout(4500)
+    await expect(message).toBeVisible()
+    await expect(message).toHaveCount(0, { timeout: 8000 })
+  })
+
+  test('offers the closed place at once, even before the save arrives', async ({ page }) => {
+    await page.route(
+      (url) => url.pathname === POSITION_PATH,
+      async (route) => {
+        if (route.request().method() === 'PUT') {
+          await new Promise((resolve) => setTimeout(resolve, 3000))
+        }
+
+        await route.continue()
+      },
+    )
+    await start(page)
+    await pauseAt(page, 65)
+
+    await closeItem(page).click()
+
+    const button = page.getByRole('main').locator('.listen__button').first()
+
+    await expectListenName(button, 'Продовжити: Вступ, 1 хвилина 5 секунд', TITLE)
+
+    await expect
+      .poll(
+        async () => {
+          const response = await page.request.get(POSITION_PATH)
+
+          return response.ok() ? ((await response.json()) as { offsetSeconds: number }) : null
+        },
+        { timeout: 10_000 },
+      )
+      .toMatchObject({ chapterPosition: 1 })
+    const saved = (await (await page.request.get(POSITION_PATH)).json()) as {
+      offsetSeconds: number
+    }
+
+    expect(Math.abs(saved.offsetSeconds - 65)).toBeLessThanOrEqual(1)
+
+    await button.click()
+    await expect(region(page)).toBeVisible()
+    await expect
+      .poll(() => page.evaluate(() => document.querySelector('audio')!.currentTime), {
+        timeout: 10_000,
+      })
+      .toBeGreaterThanOrEqual(64)
+    // The book page's start control opens the full player (014).
+    await expect(
+      region(page).getByRole('button', { name: 'Розгорнути програвач', exact: true }),
+    ).toHaveAttribute('aria-expanded', 'true')
+  })
+
+  test('the continue card on the front page continues from it', async ({ page }) => {
+    await start(page)
+    await pauseAt(page, 125)
+    await closeItem(page).click()
+    await inSite(page, '/')
+
+    const button = page.locator('.landing__continue .continue__button')
+
+    await expect(button).toHaveAccessibleName(`Продовжити «${TITLE}»: Вступ, 2 хвилини 5 секунд`)
+    await button.click()
+
+    await expect(region(page)).toBeVisible()
+    // A card's press does not open the view (014 FR-008).
+    await expect(
+      region(page).getByRole('button', { name: 'Розгорнути програвач', exact: true }),
+    ).toHaveAttribute('aria-expanded', 'false')
+    await expect
+      .poll(() => page.evaluate(() => document.querySelector('audio')!.currentTime), {
+        timeout: 10_000,
+      })
+      .toBeGreaterThanOrEqual(124)
+  })
+
+  test('ends the sleep timer and the way back', async ({ page }) => {
+    await start(page)
+
+    const pill = region(page)
+      .getByRole('group', { name: 'Дії програвача' })
+      .getByRole('button', { name: /^Таймер сну: / })
+
+    await pill.focus()
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('dialog', { name: 'Таймер сну' })).toBeVisible()
+    await page
+      .getByRole('dialog', { name: 'Таймер сну' })
+      .getByRole('radio', { name: '15 хв', exact: true })
+      .focus()
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect(pill).not.toHaveAccessibleName('Таймер сну: вимкнено')
+
+    await region(page).getByRole('button', { name: 'Частина 2, розділ 4', exact: true }).click()
+    await expect(page.locator(`${REGION} .way-back`)).toBeVisible()
+
+    await closeItem(page).click()
+    await expect(page.locator(REGION)).toHaveCount(0)
+
+    await listen(page)
+    await expect(pill).toHaveAccessibleName('Таймер сну: вимкнено')
+    await expect(page.locator(`${REGION} .way-back`)).toHaveCount(0)
+  })
+
+  test('closes the same when the session has ended, and says only that', async ({ page }) => {
+    await page.goto(BOOK_PATH)
+    await waitForHydration(page)
+    await expect(page.locator('.session-menu__slot[data-session="signedIn"]')).toBeAttached()
+
+    await page.route(GRANT, (route) => route.fulfill({ status: 401 }))
+    await page.route(SESSION, (route) =>
+      route.request().method() === 'GET'
+        ? route.fulfill({ json: { signedIn: false, email: null, isVerifiedBeneficiary: false } })
+        : route.fallback(),
+    )
+    await page.getByRole('main').locator('.listen__button').first().click()
+    await expect(region(page)).toContainText('Сеанс завершився. Увійдіть, щоб слухати далі.')
+    await expandPlayer(page)
+
+    const dock = region(page).getByRole('group', { name: 'Дії програвача' })
+
+    await expect(dock.getByRole('button')).toHaveCount(5)
+    await expect(dock.getByRole('button').last()).toHaveAccessibleName('Закрити книжку')
+
+    const saves: string[] = []
+
+    page.on('request', (request) => {
+      if (request.method() === 'PUT' && new URL(request.url()).pathname === POSITION_PATH) {
+        saves.push(request.url())
+      }
+    })
+    const said = await recordAnnouncements(page)
+
+    await closeItem(page).click()
+
+    await expect(page.locator('.player-closed')).toHaveText('Книжку закрито.')
+    await expect.poll(said).toEqual(['Книжку закрито.'])
+    await page.waitForTimeout(500)
+    expect(saves).toEqual([])
+  })
+
+  for (const { width, height } of [
+    { width: 390, height: 844 },
+    { width: 320, height: 640 },
+  ]) {
+    test(`keeps every action whole on a phone at ${width} pixels`, async ({ page }) => {
+      await page.setViewportSize({ width, height })
+      await start(page)
+
+      const dock = await region(page)
+        .getByRole('group', { name: 'Дії програвача' })
+        .evaluate((element) => {
+          const items = [...element.querySelectorAll<HTMLElement>('.dock-item')]
+          const boxes = items.map((item) => item.getBoundingClientRect())
+          const tops = [...new Set(boxes.map((box) => Math.round(box.top)))]
+
+          return {
+            count: items.length,
+            perRow: tops.map((top) => boxes.filter((box) => Math.round(box.top) === top).length),
+            widths: boxes.map((box) => box.width),
+            heights: boxes.map((box) => box.height),
+            clipped: items
+              .map((item) => item.querySelector<HTMLElement>('.dock-item__word')!)
+              .filter((word) => word.scrollWidth > word.clientWidth)
+              .map((word) => word.textContent),
+          }
+        })
+
+      expect(dock.count).toBe(6)
+      expect(dock.perRow).toEqual([3, 3])
+      expect(Math.max(...dock.widths) - Math.min(...dock.widths)).toBeLessThanOrEqual(1.5)
+      expect(dock.clipped).toEqual([])
+      expect(Math.min(...dock.heights)).toBeGreaterThanOrEqual(44)
+    })
+  }
+
+  for (const { width, height } of [
+    { width: 1440, height: 900 },
+    { width: 1024, height: 768 },
+    { width: 390, height: 844 },
+  ]) {
+    test(`passes axe with the message on screen, and keeps it clear of what has focus at ${width} pixels`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height })
+      await start(page)
+      await closeItem(page).click()
+
+      const message = page.locator('.player-closed')
+
+      await expect(message).toBeVisible()
+
+      const { violations, incomplete } = await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
+        .analyze()
+
+      expect(violations.map((violation) => violation.id)).toEqual([])
+
+      // Over a page that scrolls under it, a fixed message comes back from axe
+      // as "partially obscured" at the widths where text lies beneath it, as the
+      // avatar panel's does (signed-in.spec.ts). That one reason, for that one
+      // node, is allowed, and its pair is measured from computed style below;
+      // anything else, and any other node, still fails.
+      const unchecked = await uncheckedContrast(page, incomplete)
+      const messageReasons = incomplete
+        .filter((result) => result.id === 'color-contrast')
+        .flatMap((result) => result.nodes)
+        .filter((node) => node.html.includes('player-closed'))
+        .flatMap((node) => node.any.map((check) => check.data?.messageKey))
+
+      expect(
+        messageReasons.filter((reason) => reason !== 'elmPartiallyObscured'),
+        'axe left the message unchecked for another reason',
+      ).toEqual([])
+      expect(unchecked.filter((html) => !html.includes('player-closed'))).toEqual([])
+
+      const pair = await message.evaluate((element) => ({
+        colour: getComputedStyle(element).color,
+        fill: getComputedStyle(element).backgroundColor,
+      }))
+      const [high, low] = [luminanceOf(pair.colour), luminanceOf(pair.fill)].sort((a, b) => b - a)
+
+      expect(pair.fill).toMatch(/^rgb\(/)
+      expect((high + 0.05) / (low + 0.05), `${pair.colour} on ${pair.fill}`).toBeGreaterThanOrEqual(
+        4.5,
+      )
+
+      await page.keyboard.press('End')
+      await page.locator('.site-footer a').last().focus()
+
+      const geometry = await page.evaluate(() => {
+        const notice = document.querySelector('.player-closed')
+
+        if (notice === null) {
+          return null
+        }
+
+        const box = notice.getBoundingClientRect()
+        const link = document.activeElement!.getBoundingClientRect()
+
+        return {
+          overlaps:
+            link.left < box.right &&
+            link.right > box.left &&
+            link.top < box.bottom &&
+            link.bottom > box.top,
+          padding: parseFloat(getComputedStyle(document.body).paddingBottom),
+          height: box.height,
+        }
+      })
+
+      expect(geometry, 'the message was still on screen').not.toBeNull()
+      expect(geometry!.overlaps).toBe(false)
+      expect(geometry!.padding).toBeGreaterThanOrEqual(geometry!.height)
+    })
+  }
+
+  test('appears without motion when motion is reduced', async ({ page }) => {
+    await start(page)
+    await closeItem(page).click()
+    await expect(page.locator('.player-closed')).toBeVisible()
+    expect(
+      await page
+        .locator('.player-closed')
+        .evaluate((element) => getComputedStyle(element).animationName),
+    ).not.toBe('none')
+
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await listen(page)
+    await closeItem(page).click()
+    await expect(page.locator('.player-closed')).toBeVisible()
+    expect(
+      await page.locator('.player-closed').evaluate((element) => element.getAnimations().length),
+    ).toBe(0)
+  })
+
+  test('remembers nothing after a reload', async ({ page }) => {
+    await start(page)
+    await pauseAt(page, 65)
+    await closeItem(page).click()
+    await expect(page.locator(REGION)).toHaveCount(0)
+
+    await page.reload()
+    await waitForHydration(page)
+    await expect(page.locator('.session-menu__slot[data-session="signedIn"]')).toBeAttached()
+
+    await expect(page.locator(REGION)).toHaveCount(0)
+    await expect(page.locator('.player-closed')).toHaveCount(0)
+    await expect(page.getByRole('main').locator('.listen__button').first()).toHaveText(
+      /^Продовжити: /,
+    )
+  })
+
+  test('closes while the recording is still loading, keeping the place it was to start from', async ({
+    page,
+    context,
+  }) => {
+    await setPosition(context, BOOK, { chapterPosition: 1, offsetSeconds: 65, finished: false })
+    await page.goto(BOOK_PATH)
+    await waitForHydration(page)
+    await expect(page.locator('.session-menu__slot[data-session="signedIn"]')).toBeAttached()
+    await page.route(GRANT, async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 3000))
+      await route.continue()
+    })
+    const said = await recordAnnouncements(page)
+
+    await page
+      .getByRole('main')
+      .getByRole('button', { name: 'Продовжити: Вступ, 1 хвилина 5 секунд' })
+      .click()
+    await expandPlayer(page)
+    await closeItem(page).click()
+
+    await expect.poll(said).toContain('Книжку закрито. Місце збережено: Вступ, 1:05.')
+    await page.waitForTimeout(500)
+
+    const saved = (await (await page.request.get(POSITION_PATH)).json()) as {
+      offsetSeconds: number
+    }
+
+    expect(Math.abs(saved.offsetSeconds - 65)).toBeLessThanOrEqual(1)
+  })
+
+  test("the catalogue card's badge continues from it", async ({ page }) => {
+    await start(page)
+    await pauseAt(page, 65)
+    await closeItem(page).click()
+    await inSite(page, '/books')
+
+    const badge = page
+      .locator('.book-card')
+      .filter({ has: page.getByRole('link', { name: TITLE }) })
+      .locator('button.book-card__button')
+
+    await badge.hover()
+    await expect(badge).toHaveAccessibleName('Продовжити')
+    await badge.click()
+
+    await expect
+      .poll(() => page.evaluate(() => document.querySelector('audio')!.currentTime), {
+        timeout: 10_000,
+      })
+      .toBeGreaterThanOrEqual(64)
+    await collapsePlayer(page)
+  })
+})

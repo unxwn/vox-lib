@@ -340,16 +340,17 @@ test.describe('the sleep timer, signed in', () => {
     await expect(timer).toHaveAttribute('aria-expanded', 'false')
     await expect(sheet(page)).toHaveCount(0)
 
-    // Speed, then the timer, the note, 008's «Зберегти», then the skip step:
-    // the dock's order (011 FR-001).
+    // Speed, then the timer, the note, 008's «Зберегти», the skip step, and
+    // 015's «Закрити» last: the dock's order (011 FR-001).
     const dock = expanded.getByRole('group', { name: 'Дії програвача' }).getByRole('button')
 
-    await expect(dock).toHaveCount(5)
+    await expect(dock).toHaveCount(6)
     await expect(dock.nth(0)).toHaveAccessibleName(/^Швидкість: /)
     await expect(dock.nth(1)).toHaveAccessibleName(/^Таймер сну: /)
     await expect(dock.nth(2)).toHaveAccessibleName('Нотатка')
     await expect(dock.nth(3)).toHaveAccessibleName('Зберегти в мою бібліотеку')
     await expect(dock.nth(4)).toHaveAccessibleName(/^Крок перемотки: /)
+    await expect(dock.nth(5)).toHaveAccessibleName('Закрити книжку')
 
     // Nothing about it is live (FR-024). The one live region left in the
     // dock is «Зберегти»'s own, which speaks only when it is pressed.
