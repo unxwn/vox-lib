@@ -1376,8 +1376,8 @@
 }
 
 /*
- * An even table (ui section 7): start button, number, title, progress and
- * duration, each in a column of its own, so the bars and the durations line up
+ * An even table (ui section 7): start button, title, progress and duration,
+ * each in a column of its own, so the bars and the durations line up
  * whatever the titles' lengths and a long title wraps inside its column
  * instead of pushing the others. The progress column is there in every row,
  * empty for a chapter not reached, so nothing moves when progress appears.
@@ -1392,8 +1392,8 @@
 
 .chapters__item {
   display: grid;
-  grid-template-columns: 40px minmax(0, 1fr) 160px 96px;
-  grid-template-areas: 'number name progress duration';
+  grid-template-columns: minmax(0, 1fr) 160px 96px;
+  grid-template-areas: 'name progress duration';
   gap: var(--space-1) var(--space-3);
   align-items: center;
   min-width: 0;
@@ -1404,16 +1404,12 @@
 }
 
 .chapters__list--listen .chapters__item {
-  grid-template-columns: 52px 40px minmax(0, 1fr) 160px 96px;
-  grid-template-areas: 'play number name progress duration';
+  grid-template-columns: 52px minmax(0, 1fr) 160px 96px;
+  grid-template-areas: 'play name progress duration';
 }
 
 .chapters__play {
   grid-area: play;
-}
-
-.chapters__number {
-  grid-area: number;
 }
 
 .chapters__name {
@@ -1457,7 +1453,6 @@
   cursor: pointer;
 }
 
-.chapters__number,
 .chapters__duration {
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
@@ -1513,24 +1508,24 @@
 }
 
 /*
- * A phone: the title takes the whole width beside the number, and the bar and
- * the duration share the line under it. A duration column beside the title
+ * A phone: the title takes the whole width beside the start button, and the bar
+ * and the duration share the line under it. A duration column beside the title
  * left the title too narrow for «Частина 1, розділ 2» on one line.
  */
 @media (max-width: 39.99em) {
   .chapters__item {
-    grid-template-columns: 1.5rem minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas:
-      'number name name'
-      'number progress duration';
+      'name name'
+      'progress duration';
     padding-inline: var(--space-2);
   }
 
   .chapters__list--listen .chapters__item {
-    grid-template-columns: var(--target-min) 1.5rem minmax(0, 1fr) auto;
+    grid-template-columns: var(--target-min) minmax(0, 1fr) auto;
     grid-template-areas:
-      'play number name name'
-      'play number progress duration';
+      'play name name'
+      'play progress duration';
   }
 }
 

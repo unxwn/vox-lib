@@ -296,7 +296,7 @@ eight-chapter book; a one-chapter book names no chapter; a gone chapter is «р�
 
 **Independent test**: spec US2 at 1440, 1024 and 390 pixels wide.
 
-- [ ] T019 [US2] Add to `frontend/tests/a11y/chapter-titles.spec.ts` (signed in, as the file is):
+- [x] T019 [US2] Add to `frontend/tests/a11y/chapter-titles.spec.ts` (signed in, as the file is):
   (g) for each viewport 1440 × 900, 1024 × 768, 390 × 844: goto the book page, `waitForHydration`;
   `page.locator('.chapters__number')` has count 0; every `.chapters__item` (8) has no child whose
   trimmed text is only digits (evaluate: `[...li.children].some(c => /^\d+$/.test(c.textContent
@@ -318,7 +318,7 @@ eight-chapter book; a one-chapter book names no chapter; a gone chapter is «р�
   (j) axe at 390 × 844 on the book page and on the expanded player's «Розділи»: no violations, no
   unexplained `color-contrast` incompletes (`uncheckedContrast`).
   Run it: (g) to (i) fail
-- [ ] T020 [US2] In `frontend/src/components/ChapterList.tsx` remove the `.chapters__number` span
+- [x] T020 [US2] In `frontend/src/components/ChapterList.tsx` remove the `.chapters__number` span
   and the `index` parameter of the map if nothing else uses it; correct the `role="list"` comment
   (the list draws no markers, and WebKit drops the role from a list without them) and the class doc
   comment's "start button first, then the number, the title and the duration" and "The visible number
@@ -326,7 +326,7 @@ eight-chapter book; a one-chapter book names no chapter; a gone chapter is «р�
   four grids as contracts/ui.md section 3's table, remove `.chapters__number { grid-area: number }`
   and `.chapters__number` from the shared colour rule (leave `.chapters__duration`), and update the
   table comment above `.chapters__list` and the phone comment ("beside the number")
-- [ ] T021 [US2] In `frontend/src/player/PlayerChapterList.tsx` remove the `.player__chapter-number`
+- [x] T021 [US2] In `frontend/src/player/PlayerChapterList.tsx` remove the `.player__chapter-number`
   span and the map's `index`, and the doc comment's "the number is the list's own" stays true (the
   list still numbers its items for a screen reader); in `frontend/src/styles/player.css`
   `.player__chapter-button` gets `grid-template-columns: minmax(0, 1fr) auto`, its comment "Title and

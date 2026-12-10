@@ -38,12 +38,13 @@ function heardPercent(state: ChapterProgress | undefined): number | null {
  * started from its beginning, and the one loaded in the player says so in
  * words as well as in `aria-current` (contracts/player.md section 1).
  *
- * **An even table.** Each row is the start button first, then the number, the
- * title and the duration, in columns that do not move: the button is an icon
+ * **An even table.** Each row is the start button first, then the title, the
+ * progress and the duration, in columns that do not move: the button is an icon
  * with its name in `aria-label`, so no visible label of varying length pushes
  * the title along, and «Зараз грає» goes under the title rather than beside
- * it. The visible number is hidden from assistive technology, because the list
- * already gives each item its position.
+ * it. There is no number column (016 FR-011): the list already gives each item
+ * its position to a screen reader, and titles such as «Частина 1, розділ 2»
+ * carry numbers of their own.
  *
  * **Progress, in words as well as drawn** (006 ui section 7, FR-015, FR-016).
  * A chapter heard to the end and the one the person stopped in each carry a
@@ -72,13 +73,13 @@ export function ChapterList({ book, progress }: ChapterListProps) {
   }
 
   return (
-    // role="list" because the numbers are drawn here rather than as markers,
-    // and WebKit drops the list role from a list with no markers.
+    // role="list" because the list draws no markers, and WebKit drops the list
+    // role from a list with none.
     <ol
       className={canListen ? 'chapters__list chapters__list--listen' : 'chapters__list'}
       role="list"
     >
-      {chapters.map((chapter, index) => {
+      {chapters.map((chapter) => {
         const current = canListen && chapter.position === loaded
         const heard = heardPercent(marks?.get(chapter.position))
         const stoppedHere = chapter.position === stopped
@@ -104,9 +105,6 @@ export function ChapterList({ book, progress }: ChapterListProps) {
                 <ChapterPlayIcon size={18} />
               </button>
             )}
-            <span className="chapters__number" aria-hidden="true">
-              {index + 1}
-            </span>
             <span className="chapters__name">
               <span className="chapters__title" lang={language}>
                 {chapter.title}

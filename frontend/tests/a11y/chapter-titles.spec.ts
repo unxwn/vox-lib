@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import { BOOK, uncheckedContrast } from './pages'
 import { signIn } from './session-fixture'
 import { clearSingleChapterBook, seedSingleChapterBook } from './single-chapter-fixture'
@@ -290,5 +290,169 @@ test.describe('chapters named by their titles', () => {
         (html) => !html.includes('skip-icon__number'),
       ),
     ).toEqual([])
+  })
+})
+
+const VIEWPORTS = [
+  { width: 1440, height: 900 },
+  { width: 1024, height: 768 },
+  { width: 390, height: 844 },
+] as const
+
+test.describe('chapter lists without a number column', () => {
+  for (const viewport of VIEWPORTS) {
+    test(`the book page's list has no number column at ${viewport.width} pixels`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport)
+      await openBook(page)
+
+      await expect(page.locator('.chapters__number')).toHaveCount(0)
+
+      const items = page.locator('.chapters__item')
+
+      await expect(items).toHaveCount(8)
+
+      const numeric = await items.evaluateAll(
+        (rows) =>
+          rows.filter((row) =>
+            [...row.children].some((child) => /^\d+$/.test((child.textContent ?? '').trim())),
+          ).length,
+      )
+
+      expect(numeric).toBe(0)
+      await expect(
+        page.getByRole('main').getByRole('list').filter({ has: items.first() }),
+      ).toHaveRole('list')
+      await expect(
+        page
+          .getByRole('main')
+          .getByRole('list')
+          .filter({ has: items.first() })
+          .getByRole('listitem'),
+      ).toHaveCount(8)
+
+      const clipped = await page
+        .locator('.chapters__title')
+        .evaluateAll(
+          (titles) =>
+            titles.filter(
+              (title) =>
+                title.scrollWidth > title.clientWidth ||
+                getComputedStyle(title).textOverflow === 'ellipsis',
+            ).length,
+        )
+
+      expect(clipped).toBe(0)
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+        'no sideways scroll',
+      ).toBe(true)
+    })
+
+    test(`the player's list has no number column at ${viewport.width} pixels`, async ({ page }) => {
+      await page.setViewportSize(viewport)
+      await startChapter(page, SECOND)
+      await expandPlayer(page)
+      await player(page).getByRole('tab', { name: 'Розділи' }).click()
+
+      await expect(page.locator('.player__chapter-number')).toHaveCount(0)
+
+      const buttons = player(page).locator('.player__chapter-button')
+
+      await expect(buttons).toHaveCount(8)
+
+      const shapes = await buttons.evaluateAll((all) =>
+        all.map((button) => [...button.children].map((child) => child.className)),
+      )
+
+      for (const classes of shapes) {
+        expect(classes).toEqual(['player__chapter-title', 'player__chapter-duration'])
+      }
+
+      const current = player(page).locator('.player__chapter-button[aria-current="true"]')
+      const other = player(page).locator('.player__chapter-button:not([aria-current])').first()
+
+      await expect(current).toHaveAccessibleName(SECOND)
+
+      const edge = (locator: Locator) =>
+        locator.evaluate((element) => getComputedStyle(element).borderTopColor)
+
+      expect(await edge(current)).not.toBe(await edge(other))
+    })
+  }
+
+  test('a long title wraps in the list and in the expanded heading', async ({ page }) => {
+    const long =
+      'Дуже довга назва розділу, яка має переноситися на кілька рядків і не обрізатися ніде на сторінці'
+
+    await page.setViewportSize({ width: 390, height: 844 })
+    await openBook(page)
+
+    const wrapped = await page
+      .locator('.chapters__title')
+      .first()
+      .evaluate((title, text) => {
+        const oneLine = title.getBoundingClientRect().height
+
+        title.textContent = text
+
+        // A flex item is a block, so its rects are one box: count lines by height.
+        return {
+          lines: title.getBoundingClientRect().height / oneLine,
+          fits: title.scrollWidth <= title.clientWidth,
+        }
+      }, long)
+
+    expect(wrapped.lines).toBeGreaterThan(1.5)
+    expect(wrapped.fits).toBe(true)
+
+    await page
+      .getByRole('main')
+      .getByRole('button', { name: `Слухати розділ ${SECOND}` })
+      .click()
+    await expandPlayer(page)
+
+    const heading = await page.locator('.player__heading').evaluate((element, text) => {
+      element.textContent = text
+
+      const lineHeight = parseFloat(getComputedStyle(element).lineHeight)
+
+      return {
+        lines: element.getBoundingClientRect().height / lineHeight,
+        fits: element.scrollWidth <= element.clientWidth,
+      }
+    }, long)
+
+    expect(heading.lines).toBeGreaterThan(1.5)
+    expect(heading.fits).toBe(true)
+  })
+
+  test('the lists pass axe at 390 pixels', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await openBook(page)
+
+    const analyse = async () => {
+      const { violations, incomplete } = await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
+        .analyze()
+
+      expect(violations.map((violation) => `${violation.id}: ${violation.help}`)).toEqual([])
+      // The skip buttons' numbers are SVG text, which axe never measures (CLAUDE.md).
+      expect(
+        (await uncheckedContrast(page, incomplete)).filter(
+          (html) => !html.includes('skip-icon__number'),
+        ),
+      ).toEqual([])
+    }
+
+    await analyse()
+    await page
+      .getByRole('main')
+      .getByRole('button', { name: `Слухати розділ ${SECOND}` })
+      .click()
+    await expandPlayer(page)
+    await player(page).getByRole('tab', { name: 'Розділи' }).click()
+    await analyse()
   })
 })

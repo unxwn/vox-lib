@@ -37,7 +37,7 @@ export function PlayerChapterList({
     <>
       {heading && <h2 className="player__chapters-heading">Розділи книжки</h2>}
       <ol className="player__chapter-list">
-        {book.chapters.map((chapter, index) => (
+        {book.chapters.map((chapter) => (
           <li key={chapter.position}>
             <button
               type="button"
@@ -46,9 +46,6 @@ export function PlayerChapterList({
               aria-describedby={`${id}-${chapter.position}`}
               onClick={() => onStart(chapter.position)}
             >
-              <span className="player__chapter-number" aria-hidden="true">
-                {index + 1}
-              </span>
               <span className="player__chapter-title" lang={book.language}>
                 {chapter.title}
               </span>

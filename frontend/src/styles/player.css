@@ -939,11 +939,11 @@
   list-style: none;
 }
 
-/* Number, title and duration in fixed columns, so a long title wraps inside
-   its own column and the durations stay aligned. */
+/* Title and duration in fixed columns, so a long title wraps inside its own
+   column and the durations stay aligned. */
 .player__chapter-button {
   display: grid;
-  grid-template-columns: var(--space-5) minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: var(--space-3);
   align-items: center;
   width: 100%;
@@ -972,7 +972,6 @@
   border-color: var(--action);
 }
 
-.player__chapter-number,
 .player__chapter-duration {
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
