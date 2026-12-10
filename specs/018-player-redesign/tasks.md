@@ -1,0 +1,487 @@
+# Tasks: The Expanded Player on One Screen
+
+**Input**: spec.md (with the clarifications of 2026-12-10), plan.md, research.md (R1 to R15),
+data-model.md, contracts/ui.md, quickstart.md.
+
+**Format**: `- [ ] T### [P?] [Story] Description with file path`. [P] means it can run in parallel
+with the other [P] tasks of its phase (different files, no unfinished dependency). Tests are written
+before the code they test and must be seen to fail first.
+
+**Order**: Phase 1, Phase 2, then US1, US2, US3, US4, US5, then Polish. US2 needs US1's
+`.player__stage`; US3, US4 and US5 touch files US1 has already reshaped (`Player.tsx`,
+`player.css`), so one agent does the stories in this order. Commit after each story, Conventional
+Commits (`feat(web): ...`, `test(web): ...`), checks green.
+
+**Rules for every task**: read CLAUDE.md's Gotchas before touching the player, a Playwright spec or a
+stylesheet, in particular: the axe gotchas (background images, `bgOverlap`, `z-index: -1`,
+pseudo-elements), `PlayerSheet` and `<dialog>`, «A start control opens the full player», the two
+audio elements, the closing message, `chapterNames.ts` and `heardText`. Ukrainian UI strings exactly
+as contracts/ui.md writes them. No colour literal outside `frontend/src/styles/tokens.css`; every
+`var()` names a token; no `outline: none` (or `0`). No em dashes or double hyphens in prose or
+comments. Match the existing comment style (why, not what; doc comments that cite the spec, as
+`FR-0xx` of 018 or `018 R<n>`). No animation anywhere in this feature (019 owns motion). Run a subset
+of specs with `pnpm --filter frontend exec playwright test <files>`, never `test:a11y -- <files>`.
+After a stylesheet change, restart `pnpm dev` before a Playwright run (the `critical.css` cache):
+kill by PID, check ports 5080 and 5173 are free, start detached (`setsid nohup pnpm dev >
+/tmp/dev.log 2>&1 < /dev/null &`), wait for `curl -s localhost:5080/health`, then one visit to
+`http://localhost:5173/`. The account rate limit is 100 requests per 15 minutes: restart the API
+between full suite runs.
+
+## Phase 1: Setup
+
+- [ ] T001 Read `CLAUDE.md` (Gotchas in full), `.specify/memory/constitution.md`, and in
+  `specs/018-player-redesign/`: spec.md, research.md, data-model.md, contracts/ui.md. Open the
+  canvas copies in the worktree's `.design/` if present (`Player018.dc.html`,
+  `Player018Mid.dc.html`, `PhonePlayer018.dc.html`, `Details018.dc.html`, `p18.css`; never commit
+  `.design/`). Read whole: `frontend/src/player/Player.tsx`, `frontend/src/player/PlayerSheet.tsx`,
+  `frontend/src/player/DockItem.tsx`, `frontend/src/player/SpeedSheet.tsx`,
+  `frontend/src/player/SleepTimerControl.tsx`, `frontend/src/player/PlayerSettings.tsx`,
+  `frontend/src/notes/NotesTab.tsx`, `frontend/src/notes/NoteSheet.tsx`,
+  `frontend/src/player/PlayerChapterList.tsx`, `frontend/src/library/listenAction.ts`,
+  `frontend/tests/a11y/support.ts`, `frontend/tests/a11y/hero-contrast.spec.ts`,
+  `frontend/tests/a11y/pages.ts`; in `frontend/src/player/PlayerProvider.tsx` `close()`,
+  `closedPlace`, `ANNOUNCEMENTS`, `setRate`, `setSleepTimer`; in `frontend/src/styles/player.css`
+  the bar, the expanded view, the dock, the closing message and the sheet sections. Confirm the
+  stack answers; if not, start `pnpm dev` as the rules above say
+- [ ] T002 Baseline: run `pnpm --filter frontend exec playwright test tests/a11y/player-layout.spec.ts
+  tests/a11y/player-controls.spec.ts tests/a11y/player-sheets.spec.ts
+  tests/a11y/player-close.spec.ts tests/a11y/player-full-open.spec.ts`; note any failure that
+  exists before this feature (docs/BACKLOG.md lists known flaky ones), so it is not mistaken for a
+  regression later
+
+---
+
+## Phase 2: Foundational
+
+**Purpose**: the tokens every story reads. Nothing on screen changes yet.
+
+- [ ] T003 In `frontend/src/styles/tokens.css`, beside the player's tokens, add with a comment each
+  (why, citing 018): `--player-scrim: rgb(7 13 34 / 72%)`, `--player-art-floor: 5rem`,
+  `--player-art-max: 16.5rem`, `--player-panel: 21.25rem`, `--player-panel-wide: 25rem`,
+  `--player-panel-peek` (the tab list's height plus one chapter row plus the panel's padding,
+  written from existing tokens with `calc()`), `--dock-reset: 1.625rem` (data-model.md section 5).
+  Do not change `--player-backdrop` yet (US2). Run `pnpm lint` (it runs
+  `check-design-tokens.mjs`): green
+
+**Checkpoint**: `pnpm lint` green; nothing on screen has changed.
+
+---
+
+## Phase 3: User Story 1, the expanded player fits one screen (Priority: P1)
+
+**Goal**: FR-001 to FR-011: no bar while the view is open, «Згорнути», focus on the heading,
+the page locked, three, two or one columns, the panel at full height with its own scroll.
+
+**Independent test**: spec US1: the five SC-001 sizes, the bar hidden, nothing but the panel's list
+scrolling, «Згорнути» and Escape with focus where it belongs.
+
+### Tests first
+
+- [ ] T004 [US1] Rewrite the helpers in `frontend/tests/a11y/support.ts` (research R15):
+  `expandPlayer(page)` presses the region's «Розгорнути програвач» only when
+  `section[aria-label="Програвач"]` lacks `data-expanded`, then expects
+  `collapseButton(page)` visible; `collapsePlayer(page)` returns at once when the region lacks
+  `data-expanded`, otherwise focuses `collapseButton(page)` if focus is not inside the region,
+  presses Escape, and expects the bar's toggle visible with `aria-expanded="false"`; new
+  `export function collapseButton(page)` = the region's `getByRole('button', { name: 'Згорнути
+  програвач', exact: true })`; new `export async function isExpanded(page)` reading the region's
+  `data-expanded`. Update their doc comments: the bar's toggle is hidden while the view is open
+  (018 FR-001), so it is never the way to read or change the view's state
+- [ ] T005 [US1] Create `frontend/tests/a11y/player-one-screen.spec.ts` (signed in through
+  `session-fixture.ts`; playback started on the eight-chapter book `BOOK` and paused, then the view
+  opened by the bar's toggle unless the test says otherwise). For each size of SC-001 (1440 × 900,
+  1280 × 800, 1024 × 768, 390 × 844, 375 × 667): every `button, a[href], input, [role="tab"]` inside
+  `.player__view` that is visible has its box inside the viewport; `.player__view` and
+  `.player__scroller` have `scrollHeight <= clientHeight + 1`; the bar is not visible and
+  `getByRole('button', { name: 'Розгорнути програвач' })` has count 0; `document.documentElement`
+  has `data-player-open`; a `page.mouse.wheel(0, 2000)` over the cover leaves `window.scrollY`
+  unchanged; the column layout by band (three columns at 1440 and 1280: cover, `.player__stage`
+  and the panel at increasing x with overlapping y ranges; two at 1024: cover above the stage, the
+  panel to their right; one at the phones: cover, stage, dock, panel at increasing y); the panel's
+  tab panel has `overflow-y: auto` and its `scrollHeight > clientHeight` at the phones; on the
+  phones the tab list and at least one (375 × 667) or two (390 × 844) whole chapter rows are inside
+  the viewport; at 1440 × 900 the cover is 360 × 540 within 2 px. Separately: after opening by the
+  toggle focus is on the view's `h2`; «Згорнути програвач» (pointer) and Escape (keyboard) each
+  bring the bar back with focus on «Розгорнути програвач»; opened from the book page's «Слухати»,
+  «Згорнути програвач» returns focus to that «Слухати» (it opens the view itself; do not press the
+  toggle, CLAUDE.md); the page's `window.scrollY` before opening equals the value after collapsing,
+  starting from the very end of the catalogue page (R2); `data-player-open` is gone after
+  collapsing; at 1024 × 400 (below 30em tall) the view is in flow, nothing is `inert`, there is no
+  `data-player-open`, and the bar is hidden while the view is open; with the session ended under
+  the open view (`endSessionUnderPage`) the view shows «Увійти» once and the page has exactly one
+  link named «Увійти» in the player region (R12); with the playing chapter set to the last of the
+  eight at 390 × 844, its row is inside the panel's visible box after opening (R10). Run it: it
+  fails
+
+### Implementation
+
+- [ ] T006 [US1] `frontend/src/player/Player.tsx`, the bar and focus (R1, R4, R5): render the bar's
+  transport, clock, volume and speed unconditionally (drop the `!expanded` guards and update the
+  component's doc comment: the bar is hidden while the view is open, so no control exists twice);
+  the toggle's `onClick` opens only (sets `returnFocus.current = null`, `focusHeading.current =
+  true`, `setExpanded(true)`), since it cannot be pressed while the view is open, and its icon is
+  always `ExpandIcon`; add `function collapse()` that sets `expanded` false, used by Escape and by
+  the new «Згорнути» button; the return-focus effect focuses `returnFocus.current` if connected and
+  otherwise `toggleButton.current`; `onKeyDown` no longer focuses the toggle itself. Add, as the
+  first child of `.player__layout`, `<button type="button" className="player__collapse"
+  aria-label="Згорнути програвач" onClick={collapse}>` with `<CollapseIcon size={22}
+  className="player__icon" />` and `<span>Згорнути</span>` (contracts/ui.md section 1)
+- [ ] T007 [US1] `frontend/src/player/Player.tsx`, the page (R2, R3, R8): `useKeepContentAboveTheBar`
+  takes the bar's ref (add `bar = useRef<HTMLDivElement>(null)` on `.player__bar`) and a `frozen`
+  flag, `expanded`, while which it neither updates nor clears the padding; add
+  `useLockPageScroll(active)` beside `useInertPage`, setting and removing
+  `data-player-open` on `document.documentElement`, called with the same condition as
+  `useInertPage` (`book !== null && expanded && !short`); doc comments citing 018 R2 and R3,
+  including R3's caution about `scrollIntoView`
+- [ ] T008 [US1] `frontend/src/player/Player.tsx`, the view's markup (R6, R12, contracts/ui.md
+  section 1): replace `.player__now`/`.player__panel` with: the cover art; `<div
+  className="player__stage">` holding the heading, the status line (and, for `signedOut`, the same
+  `Link` to `/sign-in?returnTo=…` the bar draws, class `player__sign-in`), the byline,
+  `ViewPosition`, the transport and `VolumeControl variant="view"`; then the dock; inside one
+  `<div className="player__controls">` (the container for the dock's rows) wrapping stage and dock.
+  The cover art's `sizes` becomes `(min-width: 80em) 28rem, 16.5rem`. Keep `.player__scroller` as
+  the view's fallback scroller (R6)
+- [ ] T009 [US1] `frontend/src/styles/player.css` (R1, R3, R6, R8; contracts/ui.md section 2):
+  `.player[data-expanded] .player__bar { display: none; }`; `:root[data-player-open] { overflow:
+  hidden; scrollbar-gutter: stable; }`; `.player__view` from 30em tall `position: fixed; inset: 0;
+  height: 100dvh` (the short-viewport block keeps it in flow); `.player__collapse` (opaque
+  `--surface-sunk`, `--border-control`, `min-height: var(--target-min)`, radius half the target,
+  hover `--surface`, forced colours `ButtonText` border); the three bands (below 60em, 60em to
+  79.99em, from 80em) as contracts/ui.md section 2 gives them, with `.player__layout` a grid of
+  the full view's height; the cover rules of R6 (three columns `clamp(12rem, 40dvh, 28rem)` wide;
+  one and two columns a `minmax(var(--player-art-floor), var(--player-art-max))` row with the image
+  `height: 100%; width: auto; aspect-ratio: 2 / 3`); gaps stepping down below 45em tall;
+  `.player__controls { container-type: inline-size; }` and `@container (width < 32rem)` for the
+  dock's rows of three, replacing the two media bands of today's rows-of-three block and the
+  `max-width: 39.99em` dock widening (keep the 22em word size rule); delete the rules of
+  `.player__now` and `.player__panel` that no element uses any more. Update the file's top comment:
+  the view covers the viewport with no bar under it, and the stage is the one region with text that
+  is not opaque, proved by `player-contrast.spec.ts` (written in US2; until then the stage has the
+  same opaque `--surface` the panel had, so axe still measures it)
+- [ ] T010 [US1] `frontend/src/notes/NotesTab.tsx` and `player.css`: the panel
+  (`.player__chapters` in `ChaptersAndNotes`) is a flex column at its grid area's full height; the
+  tab list keeps its height; each `role="tabpanel"` is `flex: 1 1 auto; min-height: 0; overflow-y:
+  auto; overscroll-behavior: contain`; widths `--player-panel` (two columns) and
+  `--player-panel-wide` (three); on a phone it reaches the bottom edge, top corners rounded, no
+  bottom border, `min-height: var(--player-panel-peek)`. No change to the tabs' behaviour
+- [ ] T011 [US1] `frontend/src/player/PlayerChapterList.tsx` (R10): on mount, and when the playing
+  chapter changes while mounted, set the closest scrolling tab panel's `scrollTop` so the playing
+  row is inside it (centred when it was outside), from `offsetTop` relative to the scroller. Never
+  `scrollIntoView`; never move focus. Doc comment citing 018 FR-011 and R3's caution
+- [ ] T012 [US1] Remove `--player-art`, `--player-art-narrow` and `--player-chapters` from
+  `tokens.css` if `grep -rn` finds no reader left in `frontend/src`; `pnpm lint` green. Restart
+  `pnpm dev`; T005 passes
+
+### Existing specs (research R15)
+
+Each file below: replace reads of the bar's toggle's `aria-expanded="true"` with
+`collapseButton(page)` visible or `isExpanded`; replace a click on the toggle that collapses with
+`collapsePlayer(page)`; replace an expectation that focus stays on the toggle after opening with the
+view's heading; keep every other assertion. Run each file after editing it.
+
+- [ ] T013 [P] [US1] `frontend/tests/a11y/player-layout.spec.ts`: rewrite «opens the view in flow,
+  with nothing inert, at a viewport shorter than 30em» for the hidden bar (the view's top at or
+  below `main`'s bottom; no `data-player-open`); replace «covers the viewport above the bar and
+  scrolls inside itself at 375 by 667» with a test that the view's box is the viewport and nothing
+  but the panel's list scrolls (or delete it, since `player-one-screen.spec.ts` covers it, saying
+  so in the commit); rewrite the dock rows test for the container query: one row at 1440 × 900 and
+  1024 × 768, rows of three at 1280 × 800 and at 390, words whole, with and without the book saved;
+  update «keeps only cover, titles, skip back, play/pause and the toggle in the bar at 375» only if
+  it reads the expanded state; and «draws the way back between the transport and the dock in the
+  expanded view» for the stage
+- [ ] T014 [P] [US1] `frontend/tests/a11y/player-controls.spec.ts`, `player-full-open.spec.ts`,
+  `player-settings.spec.ts`, `player-sleep-timer.spec.ts`, `player-volume.spec.ts`: the toggle
+  reads and focus expectations as above. In `player-controls.spec.ts` keep the assertion that the
+  bar's toggle is named «Розгорнути програвач» (checked while the view is closed) and add that the
+  view's «Згорнути програвач» has no `aria-expanded`
+- [ ] T015 [P] [US1] `frontend/tests/a11y/notes.spec.ts`, `note-drafts.spec.ts`,
+  `note-moments.spec.ts`, `history-link.spec.ts`, `history-devices.spec.ts`,
+  `listening-history.spec.ts`, `listening-position.spec.ts`, `way-back.spec.ts`,
+  `save-toggle.spec.ts`, `target-size.spec.ts`, `player.spec.ts`, `chapter-titles.spec.ts`,
+  `book-card-states.spec.ts`, `player-media-session.spec.ts`, `player-recovery.spec.ts`: the same
+  sweep (most only call the helpers and need nothing; read each use)
+- [ ] T016 [P] [US1] `frontend/tests/a11y/player-sheets.spec.ts` and `player-close.spec.ts`: the
+  toggle reads only (their US3, US4 and US5 changes come later)
+- [ ] T017 [US1] Run every spec touched in T013 to T016 and `player-one-screen.spec.ts`; fix what
+  this story broke. Take screenshots of the open view at 1440 × 900, 1280 × 800, 1024 × 768 and
+  390 × 844 with a throwaway script under `frontend/test-results/018-screens/` (gitignored, never
+  committed), open each, and fix any overlap, clipping or misalignment before moving on. Commit
+  `feat(web): fit the expanded player on one screen with no bar under it`
+
+**Checkpoint**: US1 works alone: the view fits, the bar is hidden, the panel scrolls; the stage is
+still opaque.
+
+---
+
+## Phase 4: User Story 2, the book's colours behind the player (Priority: P2)
+
+**Goal**: FR-012 to FR-015: a brighter backdrop in the cover's colours, a scrim under the stage,
+measured on pixels; none under more contrast or forced colours.
+
+**Independent test**: spec US2 over white, yellow and magenta covers at 1440 × 900 and 390 × 844.
+
+- [ ] T018 [US2] Create `frontend/tests/a11y/player-contrast.spec.ts` from
+  `hero-contrast.spec.ts` (R7): fixtures white `#ffffff`, yellow `#ffff00`, magenta `#ff00ff` as
+  SVG covers routed in place of `BOOK`'s cover files; viewports 1440 × 900 and 390 × 844; signed in
+  (`session-fixture.ts`), playback started from the book page and paused (the view opens itself),
+  `page.mouse.move(0, 0)`, the backdrop `img` decoded, fonts ready. Collect: text line boxes inside
+  `.player__stage` (floor 4.5, or 3 for large text: 24 px, or 18.66 px and bold); every `svg` box
+  inside a `button` in `.player__stage` with the button's computed `color` (floor 3); the position
+  slider's box with `--action` read from the root (floor 3). Make text, those `svg`s and the
+  slider transparent (`color`, `-webkit-text-fill-color`, `visibility: hidden` on `svg` and the
+  `input[type="range"]`), screenshot, and assert the worst ratio over every pixel under each box.
+  Also sample a 9 × 9 patch where nothing is drawn (desktop: halfway between the view's left edge
+  and the cover's, at the cover's vertical centre; phone: between «Згорнути»'s right edge and the
+  viewport's right edge, at its vertical centre): mean luminance at least 1.5 × `--ground`'s, and
+  for magenta mean red and mean blue each at least twice mean green, for yellow mean red and mean
+  green each at least twice mean blue. Failure messages name `--player-backdrop` and
+  `--player-scrim`. Run it: the brightness and hue checks fail (today's backdrop is near black)
+- [ ] T019 [P] [US2] `frontend/tests/a11y/pages.ts`: `uncheckedContrast` excuses nodes inside
+  `.book-hero` or `.player__stage` and nothing else; doc comment names `player-contrast.spec.ts` as
+  what the second rests on. `player-layout.spec.ts`'s `contrastInRegion` gets the same exception for
+  `.player__stage` in its expanded states only, and still requires zero incompletes everywhere else
+  in the region
+- [ ] T020 [P] [US2] `frontend/tests/a11y/high-contrast.spec.ts`: under `prefers-contrast: more`
+  and under `forced-colors: active`, with the view open, `.player__backdrop` is not displayed and
+  the view's computed background is `--ground`; axe's contrast passes over the stage there with no
+  incomplete (the backdrop is gone, so nothing excuses it)
+- [ ] T021 [US2] `frontend/src/player/Player.tsx`: the backdrop `img` gains `aria-hidden="true"`
+  and its comment says it is decoration (Constitution I, 018 FR-012). `tokens.css`:
+  `--player-backdrop: blur(3rem) saturate(220%) brightness(80%)` with its comment rewritten (no
+  longer "a tint of the ground"; text sits on the scrim, proved by pixels). `player.css`:
+  `.player__stage` background `var(--player-scrim)`, `border-radius: var(--radius-lg)`, padding
+  `var(--space-4)`, a soft edge from a `box-shadow` in the same token; under
+  `@media (prefers-contrast: more), (forced-colors: active)` `.player__backdrop { display: none; }`
+  and the view's background `--ground`. Restart `pnpm dev`; run T018 to T020 and tune
+  `--player-backdrop` and `--player-scrim` until all pass with margin over the three fixtures
+  (never by lowering a floor). Record the final values and the lowest measured ratios in the
+  tokens' comments
+- [ ] T022 [US2] Run `contrast.spec.ts`, `player-layout.spec.ts` and `high-contrast.spec.ts` whole.
+  Commit `feat(web): show the book's colours behind the expanded player`
+
+**Checkpoint**: US1 and US2 together; the stage is measured on pixels, everything else by axe.
+
+---
+
+## Phase 5: User Story 3, reset badges (Priority: P2)
+
+**Goal**: FR-016 to FR-024.
+
+**Independent test**: spec US3.
+
+- [ ] T023 [US3] Create `frontend/tests/a11y/player-reset.spec.ts` (signed in, view open at 1440 ×
+  900 unless said): at 1× and no timer, no `.dock-reset` exists; set 1,5× through the speed sheet
+  (Enter on a chip), then «Скинути швидкість до 1×» by click: no dialog opened, the speed item named
+  «Швидкість: 1×» and focused, the badge gone, the player's status region said «Швидкість: 1×.»
+  (read the region's text as existing specs do), and the audio element's `playbackRate` is 1; the
+  same by keyboard (Tab from the speed item reaches the badge, Enter); start a 15 minute timer,
+  then «Вимкнути таймер сну»: timer item named «Таймер сну: вимкнено», focused, «Таймер сну
+  вимкнено.» said, no dialog; «до кінця розділу» likewise shows the badge; with both badges the
+  Tab order is speed, its badge, timer, its badge, the next item; the timer ending by itself under
+  `page.clock` while its badge is focused moves focus to the timer item (install the clock before
+  the first navigation, move it in steps of at most a minute, CLAUDE.md); with the view collapsed
+  the bar's speed pill has no badge at 1,5×; at 1440, 1280 and 390 each badge is at least 24 × 24,
+  and its item keeps a 44 × 44 rectangle the badge does not cover (R9); under forced colours the
+  badge is visible (its border is not `Canvas`). Run it: it fails
+- [ ] T024 [US3] `frontend/src/player/DockItem.tsx`: add `DockSlot` (data-model.md section 3, R9):
+  `<div className="dock-slot">` with the `DockItem` and, when `reset` is given, `<button
+  type="button" className="dock-reset" aria-label={reset.name} onClick={reset.onReset}>` holding
+  `<CloseIcon size={14} className="dock-reset__icon" />`; an effect that, when the badge goes while
+  it holds `document.activeElement`, focuses the item (`buttonRef`). `onReset` callers focus the
+  item themselves after acting. Doc comment citing 018 FR-016 to FR-024
+- [ ] T025 [US3] `frontend/src/styles/player.css`: `.dock-slot` takes a dock item's place in the
+  row (`display: flex; flex: 1 1 0; min-width: 0; position: relative`, and the rows-of-three basis
+  in the container query, where `.dock-item`'s basis moves to the slot), the item inside it `flex:
+  1 1 auto`; `.dock-reset` as contracts/ui.md section 4 (size `--dock-reset`, right and bottom 2px,
+  round, fill `--badge-listen-text`, glyph `--ground`, 2px border `--surface-sunk`, hover fill
+  `--heading`, forced colours `ButtonFace`/`ButtonText`). Add the pair `['--ground',
+  '--badge-listen-text', 3, '018 FR-023, the reset badge glyph']` to `CONTRAST_FLOORS` in
+  `frontend/scripts/check-design-tokens.mjs` and the same pair, with its measured ratio, in prose to
+  `specs/003-visual-identity/data-model.md`
+- [ ] T026 [P] [US3] `frontend/src/player/SpeedSheet.tsx`: the dock variant renders `DockSlot` with
+  `reset` while `state.rate !== 1`: `name` «Скинути швидкість до 1×», `onReset` calls `setRate(1)`,
+  `announce('Швидкість: 1×.')` (from `usePlayer()`), then `opener.current?.focus()`. The bar variant
+  is unchanged
+- [ ] T027 [P] [US3] `frontend/src/player/SleepTimerControl.tsx`: render `DockSlot` with `reset`
+  while `choice !== 'off'`: `name` «Вимкнути таймер сну», `onReset` calls `setSleepTimer('off')`,
+  `announce(ANNOUNCEMENTS.sleepTimerOff)`, then focuses the item
+- [ ] T028 [US3] `frontend/tests/a11y/target-size.spec.ts` and `player-layout.spec.ts`'s 44 by 44
+  test: exempt `.dock-reset` from 44 and require at least 24 × 24 for it, with a comment citing 018
+  FR-019 and WCAG 2.5.8. Restart `pnpm dev`; T023 passes; `pnpm lint` green. Commit
+  `feat(web): reset speed and the sleep timer from the dock in one press`
+
+**Checkpoint**: badges work by pointer and keyboard; the dock's layout did not move.
+
+---
+
+## Phase 6: User Story 4, continue from the closing message (Priority: P2)
+
+**Goal**: FR-030 to FR-035.
+
+**Independent test**: spec US4.
+
+- [ ] T029 [US4] `frontend/tests/a11y/player-close.spec.ts`: replace the test that the message goes
+  by itself after six seconds with one that it is still there after 60 seconds (`page.clock`,
+  installed before the first navigation, moved a minute at a time); add: the message holds «Книжку
+  закрито. Місце збережено: Вступ, 0:02.» (use the book's real first place as the existing tests
+  do), a button «Продовжити слухати» and a button «Сховати повідомлення», and is not a live region
+  (no `aria-live`, no `role="status"` on it or its ancestors up to `body`); «Продовжити слухати»
+  plays from the closed place (the bar's chapter line and the audio's `currentTime` within 2 s of
+  the saved offset), the bar is back, the region lacks `data-expanded`, the message is gone, focus
+  is on the bar's play button; × and, separately, Escape with focus in the message remove it and
+  focus the page's `h1`; following a link (the header's catalogue link) removes it; starting another
+  book from the catalogue removes it; with the session ended before closing, «Книжку закрито.» and
+  only the ×; signing out while it shows (`pressSignOut`) removes it; the existing axe and
+  keep-clear-of-focus tests run with the buttons present. Run it: it fails
+- [ ] T030 [US4] `frontend/src/player/PlayerProvider.tsx`: `close()` returns `{ text, book, place }`
+  (`place` the `ListeningPosition` stored in `closedPlaces`, or null when nothing was saved); its
+  type in `PlayerContextValue` and its doc comment updated (018 R14)
+- [ ] T031 [US4] `frontend/src/player/Player.tsx` (R14, data-model.md section 4): `notice` holds
+  `{ text, book, place, key }`; remove `NOTICE_MS` and its effect; clear the notice on an address
+  change (extend the `lastAddress` block) and when `place !== null` but
+  `player.closedPlace(notice.book.slug)` is null; render `<div ref={noticeRef}
+  className="player-closed" onKeyDown={Escape dismisses}>` with `<p
+  className="player-closed__text">{notice.text}</p>`, «Продовжити слухати» (only while both
+  `place` and `closedPlace(...)` are not null: a `button` with the site's primary button classes
+  and a play icon, `onClick` calling `player.unlock()` then `listen(player, notice.book, false,
+  place)` from `frontend/src/library/listenAction.ts` and setting a ref that the next commit with a
+  book focuses `barPlay`), and the × (`player__button`, `aria-label="Сховати повідомлення"`,
+  `CloseIcon`). Dismissal by × or Escape, and removal for any other reason while focus is inside,
+  call `focusMainHeading()`. Update the component's doc comment and the 015 comment above the old
+  timer
+- [ ] T032 [US4] `frontend/src/styles/player.css`, the closing message (contracts/ui.md section 6):
+  a flex row that wraps (text first, buttons after; buttons under the text when the row is
+  narrower than 30rem), `max-width: min(40rem, calc(100% - 2 * var(--space-4)))`, left-aligned
+  text, everything else as today (opaque, fixed, the existing entrance animation untouched).
+  Restart `pnpm dev`; T029 passes. Commit `feat(web): continue a closed book from the closing
+  message`
+
+**Checkpoint**: closing, continuing, dismissing; the message has no timer.
+
+---
+
+## Phase 7: User Story 5, calm sheets and «Свій час» (Priority: P3)
+
+**Goal**: FR-025 to FR-029.
+
+**Independent test**: spec US5.
+
+- [ ] T033 [US5] `frontend/tests/a11y/player-sheets.spec.ts`: for each of «Швидкість», «Таймер»,
+  «Крок» and «Нотатка»: opened by `click()`, focus is on the dialog's `h2` and
+  `document.activeElement.matches(':focus-visible')` is false; a Tab then puts focus on the sheet's
+  first control and `:focus-visible` is true; opened by focusing the item and pressing Enter, focus
+  is where it is today (the checked or first chip, the skip step's first group, the note's field)
+  and `:focus-visible` is true; Space the same as Enter for one of them. «Свій час»: the
+  digits' box and «хв»'s box are centred in the field's box within 2 px (the midpoint of the union
+  of the two boxes against the field's midpoint), nothing under the field at 25, «Від 1 хвилини до
+  8 годин.» under it at 0, the field described by it only then, and the field's value text
+  unchanged. Run it: it fails
+- [ ] T034 [US5] `frontend/src/player/PlayerSheet.tsx` (R11, data-model.md section 2): export
+  `type SheetOpening` and `openedByOf(event)`; prop `openedBy?: SheetOpening` (default
+  `'keyboard'`); in the opening effect focus `initialFocus` for `'keyboard'` and the title (`ref` on
+  the `h2`, now `tabIndex={-1}`) for `'pointer'`; doc comment citing 018 FR-025 to FR-027 and why
+  `detail` (Enter and Space click with 0, every pointer and a phone screen reader's double tap with
+  1 or more)
+- [ ] T035 [P] [US5] Openers in `frontend/src/player/SpeedSheet.tsx` (dock item and bar pill),
+  `frontend/src/player/SleepTimerControl.tsx` and `frontend/src/player/PlayerSettings.tsx`:
+  `open: boolean` becomes `opening: SheetOpening | null`, set with `openedByOf(event)` in `onClick`,
+  passed as `openedBy`; `DockItem`'s `onClick` type widens to receive the event
+- [ ] T036 [P] [US5] `frontend/src/notes/NoteSheet.tsx`, `frontend/src/notes/NoteList.tsx`,
+  `frontend/src/notes/MomentButton.tsx`: `compose(opener, restored?, openedBy?)` stores and passes
+  `openedBy` (a restored draft passes none); `NoteDockItem` and the notes tab's button pass
+  `openedByOf(event)`; `MomentButton`'s `onPress` receives the event and both callers pass
+  `openedByOf(event)` to `MomentEditor`, which forwards it to `PlayerSheet`
+- [ ] T037 [US5] «Свій час» (R13, contracts/ui.md section 5) in
+  `frontend/src/player/SleepTimerControl.tsx` and `player.css`: the wrapper becomes `<label
+  className="timer-custom__field">` around the input (`size={Math.max(2, text.length)}`) and the
+  unit; the readout renders only when invalid, and `aria-describedby` is set only then; CSS moves
+  the border, background, radius, invalid border and focus ring to the label (`:has()`), centres
+  the input and the unit as one inline group, removes the input's own border, padding and
+  `text-align: end`, and adds `field-sizing: content` to it. Remove `durationLabel`'s import if
+  nothing else in the file uses it
+- [ ] T038 [US5] Existing specs that click a dock item, the notes tab's button or a moment button and
+  then expect focus on a chip, a field or a slider (`player-sheets.spec.ts`,
+  `player-settings.spec.ts`, `player-sleep-timer.spec.ts`, `notes.spec.ts`, `note-drafts.spec.ts`,
+  `note-moments.spec.ts`, `player-controls.spec.ts`): where the test is about the keyboard path,
+  focus the opener and press Enter; where it is about something else, click and then focus the
+  control it needs (click the note's field before typing). Search each file for `toBeFocused`
+  and `.fill(` after an opener's `click()`. Also the «25 хв» readout assertions in
+  `player-sheets.spec.ts`. Restart `pnpm dev`; T033 and every file here pass. Commit
+  `feat(web): calm sheets after a touch and a centred custom time`
+
+**Checkpoint**: all five stories.
+
+---
+
+## Phase 8: Polish and cross-cutting
+
+- [ ] T039 [P] `CLAUDE.md` Gotchas: rewrite «The book hero is the one place axe may report
+  `color-contrast` incomplete» as two places, `.book-hero` and `.player__stage`, each replaced by a
+  pixel spec (`hero-contrast.spec.ts`, `player-contrast.spec.ts`), selectors not to be widened;
+  in «A start control opens the full player…» say that every opening now focuses the view's heading
+  and that the bar (and its toggle) is `display: none` while the view is open, so specs read the
+  state from `data-expanded` or «Згорнути програвач» through `expandPlayer`, `collapsePlayer`,
+  `collapseButton` and `isExpanded`; in «Closing the book…» replace the six seconds with the
+  message's new lifetime and its two buttons; add: a sheet's initial focus follows `click.detail`
+  (0 is Enter or Space), so Playwright's `click()` lands on the title and `press('Enter')` on the
+  first option; `<html data-player-open>` locks the page with `overflow: hidden`, so never call
+  `scrollIntoView` from inside the view (it scrolls the locked page); and never put a `transform`
+  or `filter` on `.player` (the fixed view would take the region as its containing block; 019).
+  Then `pnpm exec prettier --write CLAUDE.md` and `pnpm exec prettier --check CLAUDE.md`
+- [ ] T040 [P] Create `specs/018-player-redesign/manual-verification.md` in the style of 015's:
+  VoiceOver on macOS with Safari, VoiceOver on iOS and TalkBack on Android: opening the view lands
+  on the chapter's title and the bar is not reachable; «Згорнути програвач» is read and folds the
+  view; the badges are read by name after their items and announce their change once; a tapped
+  sheet starts reading at its title with no ring drawn (iOS Safari is the case the owner reported);
+  «Свій час» reads its value in words once; the closing message's sentence is read once, and
+  «Продовжити слухати» and «Сховати повідомлення» are reachable by swiping from the heading;
+  `prefers-contrast` and Windows high contrast show no backdrop. In `docs/BACKLOG.md` add the row
+  `| 018 player redesign | \`specs/018-player-redesign/manual-verification.md\`: VoiceOver, TalkBack,
+  iOS Safari focus ring |` to the deferred table, then `pnpm exec prettier --write docs/BACKLOG.md`
+- [ ] T041 Run the full checks once: `dotnet format backend/VoxLib.slnx --verify-no-changes`,
+  `dotnet test backend/VoxLib.slnx`, `pnpm --filter frontend test:unit`, `pnpm format:check && pnpm
+  lint && pnpm build`, and the whole browser suite `pnpm --filter frontend test:a11y` (restart the
+  API first). Fix anything this feature broke; record anything T002 found already failing
+- [ ] T042 Screenshots, checked by eye (owner rule): extend the throwaway script under
+  `frontend/test-results/018-screens/` (never committed) to capture, signed in, at 1440 × 900, 1280
+  × 800, 1024 × 768, 390 × 844 and 375 × 667, the viewport only: the open view with «Розділи»,
+  «Нотатки» and «Історія»; with 1,5× and a timer running (both badges); with the way back offered;
+  with the timer sheet opened by a click and by Enter (the custom row at 25 and at 0); the closing
+  message on the book page and on the catalogue; the view over the white, yellow and magenta
+  fixture covers at 1440 and 390; and under forced colours and more contrast at 1440. Also the
+  collapsed bar on the catalogue at 1440 and 390, to confirm the bar is unchanged. Open every image
+  and look for overlap, clipping, a word cut short, misalignment, a control off screen, the bar
+  showing under the view, text on a bright patch without its scrim, colour outside the roles. Fix
+  and capture again. List in `manual-verification.md` the date, the sizes and "checked by eye,
+  nothing wrong" or what was fixed
+- [ ] T043 Tick every task here, and commit `docs(web): record the 018 verification`
+
+---
+
+## Dependencies
+
+- T001, T002 before everything; T003 before every story.
+- US1: T004 and T005 first; T006 → T007 → T008 → T009; T010 and T011 after T009; T012 after T011;
+  T013 to T016 after T012 (in parallel); T017 last.
+- US2 after US1 (`.player__stage`): T018 first; T019 and T020 beside it; T021 after T018; T022 last.
+- US3 after US2 (both edit `player.css`): T023 first; T024 → T025; T026 and T027 after T024 (in
+  parallel); T028 last.
+- US4 after US3 (`Player.tsx` again): T029 first; T030 → T031 → T032.
+- US5 after US4: T033 first; T034 → T035 and T036 (in parallel); T037 beside them; T038 last.
+- Polish after the five stories; T041 before T042; T043 last.
+
+## Parallel examples
+
+- US1: T013, T014, T015 and T016 together (different spec files) once T012 is done.
+- US2: T019 and T020 beside T018.
+- US3: T026 and T027 together after T024.
+- US5: T035 and T036 together after T034.
+- Polish: T039 and T040 together.
+
+## Implementation strategy
+
+1. **MVP**: Phases 1 and 2 and US1: the view fits one screen with no bar under it; shippable alone
+   (the stage keeps an opaque fill until US2).
+2. **Then** US2 (the look), US3 and US4 (one-press undo and continue), US5 (sheets), in the same
+   branch and pull request, each its own commit.
+3. Polish, the full run and the screenshots before the feature is called done.
