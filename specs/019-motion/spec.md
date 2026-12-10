@@ -36,6 +36,52 @@ Two places are not about polish but about being understood. The «+10» a skip p
 row with a thin bar that stays, which is easy to miss on a long list; the owner wants the arrival to
 draw the eye, once, and then leave the list as it was.
 
+## Clarifications
+
+### Session 2026-12-10
+
+Answered by the planning agent on the owner's behalf (the owner was not available), after the
+owner's decisions that are written into the requirements directly.
+
+- Q: When the device asks for less motion, does everything become instant, or do fades stay while
+  movement goes? And do forced colours and more contrast turn motion off too? → A: Everything this
+  feature adds becomes instant, under reduced motion, forced colours and more contrast alike.
+  Reason: the constitution already requires decoration to stop in all three modes; "instant" is one
+  rule with no exceptions to remember, and it keeps the accessibility suite from ever measuring an
+  element half faded, which would make its contrast results meaningless (FR-001, FR-011).
+- Q: The owner said the bar comes back "after the full player has gone", but focus often returns to
+  the bar at the moment of collapse; does the bar wait, hidden, for the exit to end? → A: No. The bar
+  comes back as the full player starts to leave, drawn above the leaving view, fading and rising into
+  place, so it is seen arriving as the player goes down. Reason: a focused control that is invisible
+  for a third of a second breaks the rule that motion never hides focus, and moving focus after the
+  exit breaks the rule that motion never delays it; drawing the bar above the leaving view keeps both
+  and still reads as "the player went down into the bar" (FR-002, FR-005, FR-013).
+- Q: Three quick presses of «+10»: three times «+10», or a count to «+30»? → A: A count: each press
+  while the confirmation is showing restarts it with the run's sum, and the sum starts over once it
+  has gone. Reason: the owner asked that the feedback be correct when pressed repeatedly, and the
+  sum is the one number that tells the listener how far they actually went; three identical «+10»s
+  restarting in place read as one press, which is the listener's mistake the feedback exists to
+  prevent. It is the pattern people know from video players (FR-022).
+- Q: With motion allowed, does anything of 016's arrival mark stay after the light has faded? → A:
+  No: the row returns to its own look, and focus, which has been on the row from the moment of
+  arrival, is what keeps the place. With motion off the still mark of 016 stays exactly as it is.
+  Reason: the owner asked for a light that "fades in, holds and slowly fades out", instead of the
+  still mark; a mark that stays would be the thing he is replacing. Where motion is off nothing
+  fades, so the still mark is the only way the row can be marked at all (FR-019, FR-020).
+- Q: Closing the book from the full player, or signing out with it open: does the full player slide
+  down? → A: No: it goes at once, and the closing message rises in its place. Reason: closing ends
+  the player's state in that moment (the book, the chapter, the position are gone), so there is no
+  player left to draw going down without a separate copy kept just for the exit; the closing message
+  already carries the motion of that moment, and a copy of a player that no longer exists is a
+  source of focus and reading mistakes for a third of a second of polish (Edge Cases).
+
+Decided from the owner's brief without a question, recorded here so the plan does not reopen them:
+scrolling does not glide in general, only on arrival at a chapter (a gliding scroll on every new
+page would slow every page change); the page cross-fade is the last story and is dropped rather
+than shipped if it cannot meet FR-027 and FR-028; a link that changes only the part after «#» does
+not cross-fade; the full player does not slide in a short window; reported values (the slider, the
+progress bars, the times) never animate.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - The full player slides up and back down (Priority: P1)
