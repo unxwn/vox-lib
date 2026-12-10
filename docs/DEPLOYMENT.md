@@ -31,8 +31,8 @@ Fly.io. Short and lowercase, for example `vox-lib`. Keep it as `FLY_APP`; step 8
 1. Sign up at fly.io and add your card under **Billing**. While there, look for a billing or usage
    notification setting and set it to email you; Fly.io has no hard spending cap, so this is your
    early warning.
-2. Install the command-line tool in the dev container. The dev container forgets it on rebuild, so
-   repeat this line after any rebuild:
+2. The dev container installs the command-line tool on every rebuild (`.devcontainer/post-create.sh`).
+   Check with `fly version`; only if that fails, install it by hand:
 
    ```bash
    curl -L https://fly.io/install.sh | sh && export PATH="$HOME/.fly/bin:$PATH"
@@ -56,6 +56,8 @@ nothing is deployed yet; that is expected.
 3. Open **Connect**, choose the `voxlib` database, and **turn connection pooling off** (the site
    needs the direct address, research R10). Copy the connection string. It looks like
    `postgresql://<user>:<password>@ep-<name>.eu-central-1.aws.neon.tech/voxlib?sslmode=require`.
+   If Neon shows two strings, the one whose host contains `-pooler` is the pooled one: take the
+   other. The host may hold one more part, such as `ep-<name>.c-9.eu-central-1...`; copy it whole.
 4. Rewrite it into the form the site reads, and keep it as `VOXLIB_DB_CONNECTION`:
 
    ```text
@@ -80,7 +82,9 @@ nothing is deployed yet; that is expected.
    ```
 
 **Check**: the last query returns one row. From the dev container,
-`psql "<the original postgresql:// string>" -c 'select 1'` answers `1`.
+`psql "<the original postgresql:// string>" -c 'select 1'` answers `1`. `psql` reads only the
+`postgresql://` form; the `Host=...` one is for the site. The dev container image carries the
+PostgreSQL 18 client, matching Neon's server, which the restore drill needs.
 
 If the `GRANT` in step 5 is refused, note the error and use the project's own role for
 `BACKUP_DATABASE_URL` instead; the backup still works, with more privilege than it needs. Tell the
