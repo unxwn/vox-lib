@@ -47,16 +47,15 @@ Imports: `clockTime` from `./timeInWords.ts` only. No React, no enums, no parame
 export type EntryParts = { lead: string; first: string[]; after: string[] | null }
 
 export function entryParts(event: HistoryEvent, book: NamedChapters): EntryParts
-/** «Слухали: Частина 1, розділ 2 · 0:32 → 5:54» */
-export function entrySentence(event: HistoryEvent, book: NamedChapters): string
-/** «Слухали: Частина 1, розділ 2, 0:32 до 5:54», which is also the entry link's name. */
-export function entryHeard(event: HistoryEvent, book: NamedChapters): string
 ```
 
-`entrySentence` is `` `${lead}: ${joinShown(first)}` `` plus `` ` → ${joinShown(after)}` `` when `after` is
-not null; `entryHeard` the same with `joinHeard` and `' до '`. The per-kind rules are research R3's
-table. `NumberOf` is removed. `playPlace`, `groupByDay`, `dayHeading`, `whenParts` and `whenLine`
-are unchanged.
+The per-kind rules are research R3's table. There is no string form of a sentence: `HistoryList`
+renders `lead`, «: », `<Separated pieces={first} book={book} />` and, when `after` is not null, the
+arrow span, the hidden « до » and `<Separated pieces={after} book={book} />`, so the entry link's
+name is computed by the browser from that markup («Слухали: Частина 1, розділ 2, 0:32 до 5:54»)
+and asserted there. The unit tests join the parts with `joinShown` and « → » and with `joinHeard`
+and « до » as a reading aid of their own. `NumberOf` is removed. `playPlace`, `groupByDay`,
+`dayHeading`, `whenParts` and `whenLine` are unchanged.
 
 ## 3. The way back (`frontend/src/history/wayBack.ts`, changed)
 
@@ -85,11 +84,16 @@ export function chapterAnchorId(position: number): string        // 'chapter-3'
 export function chapterHref(slug: string, position: number | null): string
                                                                  // '/books/<slug>#chapter-3' or '/books/<slug>#chapters'
 export function chapterFromHash(hash: string): number | null     // '#chapter-3' → 3
+export const CHAPTER_ARRIVAL = { chapterArrival: true } as const  // the state a history entry's link carries
+export function isChapterArrival(state: unknown): boolean
+export function isArrival(navigationType: string, state: unknown): boolean
 ```
 
 `chapterHref` encodes the slug with `encodeURIComponent`. `chapterFromHash` accepts exactly
 `/^#chapter-([1-9]\d*)$/` and returns null for '', '#chapters', '#chapter-0', '#chapter-x',
-'#chapter-3a' and anything else. No imports.
+'#chapter-3a' and anything else. `isArrival` is true for a PUSH, and for a REPLACE whose state
+is `CHAPTER_ARRIVAL` (a link to the address the page is already at is a REPLACE in React Router);
+never for POP. No imports.
 
 ## 5. The full player's requests (`frontend/src/player/PlayerProvider.tsx`, changed)
 

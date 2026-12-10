@@ -33,10 +33,15 @@ agree); computing names in each component (the one-chapter rule would be written
 
 **Decision**: a place is an array of pieces. Shown, the pieces are joined by « · »; heard, by «, ».
 Pure helpers `joinShown(pieces)` and `joinHeard(pieces)` live in `chapterNames.ts`. In markup a new
-component `frontend/src/components/Separated.tsx` draws the pieces with, between two of them,
-`<span aria-hidden="true"> · </span><span className="visually-hidden">, </span>`: exactly the
-pattern the history's details line already uses and axe already passes. A screen reader therefore
-hears «Частина 1, розділ 2, 5:54» while the eye reads «Частина 1, розділ 2 · 5:54».
+component `frontend/src/components/Separated.tsx` draws the pieces inside one `<span>` with, between
+two of them, `<span aria-hidden="true">&nbsp;· </span><span className="visually-hidden-inline">,
+</span>`: the pattern of the history's details line, with the comma as inline hidden text drawn at
+no size (`font-size: 0`), so neither the wrapping element nor a flex container around it puts a
+space before the comma in the accessible name, and the no-break space keeps the dot with the piece
+before it. Given the optional `book` the pieces came from, a piece that is one of its chapters'
+titles is wrapped in `<span lang={book.language}>`, as a title is everywhere else; a time and
+`GONE_CHAPTER` stay in the page's language. A screen reader therefore hears «Частина 1, розділ 2,
+5:54» while the eye reads «Частина 1, розділ 2 · 5:54».
 
 **Why**: titles hold commas («Частина 1, розділ 2»), so a comma between title and time is ambiguous
 on screen («Частина 1, розділ 2, 40:10»); the owner's own example used the dot. To the ear the
@@ -63,16 +68,17 @@ the arrow or null. The rules (FR-004):
 | `timerStop`       | `Таймер сну зупинив`             | `placePieces(to)`               | null                                                           |
 | `continued`       | `Продовжили з іншого пристрою`   | `placePieces(from ?? to)`       | `placePieces(to)` when `from` is not null, else null            |
 
-`entrySentence(event, book)` gives the shown text («Слухали: Частина 1, розділ 2 · 0:32 → 5:54») and
-`entryHeard(event, book)` the heard one («Слухали: Частина 1, розділ 2, 0:32 до 5:54»). The list
-renders `lead`, «: », `<Separated pieces={first} />`, and for `after` the existing arrow span, the
-hidden « до » and `<Separated pieces={after} />`.
+The list renders `lead`, «: », `<Separated pieces={first} book={book} />`, and for `after` the
+existing arrow span, the hidden « до » and `<Separated pieces={after} book={book} />`. There is no
+string form of the sentence in the code: the shown text («Слухали: Частина 1, розділ 2 · 0:32 →
+5:54») and the heard one, which is the entry link's name («Слухали: Частина 1, розділ 2, 0:32 до
+5:54»), come from that markup, and the browser suite asserts the link's real accessible name.
 
 «Почався» always names its chapter, even in a book of one (where it cannot occur): a sentence
 «Почався» with nothing after it would say nothing.
 
-**Why**: one shape for every kind keeps the rendering one branch; strings for the tests and the
-pieces for the markup come from the same parts.
+**Why**: one shape for every kind keeps the rendering one branch, and with the markup the only
+consumer of the parts, the name a test asserts is the name the page builds.
 
 **Rejected**: «Почався розділ «Частина 1, розділ 3»» (the word «розділ» twice), «Наступний розділ:
 …» (reads as a control, which the player's next-chapter button already is), «Далі: …» (vague).
@@ -83,7 +89,7 @@ pieces for the markup come from the same parts.
 replaces `wayBackText`: `['Повернутися до 27:10', title]` when the target is in another chapter and
 `namesChapter` is true, else `['Повернутися до 27:10']`. `offerSentence(target, current, book)` is
 `Можна ` + `joinHeard(pieces)` with its first letter lowered + «.». `useWayBack()` returns `{ direction,
-pieces }`; `WayBackControl` renders `<Separated pieces={pieces} />` after its icon, so its name is
+pieces }`; `WayBackControl` renders `<Separated pieces={pieces} book={book} />` after its icon, so its name is
 «Повернутися до 27:10, Частина 1, розділ 2». `ANNOUNCEMENTS.wayBack` and `ANNOUNCEMENTS.continued`
 keep their shapes, called with the book instead of a number function.
 
@@ -182,13 +188,19 @@ here, but the position is what the data names).
 
 **Decision**: a hook `useChapterArrival()` in `frontend/src/catalogue/useChapterArrival.ts`, called
 by `Book` in `frontend/src/routes/book.tsx`. In an effect keyed on `location.key`, and only when
-`navigationType === 'PUSH'`: read `chapterFromHash(location.hash)`; if it is a position, take the
+`isArrival(navigationType, location.state)` from `chapterAnchor.ts` holds (a PUSH, or a REPLACE
+whose state is `CHAPTER_ARRIVAL`): read `chapterFromHash(location.hash)`; if it is a position, take the
 element `chapter-<position>`; if the hash is exactly `#chapters`, take the heading; otherwise do
 nothing. On an element: `element.focus({ preventScroll: true })`, then
 `element.scrollIntoView({ block: 'center' })` (instant; `ScrollRestoration` has already scrolled it
 to the top edge in its layout effect, and centring keeps it clear of the bar at the bottom, whose
 height the root's `scroll-padding-bottom` already reserves). The existing arrival effect in `Book`
 (focus the heading on PUSH) returns early when the hash names a destination, so the two never race.
+
+A history entry's link carries `state={CHAPTER_ARRIVAL}` because a link to the address the page is
+already at (a second entry of the same chapter, or the player's list beside a page that shows the
+hash) is a REPLACE in React Router, and without the state it could not be told from any other
+replace. Every press of such a link arrives, the repeated one included.
 
 On POP (a first load, back, forward) nothing is focused by script: the browser has scrolled to the
 fragment and moved the focus start itself, and taking focus on POP is what the page already

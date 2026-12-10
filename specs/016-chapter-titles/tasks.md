@@ -75,10 +75,12 @@ replacement of «розділ <n>» below uses this table.
   `HEARD_SEPARATOR`, and `chapterTitle`, `namesChapter`, `placePieces`, `joinShown`, `joinHeard`,
   `chapterCounter`. Import only `clockTime` from `./timeInWords.ts`. Doc comment at the top citing
   016 R1 and R2 and saying it is pure so Node's type stripping runs its tests. T003 passes
-- [x] T005 [P] Create `frontend/src/components/Separated.tsx`: `export function Separated({ pieces }:
-  { pieces: readonly string[] })` returning a fragment of the pieces with, before every piece but
-  the first, `<span aria-hidden="true"> · </span><span className="visually-hidden">, </span>`
-  (keys by index). Doc comment: shown with a centred dot, heard with a comma, because titles hold
+- [x] T005 [P] Create `frontend/src/components/Separated.tsx`: `export function Separated({ pieces,
+  book }: { pieces: readonly string[]; book?: Titled })` returning one `<span>` of the pieces with,
+  before every piece but the first, `<span aria-hidden="true">&nbsp;· </span><span
+  className="visually-hidden-inline">, </span>` (keys by index), and with `book` given, each piece
+  that is one of its chapters' titles in `<span lang={book.language}>` (the `book` and the inline
+  hidden comma came with the code review, ddb7510). Doc comment: shown with a centred dot, heard with a comma, because titles hold
   commas (016 R2); the history's details line uses the same pair
 - [x] T006 [P] In `frontend/tests/a11y/support.ts` add `export async function heardText(locator:
   Locator): Promise<string>`: `locator.evaluate` that clones the element, removes every descendant
@@ -102,7 +104,9 @@ eight-chapter book; a one-chapter book names no chapter; a gone chapter is «р�
 ### Tests first
 
 - [x] T007 [P] [US1] Rewrite the entry tests of `frontend/tests/unit/historyText.test.ts` for
-  `entryParts(event, book)`, `entrySentence(event, book)` and the new `entryHeard(event, book)`.
+  `entryParts(event, book)`, through two local reading aids `entrySentence(event, book)` and
+  `entryHeard(event, book)` that join the parts (after the code review, 0bbd0e1, they live in the
+  test file only; `text.ts` exports no string form of a sentence).
   Replace `const same = (position) => position` with the `EIGHT` and `ONE` fixtures of T003 (copied
   into this file, typed as `NamedChapters` imported from `../../src/player/chapterNames.ts`). Keep
   `make()` and every test of `playPlace`, `dayHeading`, `groupByDay` and `whenLine` unchanged.
@@ -239,8 +243,9 @@ eight-chapter book; a one-chapter book names no chapter; a gone chapter is «р�
   `../player/chapterNames.ts`; change `EntryParts` to `{ lead: string; first: string[]; after:
   string[] | null }` and `entryParts(event, book)` to research R3's table (the `segment` same-chapter
   test stays `from.chapterPosition === event.to.chapterPosition`, `after` then `[clockTime(to)]`);
-  `entrySentence(event, book)` per data-model.md section 2 with « → »; add `entryHeard(event, book)`
-  with « до ». Update the module doc comment (016 R3). T007 passes
+  `entrySentence` and `entryHeard` were added here and removed in the code review (0bbd0e1): the
+  list renders from `entryParts` alone, as data-model.md section 2 now says. Update the module doc
+  comment (016 R3). T007 passes
 - [x] T012 [US1] In `frontend/src/history/wayBack.ts`: replace `wayBackText` with
   `wayBackPieces(target, currentChapterPosition, book: NamedChapters): string[]` and change
   `offerSentence(target, currentChapterPosition, book)` per data-model.md section 3, importing
@@ -248,14 +253,15 @@ eight-chapter book; a one-chapter book names no chapter; a gone chapter is «р�
   Update both doc comments to the new examples («Повернутися до 27:10 · Частина 1, розділ 2»,
   «Можна повернутися до 27:10, Частина 1, розділ 2.»). T008 passes
 - [x] T013 [US1] In `frontend/src/history/HistoryList.tsx`: remove the `numberOf` memo and the
-  `chapterNumberIn` import; render the sentence as `{lead}: <Separated pieces={first} />` and, when
-  `after` is not null, the existing arrow span, the hidden « до » and `<Separated pieces={after} />`;
+  `chapterNumberIn` import; render the sentence as `{lead}: <Separated pieces={first} book={book} />` and,
+  when `after` is not null, the existing arrow span, the hidden « до » and `<Separated
+  pieces={after} book={book} />`;
   name «Слухати звідси» `` `${HISTORY_TEXT.playFrom}: ${joinHeard(placePieces(book,
   place))}` ``. Rewrite the component's doc comment's example to «Частина 1, розділ 2, 27:10 до
   Вступ, 3:05» and drop the sentence about the position number
 - [x] T014 [US1] In `frontend/src/player/usePlayer.ts`, `useWayBack()` returns `{ direction, pieces:
   wayBackPieces(offer.target, state.chapterPosition, state.book) }` (drop `chapterNumberIn`); in
-  `frontend/src/player/WayBackControl.tsx` render `<Separated pieces={offer.pieces} />` in place of
+  `frontend/src/player/WayBackControl.tsx` render `<Separated pieces={offer.pieces} book={state.book ?? undefined} />` in place of
   `{offer.text}`. Grep `frontend/src` for other readers of `useWayBack().text` and move them to
   `pieces` (`Player.tsx` reads only `!== null`)
 - [x] T015 [US1] In `frontend/src/player/PlayerProvider.tsx`: the two `chapterNumberIn(...)`
@@ -459,7 +465,8 @@ from the book page's own section, by pointer and by keyboard; «Слухати �
   exported helper `arrivalTarget(hash: string): HTMLElement | null` returning
   `document.getElementById(chapterAnchorId(n))` for `chapterFromHash(hash) === n`, the
   `CHAPTERS_ANCHOR_ID` element for exactly `#chapters`, else null; the effect, keyed on
-  `location.key`, does nothing unless the navigation type is `PUSH` and `arrivalTarget` returns an
+  `location.key`, does nothing unless `isArrival(navigationType, location.state)` (a PUSH, or a REPLACE
+  carrying `CHAPTER_ARRIVAL`, added in the code review, ddb7510) and `arrivalTarget` returns an
   element, then `focus({ preventScroll: true })` and `scrollIntoView({ block: 'center' })`. In
   `frontend/src/routes/book.tsx` call `useChapterArrival()` in `Book`, and make the existing
   arrival effect return early when `arrivalTarget(location.hash) !== null` (add `location.hash` to
@@ -467,7 +474,7 @@ from the book page's own section, by pointer and by keyboard; «Слухати �
 - [x] T029 [US3] The entry as a link (contracts/ui.md section 2, research R8): in
   `frontend/src/history/HistoryList.tsx` wrap the sentence's content in `<Link
   className="history-entry__link" to={chapterHref(book.slug, playable ? place.chapterPosition :
-  null)} onClick={follow}>`, where `follow(event)` calls `player.collapseFullPlayer()` only when
+  null)} state={CHAPTER_ARRIVAL} onClick={follow}>`, where `follow(event)` calls `player.collapseFullPlayer()` only when
   `event.button === 0` and no `metaKey`, `ctrlKey`, `shiftKey` or `altKey`; take `collapseFullPlayer`
   from `usePlayer()`. Extend the doc comment: the whole entry is a link to the chapter on the book
   page (016 FR-014 to FR-017), stretched over the card, with «Слухати звідси» above it. In

@@ -14,8 +14,11 @@ and a one-chapter book whose chapter is «Повний запис».
 | one chapter      | «5:54»                          | «5:54»                         |
 | chapter gone     | «розділ, якого вже немає · 5:54» | «розділ, якого вже немає, 5:54» |
 
-Markup between two pieces: `<span aria-hidden="true"> · </span><span class="visually-hidden">,
-</span>` (the `Separated` component). Times are clock times as the player shows them («5:54»,
+Markup: the pieces inside one `<span>`, and between two of them `<span aria-hidden="true">&nbsp;·
+</span><span class="visually-hidden-inline">, </span>` (the `Separated` component; the inline
+hidden comma is drawn at `font-size: 0`, so no space enters the name before it). Given the book, a
+piece that is one of its chapters' titles is `<span lang="<book language>">`; a time and «розділ,
+якого вже немає» are not. Times are clock times as the player shows them («5:54»,
 «1:02:33»).
 
 ## 2. The history (player tab «Історія» and the book page's «Історія прослуховування»)
@@ -45,8 +48,8 @@ an `aria-hidden` span, with a visually hidden « до ».
 <li class="history-entry">                      <!-- position: relative -->
   <p class="history-entry__what">
     <a class="history-entry__link" href="/books/<slug>#chapter-3">  <!-- ::after stretched over the li -->
-      Слухали: Частина 1, розділ 2<span aria-hidden> · </span><span class="visually-hidden">, </span>0:32
-      <span class="history-entry__arrow" aria-hidden></span><span class="visually-hidden"> до </span>5:54
+      <span>Слухали: <span><span lang="uk">Частина 1, розділ 2</span><span aria-hidden>&nbsp;· </span><span class="visually-hidden-inline">, </span>0:32</span>
+      <span class="history-entry__arrow" aria-hidden></span><span class="visually-hidden"> до </span><span>5:54</span></span>
     </a>
   </p>
   <p class="history-entry__when">18:41 · 41 хв</p>     <!-- unchanged -->
@@ -56,7 +59,7 @@ an `aria-hidden` span, with a visually hidden « до ».
 
 | Element             | _name_                                         | Behaviour                                                                                               |
 | ------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| link                | the heard sentence (table above)               | to `chapterHref(slug, chapter)`, the chapter of the place «Слухати звідси» plays, or `#chapters` when that chapter is gone; a plain primary click first folds the full player |
+| link                | the heard sentence (table above)               | to `chapterHref(slug, chapter)`, the chapter of the place «Слухати звідси» plays, or `#chapters` when that chapter is gone, with router state `CHAPTER_ARRIVAL`; a plain primary click first folds the full player |
 | «Слухати звідси»    | «Слухати звідси: <heard place>» («Слухати звідси: Частина 1, розділ 2, 5:54»; «Слухати звідси: 5:54») | unchanged: plays from the place; absent when that place's chapter is gone; never follows the link |
 
 Tab order in an entry: the link, then «Слухати звідси». The details line is not focusable.
@@ -122,7 +125,7 @@ description the duration, `aria-current` on the loaded one.
 
 ## 4. Arriving at a chapter
 
-| Address                       | Row highlighted                   | Focus (PUSH only)                    | Scroll                                  |
+| Address                       | Row highlighted                   | Focus (PUSH, or REPLACE with `CHAPTER_ARRIVAL`; never POP) | Scroll                                  |
 | ----------------------------- | --------------------------------- | ------------------------------------ | --------------------------------------- |
 | `/books/<slug>#chapter-3`     | `#chapter-3` (after hydration)    | `#chapter-3`                         | the row centred, instant                |
 | `/books/<slug>#chapters`      | none                              | the «Розділи» heading                | the heading centred, instant            |

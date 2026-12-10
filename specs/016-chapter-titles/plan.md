@@ -17,7 +17,7 @@ detail the client already holds carries every chapter's title).
 - **US3, the entry as a link** (R8 to R13): each history entry's sentence is a `Link`, stretched over
   the card, to `/books/<slug>#chapter-<position>`; «Слухати звідси» is lifted above it. The book
   page's rows carry ids and `tabIndex={-1}`; `useChapterArrival` focuses and centres the row on a
-  PUSH; the row is marked `chapters__item--arrived` from the hash after hydration; the provider's
+  PUSH, or on a REPLACE carrying the link's `CHAPTER_ARRIVAL` state (never on POP); the row is marked `chapters__item--arrived` from the hash after hydration; the provider's
   full-player channel gains a collapse request the link sends first.
 
 ## Technical Context
