@@ -4,7 +4,7 @@
 # `app` is a placeholder: replace it with the name chosen in the setup guide, in
 # a pull request. It is the one committed value that is part of the site's
 # default address (specs/010-production-deployment/contracts/configuration.md).
-app = 'REPLACE-WITH-THE-APP-NAME'
+app = 'vox-lib'
 primary_region = 'fra'
 
 [deploy]
