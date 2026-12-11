@@ -3,7 +3,7 @@ import { useSession } from '../account/useSession'
 import { fetchBook, type BookDetail, type Chapter } from '../api/catalogue'
 import { NoteIcon } from '../components/icons'
 import { DockItem } from '../player/DockItem'
-import { PlayerSheet } from '../player/PlayerSheet'
+import { openedByOf, PlayerSheet, type SheetOpening } from '../player/PlayerSheet'
 import type { NoteHold } from '../player/PlayerProvider'
 import { usePlayer } from '../player/usePlayer'
 import {
@@ -50,6 +50,7 @@ export function useNoteComposer(book: BookDetail) {
     opener: RefObject<HTMLElement | null>
     hold: NoteHold
     restored?: RestoredNote
+    openedBy?: SheetOpening
   } | null>(null)
   // Whether the end of this sheet gives playback back. Set for one sheet at a
   // time: «Увійти і зберегти» leaves without resuming, because resuming asks
@@ -72,9 +73,17 @@ export function useNoteComposer(book: BookDetail) {
     }
   }, [open, resumeAfterNote])
 
-  /** `restored` is a draft being opened again after sign-in: its moment, text and the line saying so. */
-  function compose(opener: RefObject<HTMLElement | null>, restored?: RestoredNote) {
-    setOpen({ opener, hold: pauseForNote(), restored })
+  /**
+   * `restored` is a draft being opened again after sign-in: its moment, text and the line
+   * saying so; it passes no `openedBy`, so focus is where the sheet puts it for the keyboard.
+   * `openedBy` says whether a pointer or a key asked for the sheet (018 FR-025).
+   */
+  function compose(
+    opener: RefObject<HTMLElement | null>,
+    restored?: RestoredNote,
+    openedBy?: SheetOpening,
+  ) {
+    setOpen({ opener, hold: pauseForNote(), restored, openedBy })
   }
 
   const sheet =
@@ -84,6 +93,7 @@ export function useNoteComposer(book: BookDetail) {
         hold={open.hold}
         opener={open.opener}
         restored={open.restored}
+        openedBy={open.openedBy}
         onClose={(options) => {
           if (options?.resume === false) {
             resumes.current = false
@@ -145,7 +155,7 @@ export function NoteDockItem({
         name="Нотатка"
         opens
         expanded={open}
-        onClick={() => compose(opener)}
+        onClick={(event) => compose(opener, undefined, openedByOf(event))}
       />
 
       {sheet}
@@ -166,12 +176,14 @@ function NoteSheet({
   hold,
   opener,
   restored,
+  openedBy,
   onClose,
 }: {
   book: BookDetail
   hold: NoteHold
   opener: RefObject<HTMLElement | null>
   restored?: RestoredNote
+  openedBy?: SheetOpening
   onClose: (options?: { resume?: boolean }) => void
 }) {
   const { announce } = usePlayer()
@@ -188,7 +200,7 @@ function NoteSheet({
     chapterPosition: restored?.chapterPosition ?? hold.chapterPosition,
     offsetSeconds: restored?.offsetSeconds ?? hold.offsetSeconds,
   })
-  const [editing, setEditing] = useState(false)
+  const [editing, setEditing] = useState<SheetOpening | null>(null)
   // The book's chapters as last read, replaced when a save finds one has gone.
   const [chapters, setChapters] = useState<readonly Chapter[]>(book.chapters)
   // How many times a save has found the session ended: the message is shown
@@ -289,15 +301,21 @@ function NoteSheet({
   // modal dialog over this one in the top layer, and its Escape is its own.
   return (
     <>
-      <PlayerSheet title="Нотатка" opener={opener} onClose={cancel} initialFocus={field}>
+      <PlayerSheet
+        title="Нотатка"
+        opener={opener}
+        onClose={cancel}
+        initialFocus={field}
+        openedBy={openedBy}
+      >
         <div className="note-where">
           <MomentButton
             book={book}
             chapters={chapters}
             chapterPosition={moment.chapterPosition}
             offsetSeconds={moment.offsetSeconds}
-            expanded={editing}
-            onPress={() => setEditing(true)}
+            expanded={editing !== null}
+            onPress={(event) => setEditing(openedByOf(event))}
             buttonRef={momentButton}
           />
         </div>
@@ -356,17 +374,18 @@ function NoteSheet({
         </div>
       </PlayerSheet>
 
-      {editing && (
+      {editing !== null && (
         <MomentEditor
           book={book}
           chapters={chapters}
           initial={moment}
           opener={momentButton}
+          openedBy={editing}
           onDone={(next) => {
             setMoment(next)
-            setEditing(false)
+            setEditing(null)
           }}
-          onCancel={() => setEditing(false)}
+          onCancel={() => setEditing(null)}
         />
       )}
     </>

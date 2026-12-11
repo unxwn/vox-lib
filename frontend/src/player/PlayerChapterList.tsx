@@ -1,4 +1,4 @@
-import { useId } from 'react'
+import { useEffect, useId, useRef } from 'react'
 import type { BookDetail } from '../api/catalogue'
 import { formatRunningTime } from '../catalogue/runningTime'
 
@@ -24,6 +24,11 @@ type PlayerChapterListProps = {
  * so with `aria-current`. Starting one plays it from its beginning, and the
  * view stays open: nothing here moves focus (FR-031). The panel that holds it,
  * `.player__chapters`, is the caller's (`ChaptersAndNotes`).
+ *
+ * The panel scrolls its list by itself, and the playing chapter is kept inside
+ * it, on opening and when the chapter changes (018 FR-011, R10), by setting the
+ * scroller's own `scrollTop`: never `scrollIntoView`, which would also scroll
+ * the page that `<html data-player-open>` locks (R3).
  */
 export function PlayerChapterList({
   book,
@@ -32,11 +37,42 @@ export function PlayerChapterList({
   heading = true,
 }: PlayerChapterListProps) {
   const id = useId()
+  const list = useRef<HTMLOListElement>(null)
+
+  useEffect(() => {
+    const row = list.current?.querySelector<HTMLElement>('[aria-current="true"]')
+
+    if (row === null || row === undefined) {
+      return
+    }
+
+    // The nearest ancestor that scrolls: the selected tab's panel, or the list
+    // itself when there are no tabs.
+    let scroller: HTMLElement | null = list.current
+    while (scroller !== null && getComputedStyle(scroller).overflowY !== 'auto') {
+      scroller = scroller.parentElement
+    }
+
+    if (scroller === null) {
+      return
+    }
+
+    const box = scroller.getBoundingClientRect()
+    const at = row.getBoundingClientRect()
+
+    if (at.top >= box.top && at.bottom <= box.bottom) {
+      return
+    }
+
+    const top = at.top - box.top + scroller.scrollTop
+
+    scroller.scrollTop = Math.max(0, top - (scroller.clientHeight - at.height) / 2)
+  }, [current])
 
   return (
     <>
       {heading && <h2 className="player__chapters-heading">Розділи книжки</h2>}
-      <ol className="player__chapter-list">
+      <ol ref={list} className="player__chapter-list">
         {book.chapters.map((chapter) => (
           <li key={chapter.position}>
             <button

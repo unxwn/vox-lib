@@ -10,6 +10,35 @@ import {
 } from 'react'
 import { CheckIcon, CloseIcon } from '../components/icons'
 
+/** How a sheet was asked for: see `PlayerSheet`. */
+export type SheetOpening = 'keyboard' | 'pointer'
+
+/** Enter and Space fire `click` with `detail` 0; any pointer, a touch included, with 1 or more. */
+export function openedByOf(event: { detail: number }): SheetOpening {
+  return event.detail === 0 ? 'keyboard' : 'pointer'
+}
+
+/**
+ * Gives `element` focus, and after a pointer asks the browser not to draw the ring
+ * (`focusVisible: false`, 018 FR-003). The browser's own heuristic is not enough: a
+ * click on an element that already has focus keeps the keyboard's modality, and script
+ * focus then inherits it, so a press after the keyboard was used would ring.
+ */
+export function focusFor(element: HTMLElement | null | undefined, opening: SheetOpening): void {
+  if (opening === 'keyboard') {
+    element?.focus()
+    return
+  }
+
+  // Blurred first: in Chromium focus that moves on from an element drawn with a ring
+  // (the dialog's own first focus) keeps the ring whatever `focusVisible` says.
+  if (document.activeElement instanceof HTMLElement) {
+    document.activeElement.blur()
+  }
+
+  element?.focus({ focusVisible: false })
+}
+
 /**
  * The one sheet every player action opens: speed, sleep timer, skip step and,
  * later, the note (011 research R4). A title, a close button and whatever the
@@ -39,6 +68,14 @@ import { CheckIcon, CloseIcon } from '../components/icons'
  * taller sheet is centred and not scrolled; a sheet that knows better passes
  * `room`.
  *
+ * **Where focus lands depends on how the sheet was asked for** (018 FR-025 to
+ * FR-027). A keyboard opening (Enter or Space, a `click` with `detail` 0) goes
+ * to `initialFocus`, as before, with the ring the browser draws for keyboard
+ * focus. A pointer opening (a mouse, a pen, a finger, and a phone screen
+ * reader's double tap, all `detail` 1 or more) goes to the sheet's title,
+ * which holds focus without a ring, so a touch does not leave a chip or a field
+ * outlined that nobody asked for; the first Tab then reaches the first control.
+ *
  * The dialog is opaque (`--surface`), as every region that holds text must be
  * (CLAUDE.md, axe stops at the first background it cannot read).
  */
@@ -47,6 +84,7 @@ export function PlayerSheet({
   opener,
   onClose,
   initialFocus,
+  openedBy = 'keyboard',
   className,
   room,
   children,
@@ -61,6 +99,8 @@ export function PlayerSheet({
    * browser's own choice stands: the first focusable element, the close button.
    */
   initialFocus?: RefObject<HTMLElement | null>
+  /** How the sheet was asked for; a pointer opening focuses the title instead of `initialFocus`. */
+  openedBy?: SheetOpening
   /** An extra class, for a sheet that sets its own width. */
   className?: string
   /**
@@ -73,10 +113,15 @@ export function PlayerSheet({
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const titleId = useId()
+  const heading = useRef<HTMLHeadingElement>(null)
   // The press that started on the backdrop, so a drag that began inside the
   // sheet (selecting text in the note's field) and ended outside it is not
   // taken for a press on the backdrop.
   const pressedBackdrop = useRef(false)
+  // The last input inside the sheet, which is how it closes whatever way that is
+  // (a chip commits by unmounting the sheet): the opener gets focus back with a
+  // ring after a key and without one after a pointer.
+  const lastInput = useRef<SheetOpening>(openedBy)
 
   // Shown here and not with `open`, and focused here and not with `autoFocus`:
   // React focuses an `autoFocus` element itself, while the dialog is not yet
@@ -89,7 +134,13 @@ export function PlayerSheet({
     }
 
     element.showModal()
-    initialFocus?.current?.focus()
+
+    if (openedBy === 'pointer') {
+      focusFor(heading.current, 'pointer')
+    } else {
+      initialFocus?.current?.focus()
+    }
+
     // The initial focus is a one-time choice for this mount.
     // oxlint-disable-next-line react/exhaustive-deps
   }, [])
@@ -103,7 +154,7 @@ export function PlayerSheet({
       const anchor = opener.current
 
       if (anchor?.isConnected) {
-        anchor.focus()
+        focusFor(anchor, lastInput.current)
       }
     },
     [opener],
@@ -146,6 +197,8 @@ export function PlayerSheet({
   // also collapses the expanded view on Escape, and must not see this one, or
   // a single key would close the sheet and the view behind it together.
   function onKeyDown(event: KeyboardEvent<HTMLDialogElement>) {
+    lastInput.current = 'keyboard'
+
     if (event.key === 'Escape') {
       event.stopPropagation()
     }
@@ -180,6 +233,8 @@ export function PlayerSheet({
         pressedBackdrop.current = outside(event)
       }}
       onClick={(event) => {
+        lastInput.current = openedByOf(event)
+
         if (pressedBackdrop.current && outside(event)) {
           onClose()
         }
@@ -191,7 +246,7 @@ export function PlayerSheet({
       <span className="sheet__grabber" aria-hidden="true" />
 
       <div className="sheet__header">
-        <h2 id={titleId} className="sheet__title">
+        <h2 ref={heading} id={titleId} className="sheet__title" tabIndex={-1}>
           {title}
         </h2>
         <button type="button" className="player__button" aria-label="Закрити" onClick={onClose}>

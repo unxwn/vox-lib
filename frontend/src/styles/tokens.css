@@ -246,18 +246,75 @@
   --player-play: 3rem;
   --player-play-large: 4.5rem;
 
-  /* The cover in the expanded view: 256px when wide, 192px when narrow, the
-     sizes the view's srcset tells the browser about. */
-  --player-art: 16rem;
-  --player-art-narrow: 12rem;
+  /* The expanded view's cover where the view is one column (018 R6): it takes the
+     height the other rows leave, between a floor, under which the view scrolls
+     inside itself, and a greatest height. From 60em it is the cluster's cover. */
+  --player-art-floor: 5rem;
+  --player-art-max: 16.5rem;
 
-  /* The column the chapter list takes beside the cover when the view is wide. */
-  --player-chapters: 26rem;
+  /* The expanded view from 60em is one centred cluster, not columns across the
+     screen (018 round 2, «Редизайн 2»): a box, a gap, a panel and a cover, each
+     scaled with the width through two straight lines whose lower one wins, so
+     the design's three boards are met exactly (1024, 1440 and 2560) and 1280 and
+     1920 lie on the lines between. The panel is 340, 420 and 480px; the box 960,
+     1200 and 1440; the gap 32, 56 and 72; the cover 150, 220 and 340 wide. */
+  --player-cluster-max: min(57.7vw + 23.06rem, 21.43vw + 55.71rem);
+  --player-cluster-panel: min(19.23vw + 8.94rem, 5.357vw + 21.43rem);
+  --player-cluster-gap: min(5.77vw - 1.69rem, 1.429vw + 2.21rem);
+  --player-cluster-art: min(16.83vw - 1.39rem, 10.71vw + 4.11rem);
+  /* The most the stage and the dock under it are wide: 560px in every board. */
+  --player-controls-max: 35rem;
+  /* The toasts (018 round 2, T058): the stack's width, and the narrowest card. */
+  --toast-width: 32.5rem;
+  --toast-width-min: 22.5rem;
 
-  /* The cover behind the expanded view: blurred past recognition and darkened
-     so it reads as a tint of the ground. Never under text without an opaque
-     panel between (player.css). */
-  --player-backdrop: blur(3rem) brightness(35%) saturate(130%);
+  /* The ghost «Згорнути» at the view's bottom right (T054): 48px, and the room
+     the panel leaves under its list so nothing is read under it. */
+  --player-ghost: 3rem;
+  --ghost-icon: rgb(240 243 252 / 70%);
+  --ghost-fill: rgb(13 21 52 / 35%);
+  --ghost-edge: rgb(118 132 198 / 45%);
+
+  /* The least height the panel has on a phone (018 R6): its tab list with the
+     gap under it, one chapter row at the target size, and its padding above
+     and border, so the list is always seen to be there. It runs to the screen's
+     edge, so it has no padding or border below. */
+  --player-panel-peek: calc(
+    var(--target-min) + 2 * var(--space-1) + 2px + var(--space-3) + var(--target-min) +
+      var(--space-4) + 1px
+  );
+
+  /* The reset badge over a dock item's upper right corner (018 R9, round 2):
+     24px, the least WCAG 2.5.8 asks of a target, the one exception to the
+     site's 44px. */
+  --dock-reset: 1.5rem;
+
+  /* The layers under the expanded view's controls (018 R7, round 2, review T067): the
+     hero's scrim hue, translucent navy. Two shades, so the backdrop keeps its colour
+     wherever nothing is read. --player-scrim is the stage as a whole, the owner's design's
+     28% over a backdrop at brightness 0.42, and is all the transport row and the pill
+     have: their icons and discs are near white and clear 3:1 on it over every cover.
+     --player-scrim-text is the plate under only what needs a dark ground, the heading,
+     the byline, the status, the position slider with its times and the volume row,
+     because over a white cover 28% alone leaves the slider at 2.2:1 against its floor of
+     3 and the muted text at 4.05 against 4.5. 46% is the least that clears every
+     floor on the rendered pixels with 0.05 to spare (45% leaves the yellow cover's slider at
+     3.04, 44% at 3.01): the position slider binds, 0.053 over its 3:1 on desktop over
+     yellow and 0.090 over white, 0.54 on a phone; the muted text keeps 1.55 over its
+     4.5:1, the heading more. A flat stage at 52% put the transport row at 0.24 to 0.30 of
+     the bare backdrop's luminance and this puts it at 0.48 to 0.58. */
+  --player-scrim: rgb(7 13 34 / 28%);
+  --player-scrim-text: rgb(7 13 34 / 46%);
+
+  /* The cover behind the expanded view (018 R7): blurred past recognition, and
+     kept bright and saturated so the book's own colour is what the listener
+     sees, not a near black. Nothing with text sits on it directly: the stage's
+     text is on --player-scrim, and every other block of text is on an opaque
+     surface. player-contrast.spec.ts decides the values, on rendered pixels, over
+     white, yellow and magenta covers; the floors are never lowered to fit them.
+     At these values the bare backdrop is still brighter than the ground and in
+     the cover's hue, which the spec asserts. */
+  --player-backdrop: blur(4rem) brightness(0.42) saturate(1.9);
 
   /* The cover's own copy filling the rest of its 2:3 frame (006, research
      R5): blurred and darkened enough to read as the cover's colour rather

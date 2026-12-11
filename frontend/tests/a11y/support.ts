@@ -52,49 +52,73 @@ export async function endSessionUnderPage(page: Page) {
 }
 
 const PLAYER_TOGGLE = 'Розгорнути програвач'
+const REGION = 'section[aria-label="Програвач"]'
+
+/**
+ * The view's top left «Згорнути»: it exists only while the view is open (018
+ * FR-002). Three controls carry the name now (round 2, T054: the pill beside the
+ * volume and the ghost at the corner as well), so this one is picked by its class.
+ */
+export function collapseButton(page: Page): Locator {
+  return page
+    .getByRole('region', { name: 'Програвач' })
+    .locator('button.player__collapse')
+    .and(page.getByRole('button', { name: 'Згорнути програвач', exact: true }))
+}
+
+/**
+ * Whether the full player view is open. Read from the region, never from the
+ * bar's toggle: the bar, toggle included, is `display: none` while the view is
+ * open (018 FR-001), so it can neither be read nor pressed then.
+ */
+export async function isExpanded(page: Page): Promise<boolean> {
+  return (await page.locator(REGION).getAttribute('data-expanded')) !== null
+}
 
 /**
  * Makes the full player view open. A book page's start controls open it
  * themselves (014 FR-006), so a spec that starts playback from there and then
- * wants the view must not press the toggle again, which would close it.
+ * wants the view must not press the toggle again; this presses it only when
+ * the region says the view is closed.
  */
 export async function expandPlayer(page: Page) {
-  const toggle = page
-    .getByRole('region', { name: 'Програвач' })
-    .getByRole('button', { name: PLAYER_TOGGLE, exact: true })
-
-  if ((await toggle.getAttribute('aria-expanded')) !== 'true') {
-    await toggle.click()
+  if (!(await isExpanded(page))) {
+    await page
+      .getByRole('region', { name: 'Програвач' })
+      .getByRole('button', { name: PLAYER_TOGGLE, exact: true })
+      .click()
   }
 
-  await expect(toggle).toHaveAttribute('aria-expanded', 'true')
-  const id = await toggle.getAttribute('aria-controls')
-  await expect(page.locator(`[id="${id}"]`)).toBeVisible()
+  await expect(collapseButton(page)).toBeVisible()
 }
 
 /**
- * Folds the full player into the bar: Escape inside it, then waits for it to be
- * gone. Focus is put on the toggle first when it is not already in the player,
- * because the key is handled by the player's own region.
+ * Folds the full player into the bar: Escape inside it, then waits for the
+ * bar's toggle to be back. Focus is put on «Згорнути програвач» first when it
+ * is not already in the player, because the key is handled by the player's own
+ * region. Does nothing when the view is already closed.
  */
 export async function collapsePlayer(page: Page) {
-  const toggle = page
-    .getByRole('region', { name: 'Програвач' })
-    .getByRole('button', { name: PLAYER_TOGGLE, exact: true })
-
-  if ((await toggle.getAttribute('aria-expanded')) === 'true') {
-    const inside = await page.evaluate(
-      () => document.activeElement?.closest('section[aria-label="Програвач"]') != null,
-    )
-
-    if (!inside) {
-      await toggle.focus()
-    }
-
-    await page.keyboard.press('Escape')
+  if (!(await isExpanded(page))) {
+    return
   }
 
-  await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  const inside = await page.evaluate(
+    (selector) => document.activeElement?.closest(selector) != null,
+    REGION,
+  )
+
+  if (!inside) {
+    await collapseButton(page).focus()
+  }
+
+  await page.keyboard.press('Escape')
+
+  await expect(
+    page
+      .getByRole('region', { name: 'Програвач' })
+      .getByRole('button', { name: PLAYER_TOGGLE, exact: true }),
+  ).toHaveAttribute('aria-expanded', 'false')
 }
 
 /**

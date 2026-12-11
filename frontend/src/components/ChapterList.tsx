@@ -4,6 +4,7 @@ import { useSession } from '../account/useSession'
 import { chapterAnchorId, chapterFromHash } from '../catalogue/chapterAnchor'
 import type { BookProgress, ChapterProgress } from '../catalogue/progress'
 import { formatRunningTime } from '../catalogue/runningTime'
+import { openedByOf } from '../player/PlayerSheet'
 import { usePlayer } from '../player/usePlayer'
 import { useHydrated } from '../useHydrated'
 import { ChapterPlayIcon } from './icons'
@@ -123,7 +124,7 @@ export function ChapterList({ book, progress }: ChapterListProps) {
                   player.unlock()
                   player.start(book, chapter.position, { cause: 'chapter' })
                   // The full player opens, and focus comes back to this button (014 FR-006).
-                  player.openFullPlayer(event.currentTarget)
+                  player.openFullPlayer(event.currentTarget, openedByOf(event))
                 }}
               >
                 <ChapterPlayIcon size={18} />

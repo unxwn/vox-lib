@@ -1,4 +1,4 @@
-import type { RefObject } from 'react'
+import type { MouseEvent, RefObject } from 'react'
 import type { BookDetail, Chapter } from '../api/catalogue'
 import { EditIcon } from '../components/icons'
 import { clockTime } from '../player/timeInWords'
@@ -30,7 +30,7 @@ export function MomentButton({
   offsetSeconds: number
   /** The editor this opens is showing. */
   expanded: boolean
-  onPress: () => void
+  onPress: (event: MouseEvent<HTMLButtonElement>) => void
   buttonRef: RefObject<HTMLButtonElement | null>
 }) {
   const title = chapters.find((chapter) => chapter.position === chapterPosition)?.title ?? ''

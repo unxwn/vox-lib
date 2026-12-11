@@ -10,18 +10,19 @@ Agreed 2026-12-06: done once, on real devices, after the planned features are in
 feature. VoiceOver on iOS and TalkBack on Android, each journey recorded in that feature's
 `manual-verification.md`.
 
-| Feature              | Open tasks                                                                                   |
-| -------------------- | -------------------------------------------------------------------------------------------- |
-| 001 browse catalogue | T037, T051, T062                                                                             |
-| 002 user accounts    | T052, T063, T079, T092, T099                                                                 |
-| 003 visual identity  | T025                                                                                         |
-| 005 audio playback   | T082 (the passes T078 wrote down)                                                            |
-| 006 site redesign    | no task yet: cards, book hero and progress, player settings sheet, avatar menu, phone search |
-| 007 feedback form    | `specs/007-feedback-form/manual-verification.md`: screen readers, a real reply, AutoFill     |
-| 008 personal library | `specs/008-personal-library/quickstart.md` "Manual pass": the save toggle, the library, home |
-| 009 sleep timer      | `specs/009-sleep-timer/manual-verification.md`: locked screen, then screen readers           |
-| 015 volume and close | `specs/015-player-volume-close/manual-verification.md`: VoiceOver, TalkBack, a real iPad     |
-| 016 chapter titles   | `specs/016-chapter-titles/manual-verification.md`: VoiceOver, TalkBack                       |
+| Feature              | Open tasks                                                                                     |
+| -------------------- | ---------------------------------------------------------------------------------------------- |
+| 001 browse catalogue | T037, T051, T062                                                                               |
+| 002 user accounts    | T052, T063, T079, T092, T099                                                                   |
+| 003 visual identity  | T025                                                                                           |
+| 005 audio playback   | T082 (the passes T078 wrote down)                                                              |
+| 006 site redesign    | no task yet: cards, book hero and progress, player settings sheet, avatar menu, phone search   |
+| 007 feedback form    | `specs/007-feedback-form/manual-verification.md`: screen readers, a real reply, AutoFill       |
+| 008 personal library | `specs/008-personal-library/quickstart.md` "Manual pass": the save toggle, the library, home   |
+| 009 sleep timer      | `specs/009-sleep-timer/manual-verification.md`: locked screen, then screen readers             |
+| 015 volume and close | `specs/015-player-volume-close/manual-verification.md`: VoiceOver, TalkBack, a real iPad       |
+| 016 chapter titles   | `specs/016-chapter-titles/manual-verification.md`: VoiceOver, TalkBack                         |
+| 018 player redesign  | `specs/018-player-redesign/manual-verification.md`: VoiceOver, TalkBack, iOS Safari focus ring |
 
 ## Technical debt and checks
 
@@ -143,8 +144,8 @@ feature. VoiceOver on iOS and TalkBack on Android, each journey recorded in that
   `contrast.spec.ts` to the regions under text, and revise 014's clarification 5 and R7. Preview code is commit `daa2157` on
   the branch `feature/worn-ground-preview`; nothing is built until the reworked variant is approved.
 - **Final brand name**: switch `SITE_NAME` in `frontend/src/brand.ts` and `Brand.cs`.
-- **Player: desktop volume control.** A volume slider on desktop only: iOS ignores the volume a page
-  sets, so on phones the hardware buttons stay the control.
+- ~~**Player: desktop volume control.** A volume slider on desktop only: iOS ignores the volume a page
+  sets, so on phones the hardware buttons stay the control.~~ Done in 015 (#95).
 - **Player: skip back and forward buttons.** Larger (010), and possibly an icon with no number in
   it: a press skips the standard 10 seconds and a «−10» floats up to say so. A long press (or a right
   click on a computer) opens a choice of −5, −10, −30 and so on, plus a control that rolls back slowly
@@ -165,12 +166,75 @@ feature. VoiceOver on iOS and TalkBack on Android, each journey recorded in that
   editing `books.json` and running the upload tool (010). With it, a site settings page for useful
   configuration, such as a switch that makes new accounts wait for an administrator's approval
   (useful early on), and a users page that makes approving them convenient while it is on.
+  Also per book: how bright and how colourful the blurred cover behind the book hero and the
+  expanded player is, set by hand where a cover comes out too pale, too dark or too flat (owner,
+  2026-12-11). Today one setting serves every cover.
 - **Offline listening**: the site opens on a phone with no connection at all, and downloaded books
   play. A «download this book» button so a person knows what to fetch in advance, and warnings
   wherever data may be stale, such as a position last saved on another device. Open question: how
   far a PWA can go here compared with an installed app. Extends the offline downloads (V2) above and
   `docs/ARCHITECTURE.md` "Offline playback position".
 - **Statistics** (з розмови про дипломну).
+
+## Presenting the project
+
+Talking points the owner wants ready whenever the project is shown (added 2026-12-10). In
+Ukrainian, as they will be said.
+
+- **Доступність як головна риса.** Керування продумане для людей з порушенням зору: сайт
+  повністю сумісний з VoiceOver і TalkBack, працює з клавіатури, у режимі високої контрастності
+  та примусових кольорів, а автоматичні перевірки (axe) стоять на кожній сторінці.
+- **Непомітність для ботів на старті.** Багато уваги приділено тому, щоб сайт не могли
+  знайти й автоматично вичислити, що на ньому транслюються аудіокнижки без ліцензії.
+- **Марракеська угода.** Досліджувалося, чи можна спертися на Марракеський договір (доступ до
+  творів для людей з порушенням зору), але нюансів виявилося забагато, тож питання поки відкладене.
+- **Баланс.** Старався тримати рівновагу між кількістю корисних функцій, зручністю інтерфейсу й
+  дизайном.
+- **Безпека й надійність стеку.** Використовуються найбільші гравці та найпоширеніші бібліотеки:
+  .NET і ASP.NET Core, PostgreSQL (Neon), React, React Router, Vite, Node.js, Fly.io, Cloudflare R2,
+  Brevo. Оновлення приходять регулярно (Dependabot, CI на кожну зміну), тож систему можна безпечно
+  оновлювати.
+- **Швидкість.** Думав про те, щоб сайт не лагав: сторінки каталогу готуються заздалегідь,
+  обкладинки стиснуті, аудіо віддається напряму зі сховища.
+- **Перший такий проєкт.** Для мене це перший проєкт такого масштабу: як студент вчився й
+  пробував нове.
+- **Масштабування.** Зараз усе на безплатних планах. Перед публікацією на широку аудиторію
+  треба перейти на платні плани й підготуватися, або спершу показати сайт невеликому колу людей і
+  масштабувати поступово.
+
+Before the demonstration to Залізняк:
+
+- Переглянути й знати, як швидко закинути на сервер аудіофайли до книжок, якщо він їх дасть, щоб
+  усе швидко запрацювало і він міг затестувати. Інструкція: `docs/DEPLOYMENT.md`, крок 5 і
+  «Add or change a book» (інструмент `upload-recordings`). Пройти це один раз заздалегідь, на
+  пробних файлах.
+- Знати, як пояснити, чи сайтом узагалі користуються, поки окремої статистики немає (пункт
+  «Statistics» вище). Пройти це один раз самому перед показом.
+  - **Прослуховування вже є в базі.** Аудіо віддається тільки після входу, тож кожне слухання
+    прив'язане до акаунта: `accounts.created_at` (реєстрації), `listening_events` (хто, яку
+    книжку, коли й скільки секунд, тобто історія з 012), `listening_positions` (де зупинились,
+    `updated_at`), `saved_books`, `book_notes`, `feedback_messages`. Запит пишеться в SQL Editor
+    Neon. Обмеження: подія живе 90 днів (`HistoryLimits.RetentionDays`), а очищена людиною
+    історія книжки зникає. Приклад, хвилини слухання за книжками за 30 днів:
+
+    ```sql
+    select b.title, count(distinct e.account_id) as listeners,
+           round(sum(e.duration_seconds) / 60.0) as minutes
+    from listening_events e join books b on b.id = e.book_id
+    where e.occurred_at > now() - interval '30 days'
+    group by b.title order by minutes desc;
+    ```
+
+  - **Відвідування без входу в базі не видно**, бо сторінки каталогу готуються заздалегідь і
+    віддаються без неї. Їх видно на Fly.io: Metrics (Grafana: кількість запитів, коди відповідей)
+    і `fly logs` (лише 7 днів). У Cloudflare R2 видно кількість читань і трафік окремо для
+    обкладинок і аудіо.
+  - **Навантаження на базу (compute hours у Neon) поганий показник**: базу будить і щогодинний
+    Wake, а перегляд каталогу її майже не торкається. Хіба що як грубий сигнал «щось відбувається».
+  - **Brevo** показує, скільки надіслано листів (підтвердження реєстрації, відновлення пароля).
+  - **Чого не видно взагалі**: унікальних відвідувачів, звідки вони прийшли, скільки часу
+    провели на сторінці. Для цього потрібна своя система подій або аналітика без cookies
+    (Plausible, Umami), яку свідомо не ставили, щоб сайт не світився і не стежив за людьми.
 
 ## Questions to answer
 

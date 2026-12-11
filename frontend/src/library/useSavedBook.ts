@@ -1,17 +1,8 @@
 import { useContext, useEffect, useId } from 'react'
 import { useSession } from '../account/useSession'
 import { SavedBooksContext } from './SavedBooksProvider'
+import { showSavedMessage } from './savedToasts'
 import { INITIAL } from './savedIntent'
-
-/** The sentences of ui section 3, by name. */
-export const SAVED_MESSAGES = {
-  added: 'Додано до моєї бібліотеки',
-  removed: 'Прибрано з моєї бібліотеки',
-  saveFailed: 'Не вдалося зберегти книжку. Перевірте з’єднання та спробуйте ще раз.',
-  removeFailed: 'Не вдалося прибрати книжку. Перевірте з’єднання та спробуйте ще раз.',
-  saveGone: 'Цієї книжки більше немає в каталозі, тож її не вдалося зберегти.',
-  signedOut: 'Сеанс завершився. Увійдіть, щоб зберігати книжки.',
-} as const
 
 export type SavedBook = {
   /** `known` once the stored state has been read or written for this visit. */
@@ -20,8 +11,6 @@ export type SavedBook = {
   saved: boolean
   /** Presses on behalf of the signed-in `account`, as the caller has just learned it. */
   press: (account: string) => void
-  /** The sentence for this toggle's own status region, or empty. */
-  message: string
   /**
    * Reads the stored state for the signed-in `account` if it has not been
    * read. For a toggle that asked to read `lazy`, when a person shows interest.
@@ -66,12 +55,20 @@ export function useSavedBook(
   }, [email, slug])
 
   const said = store.said[slug]
+  // What this toggle's own press said, as a toast. Null for every other toggle of the book.
+  const message = said?.by === instance ? said.message : null
+
+  // Each press clears the sentence as it starts, so the same one is shown again.
+  useEffect(() => {
+    if (message !== null) {
+      showSavedMessage(message)
+    }
+  }, [message])
 
   return {
     status: entry.status,
     saved: entry.intended,
     press: (account) => press(slug, instance, account),
-    message: said?.by === instance ? SAVED_MESSAGES[said.message] : '',
     load: (account) => {
       if (unknown) {
         read(slug, account)

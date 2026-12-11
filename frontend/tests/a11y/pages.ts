@@ -125,29 +125,31 @@ export async function awaitSessionMenu(page: Page) {
 
 /**
  * The `color-contrast` incompletes in an axe result, as markup snippets, less
- * the one allowance: text inside the book page's hero (`.book-hero`).
+ * the two allowances: text inside the book page's hero (`.book-hero`) and text
+ * inside the expanded player's stage (`.player__stage`).
  *
- * That text sits over a blurred copy of the cover by design, so axe stops at
- * the background image and cannot measure it. hero-contrast.spec.ts measures
- * exactly that text on the rendered pixels, over the worst covers there can be
- * (006 research R4, FR-019). Nothing outside `.book-hero` is excused, on that
- * page or any other; and if the hero's backdrop ever reached outside the hero,
- * the text below it would turn up here.
+ * Both sit over a blurred copy of the cover by design, so axe stops at the
+ * background image and cannot measure them. hero-contrast.spec.ts and
+ * player-contrast.spec.ts measure exactly that text on the rendered pixels, over
+ * the worst covers there can be (006 research R4, FR-019; 018 R7, FR-013).
+ * Nothing outside those two is excused, on that page or any other; and if
+ * either backdrop ever reached outside its region, the text below it would turn
+ * up here.
  */
 export async function uncheckedContrast(page: Page, incomplete: AxeResult[]): Promise<string[]> {
   const nodes = incomplete
     .filter((result) => result.id === 'color-contrast')
     .flatMap((result) => result.nodes)
 
-  const inHero = await page.evaluate(
+  const excused = await page.evaluate(
     (targets) =>
       targets.map((selector) => {
         const element = typeof selector === 'string' ? document.querySelector(selector) : null
 
-        return element?.closest('.book-hero') != null
+        return element?.closest('.book-hero, .player__stage') != null
       }),
     nodes.map((node) => node.target[0]),
   )
 
-  return nodes.filter((_, index) => !inHero[index]).map((node) => node.html.slice(0, 120))
+  return nodes.filter((_, index) => !excused[index]).map((node) => node.html.slice(0, 120))
 }

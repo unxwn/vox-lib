@@ -4,9 +4,11 @@
  * is fixed, Player.tsx gives the body a bottom padding of its height, so the
  * end of every page, the footer included, scrolls clear of it.
  *
- * Above the bar, when opened, the expanded view covers the viewport and
- * scrolls inside itself, and the page behind it is inert. At a short viewport
- * both are in flow instead, one after the other, and cover nothing.
+ * Opened, the expanded view covers the whole viewport and the bar is not shown
+ * at all (018 FR-001), so nothing is pinned under it and no control exists
+ * twice; the page behind it is inert and locked (`<html data-player-open>`),
+ * and the view scrolls inside itself only where it cannot fit. At a short
+ * viewport the view is in flow after the region instead, and covers nothing.
  *
  * Reads from tokens.css and declares no value of its own.
  *
@@ -16,7 +18,10 @@
  * translucent bar over the decorated ground turns every contrast result inside
  * it from pass to incomplete, and the suite stays green while checking nothing.
  * The same is true of the expanded view's blurred cover: every piece of text
- * in the view sits on an opaque panel above it.
+ * in the view sits on an opaque surface above it, except the stage, the one
+ * region of text that is not opaque. That is on the scrim, and
+ * player-contrast.spec.ts measures it on the rendered pixels, over the worst
+ * covers there can be (018 R7).
  */
 .player {
   position: fixed;
@@ -38,6 +43,35 @@
   .player {
     position: static;
   }
+}
+
+/*
+ * While the view is open the bar is gone, from the layout and the accessibility
+ * tree alike, and the region is only the view's container: no fill, rule or
+ * shadow of its own. Never put a transform or a filter on `.player`: the fixed
+ * view would take the region as its containing block (018 plan, for 019).
+ */
+.player[data-expanded] {
+  /* A box of the viewport's size, not nothing: the fixed view inside it takes
+     no room of its own, and a landmark with no box is a landmark nobody sees. */
+  top: 0;
+  padding: 0;
+  background-color: transparent;
+  border-top: 0;
+  box-shadow: none;
+}
+
+.player[data-expanded] .player__bar {
+  display: none;
+}
+
+/* The page behind the view does not scroll. Its scrollbar goes with it, and
+   the room it took is given back as padding on the body by the lock itself
+   (`useLockPageScroll`), so the page keeps its width (018 R3) and the fixed view
+   is the viewport's full width: with `scrollbar-gutter: stable` the gutter
+   stayed `--ground`, a strip down the right edge that a fixed box cannot paint. */
+:root[data-player-open] {
+  overflow: hidden;
 }
 
 /* --- The bar ------------------------------------------------------------- */
@@ -444,29 +478,44 @@
 /* --- The expanded view --------------------------------------------------- */
 
 /*
- * Over the viewport above the bar: its bottom edge is the bar's top, and its
- * height is the rest of the viewport. It never scrolls the page behind it,
- * which is inert while it is open.
+ * The whole viewport, from 30em tall (018 R1): the bar under it is hidden, so
+ * nothing is left to stand above. Below 30em it is in flow after the region
+ * (see the block after the backdrop).
  */
 .player__view {
-  position: absolute;
-  inset-inline: 0;
-  bottom: 100%;
-  height: calc(100dvh - 100%);
+  position: fixed;
+  inset: 0;
+  height: 100dvh;
   overflow: hidden;
   background-color: var(--ground);
 }
 
-/* Exactly the view's box and no larger. Scaled up to hide the blur's soft
-   edge, its box reached over the bar, and axe reports text a box overlaps as
-   incomplete even where overflow clips the box away. */
-.player__backdrop {
+/* The backdrop's own clip: its overhang past the view is clipped here, so it is
+   no scrollable overflow of the view, which then reports truthfully that it
+   does not scroll. */
+.player__backdrop-frame {
   position: absolute;
   inset: 0;
-  width: 100%;
-  height: 100%;
+  overflow: hidden;
+}
+
+/*
+ * Decoration. Reaches --space-12 past the view on every side and is clipped by
+ * it, so the blur's soft rim, which samples nothing, is off screen (018 R7).
+ * The old rule that its box must be the view's was for the bar: it reached over
+ * the bar and axe reported the bar's text as overlapped, and the bar is hidden
+ * now.
+ */
+.player__backdrop {
+  position: absolute;
+  inset: calc(-1 * var(--space-12));
+  width: calc(100% + 2 * var(--space-12));
+  height: calc(100% + 2 * var(--space-12));
+  max-width: none;
   object-fit: cover;
   filter: var(--player-backdrop);
+  pointer-events: none;
+  user-select: none;
 }
 
 .player__scroller {
@@ -476,11 +525,12 @@
   overscroll-behavior: contain;
 }
 
-/* In flow after the bar at a short viewport, where nothing is pinned and the
+/* In flow after the region at a short viewport, where nothing is pinned and the
    page itself scrolls. */
 @media (max-height: 30em) {
   .player__view {
     position: relative;
+    inset: auto;
     height: auto;
   }
 
@@ -490,45 +540,142 @@
   }
 }
 
-/* One column when narrow; the chapter list beside the cover when wide. */
+/*
+ * One column below 60em: «Згорнути», the cover, the controls and the panel,
+ * which takes what height is left. A grid track with a fixed greatest size
+ * grows before an `fr` track gets anything, so the cover reaches its greatest
+ * height before the panel grows past its peek, and past the cover's floor the
+ * view scrolls inside itself rather than the page (018 R6).
+ */
 .player__layout {
+  position: relative;
   display: grid;
-  gap: var(--space-5);
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows:
+    max-content minmax(var(--player-art-floor), var(--player-art-max)) max-content
+    minmax(var(--player-panel-peek), 1fr);
+  gap: var(--space-3);
   box-sizing: border-box;
-  max-width: 72rem;
-  margin: 0 auto;
-  padding: var(--space-5) var(--space-4) var(--space-6);
+  height: 100%;
+  padding: var(--space-2) var(--space-4) 0;
 }
 
-@media (min-width: 60em) {
+/* From 45em tall the panel keeps two whole rows (018 FR-006), where below it
+   one is all there is room for. */
+@media (min-height: 45em) {
   .player__layout {
-    grid-template-columns: minmax(0, 1fr) var(--player-chapters);
-    align-items: start;
-    padding-inline: var(--space-6);
+    grid-template-rows:
+      max-content minmax(var(--player-art-floor), var(--player-art-max)) max-content
+      minmax(calc(var(--player-panel-peek) + var(--target-min) + var(--space-1)), 1fr);
   }
 }
 
-.player__now {
-  display: flex;
-  flex-direction: column;
+@media (max-height: 44.99em) {
+  .player__layout {
+    gap: var(--space-2);
+  }
+}
+
+@media (max-height: 30em) {
+  .player__layout {
+    height: auto;
+    padding-bottom: var(--space-4);
+  }
+}
+
+/*
+ * The hint for the swipe down (018 round 2, T057): a small bar at the very top
+ * of the view where the layout is one column, which is where a finger folds the
+ * view. Drawn, never pressed.
+ */
+.player__grabber {
+  position: absolute;
+  top: var(--space-1);
+  left: 50%;
+  width: 2.25rem;
+  height: var(--space-1);
+  background-color: var(--text-muted);
+  border-radius: 2px;
+  pointer-events: none;
+  translate: -50% 0;
+}
+
+@media (min-width: 60em), (max-height: 30em) {
+  .player__grabber {
+    display: none;
+  }
+}
+
+/* The swipe's own ground: a finger moving down on these is the view's, so the browser must
+   not take it for a scroll, but the pinch stays the browser's, and so does a finger moving up
+   (018 review T066). Only while the view is at its top: once it is scrolled (`data-scrolled`,
+   kept by `useSwipeToCollapse`) these are ordinary and can scroll it back. Nothing else gets
+   this, so the lists and the sliders scroll and move as ever. */
+.player__view:not([data-scrolled]) .player__collapse,
+.player__view:not([data-scrolled]) .player__art,
+.player__view:not([data-scrolled]) .player__heading,
+.player__view:not([data-scrolled]) .player__byline {
+  touch-action: pan-down pinch-zoom;
+}
+
+/* The only control with nothing on the cover or the stage behind it: opaque,
+   so it is measured as any other control is. Not a toggle, it has no state. */
+.player__collapse {
+  display: inline-flex;
   align-items: center;
-  gap: var(--space-5);
-  min-width: 0;
+  gap: var(--space-2);
+  justify-self: start;
+  min-height: var(--target-min);
+  padding: 0 var(--space-4) 0 var(--space-3);
+  color: var(--heading);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  background-color: var(--surface-sunk);
+  border: 1px solid var(--border-control);
+  border-radius: var(--target-min);
+  cursor: pointer;
+}
+
+.player__collapse:hover {
+  background-color: var(--surface);
+}
+
+@media (forced-colors: active) {
+  .player__collapse {
+    border-color: ButtonText;
+  }
+}
+
+/*
+ * The focus ring over the backdrop (018 R7): the site's ring on a --ground halo,
+ * a two-colour indicator (WCAG technique C40), so the ring has --ground on both
+ * sides and keeps its 3:1 over any cover, a yellow one included. Not inside a
+ * sheet, which is opaque and has its own ring.
+ */
+.player__view :focus-visible:not(.sheet *) {
+  box-shadow: 0 0 0 calc(var(--focus-offset) + var(--focus-width) + 2px) var(--ground);
+}
+
+/* More contrast and forced colours: no cover behind the view, the plain ground
+   (018 FR-015). The stage's scrim then sits on the ground, and axe measures it
+   as it does any other region. */
+@media (prefers-contrast: more), (forced-colors: active) {
+  .player__backdrop-frame,
+  .player__backdrop {
+    display: none;
+  }
 }
 
 .player__art {
-  width: var(--player-art-narrow);
-  height: auto;
+  justify-self: center;
+  min-height: 0;
+  height: 100%;
+  width: auto;
   aspect-ratio: 2 / 3;
   object-fit: cover;
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-region);
-}
-
-@media (min-width: 40em) {
-  .player__art {
-    width: var(--player-art);
-  }
 }
 
 .player__art--placeholder {
@@ -537,26 +684,247 @@
   border: 1px solid var(--border-control);
 }
 
-/* Every piece of text in the view is on one of these two panels, opaque, over
-   the blurred cover: see the top of this file. */
-.player__panel,
-.player__chapters {
+/* The heading, the byline, the position, the transport and the volume, and the
+   dock under them: the column the dock's rows are decided by (018 R6). */
+.player__controls {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
   box-sizing: border-box;
+  justify-self: center;
+  container-type: inline-size;
   width: 100%;
   min-width: 0;
-  padding: var(--space-4);
-  background-color: var(--surface);
-  border: 1px solid var(--border-structural);
-  border-radius: var(--radius-lg);
+  max-width: 40rem;
 }
 
-.player__panel {
+@media (max-height: 44.99em) {
+  .player__controls {
+    gap: var(--space-2);
+  }
+}
+
+/*
+ * Every piece of text on the backdrop is in here, and it is the one region of
+ * text in the view that is not opaque: a scrim, so the backdrop keeps its
+ * colour beside the cover, in the gutters and between the blocks, and darkens
+ * only under what is read (018 R7). axe cannot compute a contrast over a
+ * background image and reports it incomplete, which is why `.player__stage` is
+ * excused in pages.ts, and why player-contrast.spec.ts measures it on the
+ * rendered pixels. The soft edge is the same token, so the scrim fades out
+ * rather than ending in a hard box.
+ */
+.player__stage {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: var(--space-4);
-  max-width: 40rem;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: var(--space-4);
+  background-color: var(--player-scrim);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 0 var(--space-4) var(--space-2) var(--player-scrim);
   text-align: center;
+}
+
+/* The rows that carry text or a slider have a darker plate of their own, a soft one that
+   fades at its edge (the same token as its fill) so the rows do not read as separate boxes
+   and the cover's colour shows between them (018 review T067). A plate, never a
+   `background-image` or a `z-index: -1` layer: axe reads both as something it cannot
+   measure. The transport row and the pill stay on the stage's lighter shade. The radius and
+   the blur are as small as they are because a slider's box reaches the plate's corners, and a
+   rounder or wider one lets the cover's colour in there: the white cover's slider margin is
+   0.09 and 0.053 over yellow, and `--radius-lg` or a blur of `--space-4` loses it. */
+.player__heading,
+.player__byline,
+.player__status--view,
+.player__position,
+.volume--view {
+  background-color: var(--player-scrim-text);
+  border-radius: var(--radius-md);
+  box-shadow: 0 0 var(--space-3) var(--space-2) var(--player-scrim-text);
+}
+
+/* The panel of chapters, notes and history: at the view's full height in two
+   and three columns, with its own scrolling list, and on a phone running down
+   to the bottom edge (018 R6). */
+.player__chapters {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  padding: var(--space-4) var(--space-4) 0;
+  background-color: var(--surface);
+  border: 1px solid var(--border-structural);
+  border-bottom: 0;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+}
+
+/* The tab list keeps its height; the selected panel takes what is left and
+   scrolls. */
+.player__chapters > [role='tabpanel'],
+.player__chapters > .player__chapter-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.player__chapters > [role='tabpanel'][hidden] {
+  display: none;
+}
+
+/*
+ * The cluster (018 round 2): the cover, the controls and the panel, which sit
+ * straight in the layout's grid below 60em and so need no box of their own.
+ */
+.player__cluster {
+  display: contents;
+}
+
+/* Beside the volume, where the view has one, and alone and centred where it has
+   not. Below 60em the row is not a box, so the volume is the stage's own row and
+   the top left «Згорнути» is the only one. */
+.player__near {
+  display: contents;
+}
+
+.player__chevron,
+.player__ghost {
+  display: none;
+}
+
+/*
+ * From 60em the view is one cluster in the middle of the screen, as in the
+ * canvas: «Згорнути» at the top left, and under it a box of a greatest width
+ * that grows with the screen (`--player-cluster-max`) and holds the controls'
+ * column and the panel. The cover stands above the title in the controls'
+ * column, centred, and the controls are centred in the height the panel takes
+ * whole. The cover's row is the one that grows first, up to the cover's own
+ * height, so the stage and the dock are never pushed off a 768 or 900px screen,
+ * and what is left is shared by the two `1fr` rows above and below the column.
+ */
+@media (min-width: 60em) {
+  .player__layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: max-content minmax(0, 1fr);
+    gap: var(--space-2);
+    padding: var(--space-4) var(--space-6) var(--space-5);
+  }
+
+  .player__cluster {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--player-cluster-panel);
+    grid-template-rows:
+      1fr minmax(var(--player-art-floor), calc(1.5 * var(--player-cluster-art)))
+      max-content 1fr;
+    column-gap: var(--player-cluster-gap);
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 0;
+    max-width: var(--player-cluster-max);
+    justify-self: center;
+  }
+
+  .player__art {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .player__controls {
+    grid-column: 1;
+    grid-row: 3;
+    max-width: var(--player-controls-max);
+    margin-top: var(--space-4);
+  }
+
+  .player__chapters {
+    grid-column: 2;
+    grid-row: 1 / -1;
+    /* Clear of the ghost «Згорнути» at the view's corner, which would otherwise
+       lie over the last row of a long list. */
+    padding-bottom: calc(var(--player-ghost) + var(--space-1));
+    border-bottom: 1px solid var(--border-structural);
+    border-radius: var(--radius-lg);
+  }
+
+  .player__near {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-4);
+    width: 100%;
+  }
+
+  .player__near:has(.volume) {
+    justify-content: space-between;
+  }
+
+  .player__near .volume--view {
+    flex: 1 1 auto;
+    width: auto;
+    max-width: 20rem;
+  }
+
+  /* An outlined pill, never filled: the quiet second «Згорнути» beside the
+     playback controls. */
+  .player__chevron {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: var(--target-min);
+    padding: 0 var(--space-4) 0 var(--space-3);
+    color: var(--heading);
+    font: inherit;
+    font-size: var(--text-sm);
+    font-weight: 600;
+    background-color: transparent;
+    border: 1px solid var(--border-control);
+    border-radius: var(--target-min);
+    cursor: pointer;
+  }
+
+  .player__chevron:hover {
+    background-color: var(--surface);
+  }
+
+  /* Where the bar's chevron was: translucent at rest, raised on hover. Icon only. */
+  .player__ghost {
+    position: absolute;
+    right: var(--space-5);
+    bottom: var(--space-4);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: var(--player-ghost);
+    height: var(--player-ghost);
+    padding: 0;
+    color: var(--ghost-icon);
+    background-color: var(--ghost-fill);
+    border: 1px solid var(--ghost-edge);
+    border-radius: 50%;
+    cursor: pointer;
+  }
+
+  .player__ghost:hover {
+    color: var(--heading);
+    background-color: var(--surface);
+  }
+}
+
+@media (min-width: 60em) and (forced-colors: active) {
+  .player__chevron,
+  .player__ghost {
+    color: ButtonText;
+    border-color: ButtonText;
+  }
 }
 
 .player__heading {
@@ -586,15 +954,26 @@
   accent-color: var(--action);
 }
 
+/* Elapsed on the left, remaining on the right and «2 з 8» in the middle of the
+   slider whatever the lengths of the two times: the outer columns share what
+   the middle leaves, so the middle is centred and not pushed by the longer
+   side (018 round 2, T056). */
 .player__times {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
   gap: 0 var(--space-3);
   margin: 0;
   color: var(--text-muted);
   font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;
+}
+
+.player__times > :first-child {
+  justify-self: start;
+}
+
+.player__times > :last-child {
+  justify-self: end;
 }
 
 /* One row from 375px up; wraps rather than overflowing at 320px, where four
@@ -608,6 +987,36 @@
 .player__transport--large .player__button--play {
   width: var(--player-play-large);
   height: var(--player-play-large);
+}
+
+/* A phone, or a short window: the stage's rhythm tightens, so the cover keeps
+   more than its floor (018 R6, the 375 by 667 arithmetic). */
+@media (max-width: 39.99em), (max-height: 44.99em) {
+  .player__stage {
+    gap: var(--space-2);
+    padding: var(--space-3);
+  }
+
+  .player__heading {
+    font-size: var(--text-lg);
+  }
+
+  .player__byline {
+    margin-top: calc(-1 * var(--space-1));
+  }
+}
+
+/* Short: also a smaller disc and a thinner stage (and a lower dock, below), which is what
+   makes 375 by 667 fit with the cover above its floor. */
+@media (max-height: 44.99em) {
+  .player__stage {
+    padding: var(--space-2) var(--space-3);
+  }
+
+  .player__transport--large .player__button--play {
+    width: 4rem;
+    height: 4rem;
+  }
 }
 
 /* --- The way back (012) ---------------------------------------------------- */
@@ -704,9 +1113,6 @@
  * is a second line spanning the row (`flex: 1 0 100%`), which a grid of
  * unnamed columns cannot span. Opaque, like every region that holds text.
  *
- * On a phone the dock reaches out of the panel's padding so each item has the
- * width the longest word needs: `.player__panel` keeps `--space-2` either side
- * of it there, and `.player__layout` too.
  */
 .player-dock {
   display: flex;
@@ -714,7 +1120,6 @@
   gap: 0 var(--space-1);
   box-sizing: border-box;
   width: 100%;
-  max-width: 32rem;
   padding: calc(var(--space-1) * 1.5);
   background-color: var(--surface-sunk);
   border: 1px solid var(--border-structural);
@@ -761,6 +1166,59 @@
   flex: 0 0 auto;
 }
 
+/*
+ * An item that may carry a reset badge (018 FR-016 to FR-024, research R9): a
+ * wrapper that takes the item's place in the row, so the row does not move when
+ * the badge comes and goes, and holds the item and the badge as siblings.
+ */
+.dock-slot {
+  position: relative;
+  display: flex;
+  /* 4px, the two sides of a bare item's padding: a basis of 0 in a border box
+     is that much, so the slots and the items they sit among share the row
+     equally. */
+  flex: 1 1 4px;
+  min-width: 0;
+}
+
+.dock-slot > .dock-item {
+  flex: 1 1 auto;
+}
+
+/*
+ * The badge: a round button over the item's upper right corner, 24px (018 round
+ * 2, T055), which is the least WCAG 2.5.8 asks of a target and leaves the item
+ * far more than a 44 by 44 rectangle uncovered. It is laid over the item and not
+ * beside it, so the item's icon and word do not move by a pixel when it comes
+ * and goes: they are centred in the item's own box and the corner is empty. The
+ * ring is the dock's own fill, so the badge reads as cut out of the item.
+ */
+.dock-reset {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: var(--dock-reset);
+  height: var(--dock-reset);
+  padding: 0;
+  color: var(--ground);
+  background-color: var(--badge-listen-text);
+  border: 2px solid var(--surface-sunk);
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.dock-reset:hover {
+  background-color: var(--heading);
+}
+
+.dock-reset__icon {
+  flex: 0 0 auto;
+}
+
 .dock-item__word {
   max-width: 100%;
   overflow: hidden;
@@ -782,32 +1240,19 @@
   font-size: 0.75rem;
 }
 
-/* The save toggle's wrapper vanishes, so its button is a cell of the dock and
-   its polite message a row under the cells, which takes nothing while empty. */
+/* The save toggle's wrapper vanishes, so its button is a cell of the dock. What a
+   press says is a toast (018 round 2, T059). */
 .player-dock .save--dock {
   display: contents;
 }
 
-.player-dock .save--dock .status {
-  /* After every item, whatever the toggle's place in the row, so it is the
-     second line and not a break in the first. */
-  order: 1;
-  flex: 1 0 100%;
-  padding: var(--space-1) var(--space-2) var(--space-2);
-  color: var(--text);
-  font-size: var(--text-xs);
-  text-align: center;
-}
-
-.player-dock .save--dock .status:empty {
-  padding: 0;
-}
-
-.player-dock .save--dock .status--alert {
-  color: var(--danger);
-}
-
 @media (forced-colors: active) {
+  .dock-reset {
+    color: ButtonText;
+    background-color: ButtonFace;
+    border: 2px solid ButtonText;
+  }
+
   /* Fills are dropped here, so the state is a ring in the system's highlight. */
   .dock-item[data-on],
   .dock-item[aria-expanded='true'],
@@ -818,51 +1263,45 @@
 }
 
 /*
- * From 40em six items share one row inside `max-width: 32rem`: (512 - 12 - 2 -
- * 20) / 6 = 79.7px each, against the 77.5px «Збережено» needs at 12px (73.5 and
- * its 4px of padding; research R7). At the old 30rem they were 74px and the
- * word was cut.
- *
- * On a phone the panel gives up its side padding to the dock, which then
- * reaches across the whole panel, and the dock's own padding and gaps shrink.
- * Six items in one row would be 59px each at 390px, and «Зберегти» needs 64 and
- * «Збережено» 78, so below 40em the dock is rows of three equal items (the
- * block after this one): at 320px an item is about 94px. That ends the 011 clip too, where five items at 320px were 57px and a
- * saved book's «Збережено» was cut to an ellipsis. Below 22em the words are
- * 11px; from there up they are 12px. That is also why the skip item says «Крок»
- * and not «Перемотка», which is 71px at 12px and fits no phone.
+ * Six items share one row of at least 512px: (512 - 12 - 2 - 20) / 6 = 79.7px
+ * each, against the 77.5px «Збережено» needs at 12px (73.5 and its 4px of
+ * padding; research R7). At 30rem they were 74px and the word was cut. The least that holds them is 31.25rem (500px, 77.7px each), and that
+ * is the threshold and not 32rem (018 R6): the three-column view at 1440 gives
+ * the column more than 512px now that the view is the viewport's full width
+ * (the page's scrollbar is compensated on the body, not reserved as a gutter),
+ * and 31.25rem is the least that holds the words. Where the controls' column
+ * is narrower than that, which is every phone and the three-column view at
+ * 1280, the dock is rows of three equal items,
+ * centred, so six are 3 + 3 and five (no note item) are 3 + 2: at 320px an item
+ * is about 94px. That ends the 011 clip too, where five items at 320px were
+ * 57px and a saved book's «Збережено» was cut to an ellipsis. The column
+ * decides, by a container query on `.player__controls`, because its width now
+ * depends on the viewport's height through the cover (018 R6). Below 22em the
+ * words are 11px; from there up they are 12px. That is also why the skip item
+ * says «Крок» and not «Перемотка», which is 71px at 12px and fits no phone.
  */
-@media (max-width: 39.99em) {
-  .player__layout {
-    padding-inline: var(--space-2);
-  }
-
-  .player__panel {
-    padding-inline: var(--space-2);
-  }
-
-  .player-dock {
-    width: calc(100% + 2 * var(--space-2));
-    padding: var(--space-1);
-  }
-}
-
-/*
- * Rows of three equal items, centred, so six are 3 + 3 and five (no note item)
- * are 3 + 2. On a phone, and also where the view is two columns and the panel
- * is still narrower than the 32rem the six need: from 60em to 70em the panel
- * is 455px to 529px, and at 1024px a saved book's «Збережено» was cut to an
- * ellipsis in a row of six (77px an item against the 77.5 it needs).
- */
-@media (max-width: 39.99em), (min-width: 60em) and (max-width: 69.99em) {
+@container (width < 31.25rem) {
   .player-dock {
     justify-content: center;
     column-gap: 2px;
     row-gap: var(--space-1);
+    padding: var(--space-1);
   }
 
-  .dock-item {
+  .dock-item,
+  .dock-slot {
     flex: 0 0 calc((100% - 2 * 2px) / 3);
+  }
+
+  .dock-slot > .dock-item {
+    flex: 1 1 auto;
+  }
+}
+
+/* Short (018 R6): a lower item, so the dock's two rows leave the cover its floor. */
+@media (max-height: 44.99em) {
+  .dock-item {
+    height: 3.5rem;
   }
 }
 
@@ -873,52 +1312,6 @@
 
   .dock-item__word--counting::after {
     font-size: 0.6875rem;
-  }
-}
-
-/* --- The closing message (015) --------------------------------------------- */
-
-/*
- * What closing the book says, for six seconds where the player was (015
- * FR-019). Opaque like every region that holds text, with no control in it, and
- * not live: the provider's region says it. `Player` keeps the end of the page
- * and any focused element clear of it, as it does for the bar.
- */
-.player-closed {
-  position: fixed;
-  inset-inline: 0;
-  bottom: var(--space-4);
-  z-index: 1;
-  box-sizing: border-box;
-  width: fit-content;
-  max-width: min(30rem, calc(100% - 2 * var(--space-4)));
-  margin: 0 auto;
-  padding: var(--space-3) var(--space-4);
-  color: var(--text);
-  font-size: var(--text-sm);
-  text-align: center;
-  background-color: var(--surface-raised);
-  border: 1px solid var(--border-structural);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-region);
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .player-closed {
-    animation: player-closed-in 200ms ease-out;
-  }
-
-  @keyframes player-closed-in {
-    from {
-      opacity: 0;
-      transform: translateY(0.5rem);
-    }
-  }
-}
-
-@media (forced-colors: active) {
-  .player-closed {
-    border-color: CanvasText;
   }
 }
 
@@ -1195,6 +1588,34 @@
   }
 }
 
+/*
+ * «Крок перемотки» is as wide as its content from 40em (018 round 2, T061): two
+ * rows of four short chips do not need the generic sheet's 23rem. Its width is
+ * not known to the stylesheet, so it is centred on the opener by its own half
+ * (`translate`) and not by a clamp, and capped to the viewport as the others
+ * are. Below 40em it is the full-width bottom sheet like every other.
+ */
+@media (min-width: 40em) {
+  .skip-sheet {
+    left: var(--sheet-anchor-x);
+    width: fit-content;
+    max-width: calc(100vw - 2 * var(--space-4));
+    translate: -50% 0;
+  }
+
+  .skip-sheet[data-centered] {
+    left: 0;
+    width: fit-content;
+    translate: none;
+  }
+
+  .skip-sheet .chips--short {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(3.5rem, auto);
+  }
+}
+
 .chips--speed {
   grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 0;
@@ -1385,56 +1806,73 @@
   background-color: var(--surface-sunk);
 }
 
+/*
+ * The bordered box: one label around the digits and «хв», centred in it as one
+ * unit (018 R13). The input is sized to its digits and has no box of its own;
+ * the ring and the invalid border are the box's, so they show round both.
+ */
 .timer-custom__field {
-  position: relative;
-  flex: 1 1 auto;
-  min-width: 4.5rem;
-}
-
-.timer-custom__input {
   box-sizing: border-box;
-  display: block;
-  width: 100%;
+  display: flex;
+  flex: 1 1 auto;
+  align-items: baseline;
+  justify-content: center;
+  gap: var(--space-1);
+  min-width: 4.5rem;
   min-height: var(--target-min);
-  padding: 0 2.25rem 0 var(--space-2);
+  padding: 0 var(--space-2);
   color: var(--text);
-  font: inherit;
-  font-size: var(--text-base);
-  font-variant-numeric: tabular-nums;
-  text-align: end;
   background-color: var(--surface-sunk);
   border: 1px solid var(--border-control);
   border-radius: 0.875rem;
+  cursor: text;
 }
 
-.timer-custom__input:focus-visible {
+.timer-custom__field:has(.timer-custom__input:focus-visible) {
   outline: var(--focus-width) solid var(--focus);
   outline-offset: var(--focus-offset);
 }
 
-.timer-custom__input[aria-invalid='true'] {
+.timer-custom__field:has(.timer-custom__input[aria-invalid='true']) {
   border-color: var(--danger);
 }
 
-/* The unit is drawn inside the field's box and is not part of what is typed. */
-.timer-custom__unit {
-  position: absolute;
-  top: 50%;
-  right: var(--space-3);
-  color: var(--text-muted);
-  font-size: var(--text-sm);
-  pointer-events: none;
-  transform: translateY(-50%);
+.timer-custom__input {
+  box-sizing: content-box;
+  align-self: center;
+  width: auto;
+  min-width: 0;
+  padding: 0;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-lg);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  background-color: transparent;
+  border: 0;
+  /* The digits are what sizes the box, where the browser can (Chromium); `size`
+     is the width elsewhere. */
+  field-sizing: content;
 }
 
+/* The ring is the box's, so the field itself draws none: transparent, not
+   removed, which is what forced colours then still shows (FR-011). */
+.timer-custom__input:focus-visible {
+  outline-color: transparent;
+}
+
+.timer-custom__unit {
+  align-self: center;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+/* Only drawn while the value is out of range, and then it is the field's
+   description. */
 .timer-custom__readout {
   margin: var(--space-2) 0 0;
-  color: var(--text-muted);
-  font-size: var(--text-sm);
-}
-
-.timer-custom__readout--invalid {
   color: var(--danger);
+  font-size: var(--text-sm);
 }
 
 @media (max-width: 23.75em) {

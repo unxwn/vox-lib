@@ -1,7 +1,9 @@
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react'
 import { Link, useLocation } from 'react-router'
+import { toast } from 'sonner'
 import type { BookDetail } from '../api/catalogue'
 import {
+  CheckIcon,
   CloseIcon,
   CollapseIcon,
   ExpandIcon,
@@ -10,6 +12,8 @@ import {
   PlayIcon,
   PreviousChapterIcon,
 } from '../components/icons'
+import type { ListeningPosition } from '../api/listening'
+import { listen } from '../library/listenAction'
 import { SaveToggle } from '../library/SaveToggle'
 import { NoteDockItem } from '../notes/NoteSheet'
 import { ChaptersAndNotes } from '../notes/NotesTab'
@@ -17,12 +21,14 @@ import { chapterCounter } from './chapterNames'
 import { DockItem } from './DockItem'
 import { ANNOUNCEMENTS, problemText } from './PlayerProvider'
 import { SkipStepControl } from './PlayerSettings'
+import { focusFor, openedByOf, type SheetOpening } from './PlayerSheet'
 import { PositionSlider } from './PositionSlider'
 import { SleepTimerControl } from './SleepTimerControl'
 import { SkipButton } from './SkipButton'
 import { SpeedControl } from './SpeedSheet'
 import { clockTime } from './timeInWords'
 import { usePlayer, useProgress, useWayBack } from './usePlayer'
+import { useSwipeToCollapse } from './useSwipeToCollapse'
 import { VolumeControl } from './VolumeControl'
 import { WayBackControl } from './WayBackControl'
 
@@ -32,52 +38,104 @@ import { WayBackControl } from './WayBackControl'
  * order, an expanded view the bar's last button opens.
  *
  * A named section, so it is a landmark (FR-004), rendered only once something
- * has been loaded in this visit. It never moves focus (FR-031): not on
- * appearing, not on a chapter change, not on finishing, not on an error, and
- * not on expanding or collapsing, which leave focus on the toggle. The first
- * exception is a request from the book page's start controls (014 FR-006): the
- * view opens, focus goes to its heading, and when the view closes, by any
- * route, focus goes back to the control that asked, if it is still there. The
- * second is closing the book (015 FR-018): the player goes and focus moves to
- * the page's main heading, because the control that was focused goes with it.
+ * has been loaded in this visit. It never moves focus (FR-031) on appearing,
+ * on a chapter change, on finishing or on an error. Opening the view is the
+ * first exception: by the bar's toggle or by a book page's start control (014
+ * FR-006) focus goes to the view's heading (018 FR-003), and when the view
+ * closes, by «Згорнути» or Escape, focus goes back to the control that asked,
+ * if it is still there, and otherwise to the toggle. The second exception is
+ * closing the book (015 FR-018): the player goes and focus moves to the page's
+ * main heading, because the control that was focused goes with it.
  *
- * **No control exists twice.** While the view is open the bar renders none of
- * its transport or speed controls, because the view has them; below `40em` the
- * bar's skip forward, clock and speed are hidden, because the view has those
- * too. The volume (015) is in the bar from 60em while the view is closed, and
- * in the view otherwise, and nowhere at all where it is not offered. The way
- * back (012) follows the same rule: it is the next control after
- * the play button, in the bar's transport or the view's, whichever is drawn,
- * and the section says `data-way-back` while it is offered so the bar can make
- * room for its second line. Every button is an icon with its name in `aria-label`, and the names
- * are the contract's. Every icon is the canvas's own, from icons.tsx, at the
- * size contracts/icons.md gives for where it sits (006 FR-020).
+ * **No control exists twice.** The bar is `display: none` while the view is
+ * open (018 FR-001, from the region's `data-expanded`), so it renders its
+ * transport, clock, volume and speed always and nothing in it is reachable
+ * behind the view; below `40em` the bar's skip forward, clock and speed are
+ * hidden, because the view has those too. The volume (015) is in the bar from
+ * 60em while the view is closed, and in the view otherwise, and nowhere at all
+ * where it is not offered. The way back (012) follows the same rule: it is the
+ * next control after the play button, in the bar's transport or the view's,
+ * whichever is drawn, and the section says `data-way-back` while it is offered
+ * so the bar can make room for its second line. Every button is an icon with
+ * its name in `aria-label`, and the names are the contract's. Every icon is the
+ * canvas's own, from icons.tsx, at the size contracts/icons.md gives for where
+ * it sits (006 FR-020).
  */
 export function Player() {
   const player = usePlayer()
   const { state, toggle, skipBack, skipForward, skipIntervals, previous, next } = player
+  // The toast's action runs long after the render that made it, so it reads the player as it is.
+  const latestPlayer = useRef(player)
+
+  useEffect(() => {
+    latestPlayer.current = player
+  })
   const { pathname, search } = useLocation()
   const region = useRef<HTMLElement>(null)
   const toggleButton = useRef<HTMLButtonElement>(null)
   const barPlay = useRef<HTMLButtonElement>(null)
   const viewPlay = useRef<HTMLButtonElement>(null)
   const view = useRef<HTMLDivElement>(null)
+  const scroller = useRef<HTMLDivElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
   // The control that asked for the view, to get focus back when it closes, and
-  // whether focus is still owed to the heading (014 R6).
+  // whether focus is still owed to the heading (014 R6). `focusToggle` is set
+  // by «Згорнути» and Escape: only they leave focus owed to the bar's toggle,
+  // when no control asked for the view (018 R4).
   const returnFocus = useRef<HTMLElement | null>(null)
   const focusHeading = useRef(false)
+  // How the view was asked for: a pointer's focus on the heading is drawn without a ring.
+  const openedBy = useRef<SheetOpening>('keyboard')
+  const focusToggle = useRef(false)
   const viewId = useId()
   const [expanded, setExpanded] = useState(false)
-  // What closing the book said, shown for a few seconds where the player was
-  // (015 FR-019), and whether focus is still owed to the page's heading.
-  const [notice, setNotice] = useState<{ text: string; key: number } | null>(null)
-  const noticeRef = useRef<HTMLParagraphElement>(null)
+  // What closing the book said, shown where the player was until the listener
+  // dismisses it, follows a link, starts a book or signs out (015 FR-019, 018
+  // FR-030 to FR-035), with the book and the place it can continue from; and
+  // whether focus is still owed to the page's heading, or to the bar's play
+  // button after «Продовжити слухати».
+  const [notice, setNotice] = useState<{
+    text: string
+    book: BookDetail
+    place: ListeningPosition | null
+    key: number
+  } | null>(null)
   const focusPage = useRef(false)
+  const closingToast = useRef(false)
+  const endedByScript = useRef(new Set<string | number>())
+  const focusBarPlay = useRef(false)
   const short = useShortViewport()
   const wayBackOffered = useWayBack() !== null
 
   const book = state.book
+
+  // «Згорнути» and Escape: the one way the view closes by the listener's own
+  // act. Focus is given back by the effect above.
+  function collapse() {
+    focusToggle.current = true
+    setExpanded(false)
+  }
+
+  // The swipe down on a phone folds the view as «Згорнути» does.
+  useSwipeToCollapse(view, scroller, book !== null && expanded, collapse)
+
+  // The × and Escape: the message goes, and focus, which was on it, goes to the
+  // page's heading as it did when the book closed.
+  function dismissNotice() {
+    setNotice(null)
+    endClosingToast()
+    focusMainHeading()
+  }
+
+  // Sonner calls a toast's `onDismiss` for a dismissal made by script as well as for the ×, so
+  // the one that is ours is marked, and the × (the only one that is not) is told by its absence.
+  function endClosingToast() {
+    if (closingToast.current) {
+      closingToast.current = false
+      endedByScript.current.add(closingToastId)
+      toast.dismiss(closingToastId)
+    }
+  }
 
   // Sign-out removes the player, and a player that comes back starts closed.
   if (book === null && expanded) {
@@ -97,13 +155,23 @@ export function Player() {
   if (address !== lastAddress) {
     setLastAddress(address)
     setExpanded(false)
+    setNotice(null)
   }
 
-  useKeepContentAboveTheBar(region, book !== null)
-  useKeepContentAboveTheBar(noticeRef, book === null && notice !== null)
+  // A place that is no longer kept (the listener signed out) is not offered.
+  if (notice !== null && notice.place !== null && player.closedPlace(notice.book.slug) === null) {
+    setNotice(null)
+  }
+
+  // The bar's height is frozen while the view is open: the bar is hidden then
+  // and the region shrinks to its border, which would shorten the page behind
+  // the view and move a page scrolled to its end (018 R2).
+  useKeepContentAboveTheBar(region, book !== null, expanded)
+  useKeepClearOfToast(book === null && notice !== null)
   // Only while the view covers the page. At a short viewport the bar and the
   // view are in flow, cover nothing, and leave the page as reachable as ever.
   useInertPage(book !== null && expanded && !short)
+  useLockPageScroll(book !== null && expanded && !short)
 
   // The book page's start controls ask for the view (014 FR-006).
   const { fullPlayerRequests } = player
@@ -114,6 +182,7 @@ export function Player() {
         if (request.kind === 'open') {
           returnFocus.current = request.opener
           focusHeading.current = true
+          openedBy.current = request.openedBy
           setExpanded(true)
           return
         }
@@ -121,6 +190,7 @@ export function Player() {
         // A followed link: focus belongs to its destination (016 R12).
         returnFocus.current = null
         focusHeading.current = false
+        focusToggle.current = false
         setExpanded(false)
       }),
     [fullPlayerRequests],
@@ -132,24 +202,30 @@ export function Player() {
   useEffect(() => {
     if (expanded && focusHeading.current) {
       focusHeading.current = false
-      heading.current?.focus()
+      focusFor(heading.current, openedBy.current)
     }
   }, [expanded])
 
   // When the view closes, by any route, focus goes back to the control that
-  // opened it, if it is still in the document. Declared after `useInertPage`
-  // on purpose: React runs a commit's passive cleanups before its setups, so
-  // the page's `inert` is already lifted here, and focusing an inert element
-  // would be refused.
+  // opened it, if it is still in the document, and when «Згорнути» or Escape
+  // closed it and nothing asked for it, to the bar's toggle, which is shown
+  // again in this commit (018 R4). Declared after `useInertPage` on purpose:
+  // React runs a commit's passive cleanups before its setups, so the page's
+  // `inert` is already lifted here, and focusing an inert element would be
+  // refused.
   useEffect(() => {
     if (!expanded) {
       const opener = returnFocus.current
+      const toggle = focusToggle.current
 
       returnFocus.current = null
       focusHeading.current = false
+      focusToggle.current = false
 
       if (opener?.isConnected) {
         opener.focus()
+      } else if (toggle) {
+        toggleButton.current?.focus()
       }
     }
   }, [expanded])
@@ -164,25 +240,51 @@ export function Player() {
     }
   }, [book])
 
-  // The message goes by itself.
+  // After «Продовжити слухати» the bar is back, and the press that asked for it
+  // was on a control that is gone: focus goes to the bar's play button.
+  useEffect(() => {
+    if (book !== null && focusBarPlay.current) {
+      focusBarPlay.current = false
+
+      leaveToast()
+      barPlay.current?.focus()
+    }
+  }, [book])
+
+  // The closing message is a toast (018 round 2, T060): it is shown by `closeBook`, and it
+  // goes when `notice` does, which is every way the old message went: a new address, a book
+  // that starts again, a place no longer kept, sign-out. Its own × calls `dismissNotice` too.
+  useEffect(() => {
+    if (notice === null) {
+      endClosingToast()
+    }
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [notice])
+
+  // Escape inside the toast goes the way its × does, as it did for the message.
   useEffect(() => {
     if (notice === null) {
       return
     }
 
-    const timer = window.setTimeout(() => setNotice(null), NOTICE_MS)
+    function onEscape(event: globalThis.KeyboardEvent) {
+      if (
+        event.key === 'Escape' &&
+        event.target instanceof Element &&
+        event.target.closest('.toast--closing') !== null
+      ) {
+        dismissNotice()
+      }
+    }
 
-    return () => window.clearTimeout(timer)
+    document.addEventListener('keydown', onEscape)
+
+    return () => document.removeEventListener('keydown', onEscape)
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [notice])
 
   if (book === null) {
-    // Not live: the provider's region already said it, as the bar's status
-    // lines are not live either, so it would be said twice.
-    return notice === null ? null : (
-      <p key={notice.key} ref={noticeRef} className="player-closed">
-        {notice.text}
-      </p>
-    )
+    return null
   }
 
   const chapters = book.chapters
@@ -222,22 +324,13 @@ export function Player() {
     after === undefined ? 'Наступного розділу немає' : `Наступний розділ: ${after.title}`
 
   // Escape closes the view only while focus is in the player, so it never
-  // takes a key from the page. Focus on the toggle stays there; focus inside
-  // the view would be left on nothing once the view closes, so it goes back to
-  // the toggle, which is where the person opened the view from.
+  // takes a key from the page.
   function onKeyDown(event: KeyboardEvent<HTMLElement>) {
     if (event.key !== 'Escape' || !expanded || event.defaultPrevented) {
       return
     }
 
-    const wasInView = view.current?.contains(document.activeElement) ?? false
-
-    setExpanded(false)
-
-    // A view that a start control opened gives focus back to it instead.
-    if (wasInView && returnFocus.current === null) {
-      toggleButton.current?.focus()
-    }
+    collapse()
   }
 
   // The view's own focus is not owed anywhere after this: the page's heading
@@ -253,7 +346,25 @@ export function Player() {
     }
 
     focusPage.current = true
-    setNotice({ text: outcome.text, key: Date.now() })
+    setNotice({ ...outcome, key: Date.now() })
+    closingToast.current = true
+    showClosingToast(outcome, {
+      onContinue: () => {
+        focusBarPlay.current = true
+        latestPlayer.current.unlock()
+        listen(latestPlayer.current, outcome.book, false, outcome.place)
+      },
+      onHide: (id) => {
+        // A message that went by script, or one already replaced by a later close, is not the ×.
+        if (endedByScript.current.delete(id) || id !== closingToastId) {
+          return
+        }
+
+        closingToast.current = false
+        setNotice(null)
+        focusMainHeading()
+      },
+    })
   }
 
   return (
@@ -315,48 +426,44 @@ export function Player() {
           </Link>
         )}
 
-        {!expanded && (
-          <div className="player__transport">
-            <SkipButton
-              direction="back"
-              seconds={skipIntervals.back}
-              onSkip={skipBack}
-              size={24}
-              strokeWidth={2}
-            />
-            <button
-              ref={barPlay}
-              type="button"
-              className="player__button player__button--play"
-              aria-label={playName}
-              onClick={toggle}
-            >
-              {playIcon(22)}
-            </button>
-            <WayBackControl fallback={barPlay} />
-            <SkipButton
-              direction="forward"
-              seconds={skipIntervals.forward}
-              onSkip={skipForward}
-              size={24}
-              strokeWidth={2}
-              className="player__wide-only"
-            />
-          </div>
-        )}
+        <div className="player__transport">
+          <SkipButton
+            direction="back"
+            seconds={skipIntervals.back}
+            onSkip={skipBack}
+            size={24}
+            strokeWidth={2}
+          />
+          <button
+            ref={barPlay}
+            type="button"
+            className="player__button player__button--play"
+            aria-label={playName}
+            onClick={toggle}
+          >
+            {playIcon(22)}
+          </button>
+          <WayBackControl fallback={barPlay} />
+          <SkipButton
+            direction="forward"
+            seconds={skipIntervals.forward}
+            onSkip={skipForward}
+            size={24}
+            strokeWidth={2}
+            className="player__wide-only"
+          />
+        </div>
 
         <div className="player__aside">
-          {!expanded && (
-            <>
-              <BarClock />
-              <VolumeControl variant="bar" />
-              <SpeedControl variant="bar" />
-            </>
-          )}
+          <BarClock />
+          <VolumeControl variant="bar" />
+          <SpeedControl variant="bar" />
 
           {/*
-            Its name never changes; its state is aria-expanded, and the
-            chevron says the same to the eye: up to open, down once open.
+            Its name never changes. It can only open the view, because the bar
+            is hidden while the view is open (018 FR-001), so `aria-expanded`
+            reads false whenever it can be read at all; the view's own
+            «Згорнути» closes it.
           */}
           <button
             ref={toggleButton}
@@ -365,20 +472,16 @@ export function Player() {
             aria-label="Розгорнути програвач"
             aria-expanded={expanded}
             aria-controls={viewId}
-            onClick={() => {
-              // Opened by the toggle, nothing is owed to any start control.
-              if (!expanded) {
-                returnFocus.current = null
-              }
-
-              setExpanded((open) => !open)
+            onClick={(event) => {
+              // Opened by the toggle: nothing is owed to any start control, and
+              // focus goes to the heading like every other opening (018 FR-003).
+              returnFocus.current = null
+              focusHeading.current = true
+              openedBy.current = openedByOf(event)
+              setExpanded(true)
             }}
           >
-            {expanded ? (
-              <CollapseIcon size={22} className="player__icon" />
-            ) : (
-              <ExpandIcon size={22} className="player__icon" />
-            )}
+            <ExpandIcon size={22} className="player__icon" />
           </button>
         </div>
       </div>
@@ -387,17 +490,34 @@ export function Player() {
         {expanded && (
           <>
             {/*
-              The cover, blurred and darkened, as the view's ground. Nothing
-              with text sits on it directly: every block of text is on an
-              opaque panel, or axe could not compute its contrast (CLAUDE.md).
+              The cover, blurred, as the view's ground: decoration (Constitution
+              I, 018 FR-012), so hidden from assistive technology and from
+              selection. Nothing with text sits on it except the stage, whose
+              scrim the pixel spec measures, and every other block of text is
+              on an opaque surface, or axe could not compute its contrast
+              (CLAUDE.md).
             */}
             {smallest !== undefined && (
-              <img className="player__backdrop" src={smallest.url} alt="" />
+              <div className="player__backdrop-frame" aria-hidden="true">
+                <img className="player__backdrop" src={smallest.url} alt="" aria-hidden="true" />
+              </div>
             )}
 
-            <div className="player__scroller">
+            <div ref={scroller} className="player__scroller">
               <div className="player__layout">
-                <div className="player__now">
+                {/* A hint for the swipe down (T057), for the eye only. */}
+                <span className="player__grabber" aria-hidden="true" />
+                <button
+                  type="button"
+                  className="player__collapse"
+                  aria-label="Згорнути програвач"
+                  onClick={collapse}
+                >
+                  <CollapseIcon size={22} className="player__icon" />
+                  <span>Згорнути</span>
+                </button>
+
+                <div className="player__cluster">
                   {sources.length === 0 ? (
                     <span className="player__art player__art--placeholder" aria-hidden="true" />
                   ) : (
@@ -405,93 +525,120 @@ export function Player() {
                       className="player__art"
                       src={sources.reduce((a, b) => (a.width >= b.width ? a : b)).url}
                       srcSet={srcSet}
-                      sizes="(min-width: 40em) 256px, 192px"
+                      sizes="(min-width: 60em) min(16.83vw - 1.39rem, 10.71vw + 4.11rem), 11rem"
                       alt=""
                     />
                   )}
 
-                  <div className="player__panel">
-                    {/* Focusable by script only: it takes focus when a start control opens the view. */}
-                    <h2
-                      ref={heading}
-                      className="player__heading"
-                      tabIndex={-1}
-                      lang={book.language}
-                    >
-                      {chapterTitle}
-                    </h2>
-                    {/* Said where the person has just been taken to, and not live: the region outside already said it. */}
-                    {state.problem !== null && (
-                      <p className="player__status player__status--view">
-                        {problemText(state.problem, chapterTitle)}
-                      </p>
-                    )}
-                    <p className="player__byline">
-                      <span lang={book.language}>{book.title}</span>
-                      {authors !== '' && (
-                        <>
-                          {' · '}
-                          <span lang={book.language}>{authors}</span>
-                        </>
-                      )}
-                    </p>
-
-                    <ViewPosition book={book} chapterPosition={state.chapterPosition} />
-
-                    <div className="player__transport player__transport--large">
-                      <ChapterButton
-                        name={previousName}
-                        disabled={single}
-                        onActivate={previous}
-                        icon={<PreviousChapterIcon size={26} className="player__icon" />}
-                      />
-                      <SkipButton
-                        direction="back"
-                        seconds={skipIntervals.back}
-                        onSkip={skipBack}
-                        size={30}
-                        strokeWidth={1.8}
-                      />
-                      <button
-                        ref={viewPlay}
-                        type="button"
-                        className="player__button player__button--play"
-                        aria-label={playName}
-                        onClick={toggle}
+                  <div className="player__controls">
+                    <div className="player__stage">
+                      {/* Focusable by script only: it takes focus whenever the view opens. */}
+                      <h2
+                        ref={heading}
+                        className="player__heading"
+                        tabIndex={-1}
+                        lang={book.language}
                       >
-                        {playIcon(32)}
-                      </button>
-                      <WayBackControl fallback={viewPlay} />
-                      <SkipButton
-                        direction="forward"
-                        seconds={skipIntervals.forward}
-                        onSkip={skipForward}
-                        size={30}
-                        strokeWidth={1.8}
-                      />
-                      <ChapterButton
-                        name={nextName}
-                        disabled={after === undefined}
-                        onActivate={next}
-                        icon={<NextChapterIcon size={26} className="player__icon" />}
-                      />
+                        {chapterTitle}
+                      </h2>
+                      {/*
+                      Said where the person has just been taken to, and not live: the region
+                      outside already said it. The bar is hidden while the view is open, so
+                      «Увійти» is drawn here too and never twice (018 R12).
+                    */}
+                      {state.problem !== null && (
+                        <p className="player__status player__status--view">
+                          {problemText(state.problem, chapterTitle)}
+                        </p>
+                      )}
+                      {state.problem === 'signedOut' && (
+                        <Link
+                          className="player__sign-in"
+                          to={`/sign-in?returnTo=${encodeURIComponent(pathname + search)}`}
+                        >
+                          Увійти
+                        </Link>
+                      )}
+                      <p className="player__byline">
+                        <span lang={book.language}>{book.title}</span>
+                        {authors !== '' && (
+                          <>
+                            {' · '}
+                            <span lang={book.language}>{authors}</span>
+                          </>
+                        )}
+                      </p>
+
+                      <ViewPosition book={book} chapterPosition={state.chapterPosition} />
+
+                      <div className="player__transport player__transport--large">
+                        <ChapterButton
+                          name={previousName}
+                          disabled={single}
+                          onActivate={previous}
+                          icon={<PreviousChapterIcon size={26} className="player__icon" />}
+                        />
+                        <SkipButton
+                          direction="back"
+                          seconds={skipIntervals.back}
+                          onSkip={skipBack}
+                          size={30}
+                          strokeWidth={1.8}
+                        />
+                        <button
+                          ref={viewPlay}
+                          type="button"
+                          className="player__button player__button--play"
+                          aria-label={playName}
+                          onClick={toggle}
+                        >
+                          {playIcon(32)}
+                        </button>
+                        <WayBackControl fallback={viewPlay} />
+                        <SkipButton
+                          direction="forward"
+                          seconds={skipIntervals.forward}
+                          onSkip={skipForward}
+                          size={30}
+                          strokeWidth={1.8}
+                        />
+                        <ChapterButton
+                          name={nextName}
+                          disabled={after === undefined}
+                          onActivate={next}
+                          icon={<NextChapterIcon size={26} className="player__icon" />}
+                        />
+                      </div>
+
+                      {/*
+                      The volume and a second «Згорнути» in one row (018 round 2, T054): where
+                      there is no volume control the pill stands alone, centred. Outlined and
+                      never in the dock, which keeps «Закрити» to itself.
+                    */}
+                      <div className="player__near">
+                        <VolumeControl variant="view" />
+                        <button type="button" className="player__chevron" onClick={collapse}>
+                          <CollapseIcon size={20} className="player__icon" />
+                          <span>Згорнути</span>
+                          <span className="visually-hidden-inline"> програвач</span>
+                        </button>
+                      </div>
                     </div>
 
-                    <VolumeControl variant="view" />
-
                     {/*
-                      The dock (011 research R6): equal items, each an icon above
-                      the word that says its state, in one row from 40em and in
-                      rows of three below it (015 FR-013). Speed, timer and skip
-                      step open a sheet of one shape; Save is a toggle; «Закрити»
-                      is neither and is always last. The note item is there for
-                      a signed-in listener only (FR-021), between the timer and
-                      Save.
-                    */}
+                    The dock (011 research R6): equal items, each an icon above
+                    the word that says its state, in one row where its column
+                    has room for six whole words and in rows of three where it
+                    has not (015 FR-013, 018 R6). Speed, timer and skip step
+                    open a sheet of one shape; Save is a toggle; «Закрити» is
+                    neither and is always last. The note item is there for a
+                    signed-in listener only (FR-021), between the timer and
+                    Save.
+                  */}
                     <div className="player-dock" role="group" aria-label="Дії програвача">
                       <SpeedControl variant="dock" />
                       <SleepTimerControl />
-                      <NoteDockItem book={book} fallback={toggleButton} />
+                      <NoteDockItem book={book} fallback={heading} />
                       <SaveToggle slug={book.slug} variant="dock" />
                       <SkipStepControl />
                       <DockItem
@@ -502,20 +649,126 @@ export function Player() {
                       />
                     </div>
                   </div>
-                </div>
 
-                <ChaptersAndNotes
-                  book={book}
-                  current={state.chapterPosition}
-                  onStart={(position) => player.start(book, position, { cause: 'chapter' })}
-                />
+                  <ChaptersAndNotes
+                    book={book}
+                    current={state.chapterPosition}
+                    onStart={(position) => player.start(book, position, { cause: 'chapter' })}
+                  />
+                </div>
               </div>
             </div>
+
+            {/* Where the bar's chevron was: a third «Згорнути», on a wide screen only. */}
+            <button
+              type="button"
+              className="player__ghost"
+              aria-label="Згорнути програвач"
+              onClick={collapse}
+            >
+              <CollapseIcon size={20} className="player__icon" />
+            </button>
           </>
         )}
       </div>
     </section>
   )
+}
+
+/** One toast for the closing message, so a second closing replaces the first. */
+// One id per message: Sonner keeps a dismissed toast's flag when the same id is shown again
+// during its exit, so a second close soon after a first would be removed as it appeared.
+let closingToastId: string | number = 'book-closed'
+
+/**
+ * What closing the book says (015 FR-019, 018 round 2 T060), as a toast that stays until it
+ * is dismissed: the sentence with a check, «Продовжити слухати» (or «Слухати знову з
+ * початку» for a finished book) where a place was kept, and Sonner's close button, named
+ * «Сховати повідомлення» by the Toaster. Nothing says it a second time: the toast region is
+ * the polite one, and the provider no longer announces it.
+ */
+function showClosingToast(
+  outcome: { text: string; book: BookDetail; place: ListeningPosition | null },
+  { onContinue, onHide }: { onContinue: () => void; onHide: (id: string | number) => void },
+) {
+  closingToastId = `book-closed-${Date.now()}`
+  toast(outcome.text, {
+    id: closingToastId,
+    duration: Infinity,
+    closeButton: true,
+    icon: <CheckIcon size={20} className="player__icon" />,
+    classNames: { toast: 'toast--closing' },
+    onDismiss: (dismissed) => onHide(dismissed.id),
+    action:
+      outcome.place === null
+        ? undefined
+        : {
+            label: outcome.place.finished ? 'Слухати знову з початку' : 'Продовжити слухати',
+            onClick: onContinue,
+          },
+  })
+}
+
+/**
+ * While the closing toast is on screen the end of the page, the footer included, scrolls clear
+ * of it, and an element that takes focus is never scrolled beneath it (WCAG 2.4.11), as for the
+ * bar. Its height and its distance from the viewport's bottom are measured from the card, which
+ * Sonner mounts a moment after it is asked for, so the card is looked for as the region changes.
+ */
+function useKeepClearOfToast(present: boolean) {
+  useEffect(() => {
+    if (!present) {
+      return
+    }
+
+    const root = document.documentElement
+    const body = document.body
+    const resize = new ResizeObserver(() => update())
+    let watched: Element | null = null
+
+    function update() {
+      const card = document.querySelector<HTMLElement>('.toast--closing')
+
+      if (card !== watched) {
+        if (watched !== null) {
+          resize.unobserve(watched)
+        }
+
+        watched = card
+
+        if (card !== null) {
+          resize.observe(card)
+        }
+      }
+
+      const stack = card?.closest('[data-sonner-toaster]')
+      const room =
+        card === null || !(stack instanceof HTMLElement)
+          ? ''
+          : `${card.offsetHeight + parseFloat(getComputedStyle(stack).bottom)}px`
+
+      root.style.scrollPaddingBottom = room
+      body.style.paddingBottom = room
+    }
+
+    const region = document.querySelector('section[aria-label="Сповіщення"]')
+    const mutations = new MutationObserver(update)
+
+    if (region !== null) {
+      mutations.observe(region, { childList: true, subtree: true })
+    }
+
+    window.addEventListener('resize', update)
+    update()
+
+    return () => {
+      mutations.disconnect()
+      resize.disconnect()
+      window.removeEventListener('resize', update)
+      root.style.scrollPaddingBottom = ''
+      body.style.paddingBottom = ''
+    }
+  }, [present])
 }
 
 /**
@@ -583,14 +836,28 @@ function ViewPosition({ book, chapterPosition }: { book: BookDetail; chapterPosi
   )
 }
 
-/** How long the closing message stays (015 FR-019). */
-const NOTICE_MS = 6000
+/**
+ * Takes focus out of a toast, if it is in one. Sonner gives focus back to whatever had it
+ * before the toast was entered as soon as focus leaves the toast for anywhere, and it does so
+ * on the blur itself, so this has to come first: a focus given while the toast still holds it
+ * is overridden by that refocus. Every path out of the closing message calls it before it
+ * focuses (the button, the ×, Escape).
+ */
+function leaveToast() {
+  const active = document.activeElement
+
+  if (active instanceof HTMLElement && active.closest('[data-sonner-toast]')) {
+    active.blur()
+  }
+}
 
 /**
  * Focus for a page that has just lost the player's control: its first main
  * heading, made focusable by script, or the main content if it has none.
  */
 function focusMainHeading() {
+  leaveToast()
+
   const main = document.getElementById('main')
   const heading = main?.querySelector<HTMLElement>('h1') ?? null
 
@@ -616,7 +883,19 @@ function focusMainHeading() {
  * viewports, it covers nothing and both are dropped, as they are when there is
  * nothing to keep clear of.
  */
-function useKeepContentAboveTheBar(region: React.RefObject<HTMLElement | null>, present: boolean) {
+function useKeepContentAboveTheBar(
+  region: React.RefObject<HTMLElement | null>,
+  present: boolean,
+  frozen = false,
+) {
+  // Read by the observer, and not a dependency: freezing must not tear the
+  // padding down and set it up again, which is the very thing it holds still.
+  const held = useRef(frozen)
+
+  useEffect(() => {
+    held.current = frozen
+  }, [frozen])
+
   useEffect(() => {
     const element = region.current
 
@@ -628,6 +907,10 @@ function useKeepContentAboveTheBar(region: React.RefObject<HTMLElement | null>, 
     const body = document.body
 
     const update = () => {
+      if (held.current) {
+        return
+      }
+
       const box = element.getBoundingClientRect()
       const room =
         getComputedStyle(element).position === 'fixed'
@@ -650,6 +933,41 @@ function useKeepContentAboveTheBar(region: React.RefObject<HTMLElement | null>, 
       body.style.paddingBottom = ''
     }
   }, [region, present])
+}
+
+/**
+ * While the view covers the page, the page behind it does not scroll: the root
+ * is `overflow: hidden` by an attribute (player.css), which keeps its scroll
+ * position, so collapsing finds the page where it was (018 R3). Containment on
+ * the view's own scrollers is not enough: a wheel over a part of the view that
+ * does not scroll chains to the document.
+ *
+ * Never call `scrollIntoView` from inside the view: an element with
+ * `overflow: hidden` is still scrollable by script, and it would move the
+ * locked page. Scroll the panel's list by its own `scrollTop` (R10).
+ */
+function useLockPageScroll(active: boolean) {
+  useEffect(() => {
+    if (!active) {
+      return
+    }
+
+    const root = document.documentElement
+    // The room the page's scrollbar takes, read before the lock removes it, and
+    // given back as padding so the page behind does not widen (018 R3).
+    const scrollbar = window.innerWidth - root.clientWidth
+
+    if (scrollbar > 0) {
+      document.body.style.paddingInlineEnd = `${scrollbar}px`
+    }
+
+    root.dataset.playerOpen = ''
+
+    return () => {
+      delete root.dataset.playerOpen
+      document.body.style.paddingInlineEnd = ''
+    }
+  }, [active])
 }
 
 /**

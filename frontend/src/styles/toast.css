@@ -1,0 +1,168 @@
+/*
+ * Toasts (018 round 2, T058): Sonner draws nothing here (`unstyled`), and this is
+ * its look, from the canvas's `.p18-toast`: a raised dark card with an edge, an
+ * icon, the sentence, and either an action in the accent colour with no underline
+ * or a button and a close. Opaque, like every region that holds text, so axe
+ * measures what is in it.
+ *
+ * Sonner keeps the stack's geometry, its timers and its swipe: the `ol` is
+ * `--width` wide, centred at the bottom, and each card is absolutely placed in
+ * it. A card is as wide as what it holds, at least `--toast-width-min`, and
+ * centred in the `ol` by its auto margins.
+ */
+
+[data-sonner-toaster] {
+  width: var(--toast-width);
+  font-family: var(--font-text);
+}
+
+/* Above the player's bar while there is one on the page. The view covers the
+   page and has no bar, and a collapsed player has: this is the second. */
+body:has(.player:not([data-expanded])) [data-sonner-toaster][data-y-position='bottom'] {
+  bottom: calc(var(--player-bar) + var(--space-4));
+}
+
+/* On a phone the stack is held by its two insets, which Sonner sets from the mobile offset,
+   so its width is what they leave: a width of its own would push its right edge off the screen. */
+@media (max-width: 600px) {
+  [data-sonner-toaster] {
+    width: auto;
+  }
+}
+
+.toast {
+  /* Both insets and auto margins: an absolutely placed box that is as wide as its
+     content and centred in the stack, with the whole stack's width to grow into. */
+  inset-inline: 0;
+  margin-inline: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  box-sizing: border-box;
+  width: fit-content;
+  min-width: min(var(--toast-width-min), 100%);
+  max-width: 100%;
+  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
+  color: var(--heading);
+  font-size: var(--text-sm);
+  line-height: 1.4;
+  background-color: var(--surface-raised);
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-region);
+}
+
+/* Sonner lets a word break anywhere, which in a card that shares a row with a button
+   leaves the sentence one letter wide; words break only where they must. */
+[data-sonner-toaster] .toast {
+  overflow-wrap: break-word;
+}
+
+/* A failure is told by its own icon and its edge, never by the colour alone. */
+.toast--error {
+  border-color: var(--danger);
+}
+
+.toast__icon {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+}
+
+.toast__content {
+  flex: 1 1 10rem;
+  min-width: 0;
+}
+
+.toast__title {
+  margin: 0;
+}
+
+/* The accent colour, no underline: the owner set it so. Still a 44px target. */
+.toast__link {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  min-height: var(--target-min);
+  padding-inline: var(--space-2);
+  color: var(--badge-listen-text);
+  font-weight: 600;
+  text-decoration-line: none;
+}
+
+.toast__link:hover {
+  color: var(--heading);
+}
+
+/* «Продовжити слухати»: the one filled control of a toast. */
+.toast__button {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--target-min);
+  padding: 0 var(--space-4);
+  color: var(--on-action);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  background-color: var(--action);
+  border: 1px solid var(--action);
+  border-radius: var(--target-min);
+  cursor: pointer;
+}
+
+.toast__button:hover {
+  filter: brightness(1.1);
+}
+
+/* Sonner puts the close button first and pins it to the card's corner; here it is
+   the last thing in the row, a plain 44px target. */
+.toast__close {
+  position: static;
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  order: 99;
+  width: var(--target-min);
+  height: var(--target-min);
+  padding: 0;
+  color: var(--text);
+  background-color: transparent;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+  transform: none;
+}
+
+.toast__close:hover {
+  color: var(--heading);
+  background-color: var(--surface);
+}
+
+/* The stack arrives where it stands, with no slide, and goes the same way. */
+@media (prefers-reduced-motion: reduce) {
+  [data-sonner-toaster],
+  [data-sonner-toast] {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .toast,
+  .toast__close {
+    border-color: CanvasText;
+  }
+
+  .toast__button {
+    color: ButtonText;
+    background-color: ButtonFace;
+    border-color: ButtonText;
+  }
+
+  .toast__link {
+    text-decoration-line: underline;
+  }
+}

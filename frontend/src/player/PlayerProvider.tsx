@@ -28,6 +28,7 @@ import { joinHeard, placePieces } from './chapterNames'
 import * as mediaSession from './mediaSession'
 import { DEFAULT_RATE, readPlaybackRate, writePlaybackRate } from './playbackRate'
 import { PositionSync, type Snapshot } from './positionSync'
+import type { SheetOpening } from './PlayerSheet'
 import { PreviewPlayer, type PreviewOutcome } from './preview'
 import { needsRecovery, RecordingAddresses, type GrantFailure } from './recordingAccess'
 import { readSkipIntervals, writeSkipIntervals, type SkipIntervals } from './skipIntervals'
@@ -231,9 +232,11 @@ class VolumeStore implements VolumeSource {
  * What the book page's start controls and a history entry ask of the full
  * player (014 R6, 016 R12): to open, with focus given back to `opener` when it
  * closes, or to fold, owing focus to nobody because the destination of a
- * followed link takes it.
+ * followed link takes it. `openedBy` says whether a pointer or the keyboard asked, so the
+ * view's heading takes focus without a ring after a pointer (018 FR-003).
  */
-export type FullPlayerRequest = { kind: 'open'; opener: HTMLElement | null } | { kind: 'collapse' }
+export type FullPlayerRequest =
+  { kind: 'open'; opener: HTMLElement | null; openedBy: SheetOpening } | { kind: 'collapse' }
 
 /**
  * Requests to the player region. One way and nothing remembered: a request is
@@ -258,7 +261,8 @@ class FullPlayerRequests implements FullPlayerRequestSource {
     this.listeners.forEach((listener) => listener(request))
   }
 
-  open = (opener: HTMLElement | null): void => this.emit({ kind: 'open', opener })
+  open = (opener: HTMLElement | null, openedBy: SheetOpening = 'keyboard'): void =>
+    this.emit({ kind: 'open', opener, openedBy })
 
   collapse = (): void => this.emit({ kind: 'collapse' })
 }
@@ -396,9 +400,10 @@ export type PlayerContextValue = {
    * Asks the player region to open its full view, with focus inside it, and to
    * give focus back to `opener` when it closes (014 FR-006, FR-007). Only the
    * book page's start controls call it: every other way of starting playback
-   * leaves the view as it was (FR-008).
+   * leaves the view as it was (FR-008). `openedBy` is how the press came (default the
+   * keyboard, which draws the ring).
    */
-  openFullPlayer: (opener: HTMLElement | null) => void
+  openFullPlayer: (opener: HTMLElement | null, openedBy?: SheetOpening) => void
   /** Folds the full player to its bar, owing focus to nobody (016 FR-017). A no-op when folded. */
   collapseFullPlayer: () => void
   /** Where the player region hears those requests. */
@@ -473,10 +478,12 @@ export type PlayerContextValue = {
   /**
    * Ends listening to the book (015 FR-015): stops, saves the place at once as
    * leaving the page does, ends the sleep timer and the way back, and removes
-   * the player. Returns what was said, for the message that shows it, or null
-   * when nothing was loaded. Only ever from a person's action.
+   * the player. Returns what was said, for the message that shows it, the book
+   * it was said of and the place kept for it (null when nothing was saved: no
+   * account), so the message can offer to continue (018 R14); or null when
+   * nothing was loaded. Only ever from a person's action.
    */
-  close: () => { text: string } | null
+  close: () => { text: string; book: BookDetail; place: ListeningPosition | null } | null
   /**
    * The place a book was closed at, for the rest of the visit, or null (015
    * FR-017). It wins over every read of the book's saved place until the book
@@ -1817,7 +1824,11 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
    * is said says "saved" only then, because with the session ended nothing is
    * sent, and the place queued when it ended is what the next sign-in sends.
    */
-  const close = useCallback((): { text: string } | null => {
+  const close = useCallback((): {
+    text: string
+    book: BookDetail
+    place: ListeningPosition | null
+  } | null => {
     const current = loaded.current
     const audio = audioRef.current
 
@@ -1853,17 +1864,17 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     })
     void history.flush()
 
+    let kept: ListeningPosition | null = null
+
     if (account !== null && place !== null) {
-      closedPlaces.current.set(current.book.slug, {
-        owner: account,
-        place: {
-          chapterPosition: place.chapterPosition,
-          offsetSeconds: place.offsetSeconds,
-          finished: finished.current,
-          updatedAt: new Date().toISOString(),
-          deviceId: null,
-        },
-      })
+      kept = {
+        chapterPosition: place.chapterPosition,
+        offsetSeconds: place.offsetSeconds,
+        finished: finished.current,
+        updatedAt: new Date().toISOString(),
+        deviceId: null,
+      }
+      closedPlaces.current.set(current.book.slug, { owner: account, place: kept })
     }
 
     unload()
@@ -1873,10 +1884,9 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         ? ANNOUNCEMENTS.closed(joinHeard(placePieces(current.book, place)))
         : ANNOUNCEMENTS.closedUnsaved
 
-    announce(text)
-
-    return { text }
-  }, [announce, applySleep, history, placeOf, recordNow, sync, unload])
+    // Not announced here: the sentence is shown as a toast, and the toast region says it.
+    return { text, book: current.book, place: kept }
+  }, [applySleep, history, placeOf, recordNow, sync, unload])
 
   // The preview element is attached to its player once it exists. The player's
   // own place is not the preview's, so when one ends by itself a platform that

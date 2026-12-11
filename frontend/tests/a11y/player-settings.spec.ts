@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { BOOK } from './pages'
 import { signIn } from './session-fixture'
-import { waitForHydration, collapsePlayer } from './support'
+import { waitForHydration, collapsePlayer, collapseButton } from './support'
 
 /**
  * User Story 3 of 006: the skip intervals the listener chooses in the skip-step
@@ -86,9 +86,8 @@ async function startPlaying(page: Page) {
 
 async function expand(page: Page): Promise<Locator> {
   await toggle(page).click()
-  await expect(toggle(page)).toHaveAttribute('aria-expanded', 'true')
-  const id = await toggle(page).getAttribute('aria-controls')
-  const view = page.locator(`[id="${id}"]`)
+  await expect(collapseButton(page)).toBeVisible()
+  const view = page.locator('section[aria-label="Програвач"] .player__view')
   await expect(view).toBeVisible()
   return view
 }
@@ -174,7 +173,9 @@ test.describe('choosing the skip intervals, signed in', () => {
     })
     expect(last).toBe('Крок перемотки: назад 10 секунд, вперед 10 секунд')
 
-    await opener.click()
+    // By the keyboard: focus goes to the checked choice (a click leaves it on the title, 018 FR-025).
+    await opener.focus()
+    await page.keyboard.press('Enter')
     const dialog = sheet(page)
     await expect(dialog).toBeVisible()
     await expect(opener).toHaveAttribute('aria-expanded', 'true')
@@ -205,7 +206,7 @@ test.describe('choosing the skip intervals, signed in', () => {
     await expect(dialog).toHaveCount(0)
     await expect(opener).toBeFocused()
     await expect(opener).toHaveAttribute('aria-expanded', 'false')
-    await expect(toggle(page)).toHaveAttribute('aria-expanded', 'true')
+    await expect(collapseButton(page)).toBeVisible()
   })
 
   test('six keystrokes choose 15 back and 30 forward, at once, and a reload keeps them', async ({
@@ -243,7 +244,7 @@ test.describe('choosing the skip intervals, signed in', () => {
     // Escape closes the sheet only, not the view behind it, and focus returns.
     await expect(dialog).toHaveCount(0)
     await expect(settingsButton(page)).toBeFocused()
-    await expect(toggle(page)).toHaveAttribute('aria-expanded', 'true')
+    await expect(collapseButton(page)).toBeVisible()
 
     const backButton = button(view, 'Назад на 15 секунд')
     const forwardButton = button(view, 'Вперед на 30 секунд')
@@ -267,7 +268,8 @@ test.describe('choosing the skip intervals, signed in', () => {
     await expect(shownNumber(button(bar, 'Вперед на 30 секунд'))).toHaveText('30')
 
     const reopened = await expand(page)
-    await settingsButton(page).click()
+    await settingsButton(page).focus()
+    await page.keyboard.press('Enter')
     await expect(
       sheet(page)
         .getByRole('group', { name: 'Назад' })
@@ -392,7 +394,9 @@ test.describe('choosing the skip intervals, signed in', () => {
     await openBook(page)
     await startPlaying(page)
     await expand(page)
-    await settingsButton(page).click()
+    // By the keyboard, so focus is on a chip for the arrow key below (018 FR-025).
+    await settingsButton(page).focus()
+    await page.keyboard.press('Enter')
     await expect(sheet(page)).toBeVisible()
 
     const { violations } = await new AxeBuilder({ page }).analyze()
