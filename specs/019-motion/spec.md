@@ -11,7 +11,7 @@ transitions on the site, screen changes, buttons, jumps and so on must change sm
 instantly. For example the full player should not appear at once but slide up from the bottom."
 With it, the owner's list of what that means: the full player slides up and back down, and the bar
 comes back after it; the player's sheets and the site's menus come and go smoothly; moving between
-pages cross-fades; a history entry has a calm hover and leads to its chapter with a smooth scroll
+pages cross-fade (dropped in review, see User Story 6); a history entry has a calm hover and leads to its chapter with a smooth scroll
 and a highlight that fades in, holds and fades out; the skip buttons' «+10» and «−10» are readable;
 buttons, tabs, chips and the dock change state smoothly, and the message after closing a book slides
 in and out. Short and snappy, nothing may slow down using the site, and reduced motion turns
@@ -77,9 +77,8 @@ owner's decisions that are written into the requirements directly.
 
 Decided from the owner's brief without a question, recorded here so the plan does not reopen them:
 scrolling does not glide in general, only on arrival at a chapter (a gliding scroll on every new
-page would slow every page change); the page cross-fade is the last story and is dropped rather
-than shipped if it cannot meet FR-027 and FR-028; a link that changes only the part after «#» does
-not cross-fade; the full player does not slide in a short window; reported values (the slider, the
+page would slow every page change); the page cross-fade was the last story and was dropped rather
+than shipped, because it could not meet FR-002 (User Story 6); the full player does not slide in a short window; reported values (the slider, the
 progress bars, the times) never animate.
 
 ## User Scenarios & Testing *(mandatory)*
@@ -263,36 +262,17 @@ player, pick chips in a sheet, press dock items; close a book and wait for its m
 
 ---
 
-### User Story 6 - Pages cross-fade (Priority: P3)
+### User Story 6 - Pages cross-fade (Priority: P3) - DROPPED
 
-Following a link inside the site, the content of the page softly cross-fades into the next page's;
-the banner, the footer and the player stay where they are. The fade is short enough that nobody
-waits for it. In a browser that cannot do it, a page simply replaces the last one, as today.
-
-**Why this priority**: the most visible change for the least work, but also the one most likely to
-interfere with focus, scrolling and prerendered pages, so it comes last and may be dropped if it
-cannot meet its requirements.
-
-**Independent Test**: with motion allowed, move between the catalogue, a book page, an author and
-the library by links and by the player's history; watch the content fade; confirm focus, scroll
-position and the address are what they are today, and that Back and Forward still work.
-
-**Acceptance Scenarios**:
-
-1. **Given** the catalogue, **When** the listener follows a book's link, **Then** the catalogue's
-   content fades out while the book page's fades in, in about a fifth of a second, with the banner
-   and the player still.
-2. **Given** any in-site link, **When** it is followed, **Then** focus lands where it lands today, the
-   new page starts at the top (or at its chapter for an arrival), and the address is the new one.
-3. **Given** a link on the same page that only changes the part after «#» (an entry in the book
-   page's own history), **When** it is followed, **Then** there is no cross-fade, only the glide of
-   User Story 3.
-4. **Given** a browser without support for this, **When** a link is followed, **Then** the page
-   changes at once with no error and no delay.
-5. **Given** a page opened directly, reloaded or opened without scripts, **When** it loads, **Then**
-   it shows as it does today, with no fade.
-6. **Given** reduced motion, forced colours or more contrast asked for, **When** a link is followed,
-   **Then** the page changes at once.
+**Dropped in review (T045), as this story's own gate required.** Following a link inside the site
+was to cross-fade the page column into the next page's. While a view transition runs, Chromium
+hit-tests every point of the window to the root element, for 350 to 800 ms after each in-site
+navigation, with motion on or off. A press made during the fade reached nothing and was lost, which
+contradicts FR-002 and FR-027. Zeroing the root's animations and `pointer-events: none` on the
+pseudo-elements did not change it. Pages therefore change at once, as before this feature. The
+story's requirements (FR-026 to FR-028) and success criterion SC-009 are void. The attempt is
+recorded in `docs/BACKLOG.md` to be retried once hit testing during a transition reaches the live
+page.
 
 ---
 
@@ -302,8 +282,8 @@ position and the address are what they are today, and that Back and Forward stil
   where it is; it never finishes the old motion first, never jumps to the end, and ends in the state
   of the last request.
 - **A navigation while something is leaving** (a link in the drawer, the full player collapsing on
-  an address change). The leaving element finishes leaving or is carried away by the page's fade;
-  either way it ends closed and is never reachable during it.
+  an address change). The leaving element finishes leaving and ends closed; it is never reachable
+  during it.
 - **Closing the book or signing out with the full player open.** The player stops existing at that
   moment, so its view goes at once; the closing message brings the motion.
 - **The closing message held by the pointer or focus** (018). It stays while held, and its exit
@@ -318,8 +298,6 @@ position and the address are what they are today, and that Back and Forward stil
 - **The tab is in the background.** A motion that the browser does not run ends in its final state
   all the same; nothing is left half open or half closed when the listener comes back.
 - **A motion preference changed while the site is open.** The next change follows the new preference.
-- **Back and Forward.** They may change the page without a cross-fade; everything else about them is
-  as today.
 - **The arrival's light on the playing row or on «Ви зупинилися тут».** The light is over the row's
   own look and fades back to it, never hiding either mark while it holds.
 - **A long press or a drag on a button.** The press gives way when released; it never moves the
@@ -349,7 +327,7 @@ position and the address are what they are today, and that Back and Forward stil
   leaving element only for the duration of that exit. The focus ring itself MUST NOT be animated.
 - **FR-006**: Durations MUST be short. Entrances: 150 to 200 milliseconds for a change of state
   (hover, press, selection, colour), 200 to 300 milliseconds for a menu, a panel, a sheet, the
-  drawer, the closing message and the page cross-fade, and 300 to 350 milliseconds for the full
+  drawer and the closing message, and 300 to 350 milliseconds for the full
   player. An exit MUST be no longer than its entrance and no shorter than 150 milliseconds. The two
   exceptions are the skip confirmation (about one second, FR-021) and the arrival's light (about
   three and a half seconds in all, FR-019).
@@ -431,15 +409,7 @@ position and the address are what they are today, and that Back and Forward stil
 
 **Pages (US6)**
 
-- **FR-026**: Following a link to another page inside the site MUST cross-fade the page's content
-  (the part between the banner and the footer) into the next page's, in about a fifth of a second,
-  where the browser supports it. The banner, the footer and the player MUST NOT fade.
-- **FR-027**: The cross-fade MUST NOT change where focus lands, where the new page is scrolled to,
-  the address, what is announced, or what the page looks like opened directly, reloaded or without
-  scripts. A browser without support MUST change the page at once, as today. A link that changes only
-  the part after «#» on the same page MUST NOT cross-fade.
-- **FR-028**: The cross-fade MUST NOT hold the new page back: the new page's content MUST be in place
-  and its focus set no later than without the fade, plus at most 50 milliseconds.
+- **FR-026 to FR-028**: Void. The page cross-fade was dropped (User Story 6).
 
 ### Key Entities
 
@@ -473,8 +443,7 @@ position and the address are what they are today, and that Back and Forward stil
 - **SC-008**: The whole browser suite passes as it did before the feature, with no new failure in two
   consecutive full runs, and every prerendered page opened directly shows the same content, focus
   and scroll position as before, with no motion on load.
-- **SC-009**: Following an in-site link, the new page's heading (or its chapter row) has focus no
-  more than 50 milliseconds later than it does without the cross-fade.
+- **SC-009**: Void with User Story 6.
 
 ## Assumptions
 
@@ -488,8 +457,7 @@ position and the address are what they are today, and that Back and Forward stil
   where listening is, and a lag would misreport it.
 - Scrolling inside the site does not glide in general; only the arrival at a chapter glides
   (FR-019). Moving to a new page starts at its top at once, as today.
-- Browsers that lack the newest motion features (an exit for elements leaving the top layer, the
-  page cross-fade) show those changes at once; nothing depends on them.
+- Browsers that lack the newest motion features (an exit for elements leaving the top layer) show those changes at once; nothing depends on them.
 
 ## Out of Scope
 

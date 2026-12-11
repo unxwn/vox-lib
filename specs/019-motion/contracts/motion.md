@@ -25,7 +25,6 @@ role (research R14).
 | Closing message, listening resumes | | none: gives way at once | | |
 | Skip confirmation (`.skip__confirm`) | the keyframes of research R9, `--duration-confirm`, `--ease-enter` | (part of the keyframes) | | `aria-hidden`, `pointer-events: none` |
 | Arrival's light (`.chapters__item--arrived`) | keyframes `chapter-arrival` (research R11), `--duration-arrival`, `--ease-state`, started by the hook after the scroll ends | (part of the keyframes) | focus on the row at arrival | |
-| Page content (`::view-transition-old(page)`, `::view-transition-new(page)`) | the browser's cross-fade, `--duration-page`, `--ease-state`; the group does not morph | | focus and scroll as today | live page beneath; header, footer, player not captured |
 
 The leaving sheet's exit is skipped (it unmounts at once) where `topLayerExitSupported()` is false;
 its entrance runs everywhere `@starting-style` is supported.

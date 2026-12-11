@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { SkipIcon } from '../components/icons'
 import { useMotionAllowed } from '../motion/motion'
 
@@ -42,6 +42,27 @@ export function SkipButton({
   // What the confirmation says it has skipped in this run; null while nothing shows.
   const [total, setTotal] = useState<number | null>(null)
 
+  // Motion turned off while a confirmation is held: nothing draws it now and
+  // nothing would end it, so the next press would add to a sum nobody saw.
+  if (!motionAllowed && total !== null) {
+    setTotal(null)
+  }
+
+  // A hidden bar (`display: none` while the full player is open) cancels the
+  // animation without `animationend`, so the sum would outlive what was seen
+  // and the next press would add to it. React has no `onAnimationCancel`, so the
+  // native event is attached here.
+  const watchCancel = useCallback((element: HTMLSpanElement | null) => {
+    if (element === null) {
+      return undefined
+    }
+
+    const clear = () => setTotal(null)
+
+    element.addEventListener('animationcancel', clear)
+    return () => element.removeEventListener('animationcancel', clear)
+  }, [])
+
   const back = direction === 'back'
   const name = back ? `Назад на ${seconds} секунд` : `Вперед на ${seconds} секунд`
   // U+2212, the minus sign, not a hyphen.
@@ -73,6 +94,7 @@ export function SkipButton({
       {total !== null && motionAllowed && (
         <span
           key={presses}
+          ref={watchCancel}
           className="skip__confirm"
           aria-hidden="true"
           onAnimationEnd={() => setTotal(null)}

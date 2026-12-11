@@ -12,7 +12,7 @@ React and React DOM 19.3.1, React Router 8.5.3, Playwright 1.65.2.
 `transition-behavior: allow-discrete` on `display` and `overlay`. Script touches motion in exactly
 three ways: it reads whether motion is allowed (R3), it waits for an element's running animations
 to finish before unmounting it (R4), and it restarts one CSS animation (the arrival's light, R11).
-The page cross-fade is the View Transitions API, started by React (R12).
+The page cross-fade (R12) was the View Transitions API, started by React; dropped in review.
 
 **Why**: the owner rejected a library (bundle size, and it does not do route transitions). CSS
 runs off the main thread where it can, needs no per-frame script, and turns off in one place (R2).
@@ -295,44 +295,20 @@ still start at the top at once (the spec's assumption) and 016's assertion that 
 starting the light on the class (it would play on a direct load and finish during the glide);
 animating `border-inline-start-width` (it moves the row's content).
 
-## R12. The page cross-fade is React's `<ViewTransition>`
+## R12. The page cross-fade was React's `<ViewTransition>`, and is dropped
 
-**Decision**: in `root.tsx`, the page column inside `<main>` is wrapped in React's
-`<ViewTransition name="page" update={...}>`. React Router 8.5 marks its own `viewTransition`
-props and options deprecated in favour of exactly this ("Wrap the outlet in a persistent
-`<ViewTransition>` boundary", `react-router/docs/how-to/view-transitions.md`), and it already runs
-every navigation in `startTransition`, which is what activates the boundary. So no link changes.
-React sets the document's own `view-transition-name` to `none` for the transition
-(react-dom 19.3.1), so only the page column is captured; the banner, the footer and the player stay
-live and are never faded (FR-026), and the full player's slide on an address change is drawn live.
+**Outcome (review, T045)**: not shipped. The plan wrapped the page column in
+`<ViewTransition name="page" update={...}>`, and the focus timing gate (50 ms) was met, but the gate's
+other half failed: while a view transition is active Chromium hit-tests every point of the window to
+`<html>`, for 350 to 800 ms after each in-site navigation. A real click 0, 80 and 160 ms into the
+fade reached `HTML` and was lost (FR-002). `::view-transition { pointer-events: none }` and zeroing
+the root's animations changed nothing, and it happened with motion off too, because `update: 'page'`
+still starts a transition of zero length under the root's default 250 ms animations.
 
-- `update` is `'page'` when the pathname differs from the one on screen and `'none'` otherwise, so
-  a hash-only or search-only navigation and a revalidation do not cross-fade (FR-027). The
-  pathname on screen is a ref set in a layout effect and read during render; reading a ref in
-  render is otherwise avoided in this codebase, and the comment says why it is safe here (the ref
-  changes only at commit, so every render before a commit computes the same class).
-- CSS in `base.css`: `::view-transition-group(page)` has `animation: none` (no size or position
-  morph between pages of different height); `::view-transition-old(page)` and
-  `::view-transition-new(page)` take `animation-duration: var(--duration-page)` and
-  `animation-timing-function: var(--ease-state)`. The pseudo-elements inherit the tokens from
-  `:root`, so R2's switch makes the fade instant.
-- Prerendered and directly opened pages: hydration is not a transition, so nothing fades on load.
-- Back and Forward: React skips view transitions for synchronous `popstate` updates; they change at
-  once (accepted in the spec).
-
-**Risk and gate**: React holds the new page back while fonts load or visible images in it decode,
-up to 500 ms (`SUSPENSEY_FONT_AND_IMAGE_TIMEOUT` in react-dom 19.3.1). Covers on the catalogue and
-the book page are such images. FR-028 allows 50 ms. The task that builds this story measures the
-time from the click to the new page's focused heading, with and without the boundary, on a cold
-cache, at the catalogue and a book page; if the median difference is over 50 ms the boundary is
-removed and US6 is recorded as not shipped (clarifications: "dropped rather than shipped"). While
-the fade runs (200 ms), a press lands on the live page under the transition's pseudo-elements;
-the motion spec proves a press right after a navigation reaches its target.
-
-**Rejected**: React Router's deprecated `viewTransition` on every link (59 links in 28 files, each
-a place to forget, and its own docs say enabling both "can interrupt animations"); cross-document
-view transitions (`@view-transition { navigation: auto }`, which do nothing for in-app routing);
-keying the boundary by pathname (remounts every route on a parameter change).
+**Kept for a retry** (`docs/BACKLOG.md`): the design was React's own component rather than the
+router's deprecated `viewTransition` on every link; `update` was `'page'` only when the pathname
+changed; the CSS gave `::view-transition-group(page)` no animation and took the old and new
+durations from a token. Revisit when hit testing during a transition reaches the live page.
 
 ## R13. The browser suite runs without motion; one spec runs with it
 

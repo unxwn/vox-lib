@@ -849,14 +849,35 @@ test.describe('the history', () => {
     expect(Math.min(...lights), 'the light starts again from its beginning').toBeLessThan(600)
   })
 
-  test('opened by its address, the row is marked and nothing lights', async ({ page }) => {
+  test('opened by its address, the row is marked and its light plays once', async ({ page }) => {
+    await page.addInitScript(() => {
+      const seen: number[] = []
+
+      ;(window as unknown as { __lights: number[] }).__lights = seen
+      window.setInterval(() => {
+        const light = document
+          .querySelector('.chapters__item--arrived')
+          ?.getAnimations()
+          .find((animation) => (animation as CSSAnimation).animationName === 'chapter-arrival')
+
+        if (light?.playState === 'running') {
+          seen.push(Number(light.currentTime))
+        }
+      }, 30)
+    })
     await page.goto(`${BOOK_PATH}#chapter-3`)
     await waitForHydration(page)
     await expect(page.locator(ROW)).toHaveClass(/chapters__item--arrived/)
+    await expect
+      .poll(
+        () => page.evaluate(() => (window as unknown as { __lights: number[] }).__lights.length),
+        { timeout: 5_000 },
+      )
+      .toBeGreaterThan(0)
 
-    const light = await lightOn(page.locator(ROW))
+    const lights = await page.evaluate(() => (window as unknown as { __lights: number[] }).__lights)
 
-    expect(light === null || (light.state === 'paused' && light.time === 0)).toBe(true)
+    expect(Math.min(...lights), 'one run, from its beginning').toBeLessThan(600)
   })
 })
 
@@ -936,6 +957,25 @@ test.describe('the skip confirmation', () => {
     expect(await said(back)).toEqual(['−10'])
     await forward.click()
     expect(await said(forward)).toEqual(['+30'])
+  })
+
+  test('a confirmation cut off by hiding the bar does not come back or leave a sum', async ({
+    page,
+  }) => {
+    await atTheBar(page)
+    const forward = skipButton(page, 'Вперед на 10 секунд')
+
+    await forward.click()
+    await expect(forward.locator('xpath=..').locator('.skip__confirm')).toHaveText('+10')
+
+    // The bar goes `display: none` under the full player, which cancels the animation.
+    await expandPlayer(page)
+    await collapsePlayer(page)
+    await expect(viewContent(page)).toHaveCount(0)
+
+    expect(await said(forward)).toEqual([])
+    await forward.click()
+    expect(await said(forward)).toEqual(['+10'])
   })
 
   test('the sum follows the interval the skip step has been given', async ({ page }) => {
@@ -1084,147 +1124,11 @@ test.describe('controls', () => {
   })
 })
 
-// --- Pages cross-fade (019 FR-026 to FR-028) ----------------------------------
-
-test.describe('pages', () => {
-  test.use({ viewport: { width: 1440, height: 900 } })
-
-  /** Starts recording which view-transition animations run, and which elements are captured by name. */
-  async function watchTransitions(page: Page) {
-    await page.evaluate(() => {
-      const watch = window as unknown as { __pseudos: string[]; __named: string[] }
-
-      watch.__pseudos = []
-      watch.__named = []
-      window.setInterval(() => {
-        for (const animation of document.getAnimations()) {
-          const pseudo = (animation.effect as KeyframeEffect | null)?.pseudoElement
-
-          // Only a motion that takes time: the transition's own bookkeeping is zero-length.
-          if (
-            pseudo?.startsWith('::view-transition') &&
-            animation.playState === 'running' &&
-            Number(animation.effect?.getComputedTiming().duration ?? 0) > 0
-          ) {
-            watch.__pseudos.push(pseudo)
-          }
-        }
-
-        for (const selector of [
-          '.site-header',
-          '.site-footer',
-          'section[aria-label="Програвач"]',
-        ]) {
-          const element = document.querySelector(selector)
-
-          if (element !== null && getComputedStyle(element).viewTransitionName !== 'none') {
-            watch.__named.push(selector)
-          }
-        }
-      }, 10)
-    })
-
-    return () =>
-      page.evaluate(() => {
-        const watch = window as unknown as { __pseudos: string[]; __named: string[] }
-
-        return { pseudos: [...new Set(watch.__pseudos)], named: [...new Set(watch.__named)] }
-      })
-  }
-
-  async function navigateTo(page: Page, address: string) {
-    await page.evaluate(
-      (to) =>
-        (
-          window as unknown as { __reactRouterDataRouter: { navigate: (to: string) => void } }
-        ).__reactRouterDataRouter.navigate(to),
-      address,
-    )
-  }
-
-  test('a move between pages fades the page and nothing else', async ({ page }) => {
-    await page.goto('/books')
-    await waitForHydration(page)
-    const report = await watchTransitions(page)
-
-    await page.getByRole('link', { name: /Стратегія і тактика лідерства/ }).click()
-    await expect(page).toHaveURL(new RegExp(`/books/${BOOK}$`))
-    await expect(page.getByRole('heading', { level: 1 })).toBeFocused()
-    await page.waitForTimeout(400)
-
-    const seen = await report()
-
-    expect(seen.pseudos.some((pseudo) => pseudo.includes('(page)'))).toBe(true)
-    // React keeps the document itself out of the picture: it hides the root's group
-    // (opacity 0, no pointer events) for the transition, so the banner, the footer
-    // and the player are never part of the fade, whatever pseudo-elements exist.
-    expect(seen.named).toEqual([])
-    expect(await page.evaluate(() => window.scrollY)).toBe(0)
-  })
-
-  test('a link of the new page works at once, in the middle of the fade', async ({ page }) => {
-    await page.goto('/books')
-    await waitForHydration(page)
-    await page.getByRole('link', { name: /Стратегія і тактика лідерства/ }).click()
-    await expect(page).toHaveURL(new RegExp(`/books/${BOOK}$`))
-    await page
-      .getByRole('navigation', { name: 'Навігаційний ланцюжок' })
-      .getByRole('link', { name: 'Каталог' })
-      .click()
-    await expect(page).toHaveURL(/\/books$/)
-  })
-
-  test('going back works, and ends on the page before', async ({ page }) => {
-    await page.goto('/books')
-    await waitForHydration(page)
-    await page.getByRole('link', { name: /Стратегія і тактика лідерства/ }).click()
-    await expect(page).toHaveURL(new RegExp(`/books/${BOOK}$`))
-    await page.goBack()
-    await expect(page).toHaveURL(/\/books$/)
-    await expect(page.getByRole('heading', { level: 1, name: 'Каталог аудіокниг' })).toBeVisible()
-  })
-
-  test('a hash alone, or a search alone, does not fade the page', async ({ page }) => {
-    await page.goto(BOOK_PATH)
-    await waitForHydration(page)
-    const report = await watchTransitions(page)
-
-    await navigateTo(page, '#chapters')
-    await page.waitForTimeout(400)
-    await navigateTo(page, '/search?q=a')
-    await expect(page).toHaveURL(/\/search\?q=a$/)
-    await page.waitForTimeout(600)
-    const before = (await report()).pseudos.length
-
-    await navigateTo(page, '/search?q=b')
-    await expect(page).toHaveURL(/\/search\?q=b$/)
-    await page.waitForTimeout(600)
-
-    expect((await report()).pseudos.length).toBe(before)
-  })
-
-  test('with motion off, a navigation runs no view transition', async ({ page }) => {
-    await page.goto('/books')
-    await waitForHydration(page)
-    await motionOff(page, 'reduce')
-    const report = await watchTransitions(page)
-
-    await page.getByRole('link', { name: /Стратегія і тактика лідерства/ }).click()
-    await expect(page).toHaveURL(new RegExp(`/books/${BOOK}$`))
-    await page.waitForTimeout(400)
-
-    // The page's own fade has no length. The root's pseudo-elements keep the browser's
-    // default animation, under a group React hides, and are not this feature's.
-    expect((await report()).pseudos.filter((pseudo) => pseudo.includes('(page)'))).toEqual([])
-  })
-})
-
 // --- Motion off, in each of its three ways (019 FR-029 to FR-031, SC-002) ------
 
 /**
  * What is moving in the document right now, by target and property. A zero-length
- * animation is not motion, and the view transition's root bookkeeping, which React
- * hides, is not this feature's.
+ * animation is not motion.
  */
 async function moving(page: Page): Promise<string[]> {
   return page.evaluate(() =>
@@ -1232,12 +1136,9 @@ async function moving(page: Page): Promise<string[]> {
       .getAnimations()
       .filter((animation) => {
         const effect = animation.effect as KeyframeEffect | null
-        const pseudo = effect?.pseudoElement ?? ''
 
         return (
-          animation.playState === 'running' &&
-          Number(effect?.getComputedTiming().duration ?? 0) > 0 &&
-          !pseudo.includes('(root)')
+          animation.playState === 'running' && Number(effect?.getComputedTiming().duration ?? 0) > 0
         )
       })
       .map((animation) => {

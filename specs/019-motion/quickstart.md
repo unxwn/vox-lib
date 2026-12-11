@@ -26,10 +26,10 @@ must be merged first.
 6. Press «Вперед на 10 секунд» once: «+10» rises for about a second, readable. Press three times
    quickly: it ends on «+30».
 7. Hover a history entry: it lights like a selected row, no underline. Press one from the player on
-   the home page: the player goes down, the book page fades in, glides to the chapter, the row
+   the home page: the player goes down, the book page appears, glides to the chapter, the row
    lights, holds and fades. Press the same entry again: the light plays again.
-8. Follow links between the catalogue, a book and an author: the content cross-fades in about a
-   fifth of a second; the header and the player do not.
+8. Follow links between the catalogue, a book and an author: pages change at once, as before (the
+   cross-fade was dropped, T045).
 9. Close the book: the message rises; leave it alone: it sinks and fades.
 10. Turn on reduced motion (or Chromium's emulation, or forced colours, or more contrast) and repeat
     1, 3, 6 and 7: everything happens at once, no confirmation rises, the arrival jumps and keeps

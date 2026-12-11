@@ -482,9 +482,10 @@ just added>`, and restart the dev server rather than hunting the CSS. Touching t
   `tokens.css`. The query `(prefers-reduced-motion: reduce), (forced-colors: active),
 (prefers-contrast: more)` is in `tokens.css` (which zeroes the durations), in `catalogue.css`
   (the arrival's still bar) and as `MOTION_OFF_QUERY` in `frontend/src/motion/motion.ts`; they have
-  to agree. The page cross-fade is one `<ViewTransition name="page">` around the page column in
-  `root.tsx`: the banner, the footer and the player sit outside it so they never fade, and `update`
-  is `'none'` unless the path changed.
+  to agree. Pages do not cross-fade, on purpose: a `<ViewTransition>` was built and dropped, because Chromium
+  sends no pointer input to the page for the whole of a view transition (350 to 800 ms per
+  navigation, motion on or off) and a press made during it is lost. Do not add one without
+  re-measuring that; `docs/BACKLOG.md` has the entry.
 
 ## What this project is
 

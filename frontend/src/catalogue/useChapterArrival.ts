@@ -1,6 +1,7 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { useLocation, useNavigationType } from 'react-router'
 import { motionAllowed } from '../motion/motion'
+import { useHydrated } from '../useHydrated'
 import { CHAPTERS_ANCHOR_ID, chapterAnchorId, chapterFromHash, isArrival } from './chapterAnchor'
 
 /**
@@ -16,6 +17,25 @@ export function arrivalTarget(hash: string): HTMLElement | null {
   }
 
   return hash === `#${CHAPTERS_ANCHOR_ID}` ? document.getElementById(CHAPTERS_ANCHOR_ID) : null
+}
+
+/**
+ * Runs the arrival's light once on a row. A light that has finished is gone from
+ * `getAnimations()`, so it is not rewound: the animation is taken off the row and
+ * put back, which starts a new one, paused as the stylesheet declares it, and
+ * that one is played.
+ */
+function playLight(target: HTMLElement): void {
+  target.style.animationName = 'none'
+  void target.offsetWidth
+  target.style.animationName = ''
+
+  for (const animation of target.getAnimations()) {
+    if ((animation as CSSAnimation).animationName === 'chapter-arrival') {
+      animation.currentTime = 0
+      animation.play()
+    }
+  }
 }
 
 /** How long the end of a glide is waited for before the light starts anyway. */
@@ -43,6 +63,26 @@ const SCROLL_END_FALLBACK_MS = 1000
 export function useChapterArrival(): void {
   const { hash, key, state } = useLocation()
   const navigationType = useNavigationType()
+  const hydrated = useHydrated()
+  // True only for a page the browser loaded, which hydrates from a render that was not hydrated.
+  const loaded = useRef(!hydrated)
+
+  // A chapter's address opened directly or reloaded (016 FR-018, FR-019): the
+  // browser has already scrolled there and moved its focus start, so the light
+  // alone plays, once, with no glide and no focus change. The row's class comes
+  // with the first hydrated render, so this waits for it.
+  useEffect(() => {
+    if (!hydrated || !loaded.current || !motionAllowed()) {
+      return
+    }
+
+    const target = arrivalTarget(hash)
+
+    if (target !== null) {
+      playLight(target)
+    }
+    // Once, when the page becomes hydrated; the hash is the one the page was opened at.
+  }, [hydrated])
 
   useEffect(() => {
     const root = document.documentElement
@@ -73,21 +113,7 @@ export function useChapterArrival(): void {
 
     // The light starts when the row has stopped moving: at the end of the scroll,
     // or after a second, or at once when there was nothing to scroll.
-    // A light that has finished is gone from `getAnimations()`, so it is not
-    // rewound: the animation is taken off the row and put back, which starts a
-    // new one, paused as the stylesheet declares it, and that one is played.
-    const play = () => {
-      target.style.animationName = 'none'
-      void target.offsetWidth
-      target.style.animationName = ''
-
-      for (const animation of target.getAnimations()) {
-        if ((animation as CSSAnimation).animationName === 'chapter-arrival') {
-          animation.currentTime = 0
-          animation.play()
-        }
-      }
-    }
+    const play = () => playLight(target)
 
     if (centred) {
       play()
