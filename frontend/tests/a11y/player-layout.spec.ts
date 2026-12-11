@@ -321,7 +321,14 @@ test.describe('the player region', () => {
             .map((element) => ({ element, box: element.getBoundingClientRect() }))
             // Not drawn: the bar's controls while the view is open (018 FR-001).
             .filter(({ box }) => box.width > 0 || box.height > 0)
-            .filter(({ box }) => box.width < minimum || box.height < minimum)
+            // The dock's reset badges are the one exception (018 FR-019): 24 by
+            // 24, WCAG 2.5.8's minimum, over an item that keeps its own 44 by
+            // 44 rectangle; player-reset.spec.ts measures that.
+            .filter(({ element, box }) => {
+              const floor = element.classList.contains('dock-reset') ? 24 : minimum
+
+              return box.width < floor || box.height < floor
+            })
             .map(
               ({ element, box }) =>
                 `${element.tagName.toLowerCase()} "${element.getAttribute('aria-label') ?? element.textContent}" ` +

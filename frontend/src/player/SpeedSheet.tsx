@@ -1,6 +1,6 @@
 import { useId, useRef, useState } from 'react'
 import { InfoIcon, SpeedIcon } from '../components/icons'
-import { DockItem } from './DockItem'
+import { DockSlot } from './DockItem'
 import { ChoiceChip, PlayerSheet } from './PlayerSheet'
 import { DEFAULT_RATE, PLAYBACK_RATES, rateLabel } from './playbackRate'
 import { usePlayer } from './usePlayer'
@@ -17,7 +17,7 @@ import { usePlayer } from './usePlayer'
  * remembered on this device by the provider, as it always was.
  */
 export function SpeedControl({ variant }: { variant: 'dock' | 'bar' }) {
-  const { state } = usePlayer()
+  const { state, setRate, announce } = usePlayer()
   const [open, setOpen] = useState(false)
   const opener = useRef<HTMLButtonElement>(null)
   const label = rateLabel(state.rate)
@@ -26,7 +26,7 @@ export function SpeedControl({ variant }: { variant: 'dock' | 'bar' }) {
   return (
     <>
       {variant === 'dock' ? (
-        <DockItem
+        <DockSlot
           buttonRef={opener}
           icon={<SpeedIcon size={22} className="dock-item__icon" />}
           word={<span className="dock-item__word">{label}</span>}
@@ -35,6 +35,18 @@ export function SpeedControl({ variant }: { variant: 'dock' | 'bar' }) {
           opens
           expanded={open}
           onClick={() => setOpen(true)}
+          reset={
+            state.rate === DEFAULT_RATE
+              ? undefined
+              : {
+                  name: 'Скинути швидкість до 1×',
+                  onReset: () => {
+                    setRate(DEFAULT_RATE)
+                    announce(`Швидкість: ${rateLabel(DEFAULT_RATE)}.`)
+                    opener.current?.focus()
+                  },
+                }
+          }
         />
       ) : (
         // The bar's own button: the gauge and the rate on a pill, named by the

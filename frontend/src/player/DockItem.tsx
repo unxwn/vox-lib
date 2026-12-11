@@ -1,4 +1,5 @@
-import type { ReactNode, RefObject } from 'react'
+import { useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react'
+import { CloseIcon } from '../components/icons'
 
 /**
  * One item of the expanded player's row of actions (011 research R6): an icon
@@ -54,6 +55,72 @@ export function DockItem({
     >
       {icon}
       {word}
+    </button>
+  )
+}
+
+/**
+ * A dock item and, while it has something to reset, the round button that
+ * resets it (018 FR-016 to FR-024, research R9). The badge is a sibling of the
+ * item, never inside it: a button in a button is invalid, and the item's own
+ * name and press stay what they were. The slot takes the item's place in the
+ * row, so the layout does not move when the badge comes and goes, and the badge
+ * overlaps only the item's lower right corner, which leaves the item a 44 by 44
+ * rectangle of its own (WCAG 2.5.8 asks 24 by 24 of the badge itself).
+ *
+ * The badge is drawn in the expanded view's dock only; the bar's speed pill has
+ * none. A caller that resets focuses the item itself after acting; if the badge
+ * goes some other way while it holds focus (the sleep timer ending by itself),
+ * the slot moves focus to the item, so it is never dropped onto the page.
+ */
+export function DockSlot({
+  reset,
+  ...item
+}: Parameters<typeof DockItem>[0] & {
+  reset?: { name: string; onReset: () => void }
+}) {
+  const own = useRef<HTMLButtonElement>(null)
+  const itemRef = item.buttonRef ?? own
+
+  return (
+    <div className="dock-slot">
+      <DockItem {...item} buttonRef={itemRef} />
+      {reset && <ResetBadge reset={reset} item={itemRef} />}
+    </div>
+  )
+}
+
+function ResetBadge({
+  reset,
+  item,
+}: {
+  reset: { name: string; onReset: () => void }
+  item: RefObject<HTMLButtonElement | null>
+}) {
+  const badge = useRef<HTMLButtonElement>(null)
+
+  // A layout effect, because React runs its cleanup before it takes the button
+  // out of the page, while it still holds focus; a passive one would find
+  // focus already dropped onto the body.
+  useLayoutEffect(() => {
+    const button = badge.current
+
+    return () => {
+      if (button !== null && document.activeElement === button) {
+        item.current?.focus()
+      }
+    }
+  }, [item])
+
+  return (
+    <button
+      ref={badge}
+      type="button"
+      className="dock-reset"
+      aria-label={reset.name}
+      onClick={reset.onReset}
+    >
+      <CloseIcon size={14} className="dock-reset__icon" />
     </button>
   )
 }

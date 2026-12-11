@@ -1023,6 +1023,70 @@
   flex: 0 0 auto;
 }
 
+/*
+ * An item that may carry a reset badge (018 FR-016 to FR-024, research R9): a
+ * wrapper that takes the item's place in the row, so the row does not move when
+ * the badge comes and goes, and holds the item and the badge as siblings.
+ */
+.dock-slot {
+  position: relative;
+  display: flex;
+  /* 4px, the two sides of a bare item's padding: a basis of 0 in a border box
+     is that much, so the slots and the items they sit among share the row
+     equally. */
+  flex: 1 1 4px;
+  min-width: 0;
+}
+
+.dock-slot > .dock-item {
+  flex: 1 1 auto;
+}
+
+/*
+ * The badge: a round button in the item's lower right corner, 26px, which
+ * leaves the item more than a 44 by 44 rectangle uncovered. At 14px the glyph
+ * is small, which is why the button, not the glyph, is what has to be at least
+ * 24 by 24 (WCAG 2.5.8). The ring is the dock's own fill, so the badge reads
+ * as cut out of the item it sits on.
+ */
+.dock-reset {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: var(--dock-reset);
+  height: var(--dock-reset);
+  padding: 0;
+  color: var(--ground);
+  background-color: var(--badge-listen-text);
+  border: 2px solid var(--surface-sunk);
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+/*
+ * With a badge in its corner an item draws its icon and word clear of it,
+ * shifted left, so a long word («До кінця», «7:59:59») is not under the
+ * badge; the item keeps its size. The badge is a circle and its corner is
+ * empty, so the shift is less than its width; at the narrowest single row,
+ * 77.7px an item, «До кінця» is 47px and the box it has left is 53px, which
+ * is as much as the word can be given (at the badge's full width it was cut).
+ */
+.dock-slot:has(.dock-reset) > .dock-item {
+  padding-right: calc(var(--dock-reset) - 6px);
+}
+
+.dock-reset:hover {
+  background-color: var(--heading);
+}
+
+.dock-reset__icon {
+  flex: 0 0 auto;
+}
+
 .dock-item__word {
   max-width: 100%;
   overflow: hidden;
@@ -1070,6 +1134,12 @@
 }
 
 @media (forced-colors: active) {
+  .dock-reset {
+    color: ButtonText;
+    background-color: ButtonFace;
+    border: 2px solid ButtonText;
+  }
+
   /* Fills are dropped here, so the state is a ring in the system's highlight. */
   .dock-item[data-on],
   .dock-item[aria-expanded='true'],
@@ -1104,8 +1174,13 @@
     padding: var(--space-1);
   }
 
-  .dock-item {
+  .dock-item,
+  .dock-slot {
     flex: 0 0 calc((100% - 2 * 2px) / 3);
+  }
+
+  .dock-slot > .dock-item {
+    flex: 1 1 auto;
   }
 }
 
