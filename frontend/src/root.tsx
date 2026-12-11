@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef, ViewTransition } from 'react'
 import {
   Links,
   Meta,
@@ -78,6 +79,18 @@ export default function Root() {
   const { pathname } = useLocation()
   const matches = useMatches()
 
+  // The address the page on screen was drawn for, assigned when a render
+  // commits. Read while rendering on purpose: it changes only at a commit, so
+  // every render before one computes the same answer, and a render for a new
+  // address is exactly the one that must say "this is a different page" (019
+  // R12). A search or a hash alone, or a revalidation, is the same page.
+  const shownPath = useRef(pathname)
+  const pageChanged = shownPath.current !== pathname
+
+  useLayoutEffect(() => {
+    shownPath.current = pathname
+  }, [pathname])
+
   /*
     The two addresses whose last step is a record rather than a fixed word — a
     book and an author — supply their own name through a route handle. The trail
@@ -141,10 +154,21 @@ export default function Root() {
             and never behind a line of text (006 FR-044a, contracts/ui.md
             section 1).
           */}
-                <div className={fullWidth ? 'page-column page-column--full' : 'page-column'}>
-                  {!fullWidth && <Breadcrumbs trail={breadcrumbsFor(pathname, title)} />}
-                  <Outlet />
-                </div>
+                {/*
+                  The one boundary the pages cross-fade through (019 FR-026, R12),
+                  React's own component rather than the router's deprecated
+                  `viewTransition` on every link. Only the page column is inside:
+                  the banner, the footer and the player are outside on purpose, so
+                  they are never captured and never fade. `update` is a class only
+                  when the address's path changed; `'none'` keeps a hash, a search
+                  or a revalidation from fading anything.
+                */}
+                <ViewTransition name="page" update={pageChanged ? 'page' : 'none'}>
+                  <div className={fullWidth ? 'page-column page-column--full' : 'page-column'}>
+                    {!fullWidth && <Breadcrumbs trail={breadcrumbsFor(pathname, title)} />}
+                    <Outlet />
+                  </div>
+                </ViewTransition>
               </main>
 
               {/*
