@@ -494,3 +494,108 @@ measured on pixels; none under more contrast or forced colours.
 2. **Then** US2 (the look), US3 and US4 (one-press undo and continue), US5 (sheets), in the same
    branch and pull request, each its own commit.
 3. Polish, the full run and the screenshots before the feature is called done.
+
+---
+
+## Phase 9: Review and converge
+
+Review of `main...HEAD` and `/speckit-converge` against spec, plan, tasks and contracts, 2026-12-11.
+Every finding was reproduced on the running stack (Chromium, a throwaway spec since deleted) or read
+in the code. Checked and found sound: the page lock and `inert` are released on «Згорнути», Escape,
+closing the book, sign-out, a followed link and an address change; «Продовжити слухати» resumes the
+closed place with the view closed and focus on the bar's «Пауза», also after navigating in-site; the
+closing message shows on the catalogue; the badges announce once and are absent from the bar; at
+1366 × 768, 1536 × 864, 1920 × 1080, 768 × 1024, 820 × 1180, 960 × 600 and 1280 × 600 every control
+is on screen and the view does not scroll; at 360 × 640 and 320 × 568 the view scrolls inside itself
+past the cover's floor (FR-008 allows it) and the page does not; at 844 × 390 the view is in flow
+(FR-009). The orchestrator's finding that a mouse press on a reset badge rings its item did not
+reproduce in a pointer-only flow: in `b-1440-badges.png` both badges are still shown, so no badge
+had been pressed, and the ring is the timer item's after its sheet closed from the keyboard. What
+does reproduce is the wider case in T046.
+
+Severity: HIGH T044 and T045; MEDIUM T046 and T047; LOW T048 to T050. T051 closes the phase.
+
+- [ ] T044 [US1] Tests first, `frontend/tests/a11y/player-one-screen.spec.ts`: at 1280 × 800 and
+  1440 × 900 (desktop, a classic scrollbar), with the view open, assert
+  `document.querySelector('.player__view').getBoundingClientRect().width === window.innerWidth` and
+  that the backdrop reaches the right edge (sample `document.elementFromPoint(innerWidth - 2,
+  innerHeight / 2)` is inside `.player__view`). Today the view is 10 px narrower at every desktop
+  size (1270 at 1280, 1430 at 1440, 1910 at 1920) and a strip of `--ground` is drawn down the right
+  edge, which is the dark strip in `view-1280x800.png` and `v-1280-chapters.png`. In
+  `frontend/tests/a11y/player-sheets.spec.ts` revert the weakened assertion that followed the bug:
+  `expect(narrow.width, 'the full width').toBeCloseTo(viewWidth, 0)` and its comment about the
+  scrollbar's room go back to `toBeCloseTo(390, 0)`. See both fail first. Per FR-004, SC-001,
+  contracts/ui.md section 2 (partial)
+- [ ] T045 [US1] Fix the strip: in `frontend/src/styles/player.css` remove `scrollbar-gutter:
+  stable` from `:root[data-player-open]` (keep `overflow: hidden`). Measured: with the gutter
+  reserved, a fixed view cannot paint into it even at `width: 100vw` (the pixels stay `--ground`);
+  without it the view is the viewport's width and the backdrop reaches the edge. So the page behind
+  keeps its width (R3), compensate in `useLockPageScroll` in `frontend/src/player/Player.tsx`: before
+  setting `data-player-open`, read `window.innerWidth - document.documentElement.clientWidth` and,
+  when it is above 0, set it as `document.body.style.paddingInlineEnd` in px; clear it in the
+  cleanup. Update the comment on the lock rule and the 31.25rem paragraph above `@container (width <
+  31.25rem)` (it explains the threshold by the locked gutter; the controls' column is now 10 to
+  17 px wider, so one row at 1440 and rows of three at 1280 still hold). Run
+  `player-one-screen.spec.ts` (T044 and «the page is where it was after collapsing», R2),
+  `player-layout.spec.ts` (the dock rows at 1280 and 1440) and `player-sheets.spec.ts`. Per FR-004
+  (partial)
+- [ ] T046 [US5] Tests first for a ring after a pointer press when the last input was the keyboard.
+  Reproduced in Chromium: focus «Таймер» in the dock, press Enter, press Escape (focus returns to the
+  item, ringed, correctly), then `click()` the same item: the sheet's title takes focus and matches
+  `:focus-visible`. The click lands on the element that already has focus, so the browser keeps the
+  keyboard modality and script focus inherits it; `t-phone-click.png` shows the ringed title. In
+  `frontend/tests/a11y/player-sheets.spec.ts`, for each of speed, timer, skip and note: Enter, Escape,
+  then `click()` the opener; expect the title focused and `:focus-visible` false. In
+  `frontend/tests/a11y/player-one-screen.spec.ts`: collapse with Escape so focus is on the bar's
+  toggle by keyboard, then `click()` the toggle; expect the heading focused and not
+  `:focus-visible`. In `frontend/tests/a11y/player-reset.spec.ts`: Tab to the speed item, then
+  `click()` its badge; expect the item focused and not `:focus-visible` (passes in Chromium today, a
+  guard for T047). See the first two fail. Per FR-003, FR-025, SC-006 (partial)
+- [ ] T047 [US5] Make every focus that follows a pointer press ring-free by asking for it, not by
+  the browser's heuristic: `element.focus({ focusVisible: false })` (measured in Chromium: the
+  element then does not match `:focus-visible`; Firefox honours it too, Safari to be confirmed on a
+  device in T051). (1) `frontend/src/player/PlayerSheet.tsx`: the title's focus when `openedBy ===
+  'pointer'`. (2) `frontend/src/player/Player.tsx`: the view's heading when the opening came from a
+  pointer; give `FullPlayerRequest`'s `open` and `openFullPlayer` in
+  `frontend/src/player/PlayerProvider.tsx` an optional `openedBy: SheetOpening`, passed from the
+  click in `frontend/src/components/ListenControl.tsx` (four calls) and
+  `frontend/src/components/ChapterList.tsx`, and from the bar toggle's own click (`openedByOf(event)`);
+  keep it in a ref beside `focusHeading`. (3) `frontend/src/player/DockItem.tsx`: let `ResetBadge`
+  focus the item itself after `reset.onReset()`, with `{ focusVisible: false }` when
+  `event.detail > 0`, and drop the `opener.current?.focus()` calls from the two `onReset`s in
+  `SpeedSheet.tsx` and `SleepTimerControl.tsx`. (4) `PlayerSheet.tsx`: when the sheet was closed by a
+  pointer (its «Закрити» or the backdrop with `detail > 0`, or a timer chip pressed by a pointer),
+  give focus back to the opener with `{ focusVisible: false }`. Keyboard paths stay exactly as they
+  are (FR-026, FR-027). Run `player-sheets`, `player-one-screen`, `player-reset`, `notes`,
+  `note-moments` and `player-controls`. Per FR-003, FR-022, FR-025 (partial)
+- [ ] T048 [US4] A finished book closed from the view offers «Продовжити слухати», but `listen()` in
+  `frontend/src/library/listenAction.ts` starts a finished place from the first chapter, so the
+  button does what the card's «Слухати знову з початку» does under a label that says otherwise. In
+  `frontend/src/player/Player.tsx` label the message's button «Слухати знову з початку» when
+  `notice.place.finished`, as `ContinueCard` and `ListenControl` do; add a case to
+  `frontend/tests/a11y/player-close.spec.ts` (seek the last chapter to its end so the book is finished,
+  close, read the label, press it, expect the first chapter at 0). Per FR-031 (partial)
+- [ ] T049 [US4] The closing message against the design (`.design/Details018.dc.html`) and
+  contracts/ui.md section 6: the sketch puts an icon before the sentence (the design's check mark)
+  and the implementation has none; and at 1440 the sentence wraps to a second line («Вступ, /
+  0:01.») inside a 640 px box while the design holds it on one line at up to 760 px. In
+  `frontend/src/player/Player.tsx` add `CheckIcon` (`aria-hidden`, 20 px, `player__icon`) before
+  `.player-closed__text`; in `frontend/src/styles/player.css` raise `.player-closed`'s `max-width`
+  to `min(48rem, calc(100% - 2 * var(--space-4)))` and keep the wrap below that. Update section 6
+  of `specs/018-player-redesign/contracts/ui.md` to 48rem. Re-run `player-close.spec.ts` (axe, the
+  phones' «keeps every action whole», focus clear of the message). Per contracts/ui.md section 6
+  (partial)
+- [ ] T050 [P] [US4] `frontend/tests/a11y/player-close.spec.ts`, «continues from the closed place
+  with «Продовжити слухати»»: also assert that no way back is offered after continuing (the view's
+  and the bar's way back control absent, the region has no `data-way-back`), which clarification 12
+  requires and no test checks today. Per FR-031 (partial)
+- [ ] T051 After T044 to T050: run the full browser suite once and the CI checks; capture again
+  `view-1280x800`, `view-1440x900`, `b-1440-badges` (pressed by the mouse, nothing from the keyboard
+  first), `t-*-click` and the closing message at 1440 and 390, open each and look; replace the
+  «One thing seen and left» paragraph of `specs/018-player-redesign/manual-verification.md` with
+  what T047 changed, and add to its iOS section: tap a dock item, a badge and «Розгорнути
+  програвач» after using a hardware keyboard, and confirm no ring (Safari's support of
+  `focusVisible: false`). In `CLAUDE.md`, in «A sheet's initial focus follows `click.detail`…», say
+  that a pointer path focuses with `{ focusVisible: false }` and that the lock compensates the
+  scrollbar's width on the body rather than reserving the gutter; `pnpm exec prettier --write
+  CLAUDE.md`. Tick T044 to T051 and commit
