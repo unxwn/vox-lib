@@ -98,50 +98,55 @@
 .site-nav ul {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2) var(--space-5);
+  gap: var(--space-2);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
+/* A pill each («Редизайн 2», 018 round 2, T062): 44px tall, 12px either side,
+   and a fill on hover. */
 .site-nav a {
   font-size: var(--text-sm);
   display: inline-flex;
   align-items: center;
+  gap: var(--space-2);
   min-height: var(--target-min);
-  padding-inline: var(--space-1);
+  padding-inline: var(--space-3);
   color: var(--text);
   text-decoration: none;
+  border-radius: calc(var(--target-min) / 2);
 }
 
 /*
- * Underlined on hover and focus, because removing the underline from a link
- * leaves colour as the only thing marking it, and colour alone is not a signal
- * everyone receives.
+ * Filled on hover, with the raised surface, and never underlined; the keyboard's
+ * mark is the site's focus ring, which is the one rule on every focusable
+ * element and is not removed here.
  */
-.site-nav a:hover,
-.site-nav a:focus-visible {
-  text-decoration: underline;
-  text-underline-offset: 0.25em;
+.site-nav a:hover {
+  background-color: var(--surface);
 }
 
 /*
- * Where the visitor already is, said with more than colour: the canvas's bar
- * along the bottom of the target, in the one filled-control colour, as well as
- * the heading colour. An inset shadow rather than a border, so the current link
- * is the same size as the others and nothing moves when the section changes.
+ * Where the visitor already is, said with more than colour: the same fill, and
+ * the canvas's bar along the bottom of the target, in the one filled-control
+ * colour, as well as the heading colour. An inset shadow rather than a border,
+ * so the current link is the same size as the others and nothing moves when the
+ * section changes.
  */
 .site-nav a[aria-current='page'] {
   color: var(--heading);
-  text-decoration: none;
+  background-color: var(--surface);
   box-shadow: inset 0 -2px 0 var(--action);
 }
 
 /*
- * Forced colours remove every shadow, which would leave the current link
- * marked by nothing at all. An underline is text decoration, which they keep.
+ * Forced colours remove every shadow and fill, which would leave the current
+ * link marked by nothing at all, and a hover by nothing either. An underline is
+ * text decoration, which they keep.
  */
 @media (forced-colors: active) {
+  .site-nav a:hover,
   .site-nav a[aria-current='page'] {
     text-decoration: underline;
     text-underline-offset: 0.25em;
