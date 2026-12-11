@@ -542,3 +542,13 @@ falling with the bar above it at 1440, a phone sheet rising and sinking at 390.
   the entry's fill with literal `rgb(37, 51, 108)` and `rgb(13, 21, 52)`, which breaks on any token
   change without anything being wrong. Resolve `--surface-raised` and `--surface-sunk` through a
   probe element, as `motion.spec.ts` does, and compare with those
+
+## Phase 11: Round 2 (owner, 2026-12-11)
+
+- [x] T049 The skip confirmation «+10» rises higher: `--rise-confirm` is `3em` (was `1.5em`), the
+  duration `--duration-confirm` stays 1000ms. `data-model.md`, `plan.md`, `research.md` R9 and
+  FR-021 are updated; no test pinned the old value.
+- [x] T050 The closing message is a Sonner toast since 018 round 2 (T060), so its enter and exit
+  motion (`.player-closed`, the leaving state, its keyframes and its motion test) is dropped; the
+  toast stylesheet turns Sonner's own transition off under `prefers-reduced-motion`, which
+  `player-close.spec.ts` "appears without motion when motion is reduced" proves.

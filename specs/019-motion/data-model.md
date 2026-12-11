@@ -22,7 +22,7 @@ modules the feature adds. Research numbers (R1 and so on) are in research.md.
 | `--ease-state`           | `cubic-bezier(0.2, 0, 0, 1)`      | a change in place, the arrival's light                         |
 | `--ease-pulse`           | `ease-in-out`                     | the playing indicator (today's raw value, moved)                             |
 | `--rise-small`           | `0.5rem`                          | the distance a sheet above its opener, the avatar panel, the message and the bar travel |
-| `--rise-confirm`         | `1.5em`                           | the skip confirmation's rise                                                 |
+| `--rise-confirm`         | `3em`                             | the skip confirmation's rise                                                 |
 | `--press-scale`          | `0.97`                            | a compact button while pressed                                               |
 | `--arrival-light`        | a colour, chosen by the matrix    | the arrival's fill (R11)                                                     |
 

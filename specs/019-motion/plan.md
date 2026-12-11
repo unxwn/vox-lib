@@ -28,7 +28,7 @@ review (T045).
 - **US3, the history and the arrival** (R11): a selected-row hover; the entry's press makes the
   router's own hash scroll glide; the hook centres the row smoothly and, once the scroll ends,
   plays the row's `chapter-arrival` light. 016's still bar moves inside the motion-off query.
-- **US4, skip** (R9): one second, held then faded, rising 1.5em; repeated presses show the sum.
+- **US4, skip** (R9): one second, held then faded, rising 3em; repeated presses show the sum.
 - **US5, controls and the closing message** (R8, R10): one zero-specificity transition rule in
   `base.css`, a press scale on compact buttons, tokens for every existing transition; the message
   leaves through `usePresence`.

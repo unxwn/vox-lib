@@ -261,7 +261,7 @@
 
 /*
  * Starts over the button, holds at full strength for the first 40 percent of a
- * second so it can be read, then rises about a line and a half as it fades, and
+ * second so it can be read, then rises about three lines as it fades, and
  * is removed when its animation ends (019 FR-021, R9). Invisible at rest, so it
  * can never stay on screen if the animation does not run; the duration is zero
  * where motion is off, and SkipButton does not render it at all there. It takes

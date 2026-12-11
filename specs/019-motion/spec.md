@@ -389,7 +389,7 @@ page.
 **Skip feedback (US4)**
 
 - **FR-021**: A press of a skip button on the page MUST show its «+N» or «−N» rising from the button
-  for about one second: fully opaque for at least the first 0.4 seconds, rising about 1.5 times the
+  for about one second: fully opaque for at least the first 0.4 seconds, rising about 3 times the
   line height in all, slowing as it rises, and fading out over the rest. It MUST take no pointer
   input and MUST stay hidden from assistive technology (the button's name says what happened).
 - **FR-022**: A press of the same button while its confirmation is showing MUST restart the
