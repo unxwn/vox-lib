@@ -192,19 +192,23 @@ function expectSize(size: Size, touch: boolean) {
     }
 
     // The cluster of «Редизайн 2» (018 round 2, T052): the cover is the board's size, the
-    // centred box is no wider than the board's, and the controls' column is the box's.
+    // centred box is no wider than the board's, and the controls' column is the box's. At
+    // 1440 × 900 the cover gives up 4px of the board's 220 × 330 since round 3 ends the cluster
+    // above the bar's line.
     if (size.width === 1440) {
-      expect(art.width).toBeGreaterThan(218)
+      expect(art.width).toBeGreaterThan(214)
       expect(art.width).toBeLessThan(222)
-      expect(art.height).toBeGreaterThan(328)
+      expect(art.height).toBeGreaterThan(322)
       expect(art.height).toBeLessThan(332)
     }
 
+    // At 1024 × 768 the cover is what gives the bar's strip its height: 128 × 193 since round 3,
+    // where the board drew 150 × 225.
     if (size.width === 1024) {
-      expect(art.width).toBeGreaterThan(148)
-      expect(art.width).toBeLessThan(152)
-      expect(art.height).toBeGreaterThan(223)
-      expect(art.height).toBeLessThan(227)
+      expect(art.width).toBeGreaterThan(126)
+      expect(art.width).toBeLessThan(131)
+      expect(art.height).toBeGreaterThan(190)
+      expect(art.height).toBeLessThan(196)
     }
 
     if (size.columns === 2) {
@@ -376,6 +380,14 @@ test.describe('the expanded player fits one screen, signed in', () => {
       expect(ghost.height).toBe(48)
       expect(ghost.x + ghost.width, 'at the right').toBeGreaterThan(1440 - 40)
       expect(ghost.y + ghost.height, 'at the bottom').toBeGreaterThan(900 - 40)
+
+      // Round 3: the panel ends above the bar's line and the ghost stands below it.
+      const panel = await box(page, '.player__chapters')
+
+      expect(panel.y + panel.height, 'the panel ends above the bar line').toBeLessThanOrEqual(
+        900 - 76 + 1,
+      )
+      expect(panel.y + panel.height, 'the panel ends above the ghost').toBeLessThan(ghost.y)
       expect(style.ghost.fill, 'translucent').toMatch(/^rgba\(/)
       await expect(player(page).getByRole('button', { name: 'Закрити книжку' })).toHaveCount(1)
     })

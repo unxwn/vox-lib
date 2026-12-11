@@ -49,8 +49,9 @@ Between the boards each is the lower of two straight lines through them (tokens 
 so 1280 and 1920 lie between and no board is missed. The cover stands above the title in the controls'
 column, centred, and its row is the one that grows first (up to its own height), so the stage and the
 dock are never pushed off a 768 or 900px screen; what is left is shared by two `1fr` rows above and
-below the column. The panel is stretched to the cluster's full height, with room left under its list
-for the ghost. Stage and dock are at most `--player-controls-max` (560px).
+below the column. The panel is stretched to the cluster's full height. Round 3 (owner): the layout's
+bottom padding is `--player-bar`, so the cluster, the panel included, ends above the line where the
+bar's top edge would be, and the ghost stands below it in the bar's strip, clear of the panel. Stage and dock are at most `--player-controls-max` (560px).
 
 - Below 60em: one column, as before: «Згорнути», cover, stage, dock, then the panel to the bottom edge, padding
   `--space-2` at the top and `--space-4` at the sides, gaps `--space-3` (12 px, `--space-2` below
@@ -62,21 +63,18 @@ for the ghost. Stage and dock are at most `--player-controls-max` (560px).
 - At 1920 × 1080, 1440 × 900, 1280 × 800, 1024 × 768, 390 × 844 and 375 × 667 nothing in the view
   scrolls but the panel's list.
 
-## 3. The backdrop and the scrim
+## 3. The backdrop and the glass
 
 - Behind the view: the cover, `filter: var(--player-backdrop)`, filling the view. Round 2:
-  `blur(4rem) brightness(0.42) saturate(1.9)`, and the scrim `rgb(7 13 34 / 28%)`, the design's own.
-  A flat 28% left the slider at 2.2:1 over a white cover and a flat 52% fixed that by darkening the
-  whole stage (review T067), so the shade is two: the stage keeps 28%, and a plate
-  `--player-scrim-text` (`rgb(7 13 34 / 46%)`, the least that clears every floor with 0.05 to
-  spare) lies under only the heading, the byline, the status, the position slider with its times
-  and the volume row (`border-radius: --radius-md`, `box-shadow: 0 0 --space-3 --space-2` in the
-  same token; no `background-image`, no `z-index: -1`). The transport row and the pill stay on the
-  stage's 28%. The transport row shows 0.48 to 0.58 of the bare backdrop's luminance (0.24 to 0.30
-  under a flat 52%), which `player-contrast.spec.ts` holds at 0.4.
-- `.player__stage`: background `var(--player-scrim)`, radius `--radius-lg`, padding `--space-4`
-  (`--space-3` below 45em tall), a soft edge in the same token. Nothing else in the view is
-  translucent but the plates above.
+  `blur(4rem) brightness(0.42) saturate(1.9)`.
+- Round 3 (owner): the stage is one glass card, `backdrop-filter: var(--player-glass)`
+  (`brightness(0.5) saturate(1.3)`) with a crisp `--radius-lg` edge, so it reads as the cover's own
+  colour, deeper. It replaces round 2's 28% navy stage with soft 46% plates under the text, which
+  showed as separate dark patches on a light cover. The sliders bind: 3.17 against 3:1 over
+  magenta. The transport row shows 0.21 to 0.35 of the bare backdrop's luminance, which
+  `player-contrast.spec.ts` holds at 0.18, and keeps the cover's hue, which it also asserts.
+- `.player__stage`: radius `--radius-lg`, padding `--space-4` (`--space-3` below 45em tall), no
+  background of its own. Nothing else in the view is translucent.
 - The backdrop's box reaches `--space-12` beyond the view on every side, clipped by the view, so its
   blurred rim is off screen; `aria-hidden`, no pointer events, not selectable.
 - Focus inside the view: the site's ring plus a `--ground` halo under it (R7), so the ring keeps 3:1

@@ -6,7 +6,7 @@ import { collapseButton, waitForHydration } from './support'
 
 /**
  * 018 FR-012 to FR-015, SC-003: the stage of the expanded player, the block
- * from the heading down to the volume row, is on a translucent scrim over the
+ * from the heading down to the volume row, is a glass card over the
  * book's own blurred cover, and meets its contrast floors on the rendered
  * pixels whatever the cover.
  *
@@ -26,7 +26,7 @@ import { collapseButton, waitForHydration } from './support'
  * cover's hue: without that, a near black backdrop would pass every floor. And
  * the focus ring keeps 3:1 against what is just outside it over the same covers.
  *
- * A failure names `--player-backdrop` and `--player-scrim`, which bound it.
+ * A failure names `--player-backdrop` and `--player-glass`, which bound it.
  */
 
 const STATE = 'test-results/player-contrast-state.json'
@@ -371,8 +371,8 @@ test.describe('the expanded player over the worst covers', () => {
           }
 
           // A second bare patch, inside the stage on the transport row, midway between the
-          // stage's left edge and the previous-chapter button: the stage's own shade shows the
-          // cover's colour there too (018 review T067).
+          // stage's left edge and the previous-chapter button: the glass is the cover's colour,
+          // deeper, not a navy or black patch (018 review T067, round 3).
           const stageBox = (await page.locator('.player__stage').boundingBox())!
           const previous = (await page
             .locator('.player__transport--large .player__button')
@@ -398,16 +398,15 @@ test.describe('the expanded player over the worst covers', () => {
 
           const share = luminance(ir, ig, ib) / luminance(mr, mg, mb)
 
-          // The share of the bare backdrop's luminance that reaches the transport row. A flat
-          // stage at 52% measured 0.240 to 0.303 over the three covers at both widths; the
-          // lighter stage with plates only under the text measures 0.483 to 0.583. The floor
-          // sits between, and fails at 52%.
+          // The share of the bare backdrop's luminance that reaches the transport row. The
+          // glass at brightness 0.5 measures 0.211 to 0.351 over the three covers at both
+          // widths; the floor catches a glass darkened towards black. The hue checks below are
+          // what prove the card keeps the cover's colour.
           expect(
             share,
             `018 review T067. The transport row of the stage shows only ${share.toFixed(3)} of ` +
-              `the bare backdrop's luminance over ${fixture.name}: --player-scrim is too heavy, ` +
-              'or the plates have spread over the whole stage.',
-          ).toBeGreaterThanOrEqual(0.4)
+              `the bare backdrop's luminance over ${fixture.name}: --player-glass is too dark.`,
+          ).toBeGreaterThanOrEqual(0.18)
 
           if (process.env.CONTRAST_LOG) {
             console.log(`SHARE ${viewport.name} ${fixture.name}: ${share.toFixed(3)}`)
@@ -470,7 +469,7 @@ test.describe('the expanded player over the worst covers', () => {
           expect(
             failures,
             `FR-013. The stage over ${fixture.name} is below its contrast floor. The backdrop ` +
-              '(--player-backdrop) and the scrim over it (--player-scrim) are what bound it; ' +
+              '(--player-backdrop) and the glass over it (--player-glass) are what bound it; ' +
               'one of them has weakened.',
           ).toEqual([])
         })

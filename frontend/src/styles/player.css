@@ -712,8 +712,9 @@
  * only under what is read (018 R7). axe cannot compute a contrast over a
  * background image and reports it incomplete, which is why `.player__stage` is
  * excused in pages.ts, and why player-contrast.spec.ts measures it on the
- * rendered pixels. The soft edge is the same token, so the scrim fades out
- * rather than ending in a hard box.
+ * rendered pixels. The card is glass, a `backdrop-filter` that darkens what is behind it
+ * and keeps its hue, with a crisp edge, so it reads as the cover's own colour, deeper, rather
+ * than as a dark patch (018 round 3).
  */
 .player__stage {
   display: flex;
@@ -724,28 +725,9 @@
   width: 100%;
   min-width: 0;
   padding: var(--space-4);
-  background-color: var(--player-scrim);
   border-radius: var(--radius-lg);
-  box-shadow: 0 0 var(--space-4) var(--space-2) var(--player-scrim);
+  backdrop-filter: var(--player-glass);
   text-align: center;
-}
-
-/* The rows that carry text or a slider have a darker plate of their own, a soft one that
-   fades at its edge (the same token as its fill) so the rows do not read as separate boxes
-   and the cover's colour shows between them (018 review T067). A plate, never a
-   `background-image` or a `z-index: -1` layer: axe reads both as something it cannot
-   measure. The transport row and the pill stay on the stage's lighter shade. The radius and
-   the blur are as small as they are because a slider's box reaches the plate's corners, and a
-   rounder or wider one lets the cover's colour in there: the white cover's slider margin is
-   0.09 and 0.053 over yellow, and `--radius-lg` or a blur of `--space-4` loses it. */
-.player__heading,
-.player__byline,
-.player__status--view,
-.player__position,
-.volume--view {
-  background-color: var(--player-scrim-text);
-  border-radius: var(--radius-md);
-  box-shadow: 0 0 var(--space-3) var(--space-2) var(--player-scrim-text);
 }
 
 /* The panel of chapters, notes and history: at the view's full height in two
@@ -814,7 +796,9 @@
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: max-content minmax(0, 1fr);
     gap: var(--space-2);
-    padding: var(--space-4) var(--space-6) var(--space-5);
+    /* The cluster ends above the line where the bar's top edge would be, and the ghost
+       «Згорнути» stands below it in the bar's strip, clear of the panel (018 round 3). */
+    padding: var(--space-4) var(--space-6) var(--player-bar);
   }
 
   .player__cluster {
@@ -846,9 +830,7 @@
   .player__chapters {
     grid-column: 2;
     grid-row: 1 / -1;
-    /* Clear of the ghost «Згорнути» at the view's corner, which would otherwise
-       lie over the last row of a long list. */
-    padding-bottom: calc(var(--player-ghost) + var(--space-1));
+    padding-bottom: var(--space-4);
     border-bottom: 1px solid var(--border-structural);
     border-radius: var(--radius-lg);
   }
