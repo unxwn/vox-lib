@@ -166,6 +166,9 @@ feature. VoiceOver on iOS and TalkBack on Android, each journey recorded in that
   editing `books.json` and running the upload tool (010). With it, a site settings page for useful
   configuration, such as a switch that makes new accounts wait for an administrator's approval
   (useful early on), and a users page that makes approving them convenient while it is on.
+  Also per book: how bright and how colourful the blurred cover behind the book hero and the
+  expanded player is, set by hand where a cover comes out too pale, too dark or too flat (owner,
+  2026-12-11). Today one setting serves every cover.
 - **Offline listening**: the site opens on a phone with no connection at all, and downloaded books
   play. A «download this book» button so a person knows what to fetch in advance, and warnings
   wherever data may be stale, such as a position last saved on another device. Open question: how
