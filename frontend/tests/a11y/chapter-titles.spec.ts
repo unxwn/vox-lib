@@ -227,7 +227,7 @@ test.describe('chapters named by their titles', () => {
         .toBe(false)
       await expandPlayer(page)
       await player(page).getByRole('button', { name: 'Закрити книжку' }).click()
-      await expect(page.locator('.player-closed__text')).toHaveText(
+      await expect(page.locator('.toast__title')).toHaveText(
         /^Книжку закрито\. Місце збережено: 0:\d\d\.$/,
       )
     } finally {

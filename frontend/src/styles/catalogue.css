@@ -994,16 +994,9 @@
 }
 
 .book-hero__actions .listen__explanation,
-.book-hero__actions .save__explanation,
-.book-hero__actions .save .status {
+.book-hero__actions .save__explanation {
   order: 1;
   flex: 1 0 100%;
-}
-
-/* An empty message takes no line, so the row has no gap under it. It stays in
-   the tree, because a live region has to exist before what it announces. */
-.book-hero__actions .save .status:empty {
-  position: absolute;
 }
 
 .book-hero__actions .listen--absent {
@@ -1303,8 +1296,8 @@
 
 /*
  * «Зберегти» (008 ui section 2): the button, its explanation for a visitor and
- * its own polite status, stacked, so what it says sits under it and not beside
- * the listen buttons. The hero's button takes the measurements and colours of
+ * its explanation, stacked, so what it says sits under it and not beside
+ * the listen buttons; what a press says is a toast (018 round 2, T059). The hero's button takes the measurements and colours of
  * the secondary listen button above; the player's is a `.player__pill` (player.css).
  * Pressed is the badge's fill and text, which are in the token matrix, and the
  * icon is filled besides, so the state does not rest on colour. No transition,
@@ -1333,11 +1326,6 @@
 
 .save__explanation {
   max-width: var(--measure-prose);
-}
-
-.save .status {
-  margin: 0;
-  font-size: var(--text-sm);
 }
 
 @media (forced-colors: active) {

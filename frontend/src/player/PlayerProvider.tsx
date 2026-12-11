@@ -1884,10 +1884,9 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         ? ANNOUNCEMENTS.closed(joinHeard(placePieces(current.book, place)))
         : ANNOUNCEMENTS.closedUnsaved
 
-    announce(text)
-
+    // Not announced here: the sentence is shown as a toast, and the toast region says it.
     return { text, book: current.book, place: kept }
-  }, [announce, applySleep, history, placeOf, recordNow, sync, unload])
+  }, [applySleep, history, placeOf, recordNow, sync, unload])
 
   // The preview element is attached to its player once it exists. The player's
   // own place is not the preview's, so when one ends by itself a platform that

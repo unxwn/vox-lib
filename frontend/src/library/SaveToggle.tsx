@@ -1,7 +1,6 @@
 import { useId, useState } from 'react'
 import { Link, useLocation } from 'react-router'
 import { readSession, useSession } from '../account/useSession'
-import { StatusRegion } from '../components/StatusRegion'
 import { BookmarkIcon } from '../components/icons'
 import { useSavedBook } from './useSavedBook'
 
@@ -30,8 +29,8 @@ type SaveToggleProps = {
  *   it resolves, and a press waits for it.
  *
  * Never `disabled` or `aria-disabled`. Focus is never moved by this control.
- * What happened is said by this instance's own polite region, and only when
- * this instance was the one pressed.
+ * What happened is a toast (018 round 2, T059), shown by `useSavedBook` and only
+ * when this instance was the one pressed; the toast region is the polite one.
  *
  * In the player's dock (011 research R6) it is one item of a row of equal
  * ones: the same classes as the other items, and its word says the state, as
@@ -40,9 +39,7 @@ type SaveToggleProps = {
  * word (WCAG 2.5.3, axe's `label-content-name-mismatch`), and `aria-pressed`
  * stays. The hero keeps one name for both states, for the reason above; the
  * dock's word is the one place the state is told in words to the eye.
- * The wrapper is `display: contents`, so the button is a cell of the dock and
- * the polite region a row under it that takes no height until it has
- * something to say. There is no explanation for a visitor: the player exists
+ * The wrapper is `display: contents`, so the button is a cell of the dock. There is no explanation for a visitor: the player exists
  * only for someone signed in, and the one that outlives its session (the
  * session ended while the player stayed) has nothing to disclose, so the dock
  * item is never a disclosure.
@@ -122,8 +119,6 @@ export function SaveToggle({ slug, variant }: SaveToggleProps) {
           </p>
         </div>
       )}
-
-      <StatusRegion tone="status">{saved.message}</StatusRegion>
     </div>
   )
 }

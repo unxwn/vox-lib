@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useId, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { readSession, useSession } from '../account/useSession'
 import { fetchBook, type BookSummary } from '../api/catalogue'
@@ -276,17 +276,6 @@ function useBadgeAction(book: BookSummary, loaded: boolean) {
 
     return LISTEN_TEXT[listenKind(loaded, player.state, position)]
   }
-
-  // What a save came to goes to the page's one polite region rather than to one
-  // of its own per card, which a page of twenty books would multiply.
-  const { announce } = player
-  const { message } = saved
-
-  useEffect(() => {
-    if (message !== '') {
-      announce(message)
-    }
-  }, [message, announce])
 
   return { warm, press, text }
 }

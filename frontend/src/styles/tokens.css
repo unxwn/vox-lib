@@ -270,6 +270,10 @@
   --player-cluster-art: min(16.83vw - 1.39rem, 10.71vw + 4.11rem);
   /* The most the stage and the dock under it are wide: 560px in every board. */
   --player-controls-max: 35rem;
+  /* The toasts (018 round 2, T058): the stack's width, and the narrowest card. */
+  --toast-width: 32.5rem;
+  --toast-width-min: 22.5rem;
+
   /* The ghost «Згорнути» at the view's bottom right (T054): 48px, and the room
      the panel leaves under its list so nothing is read under it. */
   --player-ghost: 3rem;

@@ -1220,29 +1220,10 @@
   font-size: 0.75rem;
 }
 
-/* The save toggle's wrapper vanishes, so its button is a cell of the dock and
-   its polite message a row under the cells, which takes nothing while empty. */
+/* The save toggle's wrapper vanishes, so its button is a cell of the dock. What a
+   press says is a toast (018 round 2, T059). */
 .player-dock .save--dock {
   display: contents;
-}
-
-.player-dock .save--dock .status {
-  /* After every item, whatever the toggle's place in the row, so it is the
-     second line and not a break in the first. */
-  order: 1;
-  flex: 1 0 100%;
-  padding: var(--space-1) var(--space-2) var(--space-2);
-  color: var(--text);
-  font-size: var(--text-xs);
-  text-align: center;
-}
-
-.player-dock .save--dock .status:empty {
-  padding: 0;
-}
-
-.player-dock .save--dock .status--alert {
-  color: var(--danger);
 }
 
 @media (forced-colors: active) {
@@ -1311,73 +1292,6 @@
 
   .dock-item__word--counting::after {
     font-size: 0.6875rem;
-  }
-}
-
-/* --- The closing message (015) --------------------------------------------- */
-
-/*
- * What closing the book says, with the way to continue it (015 FR-019, 018
- * FR-030 to FR-035): the sentence, «Продовжити слухати» and a button that hides
- * it, where the player was, until it is dismissed or the visit moves on. Opaque
- * like every region that holds text, and not live: the provider's region says
- * it. The text comes first and the buttons after it, under it where the row is
- * narrower than the three of them. `Player` keeps the end of the page and any
- * focused element clear of it, as it does for the bar.
- */
-.player-closed {
-  position: fixed;
-  inset-inline: 0;
-  bottom: var(--space-4);
-  z-index: 1;
-  box-sizing: border-box;
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-3);
-  align-items: center;
-  justify-content: center;
-  width: fit-content;
-  max-width: min(48rem, calc(100% - 2 * var(--space-4)));
-  margin: 0 auto;
-  padding: var(--space-3) var(--space-4);
-  color: var(--text);
-  font-size: var(--text-sm);
-  background-color: var(--surface-raised);
-  border: 1px solid var(--border-structural);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-region);
-}
-
-.player-closed__text {
-  flex: 1 1 14rem;
-  margin: 0;
-  text-align: left;
-}
-
-.player-closed__continue {
-  gap: var(--space-2);
-}
-
-.player-closed__hide {
-  flex: 0 0 auto;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .player-closed {
-    animation: player-closed-in 200ms ease-out;
-  }
-
-  @keyframes player-closed-in {
-    from {
-      opacity: 0;
-      transform: translateY(0.5rem);
-    }
-  }
-}
-
-@media (forced-colors: active) {
-  .player-closed {
-    border-color: CanvasText;
   }
 }
 
