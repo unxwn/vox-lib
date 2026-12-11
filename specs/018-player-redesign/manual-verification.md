@@ -1,0 +1,54 @@
+# 018 manual verification
+
+Things the browser suite cannot prove. Done by hand on real devices, with the dev server reached
+over the local network or a deployed build.
+
+## VoiceOver on macOS with Safari
+
+Sign in, start a book from its page. The full player opens.
+
+1. Focus is on the chapter's title, the heading of the view, which is read first. The bar is not
+   reachable: moving through the page finds only the view, the page behind it is inert.
+2. Move to «Згорнути програвач», the first control. It is read by that name and folds the view; focus
+   returns to the control that opened it, or to the bar's toggle.
+3. Open the view again and set the speed to 1,5× and start a timer. Each dock item is followed by its
+   badge, read by name: «Скинути швидкість до 1×» and «Вимкнути таймер сну». Press one: «Швидкість:
+   1×.» or «Таймер сну вимкнено.» is read once, no sheet opens, and focus is on the item, which reads
+   its new name.
+4. Open «Таймер» with Return. The first chip is read, with its ring drawn. Close it, and open it
+   again with a click of the trackpad: focus is on the title «Таймер сну», with no ring, and one
+   press of Tab reaches the first control.
+5. In «Свій час» the field reads its legend and its value in words («25 хвилин»), once. Type 0: «Від
+   1 хвилини до 8 годин.» is read as its description, and not before.
+6. Press «Закрити книжку». «Книжку закрито. Місце збережено: ...» is read once. «Продовжити слухати»
+   and «Сховати повідомлення» are reachable by Tab from the page's heading. «Продовжити слухати»
+   starts the book from the saved place and focus is on the bar's pause button.
+
+## VoiceOver on iOS and TalkBack on Android
+
+1. Start a book. The view opens and the reader starts at the chapter's title. Swiping forward never
+   lands on the bar or on the page behind the view.
+2. Swipe to the row of actions. Two rows of three, every word whole. After «Швидкість» and «Таймер»
+   the badge reads as a button with its name once the item is not at its default.
+3. Double tap «Таймер». The sheet opens and the reader starts at its title, **with no ring drawn on
+   a chip or a field**. This is the case the owner reported on iOS Safari: before 018 a touch left a
+   chip outlined. A swipe forward reaches the first control.
+4. Open «Свій час» and the field: it reads its value in words once. Type 0 and the reason is read.
+5. Close the book. The closing message's sentence is read once. Swipe from the heading to
+   «Продовжити слухати» and «Сховати повідомлення»; both are buttons and the message stays until
+   dismissed.
+
+## Contrast settings
+
+1. On macOS turn on Increase contrast, or on Windows use a high contrast theme: the view shows no
+   backdrop and every control is drawn in system colours, the badges with a visible border.
+2. Turn it off: the cover's colour is behind the view again.
+
+## Screenshots
+
+2026-12-11. Signed in, the viewport only, at 1440 by 900, 1280 by 800, 1024 by 768 and 390 by 844
+(touch): the open view with «Розділи», «Нотатки» and «Історія»; 1,5× with a 15 minute timer running
+(both badges); the timer sheet opened by Enter and by a click, with «Свій час» at 25 and at 0; the
+closing message on the book page. All looked at by eye. Nothing wrong. One thing seen and left: a
+script that presses Enter and then clicks leaves the title ringed, because the browser still counts
+the last input as the keyboard; a touch alone draws none, which the browser suite checks.
