@@ -536,7 +536,8 @@ screen on the canvas.
 - **FR-039**: An unexpected failure while rendering a page MUST show, inside the site's banner and
   footer, «Щось пішло не так», a sentence, «Оновити сторінку» as primary, «На головну», and
   «Повідомити про помилку» leading to the feedback form with «Скарга» chosen and the page recorded.
-- **FR-040**: Loading states MUST be left to 020; sheets, the player's messages and the note
+- **FR-040**: Loading states MUST be 020's: the account and feedback buttons keep 020's pending
+  state, and the new history and notes views wait the way 020 makes the library wait; sheets, the player's messages and the note
   session message (013) MUST be left as 018 and 013 have them.
 
 **Accessibility and the bar (all stories)**

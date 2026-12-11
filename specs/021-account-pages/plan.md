@@ -155,14 +155,15 @@ frontend/
 │   ├── player/Player.tsx                            # US6: drop its notice for a session notice; import focusMainHeading
 │   └── styles/
 │       ├── tokens.css                               # seven size tokens
+│       ├── base.css                                 # `label.feedback__option` joins 019's state transition list
 │       ├── account.css                              # card, fields, outcome, form message, rule
 │       ├── feedback.css                             # chips
 │       ├── shell.css                                # panel, drawer card, site message placement
 │       ├── catalogue.css                            # StatePanel, library nav and views, 404
-│       └── player.css                               # `.player-closed, .site-message` selector list
+│       └── player.css                               # `.player-closed, .site-message` in every closing-message rule, motion included
 └── tests/
     ├── unit/initials.test.ts, unit/fieldChecks.test.ts, unit/feedbackDraft.test.ts
-    └── a11y/ (see research R15)
+    └── a11y/ (see research R15; plus `motion.spec.ts`: the panel tab-out, the site message's rise and sink)
 ```
 
 **Structure Decision**: the existing web application layout. New account pieces go in
@@ -191,9 +192,16 @@ library views' lists beside their per-book counterparts in `history/` and `notes
   the `elmPartiallyObscuring` allowance). Keep the DOM structure of the slot, the button and the
   `[hidden]` panel; change only what is inside the panel. The allowance stays scoped to the panel's
   text nodes.
-- **019 changes `SessionMenu` and `NavDrawer`** (presence, `inert`, exit). Build on the merged 019
-  versions; do not reintroduce `{open && ...}` or remove `inert`.
-- **020's pending button** may have a different name than this plan expects; read 020's plan.
+- **019 is built** (`feature/motion` at `ba0b6e3`): the panel fades (`hidden` plus `inert`), the
+  drawer leaves through `<Leaving>` and `useLeaving()`, the closing message rises and sinks through
+  `usePresence`. Keep every one of those mechanisms; do not reintroduce `{open && ...}` or remove
+  `inert`. `SiteMessage` copies the closing message's presence wiring, and its CSS joins the
+  `.player-closed` rules rather than writing new motion (R9, R16). `motion.spec.ts` tabs out of the
+  panel by a fixed count that the new panel breaks; fix the test as R16 says, not the panel. The
+  page cross-fade is not built (dropped from 019), so nothing here assumes a route transition.
+- **020 must be merged first**: the account and feedback buttons are 020's `PendingButton`s and
+  the new views wait with 020's `useWaiting` and `ListRowsSkeleton` (R16). Read 020's final code,
+  not only its plan, before T-tasks that touch those buttons.
 - **The session notice could fire on a sign-in page reload** where the read finds nobody: it only
   fires on a `signedIn` to `anonymous` change within one page view, never on the first read.
 - **The rate limiter**: new account specs must not sign in through the form in loops; use

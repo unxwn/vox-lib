@@ -1,8 +1,9 @@
 # Research: Account Pages and Small Windows
 
 Decisions for `specs/021-account-pages/spec.md`. Paths are relative to the repository root. Line
-numbers are those of `feature/player-redesign` (018) on 2026-12-11; 019 and 020 land before this
-feature and move some of them, so a task names the element as well as the line.
+numbers are those of `feature/motion` at `ba0b6e3` (018 and 019 implemented) on 2026-12-11; 020
+lands before this feature and may move some of them, so a task names the element as well as the
+line.
 
 ## R1. One card, one outcome, one state: three shared shapes
 
@@ -147,8 +148,8 @@ pending button.
   plus 019's `inert`, the document listeners, `onBlur`, the path check. Its `max-height` is the
   viewport less the banner and margins with `overflow-y: auto` (FR-023). 019's entrance and exit
   apply unchanged because the element and its `[hidden]` toggle are the same.
-- The panel's StatusRegion for «Ви вийшли» (`SessionMenu.tsx:221-223`) and `MenuButton`'s
-  (`MenuButton.tsx:64-68`) are removed: the site message (R9) says it once for both.
+- The panel's StatusRegion for «Ви вийшли» (`SessionMenu.tsx:224-226`) and `MenuButton`'s
+  (`MenuButton.tsx:65-69`) are removed: the site message (R9) says it once for both.
 - `NavDrawer`: `.nav-drawer__account` moves directly under `.nav-drawer__top`; signed in it holds
   the who row and `AccountLinks`; signed out, one line («Увійдіть, щоб слухати книжки й зберігати,
   де ви зупинилися.»), `Увійти` primary and `Створити обліковий запис`. `DrawerLink` for `/library`
@@ -212,17 +213,29 @@ not "what did I listen to", and cannot do notes at all); a combined `/api/accoun
   notice is `signedOut` if `cause === 'signOut'` and `expired` otherwise; any `signedIn` result
   clears it. `useSignOut` passes `cause: 'signOut'`. No timer (spec Clarifications): the existing
   401 paths (`library.tsx:109`, `SavedBooksProvider.tsx:159`, `HistoryProvider.tsx:196,235`,
-  `NotesProvider.tsx:165`, `PlayerProvider.tsx:777`) already call `refresh()`, which is exactly
+  `NotesProvider.tsx:165`, `PlayerProvider.tsx:776`) already call `refresh()`, which is exactly
   "a request the page makes anyway".
 - `SiteMessage` (`frontend/src/components/SiteMessage.tsx`), rendered in `root.tsx` directly after
   `<Player />`: the text, the action link (`/sign-in?returnTo=<path+search>` plus `&reason=expired`
   for the expired one; `Увійти знову` for signed out), and «Сховати повідомлення» (an icon button
   with that name). Its text sits in an always-present polite `StatusRegion` inside it, so it is
   announced once. It goes on dismiss, on a change of address and on sign-in; if focus was inside,
-  focus goes to the main heading through `focusMainHeading`, moved from `player/Player.tsx:681` to
+  focus goes to the main heading through `focusMainHeading`, moved from `player/Player.tsx:711` to
   `frontend/src/components/focusMainHeading.ts` and imported by both.
-- Its look is the closing message's: the rule `.player-closed` in `player.css` becomes `.player-closed,
-  .site-message` for the box. When the bar is up, the message sits above it
+- Its look and its motion are the closing message's as 019 built them (`player.css:1278-1345`,
+  `Player.tsx:100-116,236-281`). Every rule written for `.player-closed` becomes `.player-closed,
+  .site-message`: the box (with `--border-structural`, not `--border-control`), the entrance
+  (`@starting-style`, `--duration-panel`, `--ease-enter`, `--rise-small`), the exit
+  (`[data-leaving]`, `--duration-panel-exit`, `--ease-exit`) and the forced-colours edge; the text
+  takes `.player-closed__text`'s rule and the close button `.player-closed__hide`'s. `SiteMessage`
+  drives the exit exactly as `Player` does: it keeps the last notice it showed (`shownNotice`),
+  calls `usePresence(notice !== null, ref)` from `frontend/src/motion/presence.tsx`, renders while
+  `present`, and while `leaving` is `inert` with `data-leaving="true"`; focus and the live region
+  change at the press, never after the picture (019 FR-002, FR-003). With motion off (the suite's
+  default) it unmounts in the same render. Like the closing message (which leads with `CheckIcon`)
+  it leads with an icon, `aria-hidden`: `SignOutIcon` for signed out, `ClockIcon` for an ended
+  session. Its action and close button are wrapped in one `.site-message__end` (`display: flex`,
+  `margin-inline-start: auto`) so they wrap to the next line together, never apart. When the bar is up, the message sits above it
   (`:root:has(.player) .site-message { bottom: calc(var(--player-bar) + var(--space-4)); }`), and
   `useKeepContentAboveTheBar` (018) keeps the page's end reachable under it. `Player.tsx` drops its
   own notice when the session notice appears (one line beside its existing "a book that starts
@@ -273,13 +286,13 @@ flex row with `flex-wrap: wrap`, which wraps below 360px of card content without
 
 ## R12. The audit: every small surface
 
-| Surface | Where (018 tree) | Decision |
+| Surface | Where (019 tree) | Decision |
 | --- | --- | --- |
-| Avatar panel | `components/SessionMenu.tsx:175-212` | FR-020 to FR-023, R7 |
-| «Ви вийшли» in the banner | `components/SessionMenu.tsx:221-223` | removed; FR-034, R9 |
-| «Ви вийшли» after the drawer | `components/MenuButton.tsx:64-68` | removed; FR-034, R9 |
-| Drawer's account block | `components/NavDrawer.tsx:190-246` | FR-024, R7 |
-| Drawer's «Моя бібліотека» row | `components/NavDrawer.tsx:154-158` | removed (in the account card) |
+| Avatar panel | `components/SessionMenu.tsx:178-215` | FR-020 to FR-023, R7 |
+| «Ви вийшли» in the banner | `components/SessionMenu.tsx:224-226` | removed; FR-034, R9 |
+| «Ви вийшли» after the drawer | `components/MenuButton.tsx:65-69` | removed; FR-034, R9 |
+| Drawer's account block | `components/NavDrawer.tsx:270-324` | FR-024, R7 |
+| Drawer's «Моя бібліотека» row | `components/NavDrawer.tsx:234-238` | removed (in the account card) |
 | Sign-in | `routes/sign-in.tsx:110-176` | FR-010 to FR-013 |
 | Session not kept message | `routes/sign-in.tsx:153-159` | kept, in the message box (FR-003) |
 | Registration and its sent state | `routes/register.tsx:70-166` | FR-014, FR-015 |
@@ -302,9 +315,9 @@ flex row with `flex-wrap: wrap`, which wraps below 360px of card content without
 | Library error | `routes/library.tsx:145-151` | FR-038 |
 | Loading states | `components/LoadingState.tsx:11`, `routes/library.tsx:58,142`, `routes/catalogue.tsx:102` | out of scope: 020 |
 | Save toggle's status | `library/SaveToggle.tsx:126` | out of scope: a polite line beside the toggle, 008 |
-| Player tab empty states, note and history problems | `history/HistoryTab.tsx:20-35`, `notes/NoteList.tsx:403,462,469`, `notes/NoteSheet.tsx:352`, `notes/MomentEditor.tsx:320`, `history/ClearHistory.tsx:103` | out of scope: 018's player |
+| Player tab empty states, note and history problems | `history/HistoryTab.tsx:20-35`, `notes/NoteList.tsx:404,463,470`, `notes/NoteSheet.tsx:370`, `notes/MomentEditor.tsx:320`, `history/ClearHistory.tsx:103` | out of scope: 018's player |
 | Note saved after the session ended | `notes/SessionEnded.tsx:56-85` | out of scope: 013, inside the sheet; its own alert stays (FR-035) |
-| Closing message | `player/Player.tsx:223-258` | out of scope; shares its look with the site message (R9) |
+| Closing message | `player/Player.tsx:236-281` | out of scope; shares its look with the site message (R9) |
 | About, landing | `routes/about.tsx`, `routes/landing.tsx` | out of scope |
 
 ## R13. The error page
@@ -363,11 +376,37 @@ mark), drawn like the others (24 viewBox, stroke 2, round caps).
 
 ## R16. What 019 and 020 give, and what this feature must not redo
 
-- 019: the panel's and the drawer's entrance and exit, `inert` on a closed panel, transitions on
-  buttons, chips and tabs (`--duration-state`), the off switch. This feature adds no `transition`,
-  `animation` or duration of its own; the new chips, rows and buttons pick up 019's zero-specificity
-  transition rule by being buttons and links.
-- 020: the pending state of a submitting button, skeletons and reserved places. The account and
-  feedback buttons use 020's pending state (whatever 020 names it; the task reads 020's plan first).
-  If 020 is not merged when this is implemented, the buttons keep `disabled` as today and the
-  pending look is left to 020.
+- 019 (implemented, `feature/motion` at `ba0b6e3`): the panel's fade (`hidden` plus `inert`,
+  `SessionMenu.tsx:178`), the drawer's slide through `<Leaving>` (`MenuButton.tsx:57-63`) and
+  `useLeaving()` in `NavDrawer`, the closing message's rise and sink, the state transition rule
+  `:where(button, a, summary, label.chip, [role='tab'])` and the press scale list in `base.css`
+  (`.session-menu__panel button` among them), the tokens in `tokens.css` and the off switch
+  (`MOTION_OFF_QUERY` in `motion/motion.ts`, which zeroes every duration). The page cross-fade
+  was dropped from 019 (`docs/BACKLOG.md`), so no route change here fades either. This feature
+  adds no `transition`, `animation`, keyframe or duration token of its own. Three places touch
+  019's rules, and only by extending a selector: `label.feedback__option` joins the `:where(...)`
+  list in `base.css` (the feedback chips are not `.chip`, which is the player's speed chip with
+  its own face and must not be borrowed); `.site-message` joins every `.player-closed` rule (R9);
+  and the panel's rows, being links and a button, take the state rule as they are. The press
+  scale stays on `.session-menu__panel button` only, so «Вийти» shrinks on press as today and the
+  links do not.
+- 019's tests that this feature's changes reach: `motion.spec.ts` «fades in, and is out of reach
+  at once while it fades out» tabs three times to leave the panel, which today holds two
+  controls; the new panel holds five, so the test tabs out by pressing Tab until focus is outside
+  `.session-menu__panel` (at most six presses) rather than a fixed three. «the closing message
+  rises, sinks …» stays as it is, and a sibling test proves the same for `.site-message`. The
+  drawer tests address `dialog.nav-drawer` and `.nav-drawer__close`, which this feature keeps.
+- 020 (specified and planned in `specs/020-loading-states`, tasks at `5857d57`): `PendingButton`
+  and `usePendingAction` (`frontend/src/loading/PendingButton.tsx`, 020 R10) already replace the
+  submit buttons of sign-in, registration, forgot and new password, confirmation's resend and
+  feedback, with `aria-disabled` while pending and the pending words announced through the form's
+  existing `StatusRegion`. This feature restyles those buttons (`--action` pill) and keeps them
+  `PendingButton`s with 020's words; it moves nothing 020 put in place. The new library views use
+  020's pieces for their first read rather than a sentence: `useWaiting(status === 'loading',
+  { announce: 'Завантажуємо історію…' | 'Завантажуємо нотатки…' })` and, while the view is
+  `waiting`, `ListRowsSkeleton({ count: 6, variant: 'history' })` or `SectionSkeleton`-like note
+  groups built from `ListRowsSkeleton({ variant: 'note' })` (`frontend/src/loading/Skeleton.tsx`,
+  020 R4); «Показати ще» is a `PendingButton` with «Завантажуємо…». 020's `holdPersonalReads` test
+  helper already matches `**/api/account/listening-history**` and `**/api/account/notes**`, so it
+  holds the two new reads too. If 020 is not merged when this is implemented, implement 020 first:
+  021 depends on it.

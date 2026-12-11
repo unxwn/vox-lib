@@ -24,7 +24,9 @@ Canvas: `SignIn021`, `Register021`, `PhoneSignIn021`, `PhoneRegister021`.
 ## 2. Fields
 
 - Label above the field, `--text`, weight 600. Hint under the label, muted, `--text-sm`.
-- Input as today (`.field__input`), plus for a password `.field__control` with the reveal button
+- Input (`.field__input`), restyled for every form on the site: 3rem tall, `--surface-sunk` fill (was
+  `--surface-raised`), `--border-control` edge, `--radius-lg` (was `--radius-sm`); rejected as today
+  (2px `--danger` edge). Plus, for a password, `.field__control` with the reveal button
   inside the end of the box: 44 by 44, transparent, `--text-muted` icon, `--text` when pressed;
   `aria-label="Показати пароль"`, `aria-pressed="false|true"`, `EyeIcon` / `EyeOffIcon`.
 - Error under the field: `WarningIcon` (16px, `aria-hidden`) and «Помилка: <reason>» in `--danger`,
@@ -231,7 +233,8 @@ Card `--feedback-card` wide, as §1. `h1` «Напишіть нам» (focus on 
 Kind group: `fieldset` with `legend` «Про що ви пишете?», `aria-describedby` the description line.
 Three chips in a row (radios laid over them): «Ідея», «Побажання», «Скарга»; checked: `--action`
 fill, `--on-action` text, a `CheckIcon` before the word; unchecked: `--surface-sunk`, edge
-`--border-control`, `--text`. Description under the chips, muted: the chosen kind's line (data-model).
+`--border-control`, `--text`. Chip inline padding `--space-3` (`--space-2` before the check), gap
+`--space-2`, so the three fit one row at 360px with the card padding of a phone (`--space-4`). Description under the chips, muted: the chosen kind's line (data-model).
 
 Fields by kind as 007, with the book request's title label «Яку книжку ви хочете почути?». Reply
 address, privacy note, then primary «Надіслати повідомлення» (full width below 40em). Form message
@@ -246,9 +249,12 @@ Canvas: `Feedback021` (idea), `PhoneFeedback021` (Побажання), `PhoneFee
 
 ## 13. Site message (`SiteMessage`)
 
-The closing message's box (`.player-closed` look): `--surface-raised`, `--border-control`,
-`--radius-lg`, `--shadow-region`, centred above the bottom edge (above the bar when there is one).
-Content: text, action link (secondary pill), «Сховати повідомлення» (icon button, `CloseIcon`).
+The closing message's box and motion (`.player-closed` as 019 built it): `--surface-raised`,
+`--border-structural`, `--radius-lg`, `--shadow-region`, centred above the bottom edge (above the bar
+when there is one); it rises in and sinks out as the closing message does, and appears and goes at
+once with motion off. Content: an icon (`aria-hidden`; `SignOutIcon` for signed out, `ClockIcon`
+for an ended session), text, action link (secondary pill), «Сховати повідомлення» (icon button, `CloseIcon`). The
+action and the close button sit together at the end and wrap to the next line as one group, never apart.
 
 | Notice | Text | Action |
 | --- | --- | --- |
@@ -281,7 +287,7 @@ existing states:
 | catalogue page that does not exist | Такої сторінки немає |
 | any load error | the existing first sentence, e.g. «Не вдалося завантажити каталог.» |
 | search page that does not exist | Такої сторінки немає |
-| search with no results | Нічого не знайдено |
+| search with no results | Нічого не знайдено | (actions: «Переглянути каталог», «Попросіть її додати» to the book request)
 | library signed out | Увійдіть, щоб побачити свою бібліотеку |
 | library section empty | Поки порожньо |
 
