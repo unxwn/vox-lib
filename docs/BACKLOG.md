@@ -10,18 +10,19 @@ Agreed 2026-12-06: done once, on real devices, after the planned features are in
 feature. VoiceOver on iOS and TalkBack on Android, each journey recorded in that feature's
 `manual-verification.md`.
 
-| Feature              | Open tasks                                                                                   |
-| -------------------- | -------------------------------------------------------------------------------------------- |
-| 001 browse catalogue | T037, T051, T062                                                                             |
-| 002 user accounts    | T052, T063, T079, T092, T099                                                                 |
-| 003 visual identity  | T025                                                                                         |
-| 005 audio playback   | T082 (the passes T078 wrote down)                                                            |
-| 006 site redesign    | no task yet: cards, book hero and progress, player settings sheet, avatar menu, phone search |
-| 007 feedback form    | `specs/007-feedback-form/manual-verification.md`: screen readers, a real reply, AutoFill     |
-| 008 personal library | `specs/008-personal-library/quickstart.md` "Manual pass": the save toggle, the library, home |
-| 009 sleep timer      | `specs/009-sleep-timer/manual-verification.md`: locked screen, then screen readers           |
-| 015 volume and close | `specs/015-player-volume-close/manual-verification.md`: VoiceOver, TalkBack, a real iPad     |
-| 016 chapter titles   | `specs/016-chapter-titles/manual-verification.md`: VoiceOver, TalkBack                       |
+| Feature              | Open tasks                                                                                     |
+| -------------------- | ---------------------------------------------------------------------------------------------- |
+| 001 browse catalogue | T037, T051, T062                                                                               |
+| 002 user accounts    | T052, T063, T079, T092, T099                                                                   |
+| 003 visual identity  | T025                                                                                           |
+| 005 audio playback   | T082 (the passes T078 wrote down)                                                              |
+| 006 site redesign    | no task yet: cards, book hero and progress, player settings sheet, avatar menu, phone search   |
+| 007 feedback form    | `specs/007-feedback-form/manual-verification.md`: screen readers, a real reply, AutoFill       |
+| 008 personal library | `specs/008-personal-library/quickstart.md` "Manual pass": the save toggle, the library, home   |
+| 009 sleep timer      | `specs/009-sleep-timer/manual-verification.md`: locked screen, then screen readers             |
+| 015 volume and close | `specs/015-player-volume-close/manual-verification.md`: VoiceOver, TalkBack, a real iPad       |
+| 016 chapter titles   | `specs/016-chapter-titles/manual-verification.md`: VoiceOver, TalkBack                         |
+| 018 player redesign  | `specs/018-player-redesign/manual-verification.md`: VoiceOver, TalkBack, iOS Safari focus ring |
 
 ## Technical debt and checks
 
@@ -204,6 +205,33 @@ Before the demonstration to Залізняк:
   усе швидко запрацювало і він міг затестувати. Інструкція: `docs/DEPLOYMENT.md`, крок 5 і
   «Add or change a book» (інструмент `upload-recordings`). Пройти це один раз заздалегідь, на
   пробних файлах.
+- Знати, як пояснити, чи сайтом узагалі користуються, поки окремої статистики немає (пункт
+  «Statistics» вище). Пройти це один раз самому перед показом.
+  - **Прослуховування вже є в базі.** Аудіо віддається тільки після входу, тож кожне слухання
+    прив'язане до акаунта: `accounts.created_at` (реєстрації), `listening_events` (хто, яку
+    книжку, коли й скільки секунд, тобто історія з 012), `listening_positions` (де зупинились,
+    `updated_at`), `saved_books`, `book_notes`, `feedback_messages`. Запит пишеться в SQL Editor
+    Neon. Обмеження: подія живе 90 днів (`HistoryLimits.RetentionDays`), а очищена людиною
+    історія книжки зникає. Приклад, хвилини слухання за книжками за 30 днів:
+
+    ```sql
+    select b.title, count(distinct e.account_id) as listeners,
+           round(sum(e.duration_seconds) / 60.0) as minutes
+    from listening_events e join books b on b.id = e.book_id
+    where e.occurred_at > now() - interval '30 days'
+    group by b.title order by minutes desc;
+    ```
+
+  - **Відвідування без входу в базі не видно**, бо сторінки каталогу готуються заздалегідь і
+    віддаються без неї. Їх видно на Fly.io: Metrics (Grafana: кількість запитів, коди відповідей)
+    і `fly logs` (лише 7 днів). У Cloudflare R2 видно кількість читань і трафік окремо для
+    обкладинок і аудіо.
+  - **Навантаження на базу (compute hours у Neon) поганий показник**: базу будить і щогодинний
+    Wake, а перегляд каталогу її майже не торкається. Хіба що як грубий сигнал «щось відбувається».
+  - **Brevo** показує, скільки надіслано листів (підтвердження реєстрації, відновлення пароля).
+  - **Чого не видно взагалі**: унікальних відвідувачів, звідки вони прийшли, скільки часу
+    провели на сторінці. Для цього потрібна своя система подій або аналітика без cookies
+    (Plausible, Umami), яку свідомо не ставили, щоб сайт не світився і не стежив за людьми.
 
 ## Questions to answer
 
