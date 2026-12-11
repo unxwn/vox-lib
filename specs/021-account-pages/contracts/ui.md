@@ -208,14 +208,14 @@ History: `h2` per day («Сьогодні», «Вчора», «5 грудня»)
 card (`--surface`) with a 40px cover (`aria-hidden`), the book title (`--heading`, the stretched
 link to `/books/<slug>#chapter-<n>`), the entry text from 012 (`entryParts`, through `Separated`),
 and the time line (`whenLine`). «Показати ще» secondary under the list. Empty: `StatePanel` mark
-`empty`, «Історія порожня», «Тут з’явиться, що й коли ви слухали: на цьому пристрої та на інших.»,
+`history`, «Історія порожня», «Тут з’явиться, що й коли ви слухали: на цьому пристрої та на інших.»,
 action «Перейти до каталогу».
 
 Notes: a `section` per book, `h2` the book title as a link to `/books/<slug>#notes` with the count
 badge (`aria-hidden`; the link's name is the title, the count is said by a visually hidden «,
 нотаток: N» outside the link, never an `aria-label`), a 40px cover; an `<ol>` of notes, each with
 the moment as a pill link («Розділ 3 · 12:40», heard «Розділ 3, 12:40», to the chapter) and the text.
-«Показати ще» under the list. Empty: «Нотаток поки немає», «Нотатки пишуть у програвачі: натисніть
+«Показати ще» under the list. Empty (mark `note`): «Нотаток поки немає», «Нотатки пишуть у програвачі: натисніть
 «Нотатка» під час прослуховування, і вона з’явиться тут.», «Перейти до каталогу».
 
 Signed out (both): `StatePanel` mark `account`, «Увійдіть, щоб побачити свою бібліотеку», the
@@ -287,7 +287,7 @@ existing states:
 | catalogue page that does not exist | Такої сторінки немає |
 | any load error | the existing first sentence, e.g. «Не вдалося завантажити каталог.» |
 | search page that does not exist | Такої сторінки немає |
-| search with no results | Нічого не знайдено | (actions: «Переглянути каталог», «Попросіть її додати» to the book request)
+| search with no results (mark `search`) | Нічого не знайдено | (actions: «Переглянути каталог», «Попросіть її додати» to the book request)
 | library signed out | Увійдіть, щоб побачити свою бібліотеку |
 | library section empty | Поки порожньо |
 

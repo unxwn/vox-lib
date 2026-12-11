@@ -15,10 +15,11 @@ line.
   registration benefits, FR-014). Width `--account-card` (28rem) centred in the column; the aside
   sits beside it at 64em and wider, under it below.
 - `Outcome` (`frontend/src/account/Outcome.tsx`): a screen's result (FR-002). Props: `mark`
-  (`success | mail | info | problem`), `heading`, `headingRef`, `children`, `primary` (one link or
+  (`success | mail | info | problem | working`, the last a still progress arc for the confirmation's
+  `working` phase), `heading`, `headingRef`, `children`, `primary` (one link or
   button), `secondary` (links). Used by the account screens and by the feedback sent state.
 - `StatePanel` (`frontend/src/components/StatePanel.tsx`): an empty, error or signed-out region
-  (FR-038). Props: `mark` (`empty | problem | account`), `title`, `children`, `actions`, `role`.
+  (FR-038). Props: `mark` (`empty | problem | account | search | history | note`), `title`, `children`, `actions`, `role`.
   `EmptyState` and `ErrorState` keep their names and props and become thin wrappers over it, so
   their call sites change only where research R12 says.
 
@@ -35,7 +36,8 @@ focus and live-region role).
 
 **Decision**: each mark is a 3.5rem circle (`--mark-size`) of `--badge-listen` holding a 1.75rem
 stroke icon in `--badge-listen-text` (success: a check; mail: an envelope; info: an «i»; empty: an
-open book; account: a person), except `problem`, which is a circle of `--surface-raised` with a
+open book; account: a person; search: the search glass; history: the clock arrow; note: the
+note; working: a still arc of a ring, never animated, since 021 adds no motion), except `problem`, which is a circle of `--surface-raised` with a
 `--danger` edge and a `WarningIcon` in `--danger`. The shape of the icon says the kind; the
 heading says it in words. Every mark is `aria-hidden` and holds no text node.
 
@@ -220,7 +222,8 @@ not "what did I listen to", and cannot do notes at all); a combined `/api/accoun
   `<Player />`: the text, the action link (`/sign-in?returnTo=<path+search>` plus `&reason=expired`
   for the expired one; `Увійти знову` for signed out), and «Сховати повідомлення» (an icon button
   with that name). Its text sits in an always-present polite `StatusRegion` inside it, so it is
-  announced once. It goes on dismiss, on a change of address and on sign-in; if focus was inside,
+  announced once. It goes on dismiss, on a change of address made after it appeared (a read that fails during a
+  navigation keeps its message) and on sign-in; if focus was inside,
   focus goes to the main heading through `focusMainHeading`, moved from `player/Player.tsx:711` to
   `frontend/src/components/focusMainHeading.ts` and imported by both.
 - Its look and its motion are the closing message's as 019 built them (`player.css:1278-1345`,
@@ -283,7 +286,8 @@ over each row; `.feedback__option` becomes a pill (`--target-min` tall, `--borde
 word, so the state is a shape too). The description is a `<p id>` after the chips, referenced by
 the fieldset's `aria-describedby`. The book request's title label becomes «Яку книжку ви хочете
 почути?». The sent state moves to `Outcome` with the kind's sentence (FR-032). The chips row is a
-flex row with `flex-wrap: wrap`, which wraps below 360px of card content without shrinking text.
+flex row with `flex-wrap: wrap`, sized (contracts/ui.md §12) so the three share one row in a
+viewport 360px wide and wrap below that without shrinking text (FR-029).
 
 ## R12. The audit: every small surface
 

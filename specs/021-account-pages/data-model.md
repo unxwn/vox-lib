@@ -117,7 +117,7 @@ renders its signed-out state.
 
 - `frontend/src/account/initials.ts`: `initialsOf(email: string): string`. Part before the last
   «@» (the whole string if none); first letter or digit (`/[\p{L}\p{N}]/u`), else the first
-  character; then, after the first `.`, `_`, `-` or `+` in that part, the next letter or digit if
+  character; then, after the first `.`, `_` or `-` in that part (the three the spec's Clarifications name), the next letter or digit if
   any; upper-cased with `'uk'`. At most two characters.
 - `frontend/src/account/fieldChecks.ts`: `checkAddress(value): string | undefined` (the sentence
   or nothing), `passwordShortBy(value, minimumLength): number`, `symbolsWord(count): string`

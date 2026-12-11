@@ -122,8 +122,8 @@ again), never through the form in a loop, and the API is restarted before a full
   `account.css`: `mark` (`success | mail | info | problem | working`), `heading`, `headingRef`,
   `headingLevel` (default 1), `children`, `primary`, `secondary`; the mark is a `--mark-size` circle
   (`--badge-listen` with the icon in `--badge-listen-text`; `problem` is `--surface-raised` with a
-  `--danger` edge and `WarningIcon` in `--danger`; `working` is an `aria-hidden` ring drawn in SVG
-  that does not spin under 019's off switch), `aria-hidden`, no text node. Screens: `CheckMail021`,
+  `--danger` edge and `WarningIcon` in `--danger`; `working` is an `aria-hidden` still arc of a ring drawn in SVG,
+  never animated: 021 adds no motion, R16), `aria-hidden`, no text node. Screens: `CheckMail021`,
   `Confirm021`
 - [ ] T013 [P] `StatePanel` (R1, contracts/ui.md §14) in `frontend/src/components/StatePanel.tsx`
   and CSS in `frontend/src/styles/catalogue.css` beside `.state`: `mark` (`empty | problem |
@@ -201,7 +201,9 @@ again), never through the form in a loop, and the API is restarted before a full
   бібліотеку» whose «Увійти» carries `returnTo` the view; a routed 500 for each read shows the
   failed state and «Спробувати ще раз» reads again; an account with nothing shows the empty
   states; axe with no critical or serious finding and no unchecked contrast at 1440 and 390; no
-  sideways scroll at 320
+  sideways scroll at 320; and, with both reads routed to a two-page answer (the first with `next`
+  or `hasMore: true`), «Показати ще» appends the second page and focuses its first new entry, and is
+  gone when nothing is left
 - [ ] T025 [US2] Routes in `frontend/src/routes.ts`: `route('library/history',
   'routes/library-history.tsx')` and `route('library/notes', 'routes/library-notes.tsx')` beside
   `library` (not prerendered: leave `frontend/scripts/catalogue-paths.mjs` alone). Trails in
@@ -248,7 +250,9 @@ again), never through the form in a loop, and the API is restarted before a full
   `aria-current="page"` and «Моя бібліотека» is not; the whole panel's box is inside the viewport
   at 1024 by 768; a 60-character address wraps inside the panel and nothing scrolls sideways at
   320; with the window 500px tall the panel scrolls inside itself; «Вийти»'s colour equals `--text`;
-  following each quick link closes the panel and lands on its view; axe with the panel open, with
+  following each quick link closes the panel and lands on its view; from a book page, the library,
+  the history and the notes are each reached in two presses at 1440 (avatar, item) and three at 390
+  («Меню», item, counted as presses) (SC-003); axe with the panel open, with
   `signed-in.spec.ts`'s `elmPartiallyObscuring` allowance and the panel's pairs measured from
   computed style as that spec does
 - [ ] T031 [US1] `AccountLinks` (R7) in `frontend/src/account/AccountLinks.tsx` and CSS in
@@ -395,8 +399,8 @@ again), never through the form in a loop, and the API is restarted before a full
   (`shownNotice`, `usePresence(notice !== null, ref)`, render while `present`, `inert` and
   `data-leaving="true"` while `leaving`), the icon (`SignOutIcon` or `ClockIcon`, `aria-hidden`), the
   text in an always-present polite `StatusRegion`, `.site-message__end` holding the action link and
-  «Сховати повідомлення» (icon button, `CloseIcon`); Escape dismisses; a change of `location.key`
-  dismisses; focus inside a message that goes moves through `focusMainHeading`. In
+  «Сховати повідомлення» (icon button, `CloseIcon`); Escape dismisses; a change of `location.key` after the notice appeared dismisses it
+  (compare the key held when it appeared, so a read failing during a navigation keeps its message); focus inside a message that goes moves through `focusMainHeading`. In
   `frontend/src/player/Player.tsx` drop the closing message when a session notice appears (beside
   the rule for a book that starts again). Screen: `Messages021`
 - [ ] T050 [US6] CSS in `frontend/src/styles/player.css`: add `.site-message` to every
@@ -450,8 +454,10 @@ updated `addresses`, `library`, `search`, `catalogue` specs.
 
 - [ ] T057 [P] `frontend/tests/a11y/pages.ts`: add every new screen state to `PAGES_IN_SCOPE`
   (`/library/history`, `/library/notes`, the check-mail outcome, each confirmation outcome that can
-  be reached without mail, the 404) so `contrast.spec.ts`, `high-contrast.spec.ts` and the target
-  size checks cover them; run those specs
+  be reached without mail, the 404) so `contrast.spec.ts`, `high-contrast.spec.ts`, `target-size.spec.ts` and
+  `typography.spec.ts` cover them; in `frontend/tests/a11y/page-column.spec.ts` add a describe that
+  opens each of the account, feedback, library view and 404 entries at 320 by 640 and asserts
+  `document.documentElement.scrollWidth <= clientWidth` (FR-041, SC-006); run those specs
 - [ ] T058 [P] Forced colours and more contrast (FR-043): in `high-contrast.spec.ts` add the checked
   chip, the current panel row, the met rule and the site message under `forced-colors: active`
   (each drawn with a system colour edge or fill) and `prefers-contrast: more`
