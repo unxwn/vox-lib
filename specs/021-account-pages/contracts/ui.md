@@ -81,7 +81,7 @@ sentence, then secondary «Надіслати лист ще раз»; after it, 
 sentence with the time); session not kept (today's sentence); unreachable («Не вдалося зв’язатися
 із сервером. Перевірте з’єднання та спробуйте ще раз.»).
 
-Signed in on arrival (§9 outcome, mark `info`): «Ви вже увійшли», «Ви увійшли як <address>.»,
+Signed in on arrival (§8 outcome, mark `info`): «Ви вже увійшли», «Ви увійшли як <address>.»,
 primary «Моя бібліотека», secondary button «Увійти з іншою адресою» (shows the form, focus to the
 address field).
 

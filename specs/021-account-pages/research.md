@@ -40,7 +40,8 @@ open book; account: a person), except `problem`, which is a circle of `--surface
 heading says it in words. Every mark is `aria-hidden` and holds no text node.
 
 The 404's large numeral (FR-037) is inline SVG `<text>` in `--font-display`, `aria-hidden`, filled
-`--surface-raised` with a `--border-control` stroke, at `--text-numeral` (7.5rem). Inline SVG
+`--action` (the site's violet, decoration only, so no contrast pair applies), at `--text-numeral`
+(7.5rem). Inline SVG
 reaches the page's webfonts (CLAUDE.md: an SVG referenced as an image does not), and axe does not
 measure text inside an `<svg>`, so the decoration cannot turn a contrast result incomplete.
 

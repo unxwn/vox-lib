@@ -507,7 +507,7 @@ screen on the canvas.
   повідомлення» across the card's width on a phone.
 - **FR-032**: The sent state MUST use the outcome shape with a success mark: «Дякуємо! Повідомлення
   надіслано», a sentence naming what was received for the kind («Ми отримали вашу ідею.», «Ми
-  записали ваше побажання: „<назва>“.», «Ми отримали вашу скаргу і розберемося.»), the reply sentence
+  записали ваше побажання: „<назва>“.», «Ми отримали вашу скаргу й розберемося.»), the reply sentence
   of today, «Написати ще одне повідомлення» as primary and «Повернутися до каталогу».
 - **FR-033**: Every behaviour of 007 MUST hold unchanged.
 
@@ -528,8 +528,8 @@ screen on the canvas.
 **Small surfaces (US7)**
 
 - **FR-037**: The not-found page (and a book or author not found) MUST show a large «404» as
-  decoration, «<Що> не знайдено», a sentence, the search field, «До каталогу» as primary and «На
-  головну».
+  decoration, «<Що> не знайдено», a sentence, «До каталогу» as primary, «На головну», and
+  the search suggestions it offers today («Спробуйте пошукати»).
 - **FR-038**: Every empty, error and signed-out state listed in research.md MUST share one shape: a
   round mark (empty, problem or account), a short title, the existing sentence, and its actions as
   pill buttons, the retry being one. Their words stay unless research.md names a change.
