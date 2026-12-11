@@ -473,10 +473,12 @@ export type PlayerContextValue = {
   /**
    * Ends listening to the book (015 FR-015): stops, saves the place at once as
    * leaving the page does, ends the sleep timer and the way back, and removes
-   * the player. Returns what was said, for the message that shows it, or null
-   * when nothing was loaded. Only ever from a person's action.
+   * the player. Returns what was said, for the message that shows it, the book
+   * it was said of and the place kept for it (null when nothing was saved: no
+   * account), so the message can offer to continue (018 R14); or null when
+   * nothing was loaded. Only ever from a person's action.
    */
-  close: () => { text: string } | null
+  close: () => { text: string; book: BookDetail; place: ListeningPosition | null } | null
   /**
    * The place a book was closed at, for the rest of the visit, or null (015
    * FR-017). It wins over every read of the book's saved place until the book
@@ -1817,7 +1819,11 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
    * is said says "saved" only then, because with the session ended nothing is
    * sent, and the place queued when it ended is what the next sign-in sends.
    */
-  const close = useCallback((): { text: string } | null => {
+  const close = useCallback((): {
+    text: string
+    book: BookDetail
+    place: ListeningPosition | null
+  } | null => {
     const current = loaded.current
     const audio = audioRef.current
 
@@ -1853,17 +1859,17 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     })
     void history.flush()
 
+    let kept: ListeningPosition | null = null
+
     if (account !== null && place !== null) {
-      closedPlaces.current.set(current.book.slug, {
-        owner: account,
-        place: {
-          chapterPosition: place.chapterPosition,
-          offsetSeconds: place.offsetSeconds,
-          finished: finished.current,
-          updatedAt: new Date().toISOString(),
-          deviceId: null,
-        },
-      })
+      kept = {
+        chapterPosition: place.chapterPosition,
+        offsetSeconds: place.offsetSeconds,
+        finished: finished.current,
+        updatedAt: new Date().toISOString(),
+        deviceId: null,
+      }
+      closedPlaces.current.set(current.book.slug, { owner: account, place: kept })
     }
 
     unload()
@@ -1875,7 +1881,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
     announce(text)
 
-    return { text }
+    return { text, book: current.book, place: kept }
   }, [announce, applySleep, history, placeOf, recordNow, sync, unload])
 
   // The preview element is attached to its player once it exists. The player's
