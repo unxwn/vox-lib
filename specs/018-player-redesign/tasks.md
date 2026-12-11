@@ -375,7 +375,7 @@ measured on pixels; none under more contrast or forced colours.
 
 **Independent test**: spec US5.
 
-- [ ] T033 [US5] `frontend/tests/a11y/player-sheets.spec.ts`: for each of «Швидкість», «Таймер»,
+- [x] T033 [US5] `frontend/tests/a11y/player-sheets.spec.ts`: for each of «Швидкість», «Таймер»,
   «Крок» and «Нотатка»: opened by `click()`, focus is on the dialog's `h2` and
   `document.activeElement.matches(':focus-visible')` is false; a Tab then puts focus on the sheet's
   first control and `:focus-visible` is true; opened by focusing the item and pressing Enter, focus
@@ -385,22 +385,22 @@ measured on pixels; none under more contrast or forced colours.
   of the two boxes against the field's midpoint), nothing under the field at 25, «Від 1 хвилини до
   8 годин.» under it at 0, the field described by it only then, and the field's value text
   unchanged. Run it: it fails
-- [ ] T034 [US5] `frontend/src/player/PlayerSheet.tsx` (R11, data-model.md section 2): export
+- [x] T034 [US5] `frontend/src/player/PlayerSheet.tsx` (R11, data-model.md section 2): export
   `type SheetOpening` and `openedByOf(event)`; prop `openedBy?: SheetOpening` (default
   `'keyboard'`); in the opening effect focus `initialFocus` for `'keyboard'` and the title (`ref` on
   the `h2`, now `tabIndex={-1}`) for `'pointer'`; doc comment citing 018 FR-025 to FR-027 and why
   `detail` (Enter and Space click with 0, every pointer and a phone screen reader's double tap with
   1 or more)
-- [ ] T035 [P] [US5] Openers in `frontend/src/player/SpeedSheet.tsx` (dock item and bar pill),
+- [x] T035 [P] [US5] Openers in `frontend/src/player/SpeedSheet.tsx` (dock item and bar pill),
   `frontend/src/player/SleepTimerControl.tsx` and `frontend/src/player/PlayerSettings.tsx`:
   `open: boolean` becomes `opening: SheetOpening | null`, set with `openedByOf(event)` in `onClick`,
   passed as `openedBy`; `DockItem`'s `onClick` type widens to receive the event
-- [ ] T036 [P] [US5] `frontend/src/notes/NoteSheet.tsx`, `frontend/src/notes/NoteList.tsx`,
+- [x] T036 [P] [US5] `frontend/src/notes/NoteSheet.tsx`, `frontend/src/notes/NoteList.tsx`,
   `frontend/src/notes/MomentButton.tsx`: `compose(opener, restored?, openedBy?)` stores and passes
   `openedBy` (a restored draft passes none); `NoteDockItem` and the notes tab's button pass
   `openedByOf(event)`; `MomentButton`'s `onPress` receives the event and both callers pass
   `openedByOf(event)` to `MomentEditor`, which forwards it to `PlayerSheet`
-- [ ] T037 [US5] «Свій час» (R13, contracts/ui.md section 5) in
+- [x] T037 [US5] «Свій час» (R13, contracts/ui.md section 5) in
   `frontend/src/player/SleepTimerControl.tsx` and `player.css`: the wrapper becomes `<label
   className="timer-custom__field">` around the input (`size={Math.max(2, text.length)}`) and the
   unit; the readout renders only when invalid, and `aria-describedby` is set only then; CSS moves
@@ -408,7 +408,7 @@ measured on pixels; none under more contrast or forced colours.
   the input and the unit as one inline group, removes the input's own border, padding and
   `text-align: end`, and adds `field-sizing: content` to it. Remove `durationLabel`'s import if
   nothing else in the file uses it
-- [ ] T038 [US5] Existing specs that click a dock item, the notes tab's button or a moment button and
+- [x] T038 [US5] Existing specs that click a dock item, the notes tab's button or a moment button and
   then expect focus on a chip, a field or a slider (`player-sheets.spec.ts`,
   `player-settings.spec.ts`, `player-sleep-timer.spec.ts`, `notes.spec.ts`, `note-drafts.spec.ts`,
   `note-moments.spec.ts`, `player-controls.spec.ts`): where the test is about the keyboard path,

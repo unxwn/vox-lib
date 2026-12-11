@@ -173,7 +173,9 @@ test.describe('choosing the skip intervals, signed in', () => {
     })
     expect(last).toBe('Крок перемотки: назад 10 секунд, вперед 10 секунд')
 
-    await opener.click()
+    // By the keyboard: focus goes to the checked choice (a click leaves it on the title, 018 FR-025).
+    await opener.focus()
+    await page.keyboard.press('Enter')
     const dialog = sheet(page)
     await expect(dialog).toBeVisible()
     await expect(opener).toHaveAttribute('aria-expanded', 'true')
@@ -266,7 +268,8 @@ test.describe('choosing the skip intervals, signed in', () => {
     await expect(shownNumber(button(bar, 'Вперед на 30 секунд'))).toHaveText('30')
 
     const reopened = await expand(page)
-    await settingsButton(page).click()
+    await settingsButton(page).focus()
+    await page.keyboard.press('Enter')
     await expect(
       sheet(page)
         .getByRole('group', { name: 'Назад' })
@@ -391,7 +394,9 @@ test.describe('choosing the skip intervals, signed in', () => {
     await openBook(page)
     await startPlaying(page)
     await expand(page)
-    await settingsButton(page).click()
+    // By the keyboard, so focus is on a chip for the arrow key below (018 FR-025).
+    await settingsButton(page).focus()
+    await page.keyboard.press('Enter')
     await expect(sheet(page)).toBeVisible()
 
     const { violations } = await new AxeBuilder({ page }).analyze()

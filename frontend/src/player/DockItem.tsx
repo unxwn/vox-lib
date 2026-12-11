@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react'
+import { useLayoutEffect, useRef, type MouseEvent, type ReactNode, type RefObject } from 'react'
 import { CloseIcon } from '../components/icons'
 
 /**
@@ -38,7 +38,7 @@ export function DockItem({
   opens?: boolean
   expanded?: boolean
   pressed?: boolean
-  onClick: () => void
+  onClick: (event: MouseEvent<HTMLButtonElement>) => void
   buttonRef?: RefObject<HTMLButtonElement | null>
 }) {
   return (

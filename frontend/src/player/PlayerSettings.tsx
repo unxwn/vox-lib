@@ -1,7 +1,7 @@
 import { useId, useRef, useState } from 'react'
 import { SkipStepIcon } from '../components/icons'
 import { DockItem } from './DockItem'
-import { ChoiceChip, PlayerSheet } from './PlayerSheet'
+import { ChoiceChip, openedByOf, PlayerSheet, type SheetOpening } from './PlayerSheet'
 import { SKIP_CHOICES, type SkipIntervals } from './skipIntervals'
 import { usePlayer } from './usePlayer'
 
@@ -25,7 +25,7 @@ import { usePlayer } from './usePlayer'
  */
 export function SkipStepControl() {
   const { skipIntervals } = usePlayer()
-  const [open, setOpen] = useState(false)
+  const [opening, setOpening] = useState<SheetOpening | null>(null)
   const opener = useRef<HTMLButtonElement>(null)
 
   return (
@@ -36,20 +36,24 @@ export function SkipStepControl() {
         word={<span className="dock-item__word">Крок</span>}
         name={`Крок перемотки: назад ${skipIntervals.back} секунд, вперед ${skipIntervals.forward} секунд`}
         opens
-        expanded={open}
-        onClick={() => setOpen(true)}
+        expanded={opening !== null}
+        onClick={(event) => setOpening(openedByOf(event))}
       />
 
-      {open && <SkipStepSheet opener={opener} onClose={() => setOpen(false)} />}
+      {opening !== null && (
+        <SkipStepSheet opener={opener} openedBy={opening} onClose={() => setOpening(null)} />
+      )}
     </>
   )
 }
 
 function SkipStepSheet({
   opener,
+  openedBy,
   onClose,
 }: {
   opener: React.RefObject<HTMLElement | null>
+  openedBy: SheetOpening
   onClose: () => void
 }) {
   const { skipIntervals, setSkipIntervals } = usePlayer()
@@ -58,7 +62,13 @@ function SkipStepSheet({
   const firstGroup = useRef<HTMLInputElement>(null)
 
   return (
-    <PlayerSheet title="Крок перемотки" opener={opener} onClose={onClose} initialFocus={firstGroup}>
+    <PlayerSheet
+      title="Крок перемотки"
+      opener={opener}
+      onClose={onClose}
+      initialFocus={firstGroup}
+      openedBy={openedBy}
+    >
       <IntervalGroup
         legend="Назад"
         value={skipIntervals.back}
