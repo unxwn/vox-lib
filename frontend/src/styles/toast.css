@@ -22,10 +22,11 @@ body:has(.player:not([data-expanded])) [data-sonner-toaster][data-y-position='bo
   bottom: calc(var(--player-bar) + var(--space-4));
 }
 
-/* On a phone Sonner makes the stack the screen's width, less its margins. */
+/* On a phone the stack is held by its two insets, which Sonner sets from the mobile offset,
+   so its width is what they leave: a width of its own would push its right edge off the screen. */
 @media (max-width: 600px) {
   [data-sonner-toaster] {
-    width: 100%;
+    width: auto;
   }
 }
 
