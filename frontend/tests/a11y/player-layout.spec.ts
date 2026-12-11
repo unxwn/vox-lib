@@ -193,7 +193,7 @@ function tokenHeight(page: Page) {
  * when `sheetOpen` is set; the closed states measure the same text, and every
  * item in the sheet is still measured, with no exemption of its own.
  */
-async function contrastInRegion(page: Page, sheetOpen = false) {
+async function contrastInRegion(page: Page, sheetOpen = false, expanded = false) {
   const { violations, incomplete } = await new AxeBuilder({ page })
     .include(REGION)
     .withRules(['color-contrast'])
@@ -221,6 +221,18 @@ async function contrastInRegion(page: Page, sheetOpen = false) {
         nodes.map((node) => String(node.target[0])),
       )
     : nodes.map(() => false)
+  // The stage is on a scrim over the backdrop, which axe cannot read (018 R7): it is the one
+  // place in the region excused, and only while the view is open. player-contrast.spec.ts
+  // measures it on the rendered pixels. Everything else in the region still has to be computed.
+  const inStage = expanded
+    ? await page.evaluate(
+        (targets) =>
+          targets.map(
+            (target) => document.querySelector(target)?.closest('.player__stage') != null,
+          ),
+        nodes.map((node) => String(node.target[0])),
+      )
+    : nodes.map(() => false)
   const inSvg = (node: (typeof nodes)[number]) =>
     String(node.target.at(-1)).includes('.skip-icon__number') &&
     node.any.some((check) => ['imgNode', 'bgOverlap'].includes(check.data?.messageKey))
@@ -230,6 +242,7 @@ async function contrastInRegion(page: Page, sheetOpen = false) {
     incomplete: nodes
       .filter(
         (node, index) =>
+          !inStage[index] &&
           !inSvg(node) &&
           !(
             coveredBySheet[index] &&
@@ -326,7 +339,7 @@ test.describe('the player region', () => {
       // Zero incompletes as well as zero violations: a translucent bar over the
       // decorated ground would turn every result here into an incomplete, and a
       // count of violations alone would stay green while checking nothing.
-      expect(await contrastInRegion(page, timer === 'sheet')).toEqual({
+      expect(await contrastInRegion(page, timer === 'sheet', expanded)).toEqual({
         violations: [],
         incomplete: [],
         skipNumbers: [],
@@ -402,7 +415,7 @@ test.describe('the player region', () => {
 
       // Contrast is proved where axe and the browser agree on the colours.
       await page.emulateMedia({ forcedColors: 'none', contrast: 'more' })
-      expect(await contrastInRegion(page, timer === 'sheet')).toEqual({
+      expect(await contrastInRegion(page, timer === 'sheet', expanded)).toEqual({
         violations: [],
         incomplete: [],
         skipNumbers: [],
