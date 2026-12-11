@@ -72,6 +72,17 @@ feature. VoiceOver on iOS and TalkBack on Android, each journey recorded in that
 
 ## Operations
 
+- **Owner checks still open after the first release** (2026-12-10). Each is a task in
+  `specs/010-production-deployment/tasks.md` with its steps in that folder's `quickstart.md`; write
+  each result in `manual-verification.md` there.
+  - Cold start four more times over a week, with the machine `stopped` first (T037).
+  - The restore drill from a daily copy, and one point-in-time restore into a new Neon branch that is
+    then deleted (T056).
+  - The failed release drill and the rollback drill, timing the rollback (T057).
+  - The merge-to-`verify` time of the first five automatic releases (T058).
+  - A week of watching the machine stop when idle and the hourly Wake hold it (T061).
+  - After the first full month, compare the Fly.io, Neon and Cloudflare bills with the cost table
+    in `docs/DEPLOYMENT.md` (T062).
 - **Terraform or another infrastructure-as-code tool** for the Fly.io app, the Neon project, the R2
   buckets and tokens, and the Cloudflare DNS, which 010 sets up by hand from `docs/DEPLOYMENT.md`.
 - **Staging environment** on a subdomain, once there is a custom domain. It needs its own image,

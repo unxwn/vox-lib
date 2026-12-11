@@ -20,15 +20,15 @@ pull request.
 | Step                          | Guide estimate | Took | Unclear or wrong |
 | ----------------------------- | -------------- | ---- | ---------------- |
 | 1 Fly.io                      | 20 minutes     |      |                  |
-| 2 Neon                        | 25 minutes     |      |                  |
+| 2 Neon                        | 25 minutes     |      | Neon wraps the string in double quotes; they reached `VOXLIB_DB_CONNECTION` and the first release failed parsing it. The guide now says to drop them |
 | 3 Cloudflare R2               | 35 minutes     |      |                  |
 | 4 Brevo                       | 20 minutes     |      |                  |
 | 5 Recordings                  | 15 minutes     |      |                  |
-| 6 Fly.io secrets              | 15 minutes     |      |                  |
-| 7 GitHub                      | 20 minutes     |      |                  |
-| 8 The first release           | 25 minutes     |      |                  |
+| 6 Fly.io secrets              | 15 minutes     |      | An SMTP secret set with a stray character gave `535 Authentication failed`; setting the same values again fixed it. The guide now warns about pasted characters |
+| 7 GitHub                      | 20 minutes     |      | `BACKUP_DATABASE_URL` first held the quoted `Host=...` form, which `psql` refused. The guide now spells out the `postgresql://` form, with Neon's `require&channel_binding=require` instead of `verify-full` |
+| 8 The first release           | 25 minutes     |      | The package was public from the start (public repository), so the predicted pull failure never came; the real failure was the quoted connection string. `fly.toml` named the app in #99. Release output on success is only in `fly logs`. Guide corrected |
 | 9 Check everything once       | 20 minutes     |      |                  |
-| Whether Neon granted the role |                |      |                  |
+| Whether Neon granted the role |                |      | Accepted; the backup runs as `voxlib_backup` |
 
 The row about the role records whether `GRANT pg_read_all_data` was accepted; if not, the guide says
 which role the backup used instead.
@@ -39,20 +39,20 @@ Walk "The live site" in the quickstart with the owner.
 
 | Check                                                                       | Result |
 | --------------------------------------------------------------------------- | ------ |
-| `/health` shows the released sha                                            |        |
-| HSTS, content policy and framing headers on `/`                             |        |
-| `http://` answers `301` to `https://`                                       |        |
-| `/account` is `noindex`; `robots.txt` ends with the absolute `Sitemap:` line |        |
-| Cold start, five times over a week (seconds, then the warm request)         |        |
-| Forged `Fly-Client-IP`: the log shows the real address                      |        |
-| Registration with a real mailbox through Brevo, within 5 minutes            |        |
-| Playback, a seek into chapter 8, and the address refused after 16 minutes   |        |
+| `/health` shows the released sha                                            | 2026-12-10: `73f2cfb` (#99), then `879b3dd` released by itself after two Dependabot merges |
+| HSTS, content policy and framing headers on `/`                             | 2026-12-10: HSTS, CSP, `X-Frame-Options: DENY`, `nosniff`, Referrer-Policy and Permissions-Policy present |
+| `http://` answers `301` to `https://`                                       | 2026-12-10: `301` to `https://vox-lib.fly.dev/` |
+| `/account` is `noindex`; `robots.txt` ends with the absolute `Sitemap:` line | 2026-12-10: both as stated |
+| Cold start, five times over a week (seconds, then the warm request)         | 2026-12-10: 8.1 s, then 0.12 s (1 of 5) |
+| Forged `Fly-Client-IP`: the log shows the real address                      | 2026-12-10: logged under the real address, not `203.0.113.9` |
+| Registration with a real mailbox through Brevo, within 5 minutes            | 2026-12-10: arrived in the inbox, not spam, once the SMTP secrets were set again; confirmed |
+| Playback, a seek into chapter 8, and the address refused after 16 minutes   | 2026-12-10: the owner played the book and saw the address refused after its 15 minutes |
 
 ## 3. The drills (T056, T057, SC-003, SC-006, SC-013)
 
 | Drill                                                                                       | Result |
 | ------------------------------------------------------------------------------------------- | ------ |
-| Backup run by hand: green, one object in `vox-lib-backups/daily/`                           |        |
+| Backup run by hand: green, one object in `vox-lib-backups/daily/`                           | 2026-12-10: green once `BACKUP_DATABASE_URL` was corrected |
 | Restore drill: `count(*)` of `accounts` equals production's at the copy's time              |        |
 | Point-in-time restore into a new Neon branch, then the branch deleted                       |        |
 | Failed release (unknown credit on a throwaway branch): `deploy` fails naming the person; `/health` unchanged |        |

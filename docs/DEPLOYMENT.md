@@ -58,6 +58,9 @@ nothing is deployed yet; that is expected.
    `postgresql://<user>:<password>@ep-<name>.eu-central-1.aws.neon.tech/voxlib?sslmode=require`.
    If Neon shows two strings, the one whose host contains `-pooler` is the pooled one: take the
    other. The host may hold one more part, such as `ep-<name>.c-9.eu-central-1...`; copy it whole.
+   Neon may show the string inside double quotes, and may end it with `&channel_binding=require`:
+   the quotes are not part of it. Leave them out of every value below; a stray quote in a secret is
+   refused only later, as a format error from the first release or from `psql`.
 4. Rewrite it into the form the site reads, and keep it as `VOXLIB_DB_CONNECTION`:
 
    ```text
@@ -72,8 +75,10 @@ nothing is deployed yet; that is expected.
    GRANT pg_read_all_data TO voxlib_backup;
    ```
 
-   Keep `postgresql://voxlib_backup:<BACKUP_PASSWORD>@ep-<name>.eu-central-1.aws.neon.tech/voxlib?sslmode=verify-full`
-   as `BACKUP_DATABASE_URL`.
+   Keep `postgresql://voxlib_backup:<BACKUP_PASSWORD>@ep-<name>.eu-central-1.aws.neon.tech/voxlib?sslmode=require&channel_binding=require`
+   as `BACKUP_DATABASE_URL`: the host as in step 3, the role and password from this step, and the
+   `postgresql://` form, because the backup runs `psql`, which does not read the `Host=...` one. Do not
+   write `sslmode=verify-full` here: `psql` then looks for a certificate file the backup does not have.
 
 6. Still in the SQL Editor, check the Ukrainian collation the catalogue needs exists:
 
@@ -198,6 +203,10 @@ fly secrets set --stage --app <app> \
 ```
 
 Single quotes matter: the connection string contains `;`, which the shell would otherwise split on.
+Paste each value with nothing around it: no double quotes, no space or line break at the end. A
+secret that is wrong only by such a character looks set, and fails only when it is used: a mail
+secret, for example, as `535 Authentication failed` in `fly logs` while the site says the message was
+sent. Setting it again with the clean value fixes it.
 
 The first fifteen are required, and none has a fallback in production. A release that finds one empty
 stops before touching anything (exit code 2) and names it. `AllowedHosts` must be the site's host:
@@ -251,12 +260,18 @@ and never mailed, and the only sign is a warning in the log.
 2. Merging into `main` starts **Deploy** by itself when CI finishes (**Actions**, **Deploy**). If it
    did not start, use **Run workflow** on `main` with `revision` empty. The `build` job pushes the
    image to GitHub's registry.
-3. The first time, the image is private, so the `deploy` job fails to pull it. Open the repository's
-   **Packages**, `vox-lib`, **Package settings**, **Change visibility**, **Public**. The image holds
-   only what the public repository and the public site already show, and no secret.
+3. If the `deploy` job fails, read its log before anything else. When the image is private, it fails
+   to pull it: open the repository's **Packages**, `vox-lib`, **Package settings**, **Change
+   visibility**, **Public**. The image holds only what the public repository and the public site
+   already show, and no secret. In a public repository the package may be public already; then the
+   failure is elsewhere, most often a secret, and the log names it after `release:` (for example
+   `migrating failed ... Format of the initialization string`, which is `VOXLIB_DB_CONNECTION`). Fix it
+   with `fly secrets set --stage --app <app> NAME='value'`.
 4. Back on the run, **Re-run failed jobs**. `deploy` runs the release step (database tables, the
-   covers, the recordings check, then the catalogue; its output is in the job's log) and starts the machine;
-   `verify` waits for the new revision on `/health`, then requests the pages.
+   covers, the recordings check, then the catalogue) and starts the machine; `verify` waits for the
+   new revision on `/health`, then requests the pages. The job's log shows the release step's own
+   lines only when it fails; after a success, look for them in
+   `fly logs --app <app> --no-tail | grep 'release:'`.
 5. **Actions**, **Backup**, **Run workflow**. Then **Actions**, **Wake**, **Run workflow**.
 
 **Check**: all three workflows are green. `<site>/health` shows `"revision"` equal to the commit you
