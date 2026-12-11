@@ -2730,14 +2730,20 @@
 }
 
 /* The card answers the pointer except over «Слухати звідси», which is its own
-   control and has its own hover. */
-.history-entry:hover:not(:has(.history-entry__play:hover)) {
-  background-color: var(--surface);
+   control and has its own hover: it lights like a selected row, raised, with
+   a firmer edge, and the sentence is not underlined, so nothing moves and
+   nothing shifts (019 FR-018). The hand is over the whole entry, the gaps
+   between the stretched link and the edge included. */
+.history-entry {
+  cursor: pointer;
+  transition:
+    background-color var(--duration-state) var(--ease-state),
+    border-color var(--duration-state) var(--ease-state);
 }
 
-.history-entry:hover:not(:has(.history-entry__play:hover)) .history-entry__link {
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
+.history-entry:hover:not(:has(.history-entry__play:hover)) {
+  background-color: var(--surface-raised);
+  border-color: var(--border-control);
 }
 
 /* The card draws the focus ring, as .book-card does: the link's own outline

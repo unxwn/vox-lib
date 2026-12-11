@@ -600,3 +600,262 @@ test.describe('menus', () => {
     })
   })
 })
+
+// --- Arriving at a chapter from the history (019 FR-018 to FR-020) -----------
+
+const HISTORY_STATE = 'test-results/motion-history-state.json'
+const SECOND = 'Частина 1, розділ 2'
+const ROW = '#chapter-3'
+const ENTRY = /^Слухали: Частина 1, розділ 2, 0:00 до 0:\d\d$/
+
+function historySection(page: Page) {
+  return page.getByRole('region', { name: 'Історія прослуховування' })
+}
+
+/** The arrival's light on the row, if any: its animation by name. */
+async function lightOn(row: Locator) {
+  return row.evaluate((element) => {
+    const light = element
+      .getAnimations()
+      .find((animation) => (animation as CSSAnimation).animationName === 'chapter-arrival')
+
+    return light === undefined
+      ? null
+      : { state: light.playState, time: Number(light.currentTime ?? 0) }
+  })
+}
+
+test.describe('the history', () => {
+  test.use({ storageState: HISTORY_STATE, viewport: { width: 1440, height: 900 } })
+
+  test.beforeAll(async ({ browser }) => {
+    const context = await browser.newContext({
+      storageState: undefined,
+      reducedMotion: 'reduce',
+      viewport: { width: 1440, height: 900 },
+    })
+    const page = await context.newPage()
+
+    await signIn(page)
+    await page.goto(BOOK_PATH)
+    await waitForHydration(page)
+    await page
+      .getByRole('main')
+      .getByRole('button', { name: `Слухати розділ ${SECOND}` })
+      .click()
+    await expect
+      .poll(() => page.evaluate(() => document.querySelector('audio')?.currentTime ?? 0), {
+        timeout: 30_000,
+      })
+      .toBeGreaterThan(7)
+    await page.keyboard.press('Escape')
+    await player(page).getByRole('button', { name: 'Пауза' }).first().click()
+    await page.evaluate(() => window.dispatchEvent(new Event('pagehide')))
+
+    for (const key of ['voxlib.pendingHistory', 'voxlib.pendingPositions']) {
+      await expect
+        .poll(() => page.evaluate((queue) => localStorage.getItem(queue), key), { timeout: 8_000 })
+        .toBeNull()
+    }
+
+    await context.storageState({ path: HISTORY_STATE })
+    await context.close()
+  })
+
+  test('an entry answers the pointer: raised, no underline, a hand, and its button on its own', async ({
+    page,
+  }) => {
+    await openBook(page)
+    const entry = historySection(page).locator('.history-entry').first()
+
+    await entry.scrollIntoViewIfNeeded()
+    await entry.locator('.history-entry__link').hover()
+    await settle(entry)
+
+    const hovered = await entry.evaluate((element) => {
+      const probe = document.createElement('span')
+
+      probe.style.backgroundColor = 'var(--surface-raised)'
+      document.body.append(probe)
+
+      const raised = getComputedStyle(probe).backgroundColor
+
+      probe.remove()
+
+      const box = element.querySelector('.history-entry__when')!.getBoundingClientRect()
+      const under = document.elementFromPoint(box.left + 4, box.top + box.height / 2)!
+
+      return {
+        raised,
+        background: getComputedStyle(element).backgroundColor,
+        underline: getComputedStyle(element.querySelector('.history-entry__link')!)
+          .textDecorationLine,
+        cursor: getComputedStyle(under).cursor,
+      }
+    })
+
+    expect(hovered.background).toBe(hovered.raised)
+    expect(hovered.underline).toBe('none')
+    expect(hovered.cursor).toBe('pointer')
+
+    const resting = await entry.evaluate((element) => {
+      const probe = document.createElement('span')
+
+      probe.style.backgroundColor = 'var(--surface-sunk)'
+      document.body.append(probe)
+
+      const sunk = getComputedStyle(probe).backgroundColor
+
+      probe.remove()
+
+      return sunk
+    })
+
+    await entry.locator('.history-entry__play').hover()
+    await settle(entry)
+    expect(await entry.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe(
+      resting,
+    )
+  })
+
+  test('from the player on the home page: the row has focus when the page is there, then glides and lights', async ({
+    page,
+  }) => {
+    await openBook(page)
+    await page
+      .getByRole('main')
+      .getByRole('button', { name: `Слухати розділ ${SECOND}` })
+      .click()
+    await expect
+      .poll(() => page.evaluate(() => document.querySelector('audio')?.paused), { timeout: 10_000 })
+      .toBe(false)
+    await page.keyboard.press('Escape')
+    await page.evaluate(() =>
+      (
+        window as unknown as { __reactRouterDataRouter: { navigate: (to: string) => void } }
+      ).__reactRouterDataRouter.navigate('/'),
+    )
+    await expect(page).toHaveURL(/\/$/)
+    await expandPlayer(page)
+    await player(page).getByRole('tab', { name: 'Історія' }).click()
+    await player(page).getByRole('link', { name: ENTRY }).first().click()
+
+    await expect(page.locator(ROW)).toBeFocused()
+    expect(await page.evaluate(() => document.documentElement.style.scrollBehavior)).toBe('')
+
+    await expect
+      .poll(() => lightOn(page.locator(ROW)), { timeout: 4_000 })
+      .toMatchObject({
+        state: 'running',
+      })
+    await settle(page.locator(ROW))
+
+    const after = await page.locator(ROW).evaluate((row) => {
+      const probe = document.createElement('span')
+
+      probe.style.backgroundColor = 'var(--surface-raised)'
+      document.body.append(probe)
+
+      const raised = getComputedStyle(probe).backgroundColor
+
+      probe.remove()
+
+      return {
+        raised,
+        background: getComputedStyle(row).backgroundColor,
+        shadow: getComputedStyle(row).boxShadow,
+      }
+    })
+
+    expect(after.background).toBe(after.raised)
+    expect(after.shadow).toBe('none')
+  })
+
+  test('from the page’s own history: the page glides and the light runs, and runs again', async ({
+    page,
+  }) => {
+    await openBook(page)
+    await page
+      .getByRole('main')
+      .getByRole('button', { name: `Слухати розділ ${SECOND}` })
+      .click()
+    await page.keyboard.press('Escape')
+    await expect(viewContent(page)).toHaveCount(0)
+
+    const link = historySection(page).getByRole('link', { name: ENTRY }).first()
+
+    // The link brought to the top of the window, so the row is some way off and there is a glide to see.
+    await link.evaluate((element) => element.scrollIntoView({ block: 'start' }))
+    await page.evaluate(() => {
+      const seen: number[] = []
+      const watch = window as unknown as { __scrolls: number[] }
+
+      watch.__scrolls = seen
+
+      const step = () => {
+        seen.push(Math.round(window.scrollY))
+        requestAnimationFrame(step)
+      }
+
+      requestAnimationFrame(step)
+    })
+    await link.click()
+    await expect(page.locator(ROW)).toBeFocused()
+    await expect
+      .poll(() => lightOn(page.locator(ROW)), { timeout: 4_000 })
+      .toMatchObject({
+        state: 'running',
+      })
+
+    const scrolls = await page.evaluate(
+      () => (window as unknown as { __scrolls: number[] }).__scrolls,
+    )
+    const between = new Set(
+      scrolls.slice(1, -1).filter((y) => y !== scrolls[0] && y !== scrolls.at(-1)),
+    )
+
+    expect(between.size, 'the window passed through places between start and end').toBeGreaterThan(
+      0,
+    )
+
+    await settle(page.locator(ROW))
+    await link.evaluate((element) => element.scrollIntoView({ block: 'start' }))
+    // Sampled in the page, because a light at the start of its run is there for a fraction of its life.
+    await page.evaluate((selector) => {
+      const seen: number[] = []
+
+      ;(window as unknown as { __lights: number[] }).__lights = seen
+      window.setInterval(() => {
+        const light = document
+          .querySelector(selector)
+          ?.getAnimations()
+          .find((animation) => (animation as CSSAnimation).animationName === 'chapter-arrival')
+
+        if (light?.playState === 'running') {
+          seen.push(Number(light.currentTime))
+        }
+      }, 30)
+    }, ROW)
+    await link.click()
+    await expect
+      .poll(
+        () => page.evaluate(() => (window as unknown as { __lights: number[] }).__lights.length),
+        { timeout: 5_000 },
+      )
+      .toBeGreaterThan(0)
+
+    const lights = await page.evaluate(() => (window as unknown as { __lights: number[] }).__lights)
+
+    expect(Math.min(...lights), 'the light starts again from its beginning').toBeLessThan(600)
+  })
+
+  test('opened by its address, the row is marked and nothing lights', async ({ page }) => {
+    await page.goto(`${BOOK_PATH}#chapter-3`)
+    await waitForHydration(page)
+    await expect(page.locator(ROW)).toHaveClass(/chapters__item--arrived/)
+
+    const light = await lightOn(page.locator(ROW))
+
+    expect(light === null || (light.state === 'paused' && light.time === 0)).toBe(true)
+  })
+})

@@ -102,6 +102,14 @@ const CONTRAST_FLOORS = [
   // --surface-raised is already enforced at 4.5 above.
   ['--link', '--ground', 3, '016 FR-019, the arrival bar on a chapter row'],
   ['--link', '--badge-listen', 3, '016 FR-019, the arrival bar on the stopped row'],
+
+  // 019: the light that passes over an arrived-at chapter row, so a row's text is
+  // measured while it is lit, and the bar drawn in --link on that light.
+  ['--text', '--arrival-light', 4.5, "019 FR-019, the arrival's light"],
+  ['--text-muted', '--arrival-light', 4.5, "019 FR-019, the arrival's light"],
+  ['--heading', '--arrival-light', 4.5, "019 FR-019, the arrival's light"],
+  ['--badge-listen-text', '--arrival-light', 4.5, "019 FR-019, the arrival's light"],
+  ['--link', '--arrival-light', 3, "019 FR-019, the arrival's light"],
 ]
 
 /**

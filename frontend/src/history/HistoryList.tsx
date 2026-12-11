@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import type { BookDetail } from '../api/catalogue'
 import { CHAPTER_ARRIVAL, chapterHref } from '../catalogue/chapterAnchor'
 import { PlaySmallIcon } from '../components/icons'
+import { motionAllowed } from '../motion/motion'
 import { Separated } from '../components/Separated'
 import { joinHeard, placePieces } from '../player/chapterNames'
 import { usePlayer } from '../player/usePlayer'
@@ -57,6 +58,21 @@ export function HistoryList({
       !event.altKey
     ) {
       collapseFullPlayer()
+
+      // With motion allowed the page glides to the chapter (019 FR-019, R11).
+      // React Router scrolls to the hash itself, instantly, before any hook of
+      // ours runs, so the glide has to be asked for before the navigation;
+      // `useChapterArrival` clears it, and this does too if no arrival comes.
+      if (motionAllowed()) {
+        const root = document.documentElement
+
+        root.style.scrollBehavior = 'smooth'
+        window.setTimeout(() => {
+          if (root.style.scrollBehavior === 'smooth') {
+            root.style.scrollBehavior = ''
+          }
+        }, 3000)
+      }
     }
   }
 
