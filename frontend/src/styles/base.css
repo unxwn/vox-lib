@@ -316,6 +316,8 @@ a {
  */
 :is(
     .player__button,
+    .player__chevron,
+    .player__ghost,
     .sheet__button,
     .dock-item,
     .chip__face,
