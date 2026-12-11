@@ -610,6 +610,26 @@
   }
 }
 
+/*
+ * The focus ring over the backdrop (018 R7): the site's ring on a --ground halo,
+ * a two-colour indicator (WCAG technique C40), so the ring has --ground on both
+ * sides and keeps its 3:1 over any cover, a yellow one included. Not inside a
+ * sheet, which is opaque and has its own ring.
+ */
+.player__view :focus-visible:not(.sheet *) {
+  box-shadow: 0 0 0 calc(var(--focus-offset) + var(--focus-width) + 2px) var(--ground);
+}
+
+/* More contrast and forced colours: no cover behind the view, the plain ground
+   (018 FR-015). The stage's scrim then sits on the ground, and axe measures it
+   as it does any other region. */
+@media (prefers-contrast: more), (forced-colors: active) {
+  .player__backdrop-frame,
+  .player__backdrop {
+    display: none;
+  }
+}
+
 .player__art {
   justify-self: center;
   min-height: 0;
@@ -648,7 +668,16 @@
   }
 }
 
-/* Every piece of text on the backdrop is in here. Opaque for now. */
+/*
+ * Every piece of text on the backdrop is in here, and it is the one region of
+ * text in the view that is not opaque: a scrim, so the backdrop keeps its
+ * colour beside the cover, in the gutters and between the blocks, and darkens
+ * only under what is read (018 R7). axe cannot compute a contrast over a
+ * background image and reports it incomplete, which is why `.player__stage` is
+ * excused in pages.ts, and why player-contrast.spec.ts measures it on the
+ * rendered pixels. The soft edge is the same token, so the scrim fades out
+ * rather than ending in a hard box.
+ */
 .player__stage {
   display: flex;
   flex-direction: column;
@@ -658,9 +687,9 @@
   width: 100%;
   min-width: 0;
   padding: var(--space-4);
-  background-color: var(--surface);
-  border: 1px solid var(--border-structural);
+  background-color: var(--player-scrim);
   border-radius: var(--radius-lg);
+  box-shadow: 0 0 var(--space-4) var(--space-2) var(--player-scrim);
   text-align: center;
 }
 

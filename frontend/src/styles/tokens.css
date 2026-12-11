@@ -273,14 +273,21 @@
 
   /* The layer under the expanded view's controls (018 R7): the hero's scrim
      value, a translucent navy that darkens the backdrop only where text sits,
-     so the backdrop keeps its colour everywhere else. The pixel spec decides
-     whether it is strong enough, over white, yellow and magenta covers. */
-  --player-scrim: rgb(7 13 34 / 72%);
+     so the backdrop keeps its colour everywhere else. At 72% the slider fell
+     under its floor of 3 over a white cover; at 80% the lowest margins are
+     white 3.47, yellow 3.61 and magenta 4.66 (slider), and 6.38 for body text
+     against 4.5. */
+  --player-scrim: rgb(7 13 34 / 80%);
 
-  /* The cover behind the expanded view: blurred past recognition and darkened
-     so it reads as a tint of the ground. Never under text without an opaque
-     panel between (player.css). */
-  --player-backdrop: blur(3rem) brightness(35%) saturate(130%);
+  /* The cover behind the expanded view (018 R7): blurred past recognition, and
+     kept bright and saturated so the book's own colour is what the listener
+     sees, not a near black. Nothing with text sits on it directly: the stage's
+     text is on --player-scrim, and every other block of text is on an opaque
+     surface. player-contrast.spec.ts decides the values, on rendered pixels, over
+     white, yellow and magenta covers; the floors are never lowered to fit them.
+     At these values the bare backdrop is 38 to 135 times brighter than the
+     ground, so the book's colour shows. */
+  --player-backdrop: blur(3rem) saturate(220%) brightness(80%);
 
   /* The cover's own copy filling the rest of its 2:3 frame (006, research
      R5): blurred and darkened enough to read as the cover's colour rather

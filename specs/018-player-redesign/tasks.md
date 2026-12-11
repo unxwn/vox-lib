@@ -223,7 +223,7 @@ measured on pixels; none under more contrast or forced colours.
 
 **Independent test**: spec US2 over white, yellow and magenta covers at 1440 × 900 and 390 × 844.
 
-- [ ] T018 [US2] Create `frontend/tests/a11y/player-contrast.spec.ts` from
+- [x] T018 [US2] Create `frontend/tests/a11y/player-contrast.spec.ts` from
   `hero-contrast.spec.ts` (R7): fixtures white `#ffffff`, yellow `#ffff00`, magenta `#ff00ff` as
   SVG covers routed in place of `BOOK`'s cover files; viewports 1440 × 900 and 390 × 844; signed in
   (`session-fixture.ts`), playback started from the book page and paused (the view opens itself),
@@ -242,16 +242,16 @@ measured on pixels; none under more contrast or forced colours.
   screenshot, and require at least 3:1 between the ring's pixels (the `--focus-width` band at
   `--focus-offset` outside the element's box) and the 2 px band just outside the ring. Failure messages name `--player-backdrop` and
   `--player-scrim`. Run it: the brightness and hue checks fail (today's backdrop is near black)
-- [ ] T019 [P] [US2] `frontend/tests/a11y/pages.ts`: `uncheckedContrast` excuses nodes inside
+- [x] T019 [P] [US2] `frontend/tests/a11y/pages.ts`: `uncheckedContrast` excuses nodes inside
   `.book-hero` or `.player__stage` and nothing else; doc comment names `player-contrast.spec.ts` as
   what the second rests on. `player-layout.spec.ts`'s `contrastInRegion` gets the same exception for
   `.player__stage` in its expanded states only, and still requires zero incompletes everywhere else
   in the region
-- [ ] T020 [P] [US2] `frontend/tests/a11y/high-contrast.spec.ts`: under `prefers-contrast: more`
+- [x] T020 [P] [US2] `frontend/tests/a11y/high-contrast.spec.ts`: under `prefers-contrast: more`
   and under `forced-colors: active`, with the view open, `.player__backdrop` is not displayed and
   the view's computed background is `--ground`; axe's contrast passes over the stage there with no
   incomplete (the backdrop is gone, so nothing excuses it)
-- [ ] T021 [US2] `frontend/src/player/Player.tsx`: the backdrop `img` gains `aria-hidden="true"`
+- [x] T021 [US2] `frontend/src/player/Player.tsx`: the backdrop `img` gains `aria-hidden="true"`
   and its comment says it is decoration (Constitution I, 018 FR-012); in `player.css` it gets
   `pointer-events: none; user-select: none` and `inset: calc(-1 * var(--space-12))` with the size to
   match, clipped by the view's `overflow: hidden` (R7, rewrite the old comment about the box
@@ -265,7 +265,7 @@ measured on pixels; none under more contrast or forced colours.
   `--player-backdrop` and `--player-scrim` until all pass with margin over the three fixtures
   (never by lowering a floor). Record the final values and the lowest measured ratios in the
   tokens' comments
-- [ ] T022 [US2] Run `contrast.spec.ts`, `player-layout.spec.ts` and `high-contrast.spec.ts` whole.
+- [x] T022 [US2] Run `contrast.spec.ts`, `player-layout.spec.ts` and `high-contrast.spec.ts` whole.
   Commit `feat(web): show the book's colours behind the expanded player`
 
 **Checkpoint**: US1 and US2 together; the stage is measured on pixels, everything else by axe.
