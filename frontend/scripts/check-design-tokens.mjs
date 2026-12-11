@@ -3,7 +3,7 @@
  * Enforces the token contract in `specs/003-visual-identity/contracts/design-tokens.md`.
  * Runs from `pnpm lint`, so every one of these is checked on every pull request.
  *
- * Six checks, and four of them exist to catch something that is invisible in
+ * Seven checks, and five of them exist to catch something that is invisible in
  * review:
  *
  *   1. a colour literal in any stylesheet other than tokens.css
@@ -12,6 +12,8 @@
  *   4. the grain band spanning further than it may
  *   5. a var(--name) that tokens.css does not define
  *   6. outline: none, anywhere, in any state
+ *   7. a duration or an easing written out in any stylesheet other than
+ *      tokens.css, so the motion set stays the only source (019 R2)
  *
  * The contrast matrix below is the enforced copy. data-model.md records the same
  * pairs in prose with their measured ratios; adding a constrained pair means
@@ -378,6 +380,44 @@ for (const sheet of sheets) {
         sheet.name,
         `line ${line}: ${property}: ${value} removes a focus indicator. ` +
           'FR-011 has no exception, and the failure is invisible in review',
+      )
+    }
+  }
+}
+
+// --- Check 7: no duration or easing outside tokens.css ---------------------
+
+const MOTION_PROPERTIES = new Set([
+  'transition',
+  'transition-duration',
+  'transition-delay',
+  'transition-timing-function',
+  'animation',
+  'animation-duration',
+  'animation-delay',
+  'animation-timing-function',
+])
+const TIME_LITERAL = /(^|[^\w-])-?\d+(\.\d+)?m?s\b/
+const TIMING_FUNCTION =
+  /(^|[^\w-])(ease|ease-in|ease-out|ease-in-out|linear|steps|cubic-bezier)(?![\w-])/
+
+for (const sheet of sheets) {
+  if (sheet.name === tokensFile) {
+    continue
+  }
+
+  for (const { property, value, line } of declarations(sheet.code)) {
+    if (!MOTION_PROPERTIES.has(property)) {
+      continue
+    }
+
+    const literal = TIME_LITERAL.exec(value)?.[0].trim() ?? TIMING_FUNCTION.exec(value)?.[2]
+
+    if (literal !== undefined) {
+      fail(
+        sheet.name,
+        `line ${line}: ${property} writes ${literal} itself. ` +
+          `Durations and easings are named in ${tokensFile} (019 R2)`,
       )
     }
   }

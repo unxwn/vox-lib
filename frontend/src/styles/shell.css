@@ -522,7 +522,7 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .nav-drawer[open] {
-    animation: nav-drawer-in 180ms ease-out;
+    animation: nav-drawer-in var(--duration-sheet) var(--ease-enter);
   }
 
   @keyframes nav-drawer-in {

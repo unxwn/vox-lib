@@ -147,7 +147,8 @@ test.describe('choosing the skip intervals, signed in', () => {
     await context.close()
   })
 
-  test.use({ storageState: STATE })
+  // This describe proves the confirmation rises; the suite's default is motion off (019 R13).
+  test.use({ storageState: STATE, reducedMotion: 'no-preference' })
 
   test('opens from the dock, holds two groups of four, and nothing about speed', async ({
     page,
