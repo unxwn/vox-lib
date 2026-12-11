@@ -606,14 +606,16 @@
   }
 }
 
-/* The swipe's own ground: a drag that starts on these is the view's, so the
-   browser must not take it for a scroll. Nothing else gets this, so the lists
-   and the sliders scroll and move as ever. */
-.player__collapse,
-.player__art,
-.player__heading,
-.player__byline {
-  touch-action: none;
+/* The swipe's own ground: a finger moving down on these is the view's, so the browser must
+   not take it for a scroll, but the pinch stays the browser's, and so does a finger moving up
+   (018 review T066). Only while the view is at its top: once it is scrolled (`data-scrolled`,
+   kept by `useSwipeToCollapse`) these are ordinary and can scroll it back. Nothing else gets
+   this, so the lists and the sliders scroll and move as ever. */
+.player__view:not([data-scrolled]) .player__collapse,
+.player__view:not([data-scrolled]) .player__art,
+.player__view:not([data-scrolled]) .player__heading,
+.player__view:not([data-scrolled]) .player__byline {
+  touch-action: pan-down pinch-zoom;
 }
 
 /* The only control with nothing on the cover or the stage behind it: opaque,

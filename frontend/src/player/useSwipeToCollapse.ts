@@ -7,9 +7,12 @@ import { useEffect, useRef, type RefObject } from 'react'
  *
  * Pointer events with `pointerType === 'touch'` only, no library. It starts only
  * in the view's top area, on the cover, the heading, the byline and «Згорнути»,
- * which `player.css` gives `touch-action: none` so the browser leaves the drag to
- * us; a drag that starts in the chapter list, on a slider, in a sheet or in any
- * other scroller is not ours and is never looked at, so those still scroll.
+ * which `player.css` gives `touch-action: pan-down pinch-zoom` while the view is at
+ * its top, so a finger moving down is left to us and the browser keeps the pinch and
+ * the scroll up (018 review T066); once the view is scrolled (`data-scrolled`, kept
+ * here) they are ordinary again and can scroll it back. A drag that starts in the
+ * chapter list, on a slider, in a sheet or in any other scroller is not ours and is
+ * never looked at, so those still scroll. A second finger ends the swipe.
  *
  * The view itself follows the finger with a `transform`, set here and not in React
  * (it changes every frame). It is on `.player__view` and never on `.player`: a
@@ -61,6 +64,7 @@ export function useSwipeToCollapse(
     let moved = 0
     let swiping = false
     let samples: Sample[] = []
+    let spring: number | null = null
     const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
     const reset = () => {
@@ -69,12 +73,32 @@ export function useSwipeToCollapse(
       samples = []
     }
 
+    // Nothing is left on the element, so a transition the view has of its own (019) is
+    // not cancelled by what a swipe once wrote.
     const settle = () => {
-      element.style.transition = 'none'
+      if (spring !== null) {
+        window.clearTimeout(spring)
+        spring = null
+      }
+
+      element.style.transition = ''
       element.style.transform = ''
     }
 
+    const scrolled = () => {
+      const top = scroller.current?.scrollTop ?? 0
+
+      element.toggleAttribute('data-scrolled', top > 0)
+    }
+
     const onDown = (event: PointerEvent) => {
+      // A second finger is a pinch or a different gesture: the swipe is over.
+      if (event.pointerType === 'touch' && pointer !== null && event.pointerId !== pointer) {
+        reset()
+        settle()
+        return
+      }
+
       if (
         event.pointerType !== 'touch' ||
         pointer !== null ||
@@ -91,7 +115,12 @@ export function useSwipeToCollapse(
       startY = event.clientY
       moved = 0
       samples = [{ time: event.timeStamp, y: event.clientY }]
-      element.style.transition = 'none'
+
+      // A second drag within the spring's 220ms takes over from where the view is.
+      if (spring !== null) {
+        window.clearTimeout(spring)
+        spring = null
+      }
     }
 
     const onMove = (event: PointerEvent) => {
@@ -104,6 +133,7 @@ export function useSwipeToCollapse(
 
       if (!swiping && moved > SLOP) {
         swiping = true
+        element.style.transition = 'none'
 
         try {
           element.setPointerCapture(event.pointerId)
@@ -148,7 +178,7 @@ export function useSwipeToCollapse(
       // Back to where it was: a spring, and then nothing left on the element.
       element.style.transition = 'transform 200ms ease-out'
       element.style.transform = 'translateY(0)'
-      window.setTimeout(settle, 220)
+      spring = window.setTimeout(settle, 220)
     }
 
     const onCancel = (event: PointerEvent) => {
@@ -160,18 +190,22 @@ export function useSwipeToCollapse(
       settle()
     }
 
+    scrolled()
+    scroller.current?.addEventListener('scroll', scrolled, { passive: true })
     element.addEventListener('pointerdown', onDown)
     element.addEventListener('pointermove', onMove)
     element.addEventListener('pointerup', onUp)
     element.addEventListener('pointercancel', onCancel)
 
     return () => {
+      scroller.current?.removeEventListener('scroll', scrolled)
       element.removeEventListener('pointerdown', onDown)
       element.removeEventListener('pointermove', onMove)
       element.removeEventListener('pointerup', onUp)
       element.removeEventListener('pointercancel', onCancel)
       reset()
       settle()
+      element.removeAttribute('data-scrolled')
     }
   }, [view, scroller, active])
 }

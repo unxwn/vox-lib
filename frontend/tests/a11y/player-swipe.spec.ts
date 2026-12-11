@@ -212,4 +212,95 @@ test.describe('a swipe down folds the view on a phone', () => {
     expect(await transformOf(page)).toBe('none')
     expect(await isExpanded(page)).toBe(true)
   })
+
+  // 018 review, T066: the swipe's ground costs the browser's own gestures nothing it needs.
+
+  test('a finger moving up on the heading scrolls the view where it scrolls, and back', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 640 })
+
+    const client = await ready(page)
+    const scroller = page.locator(`${REGION} .player__scroller`)
+    const heading = await centreOf(page, '.player__heading')
+
+    expect(
+      await scroller.evaluate((el) => el.scrollHeight - el.clientHeight),
+      'the view scrolls at this size',
+    ).toBeGreaterThan(0)
+
+    await drag(client, heading, -120, { steps: 12 })
+    await expect.poll(() => scroller.evaluate((el) => el.scrollTop)).toBeGreaterThan(0)
+    await expect(view(page)).toHaveAttribute('data-scrolled', '')
+
+    // Scrolled, the swipe is off and the same ground scrolls it back instead of folding it.
+    const again = await centreOf(page, '.player__heading')
+
+    await drag(client, again, 120, { steps: 12 })
+    await expect.poll(() => scroller.evaluate((el) => el.scrollTop)).toBe(0)
+    await expect(view(page)).not.toHaveAttribute('data-scrolled')
+    expect(await isExpanded(page)).toBe(true)
+  })
+
+  test('two fingers on the cover moving down do not fold the view', async ({ page }) => {
+    const client = await ready(page)
+    const cover = await centreOf(page, '.player__art')
+    const points = (y: number) => [
+      { x: cover.x - 20, y, id: 1 },
+      { x: cover.x + 20, y, id: 2 },
+    ]
+
+    await client.send('Input.dispatchTouchEvent', {
+      type: 'touchStart',
+      touchPoints: points(cover.y),
+    })
+
+    for (let step = 1; step <= 12; step += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 16))
+      await client.send('Input.dispatchTouchEvent', {
+        type: 'touchMove',
+        touchPoints: points(cover.y + step * 25),
+      })
+    }
+
+    await lift(client)
+    await page.waitForTimeout(300)
+
+    expect(await isExpanded(page)).toBe(true)
+    expect(await transformOf(page)).toBe('none')
+  })
+
+  test('a tap on the cover writes nothing on the view', async ({ page }) => {
+    const client = await ready(page)
+    const cover = await centreOf(page, '.player__art')
+
+    await client.send('Input.dispatchTouchEvent', {
+      type: 'touchStart',
+      touchPoints: [{ ...cover, id: 1 }],
+    })
+    await lift(client)
+    await page.waitForTimeout(100)
+
+    expect(await view(page).evaluate((el) => el.getAttribute('style'))).toBeNull()
+  })
+
+  test('two short drags a hundred milliseconds apart both spring back, leaving nothing', async ({
+    page,
+  }) => {
+    const client = await ready(page)
+    const cover = await centreOf(page, '.player__art')
+
+    await drag(client, cover, 70, { steps: 5, pause: 40 })
+    await page.waitForTimeout(100)
+    await drag(client, cover, 70, { steps: 5, pause: 40 })
+
+    await expect.poll(() => transformOf(page)).toBe('none')
+    await page.waitForTimeout(400)
+    expect(await transformOf(page)).toBe('none')
+    expect(
+      await view(page).evaluate((el) => [el.style.transform, el.style.transition]),
+      'no inline transform or transition is left',
+    ).toEqual(['', ''])
+    expect(await isExpanded(page)).toBe(true)
+  })
 })
