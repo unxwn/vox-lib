@@ -78,6 +78,22 @@ agreed scope and the code as it stands after 018 and 019.
   focused and in the tab order, refuses a second press, and the words are announced politely once.
   The separate line of text under the form is no longer drawn; its announcement stays (FR-026 to
   FR-029).
+- Q: When a waiting state is held for its minimum, are the content's announcement and any focus its
+  arrival moves held with it? → A: Yes: the content, its announcement and any focus its arrival
+  moves are released together at the end of the minimum, so what is heard always matches what is
+  seen. A press is never held back, and the top bar never holds a page (019 FR-002 governs motion;
+  this is a wait for data, not motion) (FR-016).
+- Q: To keep the book page's buttons in place, may their arrangement change from today's one
+  wrapping row? → A: Yes. Where the first listening button, «Слухати з початку» and «Зберегти» fit
+  on one line at the hero's width, «Зберегти» stands at the end of that line, so the first button
+  can grow and «Слухати з початку» can appear without moving it; where they do not fit, the first
+  button has the first line to itself and the other two share the second, «Зберегти» at its end, in
+  both states. The tab order does not change. On a phone the first button keeps room for two lines
+  of words (FR-007).
+- Q: 019 allows only one motion that repeats by itself (the catalogue's playing indicator); is the
+  skeleton's shimmer a second one? → A: Yes, the shimmer and the bar's movement are the two further
+  exceptions, both decoration, both still where 019 turns motion off, and neither faster than one
+  pass a second, so neither can flash (FR-017, FR-025).
 
 Decided from the agreed scope without a question, recorded so the plan does not reopen them: the
 shimmer of a skeleton is decoration and stands still under reduced motion, more contrast and forced
@@ -335,7 +351,10 @@ announcement, the refused second press, and that with a fast answer nothing chan
   the first listening button's start edge, «Зберегти» and the progress line MUST NOT move when
   «Слухати» becomes «Продовжити: …», «Слухати знову з початку» or «Відтворити», or when «Слухати з
   початку» appears. The tab order MUST stay: the first listening button, «Слухати з початку» when
-  offered, «Зберегти».
+  offered, «Зберегти». Where the three fit on one line at the hero's width, «Зберегти» MUST stand at
+  the end of that line; where they do not, the first button MUST have the first line to itself and
+  the other two share the second, «Зберегти» at its end, whichever offer is shown. On a phone the
+  first button MUST keep room for two lines of words.
 - **FR-008**: On a book that can be heard, the chapter list MUST have its first column from the
   first paint for everyone. It holds the chapter's play button for a listener, and the chapter's
   number, hidden from assistive technology, for anyone else and before the session is known.
@@ -365,10 +384,12 @@ announcement, the refused second press, and that with a fast answer nothing chan
   milliseconds.
 - **FR-016**: Once drawn, a skeleton, the bar or a pending state MUST stay at least 500
   milliseconds; content that arrives within that time MUST wait for the rest of it, and then
-  replace it in one step.
+  replace it in one step, together with its announcement and any focus its arrival moves. A press
+  MUST never be held back, and the bar MUST never hold a page back.
 - **FR-017**: The shimmer that passes over a skeleton is decoration (Principle I): it MUST stand
-  still under reduced motion, more contrast and forced colours, and MUST never flash. Under forced
-  colours the blocks MUST still be visible as shapes.
+  still under reduced motion, more contrast and forced colours, and MUST never flash (at most one
+  pass a second). Under forced colours the blocks MUST still be visible as shapes. It is, with the
+  bar's movement (FR-025), an exception to 019 FR-010's rule that nothing repeats by itself.
 - **FR-018**: A waiting state MUST be announced politely, once, at the moment it is drawn, in
   words: «Завантажуємо каталог…», «Завантажуємо вашу бібліотеку…», «Шукаємо книжки…», «Завантажуємо
   книжку…», «Завантажуємо автора…», «Завантажуємо історію…», «Завантажуємо нотатки…». A wait that
