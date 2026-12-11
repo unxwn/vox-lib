@@ -206,7 +206,7 @@ the confirmation is showing adds the interval, a press after it has gone starts 
 }
 ```
 
-`--rise-confirm` is `1.5em` (FR-021: about 1.5 lines; today 0.75rem). Not rendered where motion is
+`--rise-confirm` is `3em` (round 2: the owner asked for a higher rise; FR-021 first said 1.5em; originally 0.75rem). Not rendered where motion is
 not allowed, through `useMotionAllowed()` (R3).
 
 **Why**: 600 ms with an immediate fade gave about 0.2 s of readable text; holding full opacity for

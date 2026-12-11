@@ -384,7 +384,7 @@
   --ease-pulse: ease-in-out;
 
   --rise-small: 0.5rem; /* how far a sheet, a panel, the message and the bar travel */
-  --rise-confirm: 1.5em; /* the skip confirmation's rise */
+  --rise-confirm: 3em; /* the skip confirmation's rise */
   --press-scale: 0.97; /* a compact button while pressed */
 
   /* --- Thresholds -------------------------------------------------------- */
