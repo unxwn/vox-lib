@@ -438,22 +438,22 @@ shipped.
 
 ## Phase 9: Polish and cross-cutting
 
-- [ ] T040 [P] In `motion.spec.ts`, describe "motion off": for each of `reduce`, `forced-colors:
+- [x] T040 [P] In `motion.spec.ts`, describe "motion off": for each of `reduce`, `forced-colors:
   active` and `contrast: more`, open and close the full player, a sheet, the drawer, the avatar
   panel, follow a link and arrive at a chapter, and assert zero running animations and transitions
   on each element straight after each press (SC-002)
-- [ ] T041 Screenshots at 1440, 1024 and 390 of the catalogue, a book page, the full player, each
+- [x] T041 Screenshots at 1440, 1024 and 390 of the catalogue, a book page, the full player, each
   sheet open, the drawer and the avatar panel, with motion off, compared with the same pages before
   this feature (the owner wants every page looked at): nothing has moved at rest. Fix anything that
   differs
-- [ ] T042 [P] `CLAUDE.md` Gotchas: one entry for "the suite runs with motion off by default
+- [x] T042 [P] `CLAUDE.md` Gotchas: one entry for "the suite runs with motion off by default
   (`reducedMotion: 'reduce'` in `playwright.config.ts`); a spec that needs motion opts in, and only
   `motion.spec.ts` proves entrances and exits"; one for "a sheet or the drawer closes at once and
   only its picture leaves: focus and `inert` never wait for an exit (`motion/presence.tsx`); a new
   sheet goes in a `<Leaving>`, never `{open && ...}`"; one for "every duration and easing is a token
   (check 7), and the motion-off query is written in three places that must agree". Run `pnpm exec
   prettier --write CLAUDE.md`
-- [ ] T043 [P] `docs/BACKLOG.md`: a row for the manual pass of `specs/019-motion/manual-verification.md`
+- [x] T043 [P] `docs/BACKLOG.md`: a row for the manual pass of `specs/019-motion/manual-verification.md`
   (Safari, Firefox, VoiceOver, TalkBack), and, if T039 dropped US6, that row
 - [ ] T044 Full checks: `dotnet format backend/VoxLib.slnx --verify-no-changes`, `pnpm format:check
   && pnpm lint && pnpm build`, `pnpm --filter frontend test:unit`, then `pnpm --filter frontend
