@@ -4,7 +4,7 @@ import { luminanceOf } from './colour'
 import { setPosition } from './library-fixture'
 import { BOOK, uncheckedContrast } from './pages'
 import { goodPassword } from './account-support'
-import { signIn } from './session-fixture'
+import { pressSignOut, signIn } from './session-fixture'
 import {
   collapsePlayer,
   endSessionUnderPage,
@@ -183,7 +183,7 @@ test.describe('closing the book, signed in', () => {
     const message = page.locator('.player-closed')
 
     await expect(message).toBeVisible()
-    await expect(message).toHaveText(PLACE_SAID)
+    await expect(message.locator('.player-closed__text')).toHaveText(PLACE_SAID)
 
     const heading = page.locator('#main h1').first()
 
@@ -202,10 +202,125 @@ test.describe('closing the book, signed in', () => {
         messageBox!.y + messageBox!.height <= headingBox!.y,
       'the message does not cover the heading',
     ).toBe(true)
+  })
 
-    await page.waitForTimeout(4500)
+  test('stays on screen after a minute, with its two buttons and no live region', async ({
+    page,
+  }) => {
+    await page.clock.install()
+    await start(page)
+    await playTo(page, 2)
+    await pauseAt(page, 2)
+    await closeItem(page).click()
+
+    const message = page.locator('.player-closed')
+
+    await expect(message.locator('.player-closed__text')).toHaveText(
+      /^Книжку закрито\. Місце збережено: Вступ, 0:0[2-3]\.$/,
+    )
+    await expect(message.getByRole('button', { name: 'Продовжити слухати' })).toBeVisible()
+    await expect(message.getByRole('button', { name: 'Сховати повідомлення' })).toBeVisible()
+
+    // Not live, itself or in any ancestor: the provider's region says it once.
+    expect(
+      await message.evaluate(
+        (element) =>
+          [
+            element,
+            ...(function* () {
+              for (let up = element.parentElement; up !== null; up = up.parentElement) {
+                yield up
+              }
+            })(),
+          ].filter(
+            (node) =>
+              node.hasAttribute('aria-live') ||
+              node.getAttribute('role') === 'status' ||
+              node.getAttribute('role') === 'alert',
+          ).length,
+      ),
+    ).toBe(0)
+
+    for (let step = 0; step < 2; step += 1) {
+      await page.clock.runFor(60_000)
+    }
+
     await expect(message).toBeVisible()
-    await expect(message).toHaveCount(0, { timeout: 8000 })
+  })
+
+  test('continues from the closed place with «Продовжити слухати», and focus goes to the bar', async ({
+    page,
+  }) => {
+    await start(page)
+    await playTo(page, 65)
+    await pauseAt(page, 65)
+    await closeItem(page).click()
+
+    const message = page.locator('.player-closed')
+
+    await message.getByRole('button', { name: 'Продовжити слухати' }).click()
+
+    await expect(message).toHaveCount(0)
+    await expect(region(page)).toBeVisible()
+    await expect(region(page)).not.toHaveAttribute('data-expanded')
+    await expect
+      .poll(() => page.evaluate(() => document.querySelector('audio')!.paused), { timeout: 10_000 })
+      .toBe(false)
+    await expect
+      .poll(() => page.evaluate(() => document.querySelector('audio')!.currentTime), {
+        timeout: 10_000,
+      })
+      .toBeGreaterThanOrEqual(63)
+    expect(
+      await page.evaluate(() => document.querySelector('audio')!.currentTime),
+    ).toBeLessThanOrEqual(70)
+    await expect(region(page).locator('.player__chapter')).toHaveText('Вступ')
+    await expect(
+      region(page).locator('.player__bar').getByRole('button', { name: 'Пауза', exact: true }),
+    ).toBeFocused()
+  })
+
+  test('is dismissed by × and by Escape, and focus goes to the page heading', async ({ page }) => {
+    await start(page)
+    await pauseAt(page, 65)
+    await closeItem(page).click()
+
+    const message = page.locator('.player-closed')
+    const heading = page.locator('#main h1').first()
+
+    await message.getByRole('button', { name: 'Сховати повідомлення' }).click()
+    await expect(message).toHaveCount(0)
+    await expect(heading).toBeFocused()
+
+    await start(page)
+    await pauseAt(page, 65)
+    await closeItem(page).click()
+    await expect(message).toBeVisible()
+    await message.getByRole('button', { name: 'Продовжити слухати' }).focus()
+    await page.keyboard.press('Escape')
+    await expect(message).toHaveCount(0)
+    await expect(heading).toBeFocused()
+  })
+
+  test('goes when a link is followed, a book starts again, or the session ends', async ({
+    page,
+  }) => {
+    const message = page.locator('.player-closed')
+
+    await start(page)
+    await pauseAt(page, 65)
+    await closeItem(page).click()
+    await expect(message).toBeVisible()
+    await page.getByRole('banner').getByRole('link', { name: 'AUDIO library', exact: true }).click()
+    await expect(message).toHaveCount(0)
+
+    await start(page)
+    await pauseAt(page, 65)
+    await closeItem(page).click()
+    await expect(message).toBeVisible()
+    await page.getByRole('main').locator('.listen__button').first().click()
+    await expect(message).toHaveCount(0)
+    await expect(region(page)).toBeVisible()
   })
 
   test('offers the closed place at once, even before the save arrives', async ({ page }) => {
@@ -345,7 +460,11 @@ test.describe('closing the book, signed in', () => {
 
     await closeItem(page).click()
 
-    await expect(page.locator('.player-closed')).toHaveText('Книжку закрито.')
+    await expect(page.locator('.player-closed__text')).toHaveText('Книжку закрито.')
+    await expect(page.locator('.player-closed').getByRole('button')).toHaveCount(1)
+    await expect(
+      page.locator('.player-closed').getByRole('button', { name: 'Сховати повідомлення' }),
+    ).toBeVisible()
     await expect.poll(said).toEqual(['Книжку закрито.'])
     await page.waitForTimeout(500)
     expect(saves).toEqual([])
@@ -555,6 +674,18 @@ test.describe('closing the book, signed in', () => {
       })
       .toBeGreaterThanOrEqual(64)
     await collapsePlayer(page)
+  })
+
+  // Last: signing out ends the session the whole file shares.
+  test('goes when the listener signs out, with the place it offered', async ({ page }) => {
+    const message = page.locator('.player-closed')
+
+    await start(page)
+    await pauseAt(page, 65)
+    await closeItem(page).click()
+    await expect(message).toBeVisible()
+    await pressSignOut(page)
+    await expect(message).toHaveCount(0)
   })
 })
 

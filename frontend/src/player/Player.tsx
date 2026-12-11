@@ -10,6 +10,8 @@ import {
   PlayIcon,
   PreviousChapterIcon,
 } from '../components/icons'
+import type { ListeningPosition } from '../api/listening'
+import { listen } from '../library/listenAction'
 import { SaveToggle } from '../library/SaveToggle'
 import { NoteDockItem } from '../notes/NoteSheet'
 import { ChaptersAndNotes } from '../notes/NotesTab'
@@ -74,15 +76,31 @@ export function Player() {
   const focusToggle = useRef(false)
   const viewId = useId()
   const [expanded, setExpanded] = useState(false)
-  // What closing the book said, shown for a few seconds where the player was
-  // (015 FR-019), and whether focus is still owed to the page's heading.
-  const [notice, setNotice] = useState<{ text: string; key: number } | null>(null)
-  const noticeRef = useRef<HTMLParagraphElement>(null)
+  // What closing the book said, shown where the player was until the listener
+  // dismisses it, follows a link, starts a book or signs out (015 FR-019, 018
+  // FR-030 to FR-035), with the book and the place it can continue from; and
+  // whether focus is still owed to the page's heading, or to the bar's play
+  // button after «Продовжити слухати».
+  const [notice, setNotice] = useState<{
+    text: string
+    book: BookDetail
+    place: ListeningPosition | null
+    key: number
+  } | null>(null)
+  const noticeRef = useRef<HTMLDivElement>(null)
   const focusPage = useRef(false)
+  const focusBarPlay = useRef(false)
   const short = useShortViewport()
   const wayBackOffered = useWayBack() !== null
 
   const book = state.book
+
+  // The × and Escape: the message goes, and focus, which was on it, goes to the
+  // page's heading as it did when the book closed.
+  function dismissNotice() {
+    setNotice(null)
+    focusMainHeading()
+  }
 
   // Sign-out removes the player, and a player that comes back starts closed.
   if (book === null && expanded) {
@@ -102,6 +120,12 @@ export function Player() {
   if (address !== lastAddress) {
     setLastAddress(address)
     setExpanded(false)
+    setNotice(null)
+  }
+
+  // A place that is no longer kept (the listener signed out) is not offered.
+  if (notice !== null && notice.place !== null && player.closedPlace(notice.book.slug) === null) {
+    setNotice(null)
   }
 
   // The bar's height is frozen while the view is open: the bar is hidden then
@@ -180,24 +204,53 @@ export function Player() {
     }
   }, [book])
 
-  // The message goes by itself.
+  // After «Продовжити слухати» the bar is back, and the press that asked for it
+  // was on a control that is gone: focus goes to the bar's play button.
   useEffect(() => {
-    if (notice === null) {
-      return
+    if (book !== null && focusBarPlay.current) {
+      focusBarPlay.current = false
+      barPlay.current?.focus()
     }
-
-    const timer = window.setTimeout(() => setNotice(null), NOTICE_MS)
-
-    return () => window.clearTimeout(timer)
-  }, [notice])
+  }, [book])
 
   if (book === null) {
     // Not live: the provider's region already said it, as the bar's status
     // lines are not live either, so it would be said twice.
     return notice === null ? null : (
-      <p key={notice.key} ref={noticeRef} className="player-closed">
-        {notice.text}
-      </p>
+      <div
+        key={notice.key}
+        ref={noticeRef}
+        className="player-closed"
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') {
+            dismissNotice()
+          }
+        }}
+      >
+        <p className="player-closed__text">{notice.text}</p>
+        {notice.place !== null && (
+          <button
+            type="button"
+            className="sheet__button sheet__button--primary player-closed__continue"
+            onClick={() => {
+              focusBarPlay.current = true
+              player.unlock()
+              listen(player, notice.book, false, notice.place)
+            }}
+          >
+            <PlayIcon size={18} className="player__icon" />
+            Продовжити слухати
+          </button>
+        )}
+        <button
+          type="button"
+          className="player__button player-closed__hide"
+          aria-label="Сховати повідомлення"
+          onClick={dismissNotice}
+        >
+          <CloseIcon size={20} className="player__icon" />
+        </button>
+      </div>
     )
   }
 
@@ -267,7 +320,7 @@ export function Player() {
     }
 
     focusPage.current = true
-    setNotice({ text: outcome.text, key: Date.now() })
+    setNotice({ ...outcome, key: Date.now() })
   }
 
   return (
@@ -615,9 +668,6 @@ function ViewPosition({ book, chapterPosition }: { book: BookDetail; chapterPosi
     />
   )
 }
-
-/** How long the closing message stays (015 FR-019). */
-const NOTICE_MS = 6000
 
 /**
  * Focus for a page that has just lost the player's control: its first main

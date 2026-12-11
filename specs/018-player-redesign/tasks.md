@@ -329,7 +329,7 @@ measured on pixels; none under more contrast or forced colours.
 
 **Independent test**: spec US4.
 
-- [ ] T029 [US4] `frontend/tests/a11y/player-close.spec.ts`: replace the test that the message goes
+- [x] T029 [US4] `frontend/tests/a11y/player-close.spec.ts`: replace the test that the message goes
   by itself after six seconds with one that it is still there after 60 seconds (`page.clock`,
   installed before the first navigation, moved a minute at a time); add: the message holds «Книжку
   закрито. Місце збережено: Вступ, 0:02.» (use the book's real first place as the existing tests
@@ -342,10 +342,10 @@ measured on pixels; none under more contrast or forced colours.
   book from the catalogue removes it; with the session ended before closing, «Книжку закрито.» and
   only the ×; signing out while it shows (`pressSignOut`) removes it; the existing axe and
   keep-clear-of-focus tests run with the buttons present. Run it: it fails
-- [ ] T030 [US4] `frontend/src/player/PlayerProvider.tsx`: `close()` returns `{ text, book, place }`
+- [x] T030 [US4] `frontend/src/player/PlayerProvider.tsx`: `close()` returns `{ text, book, place }`
   (`place` the `ListeningPosition` stored in `closedPlaces`, or null when nothing was saved); its
   type in `PlayerContextValue` and its doc comment updated (018 R14)
-- [ ] T031 [US4] `frontend/src/player/Player.tsx` (R14, data-model.md section 4): `notice` holds
+- [x] T031 [US4] `frontend/src/player/Player.tsx` (R14, data-model.md section 4): `notice` holds
   `{ text, book, place, key }`; remove `NOTICE_MS` and its effect; clear the notice on an address
   change (extend the `lastAddress` block) and when `place !== null` but
   `player.closedPlace(notice.book.slug)` is null; render `<div ref={noticeRef}
@@ -358,7 +358,7 @@ measured on pixels; none under more contrast or forced colours.
   `CloseIcon`). Dismissal by × or Escape, and removal for any other reason while focus is inside,
   call `focusMainHeading()`. Update the component's doc comment and the 015 comment above the old
   timer
-- [ ] T032 [US4] `frontend/src/styles/player.css`, the closing message (contracts/ui.md section 6):
+- [x] T032 [US4] `frontend/src/styles/player.css`, the closing message (contracts/ui.md section 6):
   a flex row that wraps (text first, buttons after; buttons under the text when the row is
   narrower than 30rem), `max-width: min(40rem, calc(100% - 2 * var(--space-4)))`, left-aligned
   text, everything else as today (opaque, fixed, the existing entrance animation untouched).
