@@ -49,6 +49,12 @@ public static class SiteHosting
     {
         var response = context.Response;
 
+        // The whole site is kept out of indexes until the rights to its books are
+        // settled (owner, 2026-12-11). Crawling stays allowed in robots.txt, because a
+        // crawler that may not fetch a page never sees this header and can still list
+        // the address. Reopening is deleting this line; see docs/BACKLOG.md.
+        response.Headers["X-Robots-Tag"] = "noindex";
+
         if (!HttpMethods.IsGet(context.Request.Method) && !HttpMethods.IsHead(context.Request.Method))
         {
             response.StatusCode = StatusCodes.Status405MethodNotAllowed;
@@ -94,9 +100,8 @@ public static class SiteHosting
         else
         {
             // Every screen that is not generated: the account screens, search,
-            // sign-in, the not-found page. Kept out of indexes here, once, so a
-            // screen added later is covered as well (research R9).
-            response.Headers["X-Robots-Tag"] = "noindex";
+            // sign-in, the not-found page. Kept out of indexes by the header set
+            // above, so a screen added later is covered as well (research R9).
             await SendAsync(context, Path.Combine(root, "__spa-fallback.html"), filePath: null);
         }
     }
