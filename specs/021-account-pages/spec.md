@@ -87,6 +87,26 @@ owner was not available).
   if there is one («olena.koval@…» gives «OK», «listener1@…» gives «L»), in capitals. The same
   letters in the banner's avatar, the panel and the drawer.
 
+Five further questions from the coverage scan, answered on the owner's behalf.
+
+- Q: How does the site learn that a session ended without the person signing out: does it check
+  on a timer, or only when it asks for something anyway? → A: Only when a request the page makes
+  anyway (a personal read, a save, a recording address) finds the session gone. No polling: a
+  timer would wake the server for nothing and would announce an ending nobody had acted on.
+- Q: Should «Вийти» be coloured as a warning to set it apart? → A: No. It is set apart by its place
+  (last), a rule above it and its icon; its text is the ordinary text colour. The danger colour
+  means a failure on this site and nothing else, and signing out is not one.
+- Q: Three chips «Ідея», «Побажання», «Скарга» in one row: what happens on the narrowest phone? →
+  A: They stay in one row from 360 pixels up; narrower, they wrap onto two rows. The text never
+  shrinks and a chip never truncates its word.
+- Q: What do the initials show when the part before «@» starts with a digit or a symbol? → A: The
+  first letter or digit found in it; if there is none, the first character of the address. The
+  letters are drawn in capitals but the avatar's name is the address, so nothing reads the letters.
+- Q: How many quick links may the panel grow to before it needs its own page? → A: Exactly the
+  items in FR-021 now. A new item in a later feature goes into the same rows and must keep the
+  panel within one screen at 1024 by 768; anything beyond that is a page in the library, not a row
+  in the panel.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - The avatar opens the person's own corner (Priority: P1)
@@ -436,7 +456,8 @@ screen on the canvas.
 - **FR-021**: The panel MUST hold, in order: the avatar again (decoration) with «Ви увійшли як» and
   the full address; «Моя бібліотека» as a primary button across the panel's width; «Історія
   прослуховування» and «Мої нотатки» as rows with icons; a rule; «Написати нам»; a rule; «Вийти» as a
-  row with an icon, last. The item for the page that is open MUST be marked current.
+  row with an icon, last, in the ordinary text colour (never the danger colour). The item for the
+  page that is open MUST be marked current. The panel MUST fit within one screen at 1024 by 768.
 - **FR-022**: The panel MUST keep every behaviour it has today (opening, Escape, a click elsewhere,
   tabbing out, following a link, the session ending, focus return, sign-out by a button in a form)
   and the entrance and exit of 019.
@@ -476,7 +497,8 @@ screen on the canvas.
   «Побажання», «Скарга», behaving as one group of choices named «Про що ви пишете?» (one tab stop,
   arrow keys move the choice), with a checked mark drawn by shape as well as colour, and under the
   group one line describing the chosen kind: «Як зробити бібліотеку кращою.», «Книжка, яку ви хочете
-  тут почути.», «Щось не працює або працює не так.».
+  тут почути.», «Щось не працює або працює не так.». The chips MUST stay in one row from 360 pixels
+  wide and wrap onto two rows below that, never shrinking or truncating their words.
 - **FR-030**: «Ідея» MUST send what the idea kind sends today, «Побажання» the book request and
   «Скарга» the problem report; the labels of the book request's title field MUST read «Яку книжку ви
   хочете почути?». Addresses that open the form with a kind MUST keep working.
@@ -494,8 +516,8 @@ screen on the canvas.
 - **FR-034**: After a sign-out that succeeded, from the panel or the drawer, the site MUST show
   «Ви вийшли з облікового запису.» with «Увійти знову» and «Сховати повідомлення», announced
   politely once.
-- **FR-035**: When the site learns that a session it had ended without the person signing out, it
-  MUST show «Сеанс завершився. Увійдіть знову, щоб продовжити.» with «Увійти» (returning to the page
+- **FR-035**: When a request the page makes anyway (a personal read, a save, a recording address)
+  finds that the session it had has ended without the person signing out, the site MUST show «Сеанс завершився. Увійдіть знову, щоб продовжити.» with «Увійти» (returning to the page
   that is open) and «Сховати повідомлення», announced politely once. Feature messages of 008, 012,
   013 and 018 stay as they are.
 - **FR-036**: Both messages MUST take the place and shape of the message after closing a book (015,
