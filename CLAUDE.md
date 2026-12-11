@@ -399,9 +399,10 @@ just added>`, and restart the dev server rather than hunting the CSS. Touching t
   holds it is overridden, and a spec that enters the toast from the heading passes by coincidence, so
   enter it from the last footer link and by Alt+T. The toast is a live region, the provider no
   longer announces the closing, and a toast over the page leaves what lies beneath it incomplete for
-  axe (`elmPartiallyObscured`), so a spec waits for a transient toast to go before running axe, parks
-  the pointer off the stack (a pointer over it holds the timer), and waits for `opacity: 1`, as it
-  fades in. `player-close.spec.ts` allows that one reason for the toast and measures its pair from
+  axe (`elmPartiallyObscured`), so while the view is open on a screen of 60em or more the stack
+  stands at the top (`Notifications.tsx` watches `html[data-player-open]`), clear of the dock, the
+  volume row and «Згорнути»; a spec still waits for `opacity: 1`, as a toast fades in, and a pointer
+  resting over the stack holds its timer. `player-close.spec.ts` allows that one reason for the toast and measures its pair from
   computed style.
 
 - **A sheet's initial focus follows `click.detail`, and the view's page is locked.** Enter and Space
