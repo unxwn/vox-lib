@@ -201,9 +201,11 @@ FR-033). **Independent test**: `layout-stability.spec.ts`. **Screens**: `Session
   empty status keeps `position: absolute`). Give the hero's text column `container: hero-text /
   inline-size`. Phone (`max-width: 39.99em`): `.listen__button` `justify-self: stretch`,
   `min-block-size: calc(2 * 1.5em + 2 * var(--space-2) + 2px)`, words may wrap (`white-space:
-  normal`, `text-align: start`). `@container hero-text (max-width: 21.5rem)`: `.listen__secondary`
-  moves to row 3 and row 3 gets `min-block-size: 3.5rem` while the book can be heard (the
-  explanations move to row 4). The no-recording sentence stays above «Зберегти». Compare with
+  normal`, `text-align: start`). `@container hero-text (max-width: 24rem)` (research R7.3):
+  `.listen:not(.listen--absent)` gets `grid-template-rows: auto auto 3.5rem`, `.listen__secondary`
+  moves to row 3 (`justify-self: start`) and the explanations to row 4; measure «Зберегти» plus the
+  gap plus «Слухати з початку» at 1024 and keep the threshold above it, so above the threshold they
+  always share row 2 on one line each (`white-space: nowrap` on both). The no-recording sentence stays above «Зберегти». Compare with
   `BookBefore020`, `BookAfter020`, `PhoneBook020`
 - [ ] T019 [US1] Chapters (R7.4, R7.5): in `frontend/src/components/ChapterList.tsx` the list takes
   `chapters__list--listen` when `book.hasRecording`; each row renders the play button when

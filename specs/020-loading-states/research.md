@@ -256,8 +256,13 @@ button and «Зберегти» in the DOM does not take a row until it is shown
 The hero's text column gets `container: hero-text / inline-size`. On a phone (`max-width: 39.99em`)
 the first button is `justify-self: stretch` and `min-block-size: calc(2 * 1.5em + 2 * var(--space-2)
 + 2px)` (two lines of its own words), and its words may wrap. Where the hero-text container is
-narrower than `21.5rem` (below about 360 px of screen), «Слухати з початку» moves to row 3 and row 3
-has `min-block-size: 3.5rem` on a book that can be heard, so it appears without moving anything.
+narrower than `24rem` (every phone, and the narrow band where the cover still sits beside the text),
+«Слухати з початку» moves to row 3, and row 3 is an explicit track, `grid-template-rows: auto auto
+3.5rem`, so it is kept on every book that can be heard and the button appears without moving
+anything; the explanations then take row 4. `24rem` is chosen with room to spare: «Зберегти» and
+«Слухати з початку» with their gap measure about 22rem in Fixel, and more in the fallback face, in
+which a tighter threshold wrapped the second button onto two lines (seen while drawing
+`PhoneBook020`). The implementer measures the pair in the browser and keeps the threshold above it.
 
 The book with no recording keeps its sentence above «Зберегти» (`.listen--absent`), unchanged.
 
