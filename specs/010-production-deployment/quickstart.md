@@ -66,7 +66,7 @@ Checks:
 curl -sI localhost:5090/page/3 | grep -iE '^(HTTP|location)'        # 301, /books/page/3
 curl -sI localhost:5090/covers/missing.svg | head -1                 # 404
 curl -sI localhost:5090/account | grep -i x-robots-tag               # noindex
-curl -sI localhost:5090/books | grep -ic x-robots-tag                # 0
+curl -sI localhost:5090/books | grep -i x-robots-tag                 # noindex while the site is closed (2026-12-11)
 curl -sI localhost:5090/books | grep -i content-security-policy      # present, with the covers and audio origins
 curl -sI localhost:5090/books.data | grep -i content-type             # text/x-script
 curl -sI -H 'Accept-Encoding: br' localhost:5090/books | grep -i content-encoding   # br
