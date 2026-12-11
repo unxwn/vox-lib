@@ -482,3 +482,62 @@ shipped.
 One Sonnet implementation agent, high effort, for the whole feature in this order, with the full
 suite run once at the end (T044). US1 and US2 together are the owner's headline request; if time
 runs short, ship them with Phase 2 and continue the rest in the same branch.
+
+---
+
+## Phase 10: Review and converge
+
+Review of `feature/player-redesign...feature/motion` and convergence against spec, plan and tasks
+(2026-12-11). Each finding below was reproduced in the browser with a throwaway Playwright spec
+(deleted) or read in the code. Everything else checked holds: focus, `inert`, `aria-expanded` and
+the page lock follow the press on every exit path of the view, the sheets, the drawer, the avatar
+panel and the closing message; reopening during an exit turns back; leaving elements are out of
+the accessibility tree and let presses through; the off switch zeroes every duration in all three
+modes; check 7 and the token matrix pass. Mid-animation frames looked at: the view rising and
+falling with the bar above it at 1440, a phone sheet rising and sinking at 390.
+
+- [ ] T045 HIGH. Drop US6 (the page cross-fade), as T039's gate requires: a press made during the
+  fade is lost (FR-002, FR-027, US6 AC4 and AC6; contradicts). While a view transition is active,
+  Chromium hit-tests every point of the window to `<html>`: `elementFromPoint` returned `HTML` over
+  the banner and over the page for 350 to 800 ms after each in-site navigation, and a real
+  `page.mouse.click` on a link 0, 80 and 160 ms into the fade reached `HTML` and did nothing.
+  `::view-transition { pointer-events: none }` and zeroing the root's animations did not change it.
+  It happens with motion off too: `update` is `'page'` whatever the preference, so React still
+  starts a transition (0 s for `page`) and the root's default 250 ms animations run under it, which
+  `moving()` in `motion.spec.ts` hides by filtering out `(root)`. The spec's "a link of the new
+  page works at once, in the middle of the fade" passes only because `locator.click()` waits until
+  the link is the hit target. Remove: `<ViewTransition>`, `shownPath`, `pageChanged` and their
+  comment in `frontend/src/root.tsx`; the "page cross-fade" block in `frontend/src/styles/base.css`;
+  `--duration-page` and its off-switch line in `frontend/src/styles/tokens.css`; the "pages"
+  describe and the `(root)` exclusion in `moving()` in `frontend/tests/a11y/motion.spec.ts` (keep
+  the motion-off step "A link: no fade of the page", which must then pass with no filter); the
+  cross-fade sentences in the third 019 gotcha of `CLAUDE.md` (then `pnpm exec prettier --write
+  CLAUDE.md`). Add a `docs/BACKLOG.md` row: "019 US6 not shipped: Chromium drops pointer input for
+  the whole of a view transition (measured 350 to 800 ms per navigation); revisit when hit testing
+  during a transition reaches the live page". Verify: `pnpm lint`, `pnpm build`, and
+  `pnpm --filter frontend exec playwright test tests/a11y/motion.spec.ts tests/a11y/book.spec.ts
+  tests/a11y/history-link.spec.ts` green
+- [ ] T046 MEDIUM. The skip confirmation comes back with no press, and the next press over-counts
+  (FR-022, US4 AC4; contradicts). The bar is `display: none` while the full player is open, which
+  cancels the confirmation's animation without `animationend`, so `total` in
+  `frontend/src/player/SkipButton.tsx` is never cleared: press «Вперед на 10 секунд» on the bar,
+  expand within a second, collapse, and «+10» rises again from the bar unpressed; one press then
+  reads «+20» (reproduced). Clear `total` on the native `animationcancel` event of the
+  `.skip__confirm` span, attached through a ref callback (React has no `onAnimationCancel`), and
+  also when `useMotionAllowed()` turns false while a confirmation is held. Add to the "skip
+  confirmation" describe of `frontend/tests/a11y/motion.spec.ts`: press the bar's forward button,
+  expand, collapse, assert the bar has no `.skip__confirm`, then one press reads «+10»
+- [ ] T047 LOW. A chapter address opened directly or reloaded marks nothing where motion is
+  allowed (016 FR-018 "the highlight is drawn once scripts run", 016 FR-019; partial). The class
+  is drawn but its `chapter-arrival` animation stays paused at 0 and the still bar exists only
+  under the motion-off query, so the row looks like any other; `motion.spec.ts` "opened by its
+  address, the row is marked and nothing lights" asserts only the class. In
+  `frontend/src/catalogue/useChapterArrival.ts`, when the page is first hydrated with a hash that
+  names a row (`arrivalTarget(hash)` not null, not an in-site arrival), play the light once with
+  no glide and no focus change (the browser has already scrolled there); then change that test to
+  expect one run of the light from `currentTime` near 0. If the owner prefers no light on load,
+  record that as a clarification in `specs/019-motion/spec.md` instead and leave the code
+- [ ] T048 LOW. `frontend/tests/a11y/history-link.spec.ts` "an entry answers the pointer" compares
+  the entry's fill with literal `rgb(37, 51, 108)` and `rgb(13, 21, 52)`, which breaks on any token
+  change without anything being wrong. Resolve `--surface-raised` and `--surface-sunk` through a
+  probe element, as `motion.spec.ts` does, and compare with those
