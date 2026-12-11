@@ -6,7 +6,8 @@ import { useSyncExternalStore } from 'react'
  *
  * The one question script asks about motion, and it must stay identical to the
  * off switch at the end of `styles/tokens.css`, which zeroes every duration, and
- * to the query that draws the arrival's still mark in `styles/catalogue.css`.
+ * to the queries written in `styles/catalogue.css` (the arrival's still mark),
+ * `styles/toast.css` and `styles/loading.css`.
  * Script that waited for an animation the stylesheet no longer runs would stall
  * (019 R2, R3).
  */

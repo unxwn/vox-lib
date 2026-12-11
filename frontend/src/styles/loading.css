@@ -1,0 +1,27 @@
+/*
+ * What a place shows while it waits for something, and how late arrivals appear
+ * (020). Everything here is decoration in the constitution's sense (020 R14): no
+ * block, bar or mark carries information that is not also given in words, none
+ * lies under text, and all of it stops under the off switch.
+ *
+ * The off query written below must agree with 019's: it is also in `tokens.css`
+ * (which zeroes the durations), `motion/motion.ts`, `catalogue.css` and
+ * `toast.css`. Where a rule here differs under it, it is written out in full.
+ */
+
+/*
+ * A late arrival fades in (020 R8). An animation and never a transition, so it
+ * does not replace the `transition` list 019 gives every button and link in
+ * `base.css`, which would stop their hover and press easing. Only on elements
+ * that are never in a prerendered document: an animation also runs on a first
+ * paint, and `prerender.spec.ts` checks that none of them is.
+ */
+.arrives {
+  animation: arrive var(--duration-reveal) var(--ease-enter) both;
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+  }
+}

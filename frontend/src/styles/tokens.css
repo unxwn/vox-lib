@@ -66,6 +66,17 @@
      the choices in the player's settings sheet. The canvas's own value. */
   --surface-sunk: #0d1534;
 
+  /* A block that stands for what is still on its way (020 R4): on the page
+     column (--ground) and on a panel (--surface, the player's tabs). Decoration
+     in the constitution's sense: it holds no text, is hidden from assistive
+     technology and carries no contrast obligation (020 R14); a design floor in
+     check-design-tokens.mjs keeps each readable as a shape. --skeleton-sheen is
+     the band the shimmer moves across a block, so it is the one colour here
+     with an alpha, and none of these is a --surface* token (check 2). */
+  --skeleton: #161f46;
+  --skeleton-raised: #2a3870;
+  --skeleton-sheen: rgb(240 243 252 / 7%);
+
   /* Text. --text is deliberately off pure white: reversed text on a dark ground
      blooms, which is painful rather than merely untidy for a reader with
      astigmatism. */
@@ -367,6 +378,11 @@
   --duration-confirm: 1000ms; /* the skip confirmation */
   --duration-arrival: 3300ms; /* the arrival's light: 0.3 s in, 1.5 s hold, 1.5 s out */
   --duration-pulse: 900ms; /* the catalogue's playing indicator */
+  --duration-reveal: 200ms; /* an arrival, a cover and a blurred fill fading in (020 R8, R9) */
+  --duration-shimmer: 1600ms; /* one pass of a skeleton's sheen, slower than one a second (020 R4) */
+  --duration-spin: 900ms; /* one turn of a pending button's mark (020 R10) */
+  --duration-progress: 8s; /* the navigation bar growing from 8 to 90 percent (020 R6) */
+  --duration-progress-end: 200ms; /* the bar completing and fading */
 
   --ease-enter: cubic-bezier(0.05, 0.7, 0.1, 1); /* arriving: fast start, long settle */
   --ease-exit: cubic-bezier(0.3, 0, 0.8, 0.15); /* leaving: slow start, fast end */
@@ -377,6 +393,7 @@
     1
   ); /* a change in place, the page fade, the arrival's light */
   --ease-pulse: ease-in-out;
+  --ease-linear: linear; /* the sheen and the pending mark move at an even pace (020) */
 
   --rise-small: 0.5rem; /* how far a sheet, a panel, the message and the bar travel */
   --rise-confirm: 3em; /* the skip confirmation's rise */
@@ -395,8 +412,8 @@
  * contrast, the three the constitution names for decoration, make every
  * duration above zero, so everything this set times happens at once. The same
  * query is MOTION_OFF_QUERY in frontend/src/motion/motion.ts, which asks it of
- * script, and is written again in catalogue.css for the arrival's still mark;
- * the three must stay identical.
+ * script, and is written again in catalogue.css for the arrival's still mark, in
+ * toast.css (018 round 2) and in loading.css (020); all five must stay identical.
  */
 @media (prefers-reduced-motion: reduce), (forced-colors: active), (prefers-contrast: more) {
   :root {
@@ -410,5 +427,10 @@
     --duration-confirm: 0s;
     --duration-arrival: 0s;
     --duration-pulse: 0s;
+    --duration-reveal: 0s;
+    --duration-shimmer: 0s;
+    --duration-spin: 0s;
+    --duration-progress: 0s;
+    --duration-progress-end: 0s;
   }
 }

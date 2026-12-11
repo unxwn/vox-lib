@@ -41,7 +41,7 @@ click. Assert from those numbers, not from Node's clock.
 
 ## Phase 1: Setup
 
-- [ ] T001 Read `CLAUDE.md` (Gotchas in full), `.specify/memory/constitution.md`, and in
+- [x] T001 Read `CLAUDE.md` (Gotchas in full), `.specify/memory/constitution.md`, and in
   `specs/020-loading-states/`: spec.md, research.md, data-model.md, contracts/loading.md; open each
   screen in `.design/020/` (or the canvas page «Завантаження (020)»). Read `specs/019-motion/data-model.md`
   sections 1 and 2 and check every 019 token this feature uses exists in
@@ -55,13 +55,17 @@ click. Assert from those numbers, not from Node's clock.
   `frontend/src/player/Player.tsx`, `frontend/src/components/StatusRegion.tsx`,
   `frontend/src/components/Notifications.tsx` (018 round 2's toasts, mounted after the footer),
   `frontend/tests/a11y/{support,pages,session-fixture,library-fixture}.ts`
-- [ ] T002 Baseline: `pnpm lint`, `pnpm --filter frontend test:unit`, and `pnpm --filter frontend
+- [x] T002 Baseline: `pnpm lint`, `pnpm --filter frontend test:unit`, and `pnpm --filter frontend
   exec playwright test tests/a11y/book.spec.ts tests/a11y/book-progress.spec.ts
   tests/a11y/listening-position.spec.ts tests/a11y/library.spec.ts tests/a11y/feedback.spec.ts
   tests/a11y/catalogue.spec.ts tests/a11y/search.spec.ts tests/a11y/notes.spec.ts
   tests/a11y/listening-history.spec.ts tests/a11y/account-sign-in.spec.ts tests/a11y/contrast.spec.ts`;
   note any failure that exists before this feature (docs/BACKLOG.md lists known flaky ones), so it
   is not mistaken for a regression later
+  - Baseline (2026-12-11): lint and 305 unit tests green; of the 200 browser tests 193 passed, 1 failed
+    and 6 did not run. The failure exists before this feature: `listening-history.spec.ts:296` ("the sleep
+    timer's stop is «Таймер сну зупинив», and not also a pause") reads the link name «Слухали: Вступ, 0:00 до
+    0:08» where it expects another.
 
 ---
 
@@ -70,26 +74,26 @@ click. Assert from those numbers, not from Node's clock.
 **Purpose**: tokens, the timeline, the hook, the announcer, the shared stylesheet and the test
 helpers. Blocks every story.
 
-- [ ] T003 In `frontend/src/styles/tokens.css`, inside 019's Motion block, add `--duration-reveal:
+- [x] T003 In `frontend/src/styles/tokens.css`, inside 019's Motion block, add `--duration-reveal:
   200ms`, `--duration-shimmer: 1600ms`, `--duration-spin: 900ms`, `--duration-progress: 8s`,
   `--duration-progress-end: 200ms` and `--ease-linear: linear` (data-model.md section 1), each with a
   one-line comment; inside 019's off-switch rule set the five new durations to `0s`. In the colours
   add `--skeleton: #161f46`, `--skeleton-raised: #2a3870`, `--skeleton-sheen: rgb(240 243 252 / 7%)`
   with a comment that they are decoration with no contrast obligation (020 R14)
-- [ ] T004 In `frontend/scripts/check-design-tokens.mjs` add to `CONTRAST_FLOORS` the two design
+- [x] T004 In `frontend/scripts/check-design-tokens.mjs` add to `CONTRAST_FLOORS` the two design
   floors of data-model.md section 1 (`--skeleton` on `--ground` 1.15; `--skeleton-raised` on
   `--surface` 1.15), labelled "design, no standard" like the region floors. Run `pnpm lint`: green
-- [ ] T005 [P] Write `frontend/tests/unit/waiting.test.ts` (`node:test`, `node:assert/strict`) for the
+- [x] T005 [P] Write `frontend/tests/unit/waiting.test.ts` (`node:test`, `node:assert/strict`) for the
   table in data-model.md section 2: idle is `done`; `begin` at 0 gives `blank` at 299 and `waiting`
   at 300 (after `tick`); `end` at 250 gives `done` at 250 and `shownAt` stays null; shown at 300,
   `end` at 350 gives `waiting` at 799 and `done` at 800; shown at 300, `end` at 2000 gives `done` at
   2000; `nextChangeAt` returns 300 while blank, `max(E, S + 500)` once ended after being shown, and
   null for idle and for an unended shown wait; a second `begin` after `end` starts again from `blank`.
   Import with the `.ts` extension. Run `pnpm --filter frontend test:unit`: it fails (no module)
-- [ ] T006 [P] Create `frontend/src/loading/waiting.ts` exactly as data-model.md section 2 (pure, no
+- [x] T006 [P] Create `frontend/src/loading/waiting.ts` exactly as data-model.md section 2 (pure, no
   imports, no enums, no parameter properties: CLAUDE.md's `node --test` gotcha). Doc comment cites
   020 R2. T005 passes
-- [ ] T007 Create `frontend/src/loading/WaitingProvider.tsx` per data-model.md section 4:
+- [x] T007 Create `frontend/src/loading/WaitingProvider.tsx` per data-model.md section 4:
   `announceWaiting(text)` sets the region's text; `clearWaiting(text)` empties it only if it still
   says `text`. It renders `{children}` then `<div className="visually-hidden waiting-announcer">
   <StatusRegion tone="status">{text}</StatusRegion></div>`. `useWaitingAnnouncer()` throws outside
@@ -97,13 +101,13 @@ helpers. Blocks every story.
   children of `PlayerProvider` (the banner, `main`, the player, the footer and `<Notifications />`)
   in it, so the region is the last child, after the toasts' region, outside every element
   `useInertPage` marks inert. Leave `<Notifications />` where it is in that order
-- [ ] T008 Create `frontend/src/loading/useWaiting.ts` per data-model.md section 3: state holds a
+- [x] T008 Create `frontend/src/loading/useWaiting.ts` per data-model.md section 3: state holds a
   `WaitClock`; an effect applies `begin` or `end` with `performance.now()` when `waiting` changes;
   one `setTimeout` to `nextChangeAt` that applies `tick`; the returned view is `viewAt(clock,
   now)`. While `useHydrated()` is false it returns `'blank'` if `waiting`, else `'done'`. With
   `announce`, an effect calls `announceWaiting(announce)` when the view becomes `'waiting'` and
   `clearWaiting(announce)` when it leaves it or on unmount. Clear the timeout on unmount
-- [ ] T009 Create `frontend/src/styles/loading.css` and import it in `frontend/src/root.tsx` after
+- [x] T009 Create `frontend/src/styles/loading.css` and import it in `frontend/src/root.tsx` after
   `player.css`. A header comment names 020 and says the motion-off query here must agree with 019's
   in `tokens.css` and `motion.ts`. For now only `.arrives` (research R8: `animation: arrive
   var(--duration-reveal) var(--ease-enter) both` and `@keyframes arrive { from { opacity: 0 } }`;
@@ -113,7 +117,7 @@ helpers. Blocks every story.
   comments in `tokens.css` (above the off switch) and `motion/motion.ts` list where the off query is
   written (`catalogue.css` besides themselves); add `toast.css`, which 018's round 2 wrote it into
   without naming it, and `loading.css` (research R13)
-- [ ] T010 Create `frontend/tests/a11y/layout-shift.ts` per research R12: `recordShifts(page)` (init
+- [x] T010 Create `frontend/tests/a11y/layout-shift.ts` per research R12: `recordShifts(page)` (init
   script: `PerformanceObserver` on `layout-shift`, `buffered: true`, entries with `value`,
   `hadRecentInput` and each source node as `tag#id.class.class`, on `window.__shifts`),
   `shiftsOf(page)`, `holdPersonalReads(page)` (one held promise for
@@ -122,7 +126,7 @@ helpers. Blocks every story.
   returns `release()`), `warmFonts(page)` (visit `/about`, await `document.fonts.ready`), and
   `recordWaits(page)` plus `waitsOf(page)` for the timing rule at the top of this file. Check the
   real API paths in `frontend/src/api/*.ts` and use those
-- [ ] T011 In `frontend/tests/prerender/prerender.spec.ts` add "no prerendered document contains a
+- [x] T011 In `frontend/tests/prerender/prerender.spec.ts` add "no prerendered document contains a
   waiting state": for every `index.html` under `build/client` except `__spa-fallback.html`, assert it
   contains none of `skeleton`, `nav-progress`, `data-reveal`, `data-fill`, `data-pending`,
   `arrives` (020 FR-019, plan Risks). It passes today and must keep passing
