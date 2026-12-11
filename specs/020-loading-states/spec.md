@@ -391,7 +391,8 @@ announcement, the refused second press, and that with a fast answer nothing chan
 - **FR-017**: The shimmer that passes over a skeleton is decoration (Principle I): it MUST stand
   still under reduced motion, more contrast and forced colours, and MUST never flash (at most one
   pass a second). Under forced colours the blocks MUST still be visible as shapes. It is, with the
-  bar's movement (FR-025), an exception to 019 FR-010's rule that nothing repeats by itself.
+  bar's movement (FR-025) and the pending mark's turn (FR-029), an exception to 019 FR-010's rule
+  that nothing repeats by itself.
 - **FR-018**: A waiting state MUST be announced politely, once, at the moment it is drawn, in
   words: «Завантажуємо каталог…», «Завантажуємо вашу бібліотеку…», «Шукаємо книжки…», «Завантажуємо
   книжку…», «Завантажуємо автора…», «Завантажуємо історію…», «Завантажуємо нотатки…». A wait that

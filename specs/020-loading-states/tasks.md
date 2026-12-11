@@ -136,7 +136,7 @@ FR-033). **Independent test**: `layout-stability.spec.ts`. **Screens**: `Session
 
 - [ ] T012 [US1] Create `frontend/tests/a11y/layout-stability.spec.ts` (motion default, `reduce`).
   A listener fixture: a fresh session (`freshSession` in `session-fixture.ts`) with a saved position
-  in the long-titled chapter of the book `support.ts` calls `LONG_CHAPTER` (the book page of
+  in `LONG_CHAPTER` of `library-fixture.ts` (its book) (the book page of
   SC-002: «Частина 1, розділ 1», more than an hour in), that book saved, one note and one history
   entry on it (reuse `library-fixture.ts` and the notes and history helpers the existing specs use).
   For each of `/`, `/books`, the book's page, its author's page, `/authors`, `/library`,
@@ -263,7 +263,8 @@ test**: `loading-states.spec.ts`, describe "skeletons". **Screens**: `Library020
   the content replaces it with no frame in which both are present; (f) axe with the usual rules and
   zero `color-contrast` incompletes while the skeleton is drawn (`expectNoBlockingViolations` and
   the incomplete check `contrast.spec.ts` uses). Then the fast case for each: answer at once and
-  assert no `.skeleton` was ever added and the announcer was never non-empty (SC-003). And one
+  assert no `.skeleton` was ever added and the announcer was never non-empty (SC-003). And the session never answering (`/api/account/session` aborted): the book page and the banner
+  keep the visitor's form in place and no skeleton is ever drawn in them (spec Edge Cases). And one
   failure case: the library's read answering 500 after 1 s shows «Не вдалося завантажити вашу
   бібліотеку.» in the skeleton's place, no earlier than 500 ms after the skeleton appeared (FR-020)
 - [ ] T025 [P] [US2] In `frontend/tests/a11y/library.spec.ts` "says nothing when the lists arrive"
@@ -387,9 +388,10 @@ bar". **Screen**: `NavBar020`.
   is not required, check `z-index` stacking by `getComputedStyle`); (c) the announcer says
   «Завантажуємо сторінку…» once; (d) after the page arrives the bar is gone within 500 ms plus
   `--duration-progress-end`, it was shown at least 500 ms, and the new page's heading took focus as
-  today. A second link clicked while waiting: one `.nav-progress` throughout. Fast case: no delay,
+  today; (e) axe with zero `color-contrast` incompletes while the bar is drawn (FR-036). A second link clicked while waiting: one `.nav-progress` throughout. Fast case: no delay,
   ten navigations, never a `.nav-progress`. A hash-only link (a chapter link on a book page): never
-  a bar. Back after a navigation: no bar. And `/books` → «Сторінка 2» with `paging-fixture.ts` and a
+  a bar. Back after a navigation, with the delay removed (`page.unroute`), so the browser answers at
+  once: no bar (FR-024). And `/books` → «Сторінка 2» with `paging-fixture.ts` and a
   held `.data`: no `.state--loading` and no new text above the grid (FR-023). It fails now
 
 ### Implementation
@@ -471,7 +473,7 @@ buttons". **Screen**: `Buttons020`.
   first paint (both in one cell), so `Buttons020`'s widths are the result
 - [ ] T044 [US5] Account and feedback forms: in `frontend/src/routes/sign-in.tsx`,
   `register.tsx`, `forgot-password.tsx`, `reset-password.tsx`, `confirm.tsx` (the resend) and
-  `feedback.tsx` replace `busy` state and `disabled={busy}` with `usePendingAction()` and
+  `feedback.tsx`, and the resend button `sign-in.tsx` shows after an unconfirmed address, replace `busy` state and `disabled={busy}` with `usePendingAction()` and
   `<PendingButton pending shown pendingLabel>` using the words of contracts/loading.md section 4;
   the submit handlers `return` when `run` resolves `undefined`; inside each form's `StatusRegion` the
   progress paragraph becomes `{action.shown && <p className="visually-hidden">Входимо…</p>}` (each

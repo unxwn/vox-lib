@@ -87,11 +87,11 @@ no minimum); a different pair per place (one rule is one thing to test, SC-003 a
 ## R3. One announcer for waits
 
 **Decision**: `frontend/src/loading/WaitingProvider.tsx` renders one visually hidden
-`StatusRegion tone="status"` (class `waiting-announcer`), between `<main>` and `<Player />` in
-`root.tsx`, and offers `announceWaiting(text)` and `clearWaiting(text)` through context.
+`StatusRegion tone="status"` (class `waiting-announcer`) as the last child inside
+`PlayerProvider` in `root.tsx`, after the footer, and offers `announceWaiting(text)` and `clearWaiting(text)` through context.
 `useWaiting(waiting, { announce })` calls `announceWaiting` when its view becomes `waiting` and
 `clearWaiting` when it leaves it. The region is outside `main`, outside the header and outside the
-footer, so `useInertPage` in `player/Player.tsx:801` never makes it inert, and the player's tabs
+footer, so `useInertPage` in `player/Player.tsx:830` (on 019) never makes it inert, and the player's tabs
 can announce through it while the full player is open.
 
 Two exceptions keep the announcement where it is today: a pending button announces through the

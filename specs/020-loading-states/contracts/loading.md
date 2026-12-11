@@ -61,6 +61,7 @@ Screen: `NavBar020`.
 | Button (file) | Label (name) | Pending words | Announced by | Screen |
 | ------------- | ------------ | ------------- | ------------ | ------ |
 | sign in (`routes/sign-in.tsx`) | «Увійти» | «Входимо…» | the form's `StatusRegion` | `Buttons020` |
+| resend from sign in (`routes/sign-in.tsx`, offered after «Підтвердіть адресу») | «Надіслати лист із підтвердженням ще раз» | «Надсилаємо…» | the form's `StatusRegion` | |
 | register (`routes/register.tsx`) | «Створити обліковий запис» | «Створюємо обліковий запис…» | the form's `StatusRegion` | `Buttons020` |
 | forgot password (`routes/forgot-password.tsx`) | the button's current label | «Надсилаємо…» | the form's `StatusRegion` | |
 | reset password (`routes/reset-password.tsx`) | the button's current label | «Зберігаємо новий пароль…» | the form's `StatusRegion` | |
@@ -71,7 +72,8 @@ Screen: `NavBar020`.
 | delete a note (`notes/NoteList.tsx`) | the confirm button's label | «Видаляємо…» | `player.announce` | |
 | clear history (`history/ClearHistory.tsx`) | the confirm button's label | «Очищаємо…» | `player.announce` | |
 
-Every row: the box is identical at rest and pending; focus stays; `aria-disabled="true"` from the
+Every row: the box is identical at rest and pending, because from the first paint it is as wide as
+the longer of its label and its pending words (so «Увійти» rests a little wider than today); focus stays; `aria-disabled="true"` from the
 press; a second press or Enter in a field sends nothing; the mark is still under "off"; the visible
 progress line under the account and feedback forms is no longer drawn (its words stay, visually
 hidden, in the same region).
