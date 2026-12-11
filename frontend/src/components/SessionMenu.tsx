@@ -159,7 +159,7 @@ export function SessionMenu() {
             <button
               ref={avatar}
               type="button"
-              className="session-menu__avatar"
+              className="session-menu__avatar arrives"
               aria-label={`Обліковий запис: ${session.email}`}
               aria-expanded={open}
               aria-controls={panelId}
@@ -215,7 +215,9 @@ export function SessionMenu() {
             </div>
           </>
         ) : (
-          <Link to="/sign-in">Увійти</Link>
+          <Link className="arrives" to="/sign-in">
+            Увійти
+          </Link>
         )}
       </div>
 

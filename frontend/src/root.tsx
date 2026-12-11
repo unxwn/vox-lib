@@ -1,4 +1,5 @@
 import {
+  type LinksFunction,
   Links,
   Meta,
   Outlet,
@@ -31,6 +32,30 @@ import './styles/shell.css'
 import './styles/player.css'
 import './styles/toast.css'
 import './styles/loading.css'
+
+/**
+ * The two typefaces, requested with the document and not when the stylesheet has
+ * been parsed (020 R11): both are used on the first screen of every page, and the
+ * later their request starts the later the text swaps from the fallback face, which
+ * can rewrap a line. A preload with `crossOrigin` because fonts are always fetched
+ * in CORS mode, and without it the preloaded copy is not the one the page uses.
+ */
+export const links: LinksFunction = () => [
+  {
+    rel: 'preload',
+    href: '/fonts/fixel-text.woff2',
+    as: 'font',
+    type: 'font/woff2',
+    crossOrigin: 'anonymous',
+  },
+  {
+    rel: 'preload',
+    href: '/fonts/fixel-display.woff2',
+    as: 'font',
+    type: 'font/woff2',
+    crossOrigin: 'anonymous',
+  },
+]
 
 /**
  * The document every page is served inside. The language is declared here, on

@@ -172,12 +172,13 @@ test.describe('one book', () => {
   })
 
   for (const width of [1440, 390]) {
-    test(`«Зберегти» stands right after «Слухати», with the explanation under both, at ${width}`, async ({
+    test(`«Зберегти» starts the line under the first listening button, at ${width}`, async ({
       page,
     }) => {
-      // 017: the explanation used to make the listen area a paragraph wide, and
-      // «Зберегти» stood far off beside it. Now the buttons are one row and every
-      // line of words takes a line of its own.
+      // 020 clarification 7: the first button has a line to itself, because the offer
+      // that replaces «Слухати» is far wider and would push «Зберегти» along. So
+      // «Зберегти» starts the second line, at the button's own start, and the
+      // explanation stays under both.
       await page.setViewportSize({ width, height: 900 })
       await page.goto(BOOK)
       await waitForHydration(page)
@@ -193,12 +194,32 @@ test.describe('one book', () => {
       const [l, s, e] = await Promise.all(
         [listen, save, explanation].map(async (it) => (await it.boundingBox())!),
       )
-      expect(Math.abs(s.y - l.y)).toBeLessThan(2)
-      expect(s.x - (l.x + l.width)).toBeGreaterThan(0)
-      expect(s.x - (l.x + l.width)).toBeLessThan(25)
-      expect(e.y).toBeGreaterThan(l.y + l.height)
+      expect(s.y).toBeGreaterThanOrEqual(l.y + l.height)
+      expect(Math.abs(s.x - l.x)).toBeLessThan(1)
+      expect(e.y).toBeGreaterThanOrEqual(l.y + l.height)
     })
   }
+
+  test('a visitor sees the chapters numbered, with no play button (020 FR-008)', async ({
+    page,
+  }) => {
+    await page.goto(BOOK)
+    await waitForHydration(page)
+
+    const rows = page.locator('.chapters__item')
+    const count = await rows.count()
+
+    expect(count).toBeGreaterThan(1)
+
+    for (let index = 0; index < count; index++) {
+      const number = rows.nth(index).locator('.chapters__number')
+
+      await expect(number).toHaveText(String(index + 1))
+      await expect(number).toHaveAttribute('aria-hidden', 'true')
+    }
+
+    await expect(rows.locator('.chapters__play')).toHaveCount(0)
+  })
 
   test('a book with no recording says so above «Зберегти»', async ({ page }) => {
     await page.goto(`/books/${COMPILED_BOOK}`)

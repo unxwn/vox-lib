@@ -44,7 +44,7 @@ export function BookNotes({
   }
 
   return (
-    <section className="book-notes" aria-labelledby={headingId}>
+    <section className="book-notes arrives" aria-labelledby={headingId}>
       <div className="book-notes__head">
         <h2 id={headingId} className="book-notes__heading">
           Мої нотатки

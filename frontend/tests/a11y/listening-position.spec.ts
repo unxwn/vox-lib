@@ -543,7 +543,9 @@ test.describe('continuing where you stopped', () => {
     )
     await expect(page.getByRole('heading', { level: 1 })).toBeFocused()
 
-    // In reading order: the offer, then the other choice (FR-025).
+    // In reading order: the offer, «Зберегти», then the other choice (005 FR-025 as
+    // 020 clarification 7 amended it: «Слухати з початку» comes last, where its
+    // arrival moves nothing).
     for (let step = 0; step < 10; step++) {
       if (await listenButton(page).evaluate((element) => element === document.activeElement)) {
         break
@@ -553,6 +555,8 @@ test.describe('continuing where you stopped', () => {
     }
 
     await expect(listenButton(page)).toBeFocused()
+    await page.keyboard.press('Tab')
+    await expect(page.getByRole('button', { name: 'Зберегти в мою бібліотеку' })).toBeFocused()
     await page.keyboard.press('Tab')
     await expect(startAgainButton(page)).toBeFocused()
   })

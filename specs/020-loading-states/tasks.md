@@ -143,7 +143,7 @@ FR-033). **Independent test**: `layout-stability.spec.ts`. **Screens**: `Session
 
 ### Tests first
 
-- [ ] T012 [US1] Create `frontend/tests/a11y/layout-stability.spec.ts` (motion default, `reduce`).
+- [x] T012 [US1] Create `frontend/tests/a11y/layout-stability.spec.ts` (motion default, `reduce`).
   A listener fixture: a fresh session (`freshSession` in `session-fixture.ts`) with a saved position
   in `LONG_CHAPTER` of `library-fixture.ts` (its book) (the book page of
   SC-002: «Частина 1, розділ 1», more than an hour in), that book saved, one note and one history
@@ -159,7 +159,14 @@ FR-033). **Independent test**: `layout-stability.spec.ts`. **Screens**: `Session
   the search the content replaces a skeleton: still zero (R4: a replacement is an insertion, not a
   shift). Run it: it fails on the book page, the banner (at widths where the row is tight), the
   chapter list and `/` (record which in the commit message)
-- [ ] T013 [P] [US1] Change the specs that encode the old hero order and the old chapter cell
+  - Done as written. Two measurement choices, both in `layout-shift.ts`: shifts before the last
+    `document.fonts` `loadingdone` (plus 100 ms) are not counted, because a swap from the fallback face
+    is the spec's known limit (SC-001 "with the typefaces already available") and Playwright's routing
+    switches the browser's cache off, so a warmed font is fetched afresh and swaps after the first
+    paint every time; and the account is checked through the slot (`data-session`), which a phone does
+    not draw. First run, before the implementation: shifts on the footer, `nav.site-nav`, the search
+    field, the book cards' text and the hero (fonts and the kept places).
+- [x] T013 [P] [US1] Change the specs that encode the old hero order and the old chapter cell
   (research R7.3, R7.5): in `frontend/tests/a11y/book.spec.ts` the test "«Зберегти» stands right
   after «Слухати»…" becomes "«Зберегти» starts the line under the first listening button, at
   ${width}": the save button's top is greater than or equal to the listen button's bottom, their
@@ -174,7 +181,9 @@ FR-033). **Independent test**: `layout-stability.spec.ts`. **Screens**: `Session
 
 ### Implementation
 
-- [ ] T014 [US1] Banner (R7.1): in `frontend/src/components/SiteHeader.tsx` always render the fourth
+  - Also touched: `home-continue.spec.ts` (the last child's class now also carries `arrives`) and
+    `save-toggle.spec.ts` (the hero's «Зберегти» is inside the listening area, passed as `beside`).
+- [x] T014 [US1] Banner (R7.1): in `frontend/src/components/SiteHeader.tsx` always render the fourth
   `<li>`; signed in it holds the existing `NavLink` with `className` gaining `arrives`, otherwise
   `<span className="site-nav__kept" aria-hidden="true">Моя бібліотека</span>`. In
   `frontend/src/styles/shell.css` style `.site-nav__kept` exactly as `.site-nav a`, the pill of
@@ -182,16 +191,20 @@ FR-033). **Independent test**: `layout-stability.spec.ts`. **Screens**: `Session
   `padding-inline: var(--space-3)`), never its hover or current fill, plus `visibility: hidden`. Check `NavDrawer` (the phone
   menu): if it renders the same list, the kept item must not appear in the drawer's list for a
   visitor; render it only in the banner's row
-- [ ] T015 [P] [US1] In `frontend/src/components/SessionMenu.tsx` add `arrives` to the class of the
+- [x] T015 [P] [US1] In `frontend/src/components/SessionMenu.tsx` add `arrives` to the class of the
   slot's contents («Увійти» link and the avatar button; not the slot, which is in the first paint).
   In `frontend/src/components/SiteFooter.tsx` add `arrives` to the personal links' items (those that
   depend on the session, lines about 45 and 59)
-- [ ] T016 [P] [US1] In `frontend/src/styles/shell.css`, on `#main` (about line 785, beside
+  - Deviation: in the footer only the signed-in «Моя бібліотека» item takes `arrives`. The signed-out
+    pair («Увійти», «Створити обліковий запис») is rendered while the session is still `loading`, so it
+    is in every prerendered document, and an animation also runs on a first paint (`prerender.spec.ts`
+    would fail).
+- [x] T016 [P] [US1] In `frontend/src/styles/shell.css`, on `#main` (about line 785, beside
   `flex: 1 0 auto`) add `min-block-size: 100lvh` with a comment citing 020 FR-005 and R7.6: the
   first screen of every page ends before the footer, so a late section at the end of a page moves
   nothing on screen. Check `page-column.spec.ts` and `shell.spec.ts` still pass (a footer-position
   assertion there may need the page scrolled to the end first; change only how it gets there)
-- [ ] T017 [US1] Hero (R7.3): in `frontend/src/components/ListenControl.tsx` add the prop `beside?:
+- [x] T017 [US1] Hero (R7.3): in `frontend/src/components/ListenControl.tsx` add the prop `beside?:
   ReactNode`. Render order inside `div.listen`: the first button; the explanation (moved up from the
   end, still directly after the button, FR-008 of 005); `{beside}`; then «Слухати з початку» (move
   its comment to say it comes after «Зберегти», 020 clarification 7). Inside the first button wrap
@@ -200,7 +213,7 @@ FR-033). **Independent test**: `layout-stability.spec.ts`. **Screens**: `Session
   `listen__secondary`. In the `listen--absent` branch return `<><p className="listen
   listen--absent">…</p>{beside}</>`. In `frontend/src/components/BookHero.tsx` pass `beside={<SaveToggle
   slug={book.slug} variant="hero" />}` and remove the separate `SaveToggle`
-- [ ] T018 [US1] In `frontend/src/styles/catalogue.css` replace the hero's wrapping row (the
+- [x] T018 [US1] In `frontend/src/styles/catalogue.css` replace the hero's wrapping row (the
   `.book-hero__actions` block and the `display: contents` / `order` rules after it, about lines 971
   to 1005, and their 017 comment) with the grid of research R7.3, keeping every existing visual
   token: `.book-hero__actions .listen:not(.listen--absent)` is `display: grid;
@@ -217,7 +230,7 @@ FR-033). **Independent test**: `layout-stability.spec.ts`. **Screens**: `Session
   gap plus «Слухати з початку» at 1024 and keep the threshold above it, so above the threshold they
   always share row 2 on one line each (`white-space: nowrap` on both). The no-recording sentence stays above «Зберегти». Compare with
   `BookBefore020`, `BookAfter020`, `PhoneBook020`
-- [ ] T019 [US1] Chapters (R7.4, R7.5): in `frontend/src/components/ChapterList.tsx` the list takes
+- [x] T019 [US1] Chapters (R7.4, R7.5): in `frontend/src/components/ChapterList.tsx` the list takes
   `chapters__list--listen` when `book.hasRecording`; each row renders the play button when
   `canListen` (gaining `arrives`), else `<span className="chapters__number" aria-hidden="true">{index
   + 1}</span>` (the row's index in the list, not `chapter.position`). Move «Ви зупинилися тут»
@@ -225,7 +238,7 @@ FR-033). **Independent test**: `layout-stability.spec.ts`. **Screens**: `Session
   `.chapters__progress`, before the track; remove `aria-hidden` from `.chapters__progress` and put
   it on `.chapters__progress-track`; the track gains `arrives`. The visually hidden «, прослухано
   N%» stays in `.chapters__name`. Update the component's doc comment (the progress paragraph)
-- [ ] T020 [US1] In `frontend/src/styles/catalogue.css` (chapters, about lines 1374 to 1568):
+- [x] T020 [US1] In `frontend/src/styles/catalogue.css` (chapters, about lines 1374 to 1568):
   `.chapters__number` fills the `play` area, `inline-size` and `block-size` `var(--target-min)`,
   centred, `color: var(--text-muted)`, `font-variant-numeric: tabular-nums`; `.chapters__progress`
   is a column (`display: flex; flex-direction: column; gap: var(--space-1); justify-content:
@@ -234,17 +247,22 @@ FR-033). **Independent test**: `layout-stability.spec.ts`. **Screens**: `Session
   on a phone it is a row (`flex-direction: row; align-items: center`, the words then the track at
   `flex: 1`). Update the comments that say «under the title». Compare with `BookAfter020` (the
   stopped row at 1440 and 390)
-- [ ] T021 [P] [US1] Arrivals (R8): add `arrives` to the root element of `BookProgress`'s fill and
+- [x] T021 [P] [US1] Arrivals (R8): add `arrives` to the root element of `BookProgress`'s fill and
   words (not its reserved slot) in `frontend/src/components/BookProgress.tsx`; to the section root
   in `frontend/src/library/HomeContinue.tsx`, `frontend/src/history/BookHistory.tsx`,
   `frontend/src/notes/BookNotes.tsx`, `frontend/src/components/SearchSuggestions.tsx`. Never on an
   element that is in a prerendered document (T011 guards this)
-- [ ] T022 [P] [US1] Typefaces (R11): in `frontend/src/root.tsx` export `links()` returning the two
+  - Addition: `frontend/src/components/BookPersonalSections.tsx` holds «Мої нотатки» and «Історія
+    прослуховування» back until both reads have answered. They are two sections one after the other at
+    the end of the side column, and whichever answered second was inserted above or beside the first and
+    shifted it (0.0005 on the history at 1440 px, found by `layout-stability.spec.ts`). Neither is a
+    skeleton, so a visitor still sees nothing.
+- [x] T022 [P] [US1] Typefaces (R11): in `frontend/src/root.tsx` export `links()` returning the two
   `preload` entries for `/fonts/fixel-text.woff2` and `/fonts/fixel-display.woff2` (`as: 'font'`,
   `type: 'font/woff2'`, `crossOrigin: 'anonymous'`); check the paths against `base.css`'s
   `@font-face` rules and the build output. Assert in `prerender.spec.ts` that `build/client/index.html`
   contains both preloads
-- [ ] T023 [US1] Run `layout-stability.spec.ts`, `book.spec.ts`, `book-progress.spec.ts`,
+- [x] T023 [US1] Run `layout-stability.spec.ts`, `book.spec.ts`, `book-progress.spec.ts`,
   `listening-position.spec.ts`, `save-toggle.spec.ts`, `chapter-titles.spec.ts`,
   `history-link.spec.ts`, `home-continue.spec.ts`, `signed-in.spec.ts`, `nav-drawer.spec.ts`,
   `hero-contrast.spec.ts`, `target-size.spec.ts`, `contrast.spec.ts`: all green. A remaining shift is

@@ -160,4 +160,14 @@ test.describe('the documents the build emits for readers', () => {
       expect(readFileSync(path, 'utf8'), path).not.toMatch(waiting)
     }
   })
+
+  test('both typefaces are preloaded in the landing page (020 R11)', () => {
+    const document = readFileSync(`${build}/index.html`, 'utf8')
+
+    for (const face of ['fixel-text', 'fixel-display']) {
+      expect(document).toMatch(
+        new RegExp(`<link[^>]*rel="preload"[^>]*href="/fonts/${face}\\.woff2"`),
+      )
+    }
+  })
 })

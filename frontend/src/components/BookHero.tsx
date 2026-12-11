@@ -103,11 +103,16 @@ export function BookHero({ book, saved, progress, headingRef, listenRef }: BookH
               «Слухати» disclosure, which is what an unknown session shows.
             */}
             <div className="book-hero__actions">
-              <ListenControl book={book} saved={saved} buttonRef={listenRef} />
-
-              {/* On every book, with a recording or not: a book whose audio
-                  is coming can be kept and found when it arrives (008 FR-001). */}
-              <SaveToggle slug={book.slug} variant="hero" />
+              {/* «Зберегти» is on every book, with a recording or not: a book whose
+                  audio is coming can be kept and found when it arrives (008 FR-001).
+                  It is passed in so it stands on the second line, between the first
+                  button and «Слухати з початку» (020 clarification 7). */}
+              <ListenControl
+                book={book}
+                saved={saved}
+                buttonRef={listenRef}
+                beside={<SaveToggle slug={book.slug} variant="hero" />}
+              />
             </div>
 
             {book.hasRecording && <BookProgress progress={progress} />}
