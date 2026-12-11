@@ -59,8 +59,10 @@ export default function AboutRoute() {
         </p>
       </section>
 
-      <p>
-        <Link to="/books">Переглянути каталог аудіокниг</Link>
+      <p className="landing__actions">
+        <Link className="landing__cta" to="/books">
+          Переглянути каталог аудіокниг
+        </Link>
       </p>
     </div>
   )

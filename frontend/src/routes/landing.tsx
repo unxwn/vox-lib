@@ -26,24 +26,24 @@ export default function LandingRoute() {
       <h1 className="catalogue__heading">Аудіокниги українською</h1>
 
       <p className="landing__lead">
-        {SITE_NAME} — бібліотека українських аудіокниг для тих, кому зручніше слухати, ніж читати.
+        <span className="about__example-mark">Приклад тексту:</span> {SITE_NAME} — бібліотека
+        українських аудіокниг для своїх.
       </p>
 
       <p className="about__example">
-        <span className="about__example-mark">До прикладу:</span> для незрячих і слабозорих людей,
-        для людей з дислексією, і для всіх, хто хоче слухати в дорозі. Користування бібліотекою
-        безкоштовне. Обліковий запис потрібен лише щоб слухати: він запам'ятовує, де ви зупинилися,
-        і переносить це між вашими пристроями.
+        <span className="about__example-mark">До прикладу:</span> насамперед для тих, кому читання є
+        неможливим або незручним — для людей з порушеннями зору або будь-якими іншими
+        інвалідностями. Сайт зроблено так, щоб ним було зручно користуватися з клавіатури та з
+        програмою екранного доступу на будь-якому з ваших пристроїв.
       </p>
 
       <p className="landing__actions">
         <Link className="landing__cta" to="/books">
           Переглянути каталог
         </Link>
-      </p>
-
-      <p>
-        <Link to="/about">Про проєкт</Link>
+        <Link className="landing__cta landing__cta--secondary" to="/about">
+          Про проєкт
+        </Link>
       </p>
 
       {/* Nothing for a visitor and nothing in the prerendered document (008 FR-024). */}
