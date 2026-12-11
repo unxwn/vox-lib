@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import { BOOK } from './pages'
 import { signIn } from './session-fixture'
 import { collapsePlayer, expandPlayer, waitForHydration } from './support'
@@ -242,8 +242,8 @@ test.describe('the reset badges on the dock', () => {
           expect(small.width).toBeGreaterThanOrEqual(24)
           expect(small.height).toBeGreaterThanOrEqual(24)
 
-          // The badge sits in the item's lower right corner, so what it leaves
-          // is the item's full height beside it, or its full width above it.
+          // The badge sits over the item's upper right corner, so what it leaves
+          // is the item's full height beside it, or its full width below it.
           const besideIt = small.x - outer.x
           const aboveIt = small.y - outer.y
 
@@ -254,6 +254,55 @@ test.describe('the reset badges on the dock', () => {
           expect(outer.width).toBeGreaterThanOrEqual(44)
           expect(outer.height).toBeGreaterThanOrEqual(44)
         }
+      })
+
+      // 018 round 2, T055: the badge is laid over the corner, 24px, 2px in from the top and the
+      // right, and the item's icon and word do not move when it comes or goes.
+      test('lays a 24px badge over the corner and moves nothing in its item', async ({ page }) => {
+        await start(page)
+
+        const iconOf = async (item: Locator) => (await item.locator('svg').first().boundingBox())!
+        const wordOf = async (item: Locator) =>
+          (await item.locator('.dock-item__word').boundingBox())!
+        const before = { icon: await iconOf(speedItem(page)), word: await wordOf(speedItem(page)) }
+
+        await setSpeed(page, '1,5×')
+        await setTimer(page, '15 хв')
+
+        for (const [item, badge] of [
+          [speedItem(page), speedBadge(page)],
+          [timerItem(page), timerBadge(page)],
+        ]) {
+          const outer = (await item.boundingBox())!
+          const small = (await badge.boundingBox())!
+
+          expect(small.width).toBe(24)
+          expect(small.height).toBe(24)
+          expect(small.y - outer.y, 'two pixels from the top').toBeCloseTo(2, 0)
+          expect(outer.x + outer.width - (small.x + small.width), 'and from the right').toBeCloseTo(
+            2,
+            0,
+          )
+        }
+
+        // The icon's own box is where it was, to the pixel, and on one line with an item
+        // that has no badge.
+        const after = await iconOf(speedItem(page))
+        const plain = await iconOf(dock(page).getByRole('button', { name: /^Нотатка/ }))
+
+        expect(after.x).toBeCloseTo(before.icon.x, 0)
+        expect(after.y).toBeCloseTo(before.icon.y, 0)
+        expect((await wordOf(speedItem(page))).y).toBeCloseTo(before.word.y, 0)
+        expect(after.y, 'icons on one line').toBeCloseTo(plain.y, 0)
+        expect((await iconOf(timerItem(page))).y).toBeCloseTo(plain.y, 0)
+
+        await speedBadge(page).click()
+        await timerBadge(page).click()
+
+        const back = await iconOf(speedItem(page))
+
+        expect(back.x).toBeCloseTo(before.icon.x, 0)
+        expect(back.y).toBeCloseTo(before.icon.y, 0)
       })
     })
   }

@@ -37,14 +37,15 @@ type Size = {
   name: string
   width: number
   height: number
-  columns: 1 | 2 | 3
+  columns: 1 | 2
   /** Whole chapter rows the panel must show (phones only). */
   rows: number
 }
 
 const DESKTOPS: Size[] = [
-  { name: '1440 × 900', width: 1440, height: 900, columns: 3, rows: 0 },
-  { name: '1280 × 800', width: 1280, height: 800, columns: 3, rows: 0 },
+  { name: '1440 × 900', width: 1440, height: 900, columns: 2, rows: 0 },
+  { name: '1280 × 800', width: 1280, height: 800, columns: 2, rows: 0 },
+  { name: '1920 × 1080', width: 1920, height: 1080, columns: 2, rows: 0 },
   { name: '1024 × 768', width: 1024, height: 768, columns: 2, rows: 0 },
 ]
 
@@ -174,12 +175,7 @@ function expectSize(size: Size, touch: boolean) {
     const dock = await box(page, '.player-dock')
     const panel = await box(page, '.player__chapters')
 
-    if (size.columns === 3) {
-      expect(art.x + art.width, 'cover left of stage').toBeLessThanOrEqual(stage.x)
-      expect(stage.x + stage.width, 'stage left of panel').toBeLessThanOrEqual(panel.x)
-      expect(art.y < stage.y + stage.height && stage.y < art.y + art.height).toBe(true)
-      expect(panel.y < art.y + art.height && art.y < panel.y + panel.height).toBe(true)
-    } else if (size.columns === 2) {
+    if (size.columns === 2) {
       expect(art.y + art.height, 'cover above stage').toBeLessThanOrEqual(stage.y + 1)
       expect(
         Math.max(art.x + art.width, stage.x + stage.width),
@@ -195,11 +191,38 @@ function expectSize(size: Size, touch: boolean) {
       )
     }
 
+    // The cluster of «Редизайн 2» (018 round 2, T052): the cover is the board's size, the
+    // centred box is no wider than the board's, and the controls' column is the box's.
     if (size.width === 1440) {
-      expect(art.width).toBeGreaterThan(358)
-      expect(art.width).toBeLessThan(362)
-      expect(art.height).toBeGreaterThan(538)
-      expect(art.height).toBeLessThan(542)
+      expect(art.width).toBeGreaterThan(218)
+      expect(art.width).toBeLessThan(222)
+      expect(art.height).toBeGreaterThan(328)
+      expect(art.height).toBeLessThan(332)
+    }
+
+    if (size.width === 1024) {
+      expect(art.width).toBeGreaterThan(148)
+      expect(art.width).toBeLessThan(152)
+      expect(art.height).toBeGreaterThan(223)
+      expect(art.height).toBeLessThan(227)
+    }
+
+    if (size.columns === 2) {
+      const cluster = await box(page, '.player__cluster')
+      const left = Math.min(art.x, stage.x, dock.x)
+      const right = panel.x + panel.width
+
+      expect(left, 'the cluster starts at the cluster box').toBeGreaterThanOrEqual(cluster.x - 1)
+      expect(right, 'the panel ends at the cluster box').toBeLessThanOrEqual(
+        cluster.x + cluster.width + 1,
+      )
+      expect(
+        Math.abs(cluster.x - (size.width - (cluster.x + cluster.width))),
+        'the cluster is centred',
+      ).toBeLessThanOrEqual(2)
+      expect(cluster.width, 'a cluster, not the width of the screen').toBeLessThanOrEqual(
+        size.width - 2 * 32 + 1,
+      )
     }
 
     // The phones: the tabs and whole rows are on screen, and the rest scrolls.
@@ -293,6 +316,68 @@ test.describe('the expanded player fits one screen, signed in', () => {
         player(page).getByRole('button', { name: 'Розгорнути програвач', exact: true }),
       ).toBeFocused()
       await expect(bar(page)).toBeVisible()
+    })
+
+    // 018 round 2, T054: three controls collapse the view, and each does what the top left one
+    // does, by the keyboard as by a pointer: the bar's toggle takes focus.
+    for (const [name, selector] of [
+      ['the top left «Згорнути»', 'button.player__collapse'],
+      ['the pill beside the volume', 'button.player__chevron'],
+      ['the ghost at the corner', 'button.player__ghost'],
+    ]) {
+      test(`${name} collapses the view and gives focus to the bar's toggle`, async ({ page }) => {
+        await openByToggle(page)
+
+        const control = player(page).locator(selector)
+
+        await expect(control).toHaveAccessibleName('Згорнути програвач')
+        await control.focus()
+        await page.keyboard.press('Enter')
+
+        await expect(
+          player(page).getByRole('button', { name: 'Розгорнути програвач', exact: true }),
+        ).toBeFocused()
+        await expect(bar(page)).toBeVisible()
+        expect(await isExpanded(page)).toBe(false)
+        await expect(page.locator('html')).not.toHaveAttribute('data-player-open', /.*/)
+      })
+    }
+
+    test('the pill and the ghost are drawn as the design has them (018 round 2, T054)', async ({
+      page,
+    }) => {
+      await openByToggle(page)
+      // Off every control: the toggle's click left the pointer where the ghost now is.
+      await page.mouse.move(700, 5)
+
+      const pill = await box(page, '.player__chevron')
+      const volume = await box(page, '.volume--view')
+      const ghost = await box(page, '.player__ghost')
+      const dock = await box(page, '.player-dock')
+      const style = await page.evaluate(() => {
+        const read = (selector: string) => {
+          const found = getComputedStyle(document.querySelector(selector)!)
+
+          return { fill: found.backgroundColor, border: found.borderTopWidth }
+        }
+
+        return { pill: read('.player__chevron'), ghost: read('.player__ghost') }
+      })
+
+      expect(pill.height, 'the pill is a 44px target').toBeGreaterThanOrEqual(44)
+      expect(style.pill.fill, 'outlined, never filled').toBe('rgba(0, 0, 0, 0)')
+      expect(style.pill.border).toBe('1px')
+      expect(Math.abs(pill.y + pill.height / 2 - (volume.y + volume.height / 2))).toBeLessThan(2)
+      expect(pill.x, 'in one row with the volume, after it').toBeGreaterThan(
+        volume.x + volume.width,
+      )
+      expect(pill.y + pill.height, 'above the dock, which keeps «Закрити»').toBeLessThan(dock.y)
+      expect(ghost.width).toBe(48)
+      expect(ghost.height).toBe(48)
+      expect(ghost.x + ghost.width, 'at the right').toBeGreaterThan(1440 - 40)
+      expect(ghost.y + ghost.height, 'at the bottom').toBeGreaterThan(900 - 40)
+      expect(style.ghost.fill, 'translucent').toMatch(/^rgba\(/)
+      await expect(player(page).getByRole('button', { name: 'Закрити книжку' })).toHaveCount(1)
     })
 
     test('opened from the book page, «Згорнути» returns focus to «Слухати»', async ({ page }) => {

@@ -763,6 +763,56 @@ test.describe('the dock and its sheets, signed in', () => {
     }
   })
 
+  // 018 round 2, T061: «Крок перемотки» is as wide as its content from 40em, over its opener, and
+  // the other sheets keep the widths they had.
+  test('skip step: as wide as its content, over its item; the other sheets are as they were', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await startAndExpand(page)
+
+    const widths: Record<string, number> = {}
+
+    for (const [which, title] of [
+      ['skip', 'Крок перемотки'],
+      ['timer', 'Таймер сну'],
+      ['speed', 'Швидкість'],
+    ] as const) {
+      const opener = item(page, which)
+
+      await opener.focus()
+      await page.keyboard.press('Enter')
+
+      const sheet = page.getByRole('dialog', { name: title })
+
+      await expect(sheet).toBeVisible()
+      widths[which] = (await box(sheet)).width
+
+      if (which === 'skip') {
+        const sheetBox = await box(sheet)
+        const itemBox = await box(opener)
+
+        expect(
+          Math.abs(sheetBox.x + sheetBox.width / 2 - (itemBox.x + itemBox.width / 2)),
+          'centred over its item',
+        ).toBeLessThanOrEqual(2)
+        expect(sheetBox.y + sheetBox.height, 'above its item').toBeLessThanOrEqual(itemBox.y)
+        expect(
+          await sheet.evaluate((element) => element.scrollWidth <= element.clientWidth),
+          'nothing scrolls sideways',
+        ).toBe(true)
+      }
+
+      await page.keyboard.press('Escape')
+      await expect(sheet).toHaveCount(0)
+    }
+
+    expect(widths.timer, 'the timer sheet keeps 23rem').toBe(368)
+    expect(widths.speed, 'the speed sheet keeps 33rem').toBe(528)
+    expect(widths.skip, 'the skip sheet fits its content').toBeLessThan(widths.timer - 40)
+    expect(widths.skip).toBeGreaterThan(200)
+  })
+
   test('a checked chip is told by a heavier edge in forced colours, and by its mark', async ({
     page,
   }) => {

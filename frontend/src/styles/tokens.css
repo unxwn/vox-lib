@@ -258,6 +258,25 @@
   --player-panel: 21.25rem;
   --player-panel-wide: 25rem;
 
+  /* The expanded view from 60em is one centred cluster, not columns across the
+     screen (018 round 2, «Редизайн 2»): a box, a gap, a panel and a cover, each
+     scaled with the width through two straight lines whose lower one wins, so
+     the design's three boards are met exactly (1024, 1440 and 2560) and 1280 and
+     1920 lie on the lines between. The panel is 340, 420 and 480px; the box 960,
+     1200 and 1440; the gap 32, 56 and 72; the cover 150, 220 and 340 wide. */
+  --player-cluster-max: min(57.7vw + 23.06rem, 21.43vw + 55.71rem);
+  --player-cluster-panel: min(19.23vw + 8.94rem, 5.357vw + 21.43rem);
+  --player-cluster-gap: min(5.77vw - 1.69rem, 1.429vw + 2.21rem);
+  --player-cluster-art: min(16.83vw - 1.39rem, 10.71vw + 4.11rem);
+  /* The most the stage and the dock under it are wide: 560px in every board. */
+  --player-controls-max: 35rem;
+  /* The ghost «Згорнути» at the view's bottom right (T054): 48px, and the room
+     the panel leaves under its list so nothing is read under it. */
+  --player-ghost: 3rem;
+  --ghost-icon: rgb(240 243 252 / 70%);
+  --ghost-fill: rgb(13 21 52 / 35%);
+  --ghost-edge: rgb(118 132 198 / 45%);
+
   /* The least height the panel has on a phone (018 R6): its tab list with the
      gap under it, one chapter row at the target size, and its padding above
      and border, so the list is always seen to be there. It runs to the screen's
@@ -267,17 +286,21 @@
       var(--space-4) + 1px
   );
 
-  /* The reset badge on a dock item's corner (018 R9): 26px, above the 24px
-     WCAG 2.5.8 asks of a target, the one exception to the site's 44px. */
-  --dock-reset: 1.625rem;
+  /* The reset badge over a dock item's upper right corner (018 R9, round 2):
+     24px, the least WCAG 2.5.8 asks of a target, the one exception to the
+     site's 44px. */
+  --dock-reset: 1.5rem;
 
-  /* The layer under the expanded view's controls (018 R7): the hero's scrim
-     value, a translucent navy that darkens the backdrop only where text sits,
-     so the backdrop keeps its colour everywhere else. At 72% the slider fell
-     under its floor of 3 over a white cover; at 80% the lowest margins are
-     white 3.47, yellow 3.61 and magenta 4.66 (slider), and 6.38 for body text
-     against 4.5. */
-  --player-scrim: rgb(7 13 34 / 80%);
+  /* The layer under the expanded view's controls (018 R7, round 2): the hero's
+     scrim hue, a translucent navy that darkens the backdrop only where text
+     sits, so the backdrop keeps its colour everywhere else. The owner's design
+     asked for 28% over a backdrop at brightness 0.42; over a white cover that
+     leaves the slider at 2.2:1 against its floor of 3 and the muted text at 4.05
+     against 4.5. 50% passed white and left yellow at 2.996, 51% passed with
+     0.01 to spare, and 52% is the value kept, for a margin that does not hang on a
+     rounding; text and slider clear their floors on the rendered pixels of all
+     three worst covers. */
+  --player-scrim: rgb(7 13 34 / 52%);
 
   /* The cover behind the expanded view (018 R7): blurred past recognition, and
      kept bright and saturated so the book's own colour is what the listener
@@ -285,9 +308,9 @@
      text is on --player-scrim, and every other block of text is on an opaque
      surface. player-contrast.spec.ts decides the values, on rendered pixels, over
      white, yellow and magenta covers; the floors are never lowered to fit them.
-     At these values the bare backdrop is 38 to 135 times brighter than the
-     ground, so the book's colour shows. */
-  --player-backdrop: blur(3rem) saturate(220%) brightness(80%);
+     At these values the bare backdrop is still brighter than the ground and in
+     the cover's hue, which the spec asserts. */
+  --player-backdrop: blur(4rem) brightness(0.42) saturate(1.9);
 
   /* The cover's own copy filling the rest of its 2:3 frame (006, research
      R5): blurred and darkened enough to read as the cover's colour rather

@@ -54,11 +54,16 @@ export async function endSessionUnderPage(page: Page) {
 const PLAYER_TOGGLE = 'Розгорнути програвач'
 const REGION = 'section[aria-label="Програвач"]'
 
-/** The view's «Згорнути»: it exists only while the view is open (018 FR-002). */
+/**
+ * The view's top left «Згорнути»: it exists only while the view is open (018
+ * FR-002). Three controls carry the name now (round 2, T054: the pill beside the
+ * volume and the ghost at the corner as well), so this one is picked by its class.
+ */
 export function collapseButton(page: Page): Locator {
   return page
     .getByRole('region', { name: 'Програвач' })
-    .getByRole('button', { name: 'Згорнути програвач', exact: true })
+    .locator('button.player__collapse')
+    .and(page.getByRole('button', { name: 'Згорнути програвач', exact: true }))
 }
 
 /**
