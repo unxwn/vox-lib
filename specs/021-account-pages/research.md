@@ -1,0 +1,373 @@
+# Research: Account Pages and Small Windows
+
+Decisions for `specs/021-account-pages/spec.md`. Paths are relative to the repository root. Line
+numbers are those of `feature/player-redesign` (018) on 2026-12-11; 019 and 020 land before this
+feature and move some of them, so a task names the element as well as the line.
+
+## R1. One card, one outcome, one state: three shared shapes
+
+**Decision**: three components carry every screen this feature touches.
+
+- `AccountScreen` (`frontend/src/account/AccountScreen.tsx`): the card for sign-in, registration,
+  check mail, confirmation, forgot and new password (FR-001). Props: `heading`, `headingRef`,
+  `intro`, `children` (the form), `after` (the ways onward, drawn below a rule), `aside` (the
+  registration benefits, FR-014). Width `--account-card` (28rem) centred in the column; the aside
+  sits beside it at 64em and wider, under it below.
+- `Outcome` (`frontend/src/account/Outcome.tsx`): a screen's result (FR-002). Props: `mark`
+  (`success | mail | info | problem`), `heading`, `headingRef`, `children`, `primary` (one link or
+  button), `secondary` (links). Used by the account screens and by the feedback sent state.
+- `StatePanel` (`frontend/src/components/StatePanel.tsx`): an empty, error or signed-out region
+  (FR-038). Props: `mark` (`empty | problem | account`), `title`, `children`, `actions`, `role`.
+  `EmptyState` and `ErrorState` keep their names and props and become thin wrappers over it, so
+  their call sites change only where research R12 says.
+
+**Rationale**: the owner's complaint is that each screen is a different box. Three shapes with
+fixed slots make the next screen consistent by construction, and keep the change to each route
+small: the route keeps its state machine and hands its words to a shape.
+
+**Alternatives**: restyling `.account` in place (rejected: the outcome states would still be
+paragraphs under a heading, and nothing would stop the next screen drifting); one component for
+all three (rejected: a form card, a result and a region inside a page differ in heading level,
+focus and live-region role).
+
+## R2. The marks are decoration, drawn as inline SVG
+
+**Decision**: each mark is a 3.5rem circle (`--mark-size`) of `--badge-listen` holding a 1.75rem
+stroke icon in `--badge-listen-text` (success: a check; mail: an envelope; info: an «i»; empty: an
+open book; account: a person), except `problem`, which is a circle of `--surface-raised` with a
+`--danger` edge and a `WarningIcon` in `--danger`. The shape of the icon says the kind; the
+heading says it in words. Every mark is `aria-hidden` and holds no text node.
+
+The 404's large numeral (FR-037) is inline SVG `<text>` in `--font-display`, `aria-hidden`, filled
+`--surface-raised` with a `--border-control` stroke, at `--text-numeral` (7.5rem). Inline SVG
+reaches the page's webfonts (CLAUDE.md: an SVG referenced as an image does not), and axe does not
+measure text inside an `<svg>`, so the decoration cannot turn a contrast result incomplete.
+
+**Rationale**: Constitution I's decoration conditions; the CLAUDE.md gotchas about `<svg>` text and
+`shortTextContent` (a one-character text node such as «!» in a circle would come back incomplete).
+
+**Alternatives**: emoji or Unicode symbols (rejected: text nodes, inconsistent across platforms);
+a new success green (rejected: a colour role needs its pairs in the contrast matrix, and nothing
+here carries state by colour; violet is already the site's affirmative tone).
+
+## R3. Fields: show password, the rule, checks on leaving
+
+**Decision**:
+
+- `FormField` (`frontend/src/components/FormField.tsx`) gains `reveal?: boolean`. With it, the
+  input sits in `.field__control` (position relative) with end padding, and a 44 by 44 button
+  `.field__reveal` sits at its inline end: `type="button"`, `aria-label="Показати пароль"`,
+  `aria-pressed`, an `EyeIcon` that becomes `EyeOffIcon` when pressed. Pressing it switches the
+  input's `type` between `password` and `text` and does not move focus. The tab order is field,
+  then control (FR-005). The route hides the password (`revealed = false`) at the start of every
+  submit.
+- `FormField` gains `rule?: ReactNode` rendered between the hint and the input with its own id in
+  `aria-describedby` after the error and the hint (002's order: the error first).
+- `PasswordRule` (`frontend/src/account/PasswordRule.tsx`): a list built from the policy the API
+  states (`usePasswordPolicy`), one item per requirement (`щонайменше 12 символів`, plus any
+  character class the policy turns on), each with a mark (`CheckIcon` in a filled circle when met,
+  an empty circle when not) and a visually hidden word («виконано» / «ще не виконано»), and, while
+  the length is short, «ще N символів» with the Ukrainian plural (`символ`, `символи`, `символів`).
+  The list is not a live region (FR-006): a screen reader hears it when the field is focused.
+- `frontend/src/account/fieldChecks.ts`, pure: `checkAddress(value)` (the same plain test as
+  `feedback/draft.ts`'s `ADDRESS`, so the page never refuses what the API accepts),
+  `passwordShortBy(value, policy)` (UTF-16 length, as Identity counts), `symbolsWord(n)`.
+  Imported by a unit test under `node --test`, so sibling imports carry `.ts` and nothing emits code
+  (CLAUDE.md).
+- A field is checked on `blur` when not empty; once it shows a reason, it is checked on every
+  change and the reason goes as soon as it passes (FR-007). Submitting runs every check, sets the
+  errors and focuses the first rejected field (FR-008), using the counter pattern
+  `routes/feedback.tsx` already uses (`focusFirstError`).
+
+**Rationale**: a show control removes the case for a second password field; checking on leave
+avoids shouting at someone who has typed two letters; the plural matters in Ukrainian («ще 1
+символ», «ще 3 символи», «ще 8 символів»).
+
+**Alternatives**: a strength meter (rejected: the API's only rule is length, and a meter that says
+"weak" for a 12-character Cyrillic phrase the API accepts would be a lie); announcing each change
+politely (rejected: one announcement per keystroke).
+
+## R4. Form-level failure: one box, still the same live regions
+
+**Decision**: `FormMessage` (`frontend/src/account/FormMessage.tsx`) is the `role="alert"` region,
+always in the document directly above the form's fields, drawn as a box (problem mark, text,
+actions) only when it has content (`:empty` draws nothing). Progress («Входимо…», «Створюємо
+обліковий запис…») moves to a visually hidden `StatusRegion tone="status"`, because 020's pending
+button now shows it. Resend inside the box (FR-003) replaces its own text with the sentence that a
+letter was sent, so the announcement is one alert.
+
+**Rationale**: the failure is read where the eye starts, and the regions stay present from the
+first render (StatusRegion's own rule).
+
+**Alternatives**: moving focus to the box (rejected: 002 keeps focus on the button and announces;
+moving it would change 002's tested behaviour for no gain).
+
+## R5. Sign-in context and signed-in visitors
+
+**Decision**: `sign-in.tsx` reads `reason` beside `returnTo`; `reason=expired` gives the
+session-ended sentence, any `returnTo` alone gives «Увійдіть, щоб продовжити.» (FR-012). When the
+session is `signedIn` on arrival, both sign-in and registration render `Outcome` mark `info`,
+«Ви вже увійшли», the address, `Моя бібліотека` (primary link) and «Увійти з іншою адресою» (a
+button that shows the form; `signIn` in `frontend/src/api/account.ts` already ends the old session
+on 409 `already-signed-in`, so nothing changes in the API) (FR-013). While the session is
+`loading`, the card renders the form (no flash of the outcome for a visitor who is not signed in),
+and switches to the outcome only if the read says `signedIn` before the visitor has typed.
+
+**Rationale**: answers a real gap (002 left the form in place and the 409 retry silent) with no
+server change. The "before typing" guard keeps a late session answer from replacing a half-filled
+form.
+
+## R6. Confirmation without a link's parts, and retry
+
+**Decision**: `confirm.tsx` and `reset-password.tsx` treat a missing `account` or `token`, or an
+`account` that is not a GUID, as `incomplete` and make no request (FR-016, FR-019). `confirm.tsx`'s
+`unavailable` state gains «Спробувати ще раз», which bumps an attempt counter the effect depends
+on. `expired` and `incomplete` share the `ResendForm`, which now uses `FormField` and the shared
+pending button.
+
+## R7. The avatar panel and the account card
+
+**Decision**:
+
+- `frontend/src/account/initials.ts`, pure: `initialsOf(email)` by the rule in the spec's
+  Clarifications, `toLocaleUpperCase('uk')`; unit-tested. Used by `SessionMenu`, the panel and
+  `NavDrawer`.
+- `AccountLinks` (`frontend/src/account/AccountLinks.tsx`): the shared list of FR-021 and FR-024's
+  signed-in items: `Моя бібліотека` (`NavLink` styled `.account-links__primary`, `LibraryIcon`,
+  full width), `Історія прослуховування` (`HistoryIcon`, `/library/history`), `Мої нотатки`
+  (`NoteIcon`, `/library/notes`). Prop `onFollow(target)`, which each host uses for its own close
+  and focus rules (the panel: close, and focus the avatar when the target is the open page; the
+  drawer: `follow`). `NavLink`'s `end` is set on `/library` so `/library/history` does not mark
+  `Моя бібліотека` current.
+- `SessionMenu`: the panel becomes `.session-menu__panel` at `--avatar-panel` (20rem) wide, holding
+  `.session-menu__who` (avatar copy `aria-hidden` at `--avatar-large`, «Ви увійшли як» muted, the
+  address wrapping at any character), `AccountLinks`, a rule, «Написати нам» (`MailIcon`, link), a
+  rule, and the sign-out form whose button is a row with `SignOutIcon` in `--text`. Nothing about
+  its mechanics changes: the disclosure button with `aria-expanded` and `aria-controls`, `hidden`
+  plus 019's `inert`, the document listeners, `onBlur`, the path check. Its `max-height` is the
+  viewport less the banner and margins with `overflow-y: auto` (FR-023). 019's entrance and exit
+  apply unchanged because the element and its `[hidden]` toggle are the same.
+- The panel's StatusRegion for «Ви вийшли» (`SessionMenu.tsx:221-223`) and `MenuButton`'s
+  (`MenuButton.tsx:64-68`) are removed: the site message (R9) says it once for both.
+- `NavDrawer`: `.nav-drawer__account` moves directly under `.nav-drawer__top`; signed in it holds
+  the who row and `AccountLinks`; signed out, one line («Увійдіть, щоб слухати книжки й зберігати,
+  де ви зупинилися.»), `Увійти` primary and `Створити обліковий запис`. `DrawerLink` for `/library`
+  goes from the sections. The sign-out form moves to a new `.nav-drawer__end` at the bottom
+  (`margin-top: auto`, a rule above). The drawer's own behaviours (`follow`, focus return, the
+  width watcher, 019's exit) are untouched.
+
+**Rationale**: one list for both hosts means the desktop and phone presentations cannot drift, and
+each host keeps the close and focus rules its tests already prove.
+
+**Alternatives**: an ARIA `menu` (rejected: it promises arrow-key navigation and a menu role for
+what is a set of links and one form, and 011 chose a disclosure deliberately).
+
+## R8. History and notes across books: the API gap
+
+**Decision**: two new reads, both under the signed-in policy, `NoStoreFilter`, outside the account
+rate limit (as the per-book reads are), and resource-shaped under `/api/account/`.
+
+- `GET /api/account/listening-history?cursor=<opaque>`: the caller's events on listed books in the
+  last 90 days, newest first by `EndedAt` then `Id` (012's order), 50 per page, with the books they
+  belong to once each, and `next` (an opaque cursor, or null). The cursor is base64url of
+  `<EndedAt ticks>:<Id>`; a malformed cursor is a 400 problem.
+- `GET /api/account/notes?page=<n>`: the caller's notes grouped by book, books ordered by their
+  newest `UpdatedAt` descending then book id, 20 books per page, notes in book order (013's order),
+  with `hasMore`.
+
+Layers (Constitution II):
+
+- `VoxLib.Model`: `IListeningHistoryStore.ListAcrossBooksAsync(accountId, since, before, take)`
+  where `before` is a nullable `HistoryCursor(EndedAt, Id)` record in `VoxLib.Model/History`;
+  `INoteStore.ListBooksWithNotesAsync(accountId, skip, take)` returning
+  `(Guid BookId, DateTimeOffset LatestChange)` pairs, and `INoteStore.ListForBooksAsync(accountId,
+  bookIds)`.
+- `VoxLib.Dal`: the queries, joined to books so only published books count (withdrawn books' rows
+  stay stored and simply do not appear, as `FindBySlugAsync` already behaves).
+- `VoxLib.Orchestrator`: `ListeningHistory.ListAcrossBooksAsync(listener, cursor, ct)` and
+  `BookNotes.ListAcrossBooksAsync(listener, page, ct)`, which read one more than a page to decide
+  `next` / `hasMore` and resolve books through `IBookRepository.FindByIdsAsync`.
+- `VoxLib.Api`: endpoints in the existing `ListeningHistoryEndpoints.cs` and `NotesEndpoints.cs`
+  (new groups without the `{bookSlug}` segment), contracts in their `Contracts/Responses`, books
+  mapped to `BookDetail` as `ListeningPositionEntry` does (the entry text needs chapter titles,
+  research R10).
+
+No migration: both reads use existing tables and their account indexes. The plan's quickstart
+checks the query plans once against the seeded database.
+
+**Rationale**: the frontend cannot build either view from per-book reads without one request per
+book it does not know it has (notes) or one request per started book (history). The gap is real.
+
+**Alternatives**: link the quick links to the book pages (rejected: no single place exists);
+list started books only, linking to each book's history section (rejected: answers "which books",
+not "what did I listen to", and cannot do notes at all); a combined `/api/account/activity`
+(rejected: two resources with different orders and pages are two resources).
+
+## R9. The site message: signed out and session ended
+
+**Decision**:
+
+- `SessionProvider` gains `notice: 'signedOut' | 'expired' | null` and `dismissNotice()`.
+  `refresh({ cause })`: when the previous state was `signedIn` and the new one is `anonymous`, the
+  notice is `signedOut` if `cause === 'signOut'` and `expired` otherwise; any `signedIn` result
+  clears it. `useSignOut` passes `cause: 'signOut'`. No timer (spec Clarifications): the existing
+  401 paths (`library.tsx:109`, `SavedBooksProvider.tsx:159`, `HistoryProvider.tsx:196,235`,
+  `NotesProvider.tsx:165`, `PlayerProvider.tsx:777`) already call `refresh()`, which is exactly
+  "a request the page makes anyway".
+- `SiteMessage` (`frontend/src/components/SiteMessage.tsx`), rendered in `root.tsx` directly after
+  `<Player />`: the text, the action link (`/sign-in?returnTo=<path+search>` plus `&reason=expired`
+  for the expired one; `Увійти знову` for signed out), and «Сховати повідомлення» (an icon button
+  with that name). Its text sits in an always-present polite `StatusRegion` inside it, so it is
+  announced once. It goes on dismiss, on a change of address and on sign-in; if focus was inside,
+  focus goes to the main heading through `focusMainHeading`, moved from `player/Player.tsx:681` to
+  `frontend/src/components/focusMainHeading.ts` and imported by both.
+- Its look is the closing message's: the rule `.player-closed` in `player.css` becomes `.player-closed,
+  .site-message` for the box. When the bar is up, the message sits above it
+  (`:root:has(.player) .site-message { bottom: calc(var(--player-bar) + var(--space-4)); }`), and
+  `useKeepContentAboveTheBar` (018) keeps the page's end reachable under it. `Player.tsx` drops its
+  own notice when the session notice appears (one line beside its existing "a book that starts
+  again" rule), so the two never stack (FR-036).
+- `player-close.spec.ts`'s `elmPartiallyObscured` allowance for `.player-closed` is extended to
+  `.site-message` in the new spec, with the pair measured from computed style, exactly as that spec
+  does.
+
+**Rationale**: one message shape on the site, and nothing that pushes the page down after it has
+been read. The detection reuses the refresh every personal read already makes.
+
+## R10. Library views
+
+**Decision**: routes `library/history` and `library/notes` beside `library` in `frontend/src/routes.ts`
+(not prerendered, so `SiteHosting` already sends `noindex` and the single-page fallback serves
+them). A `LibraryNav` (`frontend/src/library/LibraryNav.tsx`) under the shared heading: a `<nav
+aria-label="Розділи бібліотеки">` with three `NavLink`s drawn as 018's tab look (`.z-tabs` on the
+canvas) but semantically links (each is an address). `breadcrumbs.ts` gains
+`Головна › Моя бібліотека › Історія` and `… › Нотатки`.
+
+- History (`frontend/src/routes/library-history.tsx`, list in `frontend/src/history/AllHistory.tsx`):
+  `readAllHistory(cursor)` in `frontend/src/api/history.ts`; `groupByDay` and `entryParts` /
+  `whenLine` from `history/text.ts` with the event's own book (they already take a `NamedChapters`);
+  each entry is a stretched link to `/books/<slug>#chapter-<n>` with a 40px cover, the book's title,
+  the entry text through `Separated`, and the time. «Показати ще» appends and focuses the first new
+  entry. `isOtherDevice` compares with this device's id as `HistoryTab` does.
+- Notes (`frontend/src/routes/library-notes.tsx`, list in `frontend/src/notes/AllNotes.tsx`):
+  `readAllNotes(page)` in `frontend/src/api/notes.ts`; a `<section>` per book headed by an `h2` link
+  to `/books/<slug>#notes` with the count badge (`.count`), the notes as an ordered list, each with
+  its moment as a link to `/books/<slug>#chapter-<n>` worded by `placePieces` and `Separated`.
+  «Показати ще» appends 20 books. `BookNotes` gets `id="notes"` on its section and `tabIndex={-1}`
+  so the address lands.
+- Both use `StatePanel` for empty, signed-out (with `returnTo` the view's own path) and failed.
+  They are read once per mount; they do not subscribe to `HistoryProvider` or `NotesProvider`
+  (read-only snapshot, research R8; a new note shows on the next visit).
+
+## R11. Feedback chips
+
+**Decision**: `feedback/draft.ts`'s `KINDS` labels become «Ідея», «Побажання», «Скарга» and gain a
+`description` each (FR-029); `WIRE_KIND`, the URL tokens and the fields are unchanged (FR-030).
+The fieldset keeps native radios (one tab stop, arrow keys, «1 з 3») laid over each chip, as now
+over each row; `.feedback__option` becomes a pill (`--target-min` tall, `--border-control` edge,
+`--surface-sunk` fill; checked: `--action` fill, `--on-action` text and a `CheckIcon` before the
+word, so the state is a shape too). The description is a `<p id>` after the chips, referenced by
+the fieldset's `aria-describedby`. The book request's title label becomes «Яку книжку ви хочете
+почути?». The sent state moves to `Outcome` with the kind's sentence (FR-032). The chips row is a
+flex row with `flex-wrap: wrap`, which wraps below 360px of card content without shrinking text.
+
+## R12. The audit: every small surface
+
+| Surface | Where (018 tree) | Decision |
+| --- | --- | --- |
+| Avatar panel | `components/SessionMenu.tsx:175-212` | FR-020 to FR-023, R7 |
+| «Ви вийшли» in the banner | `components/SessionMenu.tsx:221-223` | removed; FR-034, R9 |
+| «Ви вийшли» after the drawer | `components/MenuButton.tsx:64-68` | removed; FR-034, R9 |
+| Drawer's account block | `components/NavDrawer.tsx:190-246` | FR-024, R7 |
+| Drawer's «Моя бібліотека» row | `components/NavDrawer.tsx:154-158` | removed (in the account card) |
+| Sign-in | `routes/sign-in.tsx:110-176` | FR-010 to FR-013 |
+| Session not kept message | `routes/sign-in.tsx:153-159` | kept, in the message box (FR-003) |
+| Registration and its sent state | `routes/register.tsx:70-166` | FR-014, FR-015 |
+| Confirmation and resend | `routes/confirm.tsx:70-156` | FR-016, FR-017, R6 |
+| Forgot password and sent | `routes/forgot-password.tsx:62-119` | FR-018 |
+| New password and outcomes | `routes/reset-password.tsx:75-140` | FR-019, R6 |
+| Feedback kinds and sent | `routes/feedback.tsx:266-326` | FR-029 to FR-032, R11 |
+| Not found | `routes/not-found.tsx:18-35`; used by `routes/book.tsx:93`, `routes/author.tsx:71` | FR-037 |
+| Unexpected failure | none today (no `ErrorBoundary` in `root.tsx`) | FR-039, R13 |
+| Catalogue error | `routes/catalogue.tsx:74` via `components/ErrorState.tsx:20` | FR-038 |
+| Catalogue page that does not exist | `routes/catalogue.tsx:77` via `components/EmptyState.tsx:16` | FR-038 |
+| Catalogue empty | `routes/catalogue.tsx:105` | FR-038 |
+| Book error | `routes/book.tsx:100` | FR-038 |
+| Authors, author error | `routes/authors.tsx:38`, `routes/author.tsx:78` | FR-038 |
+| Search error | `routes/search.tsx:68` | FR-038 |
+| Search page that does not exist | `routes/search.tsx:74` | FR-038, title «Такої сторінки немає» |
+| Search with no results | `routes/search.tsx:105-120` | FR-038, title «Нічого не знайдено» |
+| Library signed out | `routes/library.tsx:72-85` | FR-038, mark `account` |
+| Library section empty | `routes/library.tsx:184-193` | FR-038 |
+| Library error | `routes/library.tsx:145-151` | FR-038 |
+| Loading states | `components/LoadingState.tsx:11`, `routes/library.tsx:58,142`, `routes/catalogue.tsx:102` | out of scope: 020 |
+| Save toggle's status | `library/SaveToggle.tsx:126` | out of scope: a polite line beside the toggle, 008 |
+| Player tab empty states, note and history problems | `history/HistoryTab.tsx:20-35`, `notes/NoteList.tsx:403,462,469`, `notes/NoteSheet.tsx:352`, `notes/MomentEditor.tsx:320`, `history/ClearHistory.tsx:103` | out of scope: 018's player |
+| Note saved after the session ended | `notes/SessionEnded.tsx:56-85` | out of scope: 013, inside the sheet; its own alert stays (FR-035) |
+| Closing message | `player/Player.tsx:223-258` | out of scope; shares its look with the site message (R9) |
+| About, landing | `routes/about.tsx`, `routes/landing.tsx` | out of scope |
+
+## R13. The error page
+
+**Decision**: a pathless layout route `frontend/src/routes/page.tsx` wraps every route in
+`routes.ts` (`layout('routes/page.tsx', [...])`), renders `<Outlet />` and exports `ErrorBoundary`,
+which renders `RouteError` (`frontend/src/components/RouteError.tsx`) inside the shell the root
+still draws (banner, footer, player, providers). `RouteError` is a `StatePanel` mark `problem`,
+heading «Щось пішло не так» as the page's `h1`, «Оновити сторінку» (a button calling
+`location.reload()`), «На головну» and «Повідомити про помилку» (`reportBugHref(pathname)`). A
+404 thrown as a response renders `NotFound` instead. `root.tsx` also exports a bare `ErrorBoundary`
+for a failure in the shell itself: plain HTML, the same words, links as plain anchors, no
+providers.
+
+**Rationale**: in React Router 8 the root's `ErrorBoundary` replaces the root component, which is
+the shell, so only a boundary below the shell keeps the banner and the footer (FR-039). The layout
+route changes no address and no prerendered path; `useMatches` gains one match without a handle.
+
+**Alternatives**: an `ErrorBoundary` export in each of 16 route modules (rejected: one line in 16
+files that the next route will forget).
+
+## R14. Tokens
+
+New, in `frontend/src/styles/tokens.css` (sizes; no new colour roles):
+
+| Token | Value | For |
+| --- | --- | --- |
+| `--account-card` | `28rem` | the account card's width |
+| `--feedback-card` | `40rem` | the feedback card's width |
+| `--avatar-panel` | `20rem` | the avatar panel's width |
+| `--avatar-large` | `3.5rem` | the avatar copy in the panel and the drawer |
+| `--mark-size` | `3.5rem` | an outcome or state mark |
+| `--cover-thumb` | `2.5rem` | a cover in the history and notes views (same as `--player-cover`) |
+| `--text-numeral` | `7.5rem` | the 404 numeral |
+
+New icons in `frontend/src/components/icons.tsx`: `EyeIcon`, `EyeOffIcon`, `SignOutIcon`,
+`EnvelopeOpenIcon` (the mail mark), `BookOpenIcon` (the empty mark), `PersonIcon` (the account
+mark), drawn like the others (24 viewBox, stroke 2, round caps).
+
+## R15. Tests
+
+- API (`backend/tests/VoxLib.Api.Tests`): `History/ListeningHistoryAcrossBooksTests.cs` and
+  `Notes/NotesAcrossBooksTests.cs` (order, paging, the cursor, 90 days, withdrawn books left out,
+  another account's rows never returned, 401 without a session, `no-store`).
+- Unit (`frontend/tests/unit`): `initials.test.ts`, `fieldChecks.test.ts`; `feedbackDraft.test.ts`
+  updated for the new labels.
+- Browser (`frontend/tests/a11y`): updated `account-sign-in`, `account-register`,
+  `account-confirm`, `account-recover`, `account-sign-out`, `signed-in`, `nav-drawer`,
+  `feedback`, `feedback-entry`, `library`, `addresses` (404), `shell` (trails); new
+  `account-panel.spec.ts` (panel order, current item, links, height at 1024x768, address wrap),
+  `password-field.spec.ts` (show control, rule, checks on leave), `library-views.spec.ts`,
+  `site-message.spec.ts`, `error-page.spec.ts`; `pages.ts` gains every new screen state.
+- The suite shares the API's rate limit (CLAUDE.md): the new account specs sign in through
+  `session-fixture.ts`'s stored states rather than through the form wherever the form is not what
+  is under test.
+
+## R16. What 019 and 020 give, and what this feature must not redo
+
+- 019: the panel's and the drawer's entrance and exit, `inert` on a closed panel, transitions on
+  buttons, chips and tabs (`--duration-state`), the off switch. This feature adds no `transition`,
+  `animation` or duration of its own; the new chips, rows and buttons pick up 019's zero-specificity
+  transition rule by being buttons and links.
+- 020: the pending state of a submitting button, skeletons and reserved places. The account and
+  feedback buttons use 020's pending state (whatever 020 names it; the task reads 020's plan first).
+  If 020 is not merged when this is implemented, the buttons keep `disabled` as today and the
+  pending look is left to 020.
