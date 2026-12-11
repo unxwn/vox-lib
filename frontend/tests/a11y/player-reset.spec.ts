@@ -129,6 +129,24 @@ test.describe('the reset badges on the dock', () => {
     expect(await page.evaluate(() => document.querySelector('audio')!.playbackRate)).toBe(1)
   })
 
+  test('a click on the badge after Tab put focus on the item leaves the item with no ring', async ({
+    page,
+  }) => {
+    await start(page)
+    await setSpeed(page, '1,5×')
+
+    await speedItem(page).focus()
+    await page.keyboard.press('Shift+Tab')
+    await page.keyboard.press('Tab')
+    await expect(speedItem(page)).toBeFocused()
+
+    await speedBadge(page).click()
+
+    await expect(speedItem(page)).toHaveAccessibleName('Швидкість: 1×')
+    await expect(speedItem(page)).toBeFocused()
+    expect(await page.evaluate(() => document.activeElement?.matches(':focus-visible'))).toBe(false)
+  })
+
   test('puts the speed back by keyboard: Tab from the item reaches the badge', async ({ page }) => {
     await start(page)
     await setSpeed(page, '2×')

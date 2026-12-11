@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, type MouseEvent, type ReactNode, type RefObject } from 'react'
 import { CloseIcon } from '../components/icons'
+import { focusFor, openedByOf } from './PlayerSheet'
 
 /**
  * One item of the expanded player's row of actions (011 research R6): an icon
@@ -69,7 +70,7 @@ export function DockItem({
  * rectangle of its own (WCAG 2.5.8 asks 24 by 24 of the badge itself).
  *
  * The badge is drawn in the expanded view's dock only; the bar's speed pill has
- * none. A caller that resets focuses the item itself after acting; if the badge
+ * none. The badge focuses the item itself after the caller has reset; if the badge
  * goes some other way while it holds focus (the sleep timer ending by itself),
  * the slot moves focus to the item, so it is never dropped onto the page.
  */
@@ -120,7 +121,12 @@ function ResetBadge({
       type="button"
       className="dock-reset"
       aria-label={reset.name}
-      onClick={reset.onReset}
+      onClick={(event) => {
+        reset.onReset()
+        // The item takes focus here, with no ring after a pointer (018 FR-003), before
+        // the badge goes and the cleanup above would do it with the browser's own guess.
+        focusFor(item.current, openedByOf(event))
+      }}
     >
       <CloseIcon size={14} className="dock-reset__icon" />
     </button>

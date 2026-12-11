@@ -303,6 +303,47 @@ test.describe('the expanded player fits one screen, signed in', () => {
       await expect(page.getByRole('main').locator('.listen__button')).toBeFocused()
     })
 
+    for (const [width, height] of [
+      [1280, 800],
+      [1440, 900],
+    ]) {
+      test(`at ${width} × ${height} the view is the viewport's width and the backdrop reaches the edge (FR-004)`, async ({
+        page,
+      }) => {
+        await page.setViewportSize({ width, height })
+        await openByToggle(page)
+
+        const edge = await page.evaluate(() => ({
+          view: document.querySelector('.player__view')!.getBoundingClientRect().width,
+          viewport: window.innerWidth,
+          atEdge:
+            document
+              .elementFromPoint(window.innerWidth - 2, window.innerHeight / 2)
+              ?.closest('.player__view') !== null,
+        }))
+
+        expect(edge.view, 'the view is as wide as the viewport').toBe(edge.viewport)
+        expect(edge.atEdge, 'the view is what is drawn at the right edge').toBe(true)
+      })
+    }
+
+    test('after the bar was folded by the keyboard, a click on its toggle draws no ring on the heading (FR-003)', async ({
+      page,
+    }) => {
+      await openByToggle(page)
+      await page.keyboard.press('Escape')
+      await expect(
+        player(page).getByRole('button', { name: 'Розгорнути програвач', exact: true }),
+      ).toBeFocused()
+
+      await player(page).getByRole('button', { name: 'Розгорнути програвач', exact: true }).click()
+
+      await expect(page.locator('.player__heading')).toBeFocused()
+      expect(await page.evaluate(() => document.activeElement?.matches(':focus-visible'))).toBe(
+        false,
+      )
+    })
+
     test('a click does not draw a ring on the heading (FR-003)', async ({ page }) => {
       await startBook(page)
       await collapsePlayer(page)

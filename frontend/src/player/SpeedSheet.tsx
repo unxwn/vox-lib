@@ -43,7 +43,6 @@ export function SpeedControl({ variant }: { variant: 'dock' | 'bar' }) {
                   onReset: () => {
                     setRate(DEFAULT_RATE)
                     announce(`Швидкість: ${rateLabel(DEFAULT_RATE)}.`)
-                    opener.current?.focus()
                   },
                 }
           }

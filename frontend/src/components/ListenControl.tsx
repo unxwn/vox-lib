@@ -6,6 +6,7 @@ import { readSession, useSession } from '../account/useSession'
 import type { SavedPosition } from '../catalogue/useSavedPosition'
 import { namesChapter } from '../player/chapterNames'
 import { elapsedInWords } from '../player/timeInWords'
+import { openedByOf, type SheetOpening } from '../player/PlayerSheet'
 import { usePlayer } from '../player/usePlayer'
 import { PauseIcon, PlayIcon } from './icons'
 
@@ -178,7 +179,7 @@ export function ListenControl({ book, saved, buttonRef }: ListenControlProps) {
     }
   }
 
-  async function activate() {
+  async function activate(openedBy: SheetOpening) {
     if (loadedHere) {
       // «Пауза» pauses and opens nothing; «Відтворити» and «Слухати знову з
       // початку» play on, and open the view.
@@ -187,7 +188,7 @@ export function ListenControl({ book, saved, buttonRef }: ListenControlProps) {
       player.toggle()
 
       if (plays) {
-        player.openFullPlayer(firstButton.current)
+        player.openFullPlayer(firstButton.current, openedBy)
       }
 
       return
@@ -200,7 +201,7 @@ export function ListenControl({ book, saved, buttonRef }: ListenControlProps) {
     if (signedIn) {
       player.unlock()
       act(offerOf(book, await saved.read()))
-      player.openFullPlayer(firstButton.current)
+      player.openFullPlayer(firstButton.current, openedBy)
       return
     }
 
@@ -214,7 +215,7 @@ export function ListenControl({ book, saved, buttonRef }: ListenControlProps) {
 
       if ((await readSession()).state === 'signedIn') {
         act(offerOf(book, await saved.read()))
-        player.openFullPlayer(firstButton.current)
+        player.openFullPlayer(firstButton.current, openedBy)
         return
       }
     }
@@ -229,7 +230,7 @@ export function ListenControl({ book, saved, buttonRef }: ListenControlProps) {
 
     player.unlock()
     startFromBeginning()
-    player.openFullPlayer(firstButton.current)
+    player.openFullPlayer(firstButton.current, openedByOf(event))
 
     if (hadFocus) {
       firstButton.current?.focus()
@@ -249,7 +250,7 @@ export function ListenControl({ book, saved, buttonRef }: ListenControlProps) {
         aria-label={nameWithBook(text, book)}
         aria-expanded={disclosure ? open : undefined}
         aria-controls={disclosure ? explanationId : undefined}
-        onClick={() => void activate()}
+        onClick={(event) => void activate(openedByOf(event))}
       >
         {/* Decorative: the text beside it says what it does. */}
         {text === 'Пауза' ? (

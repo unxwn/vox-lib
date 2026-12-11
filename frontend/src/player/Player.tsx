@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, useSyncExternalStore, type Keyboard
 import { Link, useLocation } from 'react-router'
 import type { BookDetail } from '../api/catalogue'
 import {
+  CheckIcon,
   CloseIcon,
   CollapseIcon,
   ExpandIcon,
@@ -19,6 +20,7 @@ import { chapterCounter } from './chapterNames'
 import { DockItem } from './DockItem'
 import { ANNOUNCEMENTS, problemText } from './PlayerProvider'
 import { SkipStepControl } from './PlayerSettings'
+import { focusFor, openedByOf, type SheetOpening } from './PlayerSheet'
 import { PositionSlider } from './PositionSlider'
 import { SleepTimerControl } from './SleepTimerControl'
 import { SkipButton } from './SkipButton'
@@ -73,6 +75,8 @@ export function Player() {
   // when no control asked for the view (018 R4).
   const returnFocus = useRef<HTMLElement | null>(null)
   const focusHeading = useRef(false)
+  // How the view was asked for: a pointer's focus on the heading is drawn without a ring.
+  const openedBy = useRef<SheetOpening>('keyboard')
   const focusToggle = useRef(false)
   const viewId = useId()
   const [expanded, setExpanded] = useState(false)
@@ -147,6 +151,7 @@ export function Player() {
         if (request.kind === 'open') {
           returnFocus.current = request.opener
           focusHeading.current = true
+          openedBy.current = request.openedBy
           setExpanded(true)
           return
         }
@@ -166,7 +171,7 @@ export function Player() {
   useEffect(() => {
     if (expanded && focusHeading.current) {
       focusHeading.current = false
-      heading.current?.focus()
+      focusFor(heading.current, openedBy.current)
     }
   }, [expanded])
 
@@ -227,6 +232,7 @@ export function Player() {
           }
         }}
       >
+        <CheckIcon size={20} className="player__icon" />
         <p className="player-closed__text">{notice.text}</p>
         {notice.place !== null && (
           <button
@@ -239,7 +245,7 @@ export function Player() {
             }}
           >
             <PlayIcon size={18} className="player__icon" />
-            Продовжити слухати
+            {notice.place.finished ? 'Слухати знову з початку' : 'Продовжити слухати'}
           </button>
         )}
         <button
@@ -428,11 +434,12 @@ export function Player() {
             aria-label="Розгорнути програвач"
             aria-expanded={expanded}
             aria-controls={viewId}
-            onClick={() => {
+            onClick={(event) => {
               // Opened by the toggle: nothing is owed to any start control, and
               // focus goes to the heading like every other opening (018 FR-003).
               returnFocus.current = null
               focusHeading.current = true
+              openedBy.current = openedByOf(event)
               setExpanded(true)
             }}
           >
@@ -769,11 +776,19 @@ function useLockPageScroll(active: boolean) {
     }
 
     const root = document.documentElement
+    // The room the page's scrollbar takes, read before the lock removes it, and
+    // given back as padding so the page behind does not widen (018 R3).
+    const scrollbar = window.innerWidth - root.clientWidth
+
+    if (scrollbar > 0) {
+      document.body.style.paddingInlineEnd = `${scrollbar}px`
+    }
 
     root.dataset.playerOpen = ''
 
     return () => {
       delete root.dataset.playerOpen
+      document.body.style.paddingInlineEnd = ''
     }
   }, [active])
 }

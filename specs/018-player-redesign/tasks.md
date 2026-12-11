@@ -515,7 +515,7 @@ does reproduce is the wider case in T046.
 
 Severity: HIGH T044 and T045; MEDIUM T046 and T047; LOW T048 to T050. T051 closes the phase.
 
-- [ ] T044 [US1] Tests first, `frontend/tests/a11y/player-one-screen.spec.ts`: at 1280 × 800 and
+- [x] T044 [US1] Tests first, `frontend/tests/a11y/player-one-screen.spec.ts`: at 1280 × 800 and
   1440 × 900 (desktop, a classic scrollbar), with the view open, assert
   `document.querySelector('.player__view').getBoundingClientRect().width === window.innerWidth` and
   that the backdrop reaches the right edge (sample `document.elementFromPoint(innerWidth - 2,
@@ -526,7 +526,7 @@ Severity: HIGH T044 and T045; MEDIUM T046 and T047; LOW T048 to T050. T051 close
   `expect(narrow.width, 'the full width').toBeCloseTo(viewWidth, 0)` and its comment about the
   scrollbar's room go back to `toBeCloseTo(390, 0)`. See both fail first. Per FR-004, SC-001,
   contracts/ui.md section 2 (partial)
-- [ ] T045 [US1] Fix the strip: in `frontend/src/styles/player.css` remove `scrollbar-gutter:
+- [x] T045 [US1] Fix the strip: in `frontend/src/styles/player.css` remove `scrollbar-gutter:
   stable` from `:root[data-player-open]` (keep `overflow: hidden`). Measured: with the gutter
   reserved, a fixed view cannot paint into it even at `width: 100vw` (the pixels stay `--ground`);
   without it the view is the viewport's width and the backdrop reaches the edge. So the page behind
@@ -539,7 +539,7 @@ Severity: HIGH T044 and T045; MEDIUM T046 and T047; LOW T048 to T050. T051 close
   `player-one-screen.spec.ts` (T044 and «the page is where it was after collapsing», R2),
   `player-layout.spec.ts` (the dock rows at 1280 and 1440) and `player-sheets.spec.ts`. Per FR-004
   (partial)
-- [ ] T046 [US5] Tests first for a ring after a pointer press when the last input was the keyboard.
+- [x] T046 [US5] Tests first for a ring after a pointer press when the last input was the keyboard.
   Reproduced in Chromium: focus «Таймер» in the dock, press Enter, press Escape (focus returns to the
   item, ringed, correctly), then `click()` the same item: the sheet's title takes focus and matches
   `:focus-visible`. The click lands on the element that already has focus, so the browser keeps the
@@ -551,7 +551,7 @@ Severity: HIGH T044 and T045; MEDIUM T046 and T047; LOW T048 to T050. T051 close
   `:focus-visible`. In `frontend/tests/a11y/player-reset.spec.ts`: Tab to the speed item, then
   `click()` its badge; expect the item focused and not `:focus-visible` (passes in Chromium today, a
   guard for T047). See the first two fail. Per FR-003, FR-025, SC-006 (partial)
-- [ ] T047 [US5] Make every focus that follows a pointer press ring-free by asking for it, not by
+- [x] T047 [US5] Make every focus that follows a pointer press ring-free by asking for it, not by
   the browser's heuristic: `element.focus({ focusVisible: false })` (measured in Chromium: the
   element then does not match `:focus-visible`; Firefox honours it too, Safari to be confirmed on a
   device in T051). (1) `frontend/src/player/PlayerSheet.tsx`: the title's focus when `openedBy ===
@@ -568,14 +568,14 @@ Severity: HIGH T044 and T045; MEDIUM T046 and T047; LOW T048 to T050. T051 close
   give focus back to the opener with `{ focusVisible: false }`. Keyboard paths stay exactly as they
   are (FR-026, FR-027). Run `player-sheets`, `player-one-screen`, `player-reset`, `notes`,
   `note-moments` and `player-controls`. Per FR-003, FR-022, FR-025 (partial)
-- [ ] T048 [US4] A finished book closed from the view offers «Продовжити слухати», but `listen()` in
+- [x] T048 [US4] A finished book closed from the view offers «Продовжити слухати», but `listen()` in
   `frontend/src/library/listenAction.ts` starts a finished place from the first chapter, so the
   button does what the card's «Слухати знову з початку» does under a label that says otherwise. In
   `frontend/src/player/Player.tsx` label the message's button «Слухати знову з початку» when
   `notice.place.finished`, as `ContinueCard` and `ListenControl` do; add a case to
   `frontend/tests/a11y/player-close.spec.ts` (seek the last chapter to its end so the book is finished,
   close, read the label, press it, expect the first chapter at 0). Per FR-031 (partial)
-- [ ] T049 [US4] The closing message against the design (`.design/Details018.dc.html`) and
+- [x] T049 [US4] The closing message against the design (`.design/Details018.dc.html`) and
   contracts/ui.md section 6: the sketch puts an icon before the sentence (the design's check mark)
   and the implementation has none; and at 1440 the sentence wraps to a second line («Вступ, /
   0:01.») inside a 640 px box while the design holds it on one line at up to 760 px. In
@@ -585,11 +585,11 @@ Severity: HIGH T044 and T045; MEDIUM T046 and T047; LOW T048 to T050. T051 close
   of `specs/018-player-redesign/contracts/ui.md` to 48rem. Re-run `player-close.spec.ts` (axe, the
   phones' «keeps every action whole», focus clear of the message). Per contracts/ui.md section 6
   (partial)
-- [ ] T050 [P] [US4] `frontend/tests/a11y/player-close.spec.ts`, «continues from the closed place
+- [x] T050 [P] [US4] `frontend/tests/a11y/player-close.spec.ts`, «continues from the closed place
   with «Продовжити слухати»»: also assert that no way back is offered after continuing (the view's
   and the bar's way back control absent, the region has no `data-way-back`), which clarification 12
   requires and no test checks today. Per FR-031 (partial)
-- [ ] T051 After T044 to T050: run the full browser suite once and the CI checks; capture again
+- [x] T051 After T044 to T050: run the full browser suite once and the CI checks; capture again
   `view-1280x800`, `view-1440x900`, `b-1440-badges` (pressed by the mouse, nothing from the keyboard
   first), `t-*-click` and the closing message at 1440 and 390, open each and look; replace the
   «One thing seen and left» paragraph of `specs/018-player-redesign/manual-verification.md` with

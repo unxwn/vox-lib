@@ -115,6 +115,6 @@ back to the opener, above the opener from 40em and from the bottom below it.
   focus on the bar's play button.
 - × or Escape: focus on the page's main heading (or `#main`).
 - Opaque `--surface-raised`, `--border-structural`, `--radius-lg`, fixed `--space-4` above the
-  viewport's bottom, centred, at most `min(40rem, 100% - 2 × --space-4)` wide; the buttons wrap
+  viewport's bottom, centred, at most `min(48rem, 100% - 2 × --space-4)` wide; the buttons wrap
   under the sentence when the row is too narrow. The page's end and the focused element keep clear
   of it (015).

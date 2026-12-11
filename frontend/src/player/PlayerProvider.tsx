@@ -28,6 +28,7 @@ import { joinHeard, placePieces } from './chapterNames'
 import * as mediaSession from './mediaSession'
 import { DEFAULT_RATE, readPlaybackRate, writePlaybackRate } from './playbackRate'
 import { PositionSync, type Snapshot } from './positionSync'
+import type { SheetOpening } from './PlayerSheet'
 import { PreviewPlayer, type PreviewOutcome } from './preview'
 import { needsRecovery, RecordingAddresses, type GrantFailure } from './recordingAccess'
 import { readSkipIntervals, writeSkipIntervals, type SkipIntervals } from './skipIntervals'
@@ -231,9 +232,11 @@ class VolumeStore implements VolumeSource {
  * What the book page's start controls and a history entry ask of the full
  * player (014 R6, 016 R12): to open, with focus given back to `opener` when it
  * closes, or to fold, owing focus to nobody because the destination of a
- * followed link takes it.
+ * followed link takes it. `openedBy` says whether a pointer or the keyboard asked, so the
+ * view's heading takes focus without a ring after a pointer (018 FR-003).
  */
-export type FullPlayerRequest = { kind: 'open'; opener: HTMLElement | null } | { kind: 'collapse' }
+export type FullPlayerRequest =
+  { kind: 'open'; opener: HTMLElement | null; openedBy: SheetOpening } | { kind: 'collapse' }
 
 /**
  * Requests to the player region. One way and nothing remembered: a request is
@@ -258,7 +261,8 @@ class FullPlayerRequests implements FullPlayerRequestSource {
     this.listeners.forEach((listener) => listener(request))
   }
 
-  open = (opener: HTMLElement | null): void => this.emit({ kind: 'open', opener })
+  open = (opener: HTMLElement | null, openedBy: SheetOpening = 'keyboard'): void =>
+    this.emit({ kind: 'open', opener, openedBy })
 
   collapse = (): void => this.emit({ kind: 'collapse' })
 }
@@ -396,9 +400,10 @@ export type PlayerContextValue = {
    * Asks the player region to open its full view, with focus inside it, and to
    * give focus back to `opener` when it closes (014 FR-006, FR-007). Only the
    * book page's start controls call it: every other way of starting playback
-   * leaves the view as it was (FR-008).
+   * leaves the view as it was (FR-008). `openedBy` is how the press came (default the
+   * keyboard, which draws the ring).
    */
-  openFullPlayer: (opener: HTMLElement | null) => void
+  openFullPlayer: (opener: HTMLElement | null, openedBy?: SheetOpening) => void
   /** Folds the full player to its bar, owing focus to nobody (016 FR-017). A no-op when folded. */
   collapseFullPlayer: () => void
   /** Where the player region hears those requests. */
