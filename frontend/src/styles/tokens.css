@@ -136,6 +136,13 @@
   --badge-listen: #201f47;
   --badge-listen-text: #cbb8ff;
 
+  /* The arrival's light (019 FR-019, R11): the fill that passes over a chapter
+     row arrived at from the history, a step lighter than --surface-raised so
+     it reads as light on that row. Text on it is held to the matrix, since a
+     row's text is read while it is lit: --text 7.60:1, --text-muted 4.74:1,
+     --heading 8.37:1, --badge-listen-text 5.24:1 and --link 5.32:1. */
+  --arrival-light: #324382;
+
   /* «Аудіо незабаром»: rgb(175 184 220 / 12%), the grey of --text-muted, over
      --ground. Its text is --text-muted, so the mark that offers nothing yet is
      the quieter of the two. */

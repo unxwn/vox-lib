@@ -255,7 +255,7 @@ before.
 
 ### Tests first
 
-- [ ] T021 [US3] In `motion.spec.ts`, describe "history" (serial, signed in, the eight-chapter book
+- [x] T021 [US3] In `motion.spec.ts`, describe "history" (serial, signed in, the eight-chapter book
   with some history): (a) hover an entry (not its button): its computed `background-color` reaches
   `--surface-raised`'s value, its link's `text-decoration-line` is `none`, its `cursor` is `pointer`
   over the details line; hovering «Слухати звідси» leaves the entry's background as resting; (b)
@@ -267,7 +267,7 @@ before.
   and end (sampled each frame), and the light runs; (d) press the same entry again: the light runs
   again from `currentTime` near 0; (e) open `…#chapter-3` directly: the row's animation is paused
   at 0 (no light on a direct load). Run it: it fails
-- [ ] T022 [US3] Rewrite `frontend/tests/a11y/history-link.spec.ts` "calm: nothing animates,
+- [x] T022 [US3] Rewrite `frontend/tests/a11y/history-link.spec.ts` "calm: nothing animates,
   reduced motion or not" as "calm without motion": for `reduce`, `forced-colors: active` and
   `contrast: more` in turn, after an arrival the row has no running animation and has the still
   bar (`border-inline-start-width` 4px), and the document's `scroll-behavior` is not `smooth`. The
@@ -275,17 +275,17 @@ before.
 
 ### Implementation
 
-- [ ] T023 [P] [US3] In `frontend/src/styles/tokens.css` add `--arrival-light` with the colours
+- [x] T023 [P] [US3] In `frontend/src/styles/tokens.css` add `--arrival-light` with the colours
   (research R11), chosen so the five pairs of data-model.md section 1 pass; add those pairs to
   `CONTRAST_FLOORS` in `frontend/scripts/check-design-tokens.mjs` with the reason «019 FR-019, the
   arrival's light»; record them with measured ratios in prose in
   `specs/003-visual-identity/data-model.md`. `pnpm lint` passes
-- [ ] T024 [US3] In `frontend/src/styles/player.css`, the history entry per contracts/motion.md
+- [x] T024 [US3] In `frontend/src/styles/player.css`, the history entry per contracts/motion.md
   section 3: hover `background-color: var(--surface-raised); border-color: var(--border-control)`;
   delete the hover underline rule; `cursor: pointer` on `.history-entry`; transition of
   `background-color` and `border-color` on `--duration-state` and `--ease-state`. Update the
   comment (019 FR-018)
-- [ ] T025 [US3] In `frontend/src/styles/catalogue.css`: move 016's still bar
+- [x] T025 [US3] In `frontend/src/styles/catalogue.css`: move 016's still bar
   (`.chapters__item.chapters__item--arrived` border and padding, and its phone-width padding) inside
   `@media (prefers-reduced-motion: reduce), (forced-colors: active), (prefers-contrast: more)` with
   the cross-reference comment of contracts/motion.md section 4; keep the forced-colours
@@ -294,12 +294,12 @@ before.
   var(--ease-state) paused; }`; give `.chapters__item` transitions of `background-color` and
   `border-color` on `--duration-state`. Rewrite the comment that says "no animation, no transition,
   whatever the motion preference" to say what is true now
-- [ ] T026 [US3] In `frontend/src/history/HistoryList.tsx`, in the entry link's click handler (the
+- [x] T026 [US3] In `frontend/src/history/HistoryList.tsx`, in the entry link's click handler (the
   one that sends 016's collapse request), when `motionAllowed()` and the click is a plain one (no
   modifier, primary button: the same test the router uses), set
   `document.documentElement.style.scrollBehavior = 'smooth'` before the navigation; comment why
   (research R11: the router scrolls to the hash itself, instantly, before the hook runs)
-- [ ] T027 [US3] In `frontend/src/catalogue/useChapterArrival.ts`: after focusing with
+- [x] T027 [US3] In `frontend/src/catalogue/useChapterArrival.ts`: after focusing with
   `preventScroll`, measure whether the row is already centred, call `scrollIntoView({ block:
   'center', behavior: motionAllowed() ? 'smooth' : 'auto' })`, then clear
   `document.documentElement.style.scrollBehavior`; when motion is allowed, wait for the scroll to end
@@ -307,7 +307,7 @@ before.
   `chapter-arrival` animation (`currentTime = 0`, `play()`); clean the listener and the timer up in
   the effect's cleanup. Update the doc comment ("Instant, in every motion preference" no longer
   holds; 019 FR-019, FR-020). T021 and T022 pass
-- [ ] T028 [US3] Run `pnpm --filter frontend exec playwright test tests/a11y/history-link.spec.ts
+- [x] T028 [US3] Run `pnpm --filter frontend exec playwright test tests/a11y/history-link.spec.ts
   tests/a11y/listening-history.spec.ts tests/a11y/chapter-titles.spec.ts tests/a11y/book.spec.ts
   tests/a11y/contrast.spec.ts tests/a11y/high-contrast.spec.ts`: green
 
