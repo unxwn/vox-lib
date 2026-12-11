@@ -8,7 +8,8 @@
 
 Frontend only, built on top of 018 (the player redesign), which is merged first. No library: CSS
 transitions and keyframes, `@starting-style` and `transition-behavior: allow-discrete` for
-entrances and exits, the View Transitions API through React's `<ViewTransition>` for the page fade.
+entrances and exits. The page cross-fade (US6, React's `<ViewTransition>`) was tried and dropped in
+review (T045).
 
 - **Foundation** (R1 to R4, R13): a Motion block of tokens in `tokens.css` with one switch that sets
   every duration to `0s` under reduced motion, forced colours or more contrast; a seventh check in
@@ -31,15 +32,14 @@ entrances and exits, the View Transitions API through React's `<ViewTransition>`
 - **US5, controls and the closing message** (R8, R10): one zero-specificity transition rule in
   `base.css`, a press scale on compact buttons, tokens for every existing transition; the message
   leaves through `usePresence`.
-- **US6, pages** (R12): `<ViewTransition name="page">` round the page column, no fade when only the
-  hash or search changes, and a measured gate: if the fade holds the page back by more than 50 ms
-  it is removed.
+- **US6, pages** (R12): dropped in review (T045). Chromium sends no pointer input to the page for the
+  whole of a view transition, so a press during the fade was lost (FR-002). See `docs/BACKLOG.md`.
 
 ## Technical Context
 
 **Language/Version**: TypeScript 7 with React 19.3, React Router 8.5, Vite 8 (frontend).
 
-**Primary Dependencies**: none new. React's `ViewTransition` export (19.3) is already installed.
+**Primary Dependencies**: none new.
 
 **Storage**: none.
 
@@ -53,8 +53,7 @@ elsewhere sheet exits are instant and entrances still run. Screen readers VoiceO
 **Project Type**: web application; this feature is frontend only.
 
 **Performance Goals**: every animated property is `opacity`, `translate`, `scale`, a colour or a
-shadow; no layout property animates. The page fade adds no more than 50 ms before the new page's
-focus (FR-028, SC-009).
+shadow; no layout property animates.
 
 **Constraints**: Constitution I (decoration's four conditions); every colour literal and now every
 duration and easing in `tokens.css` only; every region with text opaque at rest (a fade passes
@@ -114,7 +113,6 @@ frontend/
 │   ├── motion/
 │   │   ├── motion.ts                    # new
 │   │   └── presence.tsx                 # new
-│   ├── root.tsx                         # US6: the page boundary
 │   ├── player/
 │   │   ├── Player.tsx               *   # US1: the view's presence; US5: the message's presence
 │   │   ├── PlayerSheet.tsx          *   # US2: leaving, close at once, focus back at once
@@ -135,7 +133,7 @@ frontend/
 │   │   └── useChapterArrival.ts         # US3: smooth centring, the light after the scroll
 │   └── styles/
 │       ├── tokens.css                   # the Motion block, the switch, --arrival-light
-│       ├── base.css                     # US5: the controls' rule; US6: ::view-transition rules
+│       ├── base.css                     # US5: the controls' rule
 │       ├── player.css               *   # US1 view and bar; US2 sheets; US3 entry hover; US4 confirm; US5 message, tabs, dock, chips
 │       ├── shell.css                    # US2: drawer, avatar panel
 │       └── catalogue.css                # US3: light and still mark; US5: tokens for existing transitions
@@ -169,7 +167,7 @@ about layout, content or focus.
   not seen are the spec's clarifications.
 - **Phase 1** (data-model.md, contracts/motion.md, quickstart.md, manual-verification.md): done.
 - **Phase 2** (tasks.md): setup, foundational (tokens, check, modules, the suite's default), then
-  US1, US2, US3, US4, US5, US6 in that order, then polish; tests first in each story.
+  US1, US2, US3, US4, US5 in that order (US6 was dropped), then polish; tests first in each story.
 
 ## Risks
 
@@ -182,8 +180,8 @@ about layout, content or focus.
   centre is the control or inside it) straight after collapse.
 - **The suite's default hides motion bugs.** It is meant to; `motion.spec.ts` exists for them. A new
   spec that needs motion opts in explicitly.
-- **React's view transition waits for images.** Up to 500 ms for covers in view (R12). Measured in
-  T039 of tasks.md; over 50 ms, US6 is removed.
+- **A view transition costs every press made during it.** Measured after the build (T045): Chromium
+  hit-tests the whole window to the root for 350 to 800 ms per navigation, so US6 was dropped.
 - **Router and arrival scrolling.** The router scrolls to the hash in its own layout effect; the
   inline `scroll-behavior` makes that glide, and the hook's later call takes over. If a future
   router version stops scrolling to the hash, the hook's call alone still glides to the centre.

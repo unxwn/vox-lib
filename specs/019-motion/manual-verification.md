@@ -10,8 +10,7 @@ deployed build.
 2. Open and close a sheet and the drawer. The entrance runs. The exit is either the same as in
    Chromium or none at all (where the browser cannot keep a closed dialog in the top layer); it is
    never drawn under the page, and the page is usable at once.
-3. Follow links: the content cross-fades where the browser supports view transitions, and changes
-   at once where it does not. No error in the console either way.
+3. Follow links: pages change at once. No error in the console.
 
 ## VoiceOver on iOS and TalkBack on Android
 

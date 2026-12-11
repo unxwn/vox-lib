@@ -394,7 +394,8 @@ off 016's arrival is unchanged.
 
 ## Phase 8: User Story 6, pages cross-fade (Priority: P3)
 
-**Goal**: FR-026 to FR-028. This story is dropped, not weakened, if T039 fails its gate.
+**Goal**: FR-026 to FR-028. **Dropped in review (T045)**: T036 to T038 were built and removed again,
+because a press during the fade is lost (T039's gate, FR-002). Not shipped; see `docs/BACKLOG.md`.
 
 **Independent test**: spec US6.
 
@@ -467,7 +468,7 @@ shipped.
 - Phase 1 before Phase 2; Phase 2 (T003 to T008) before every story.
 - US1 (T009 to T012) before US2: US2 reuses `presence.tsx` as US1 proved it.
 - US3, US4, US5 each depend only on Phase 2; US5's T034 edits `Player.tsx` after US1's T010.
-- US6 last; T039 may remove it.
+- US6 last; T039's gate removed it (T045).
 - Polish after every story that ships.
 
 ## Parallel opportunities
@@ -496,7 +497,7 @@ the accessibility tree and let presses through; the off switch zeroes every dura
 modes; check 7 and the token matrix pass. Mid-animation frames looked at: the view rising and
 falling with the bar above it at 1440, a phone sheet rising and sinking at 390.
 
-- [ ] T045 HIGH. Drop US6 (the page cross-fade), as T039's gate requires: a press made during the
+- [x] T045 HIGH. Drop US6 (the page cross-fade), as T039's gate requires: a press made during the
   fade is lost (FR-002, FR-027, US6 AC4 and AC6; contradicts). While a view transition is active,
   Chromium hit-tests every point of the window to `<html>`: `elementFromPoint` returned `HTML` over
   the banner and over the page for 350 to 800 ms after each in-site navigation, and a real
@@ -517,7 +518,7 @@ falling with the bar above it at 1440, a phone sheet rising and sinking at 390.
   during a transition reaches the live page". Verify: `pnpm lint`, `pnpm build`, and
   `pnpm --filter frontend exec playwright test tests/a11y/motion.spec.ts tests/a11y/book.spec.ts
   tests/a11y/history-link.spec.ts` green
-- [ ] T046 MEDIUM. The skip confirmation comes back with no press, and the next press over-counts
+- [x] T046 MEDIUM. The skip confirmation comes back with no press, and the next press over-counts
   (FR-022, US4 AC4; contradicts). The bar is `display: none` while the full player is open, which
   cancels the confirmation's animation without `animationend`, so `total` in
   `frontend/src/player/SkipButton.tsx` is never cleared: press «Вперед на 10 секунд» on the bar,
@@ -527,7 +528,7 @@ falling with the bar above it at 1440, a phone sheet rising and sinking at 390.
   also when `useMotionAllowed()` turns false while a confirmation is held. Add to the "skip
   confirmation" describe of `frontend/tests/a11y/motion.spec.ts`: press the bar's forward button,
   expand, collapse, assert the bar has no `.skip__confirm`, then one press reads «+10»
-- [ ] T047 LOW. A chapter address opened directly or reloaded marks nothing where motion is
+- [x] T047 LOW. A chapter address opened directly or reloaded marks nothing where motion is
   allowed (016 FR-018 "the highlight is drawn once scripts run", 016 FR-019; partial). The class
   is drawn but its `chapter-arrival` animation stays paused at 0 and the still bar exists only
   under the motion-off query, so the row looks like any other; `motion.spec.ts` "opened by its
@@ -537,7 +538,7 @@ falling with the bar above it at 1440, a phone sheet rising and sinking at 390.
   no glide and no focus change (the browser has already scrolled there); then change that test to
   expect one run of the light from `currentTime` near 0. If the owner prefers no light on load,
   record that as a clarification in `specs/019-motion/spec.md` instead and leave the code
-- [ ] T048 LOW. `frontend/tests/a11y/history-link.spec.ts` "an entry answers the pointer" compares
+- [x] T048 LOW. `frontend/tests/a11y/history-link.spec.ts` "an entry answers the pointer" compares
   the entry's fill with literal `rgb(37, 51, 108)` and `rgb(13, 21, 52)`, which breaks on any token
   change without anything being wrong. Resolve `--surface-raised` and `--surface-sunk` through a
   probe element, as `motion.spec.ts` does, and compare with those

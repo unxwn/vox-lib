@@ -269,14 +269,27 @@ test.describe('a history entry leads to its chapter', () => {
     const link = entry.locator('.history-entry__link')
     const underline = () => link.evaluate((element) => getComputedStyle(element).textDecorationLine)
     const fill = () => entry.evaluate((element) => getComputedStyle(element).backgroundColor)
+    // The tokens' own values, resolved through a probe, so a palette change breaks nothing here.
+    const resolved = (token: string) =>
+      entry.evaluate((element, name) => {
+        const probe = document.createElement('span')
+
+        probe.style.backgroundColor = `var(${name})`
+        element.append(probe)
+
+        const colour = getComputedStyle(probe).backgroundColor
+
+        probe.remove()
+        return colour
+      }, token)
 
     await entry.scrollIntoViewIfNeeded()
     // Raised like a selected row, and never underlined (019 FR-018).
     await link.hover()
-    await expect.poll(fill).toBe('rgb(37, 51, 108)')
+    await expect.poll(fill).toBe(await resolved('--surface-raised'))
     expect(await underline()).toBe('none')
     await entry.getByRole('button', { name: PLAY_FROM }).hover()
-    await expect.poll(fill).toBe('rgb(13, 21, 52)')
+    await expect.poll(fill).toBe(await resolved('--surface-sunk'))
     expect(await underline()).toBe('none')
   })
 

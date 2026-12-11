@@ -14,13 +14,12 @@ modules the feature adds. Research numbers (R1 and so on) are in research.md.
 | `--duration-sheet-exit`  | `200ms`                           | their exits                                                                  |
 | `--duration-view`        | `320ms`                           | the full player rising                                                       |
 | `--duration-view-exit`   | `260ms`                           | the full player going down                                                   |
-| `--duration-page`        | `200ms`                           | the page cross-fade                                                          |
 | `--duration-confirm`     | `1000ms`                          | the skip confirmation                                                        |
 | `--duration-arrival`     | `3300ms`                          | the arrival's light (0.3 s in, 1.5 s hold, 1.5 s out)                        |
 | `--duration-pulse`       | `900ms`                           | the catalogue's playing indicator (today's raw value, moved)                 |
 | `--ease-enter`           | `cubic-bezier(0.05, 0.7, 0.1, 1)` | something arriving: fast start, long settle                                  |
 | `--ease-exit`            | `cubic-bezier(0.3, 0, 0.8, 0.15)` | something leaving: slow start, fast end                                      |
-| `--ease-state`           | `cubic-bezier(0.2, 0, 0, 1)`      | a change in place, the page fade, the arrival's light                         |
+| `--ease-state`           | `cubic-bezier(0.2, 0, 0, 1)`      | a change in place, the arrival's light                         |
 | `--ease-pulse`           | `ease-in-out`                     | the playing indicator (today's raw value, moved)                             |
 | `--rise-small`           | `0.5rem`                          | the distance a sheet above its opener, the avatar panel, the message and the bar travel |
 | `--rise-confirm`         | `1.5em`                           | the skip confirmation's rise                                                 |
@@ -46,7 +45,6 @@ Directly after the block, and nowhere else for timing:
     --duration-sheet-exit: 0s;
     --duration-view: 0s;
     --duration-view-exit: 0s;
-    --duration-page: 0s;
     --duration-confirm: 0s;
     --duration-arrival: 0s;
     --duration-pulse: 0s;
@@ -158,17 +156,6 @@ sum adds what each press actually skipped).
 "The scroll ends": the first of `scrollend` on `window`, 1000 ms, or at once when
 `Math.abs(rowCentre - viewportCentre) < 2` before scrolling.
 
-## 7. The page boundary (`frontend/src/root.tsx`, changed)
+## 7. The page boundary
 
-```tsx
-<main id="main" tabIndex={-1}>
-  <ViewTransition name="page" update={pageChanged ? 'page' : 'none'}>
-    <div className={...page-column...}>
-      ...
-    </div>
-  </ViewTransition>
-</main>
-```
-
-`pageChanged` is `shownPath.current !== pathname`, with `shownPath` a ref assigned in a
-`useLayoutEffect` keyed on `pathname` (R12).
+None. The page cross-fade was dropped in review (T045, research R12): `root.tsx` has no boundary.
