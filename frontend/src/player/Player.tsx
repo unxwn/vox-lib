@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react'
 import { Link, useLocation } from 'react-router'
+import { toast } from 'sonner'
 import type { BookDetail } from '../api/catalogue'
 import {
   CheckIcon,
@@ -63,6 +64,12 @@ import { WayBackControl } from './WayBackControl'
 export function Player() {
   const player = usePlayer()
   const { state, toggle, skipBack, skipForward, skipIntervals, previous, next } = player
+  // The toast's action runs long after the render that made it, so it reads the player as it is.
+  const latestPlayer = useRef(player)
+
+  useEffect(() => {
+    latestPlayer.current = player
+  })
   const { pathname, search } = useLocation()
   const region = useRef<HTMLElement>(null)
   const toggleButton = useRef<HTMLButtonElement>(null)
@@ -93,8 +100,9 @@ export function Player() {
     place: ListeningPosition | null
     key: number
   } | null>(null)
-  const noticeRef = useRef<HTMLDivElement>(null)
   const focusPage = useRef(false)
+  const closingToast = useRef(false)
+  const endedByScript = useRef(false)
   const focusBarPlay = useRef(false)
   const short = useShortViewport()
   const wayBackOffered = useWayBack() !== null
@@ -115,7 +123,18 @@ export function Player() {
   // page's heading as it did when the book closed.
   function dismissNotice() {
     setNotice(null)
+    endClosingToast()
     focusMainHeading()
+  }
+
+  // Sonner calls a toast's `onDismiss` for a dismissal made by script as well as for the ×, so
+  // the one that is ours is marked, and the × (the only one that is not) is told by its absence.
+  function endClosingToast() {
+    if (closingToast.current) {
+      closingToast.current = false
+      endedByScript.current = true
+      toast.dismiss(CLOSING_TOAST)
+    }
   }
 
   // Sign-out removes the player, and a player that comes back starts closed.
@@ -148,7 +167,7 @@ export function Player() {
   // and the region shrinks to its border, which would shorten the page behind
   // the view and move a page scrolled to its end (018 R2).
   useKeepContentAboveTheBar(region, book !== null, expanded)
-  useKeepContentAboveTheBar(noticeRef, book === null && notice !== null)
+  useKeepClearOfToast(book === null && notice !== null)
   // Only while the view covers the page. At a short viewport the bar and the
   // view are in flow, cover nothing, and leave the page as reachable as ever.
   useInertPage(book !== null && expanded && !short)
@@ -226,50 +245,52 @@ export function Player() {
   useEffect(() => {
     if (book !== null && focusBarPlay.current) {
       focusBarPlay.current = false
+
+      // The press was on the toast's own button. Sonner gives focus back to whatever had it
+      // before the toast, as soon as focus leaves the toast for anywhere, so leave it first and
+      // let it do that, and then take focus: otherwise its refocus lands after ours.
+      if (document.activeElement?.closest('[data-sonner-toast]')) {
+        ;(document.activeElement as HTMLElement).blur()
+      }
+
       barPlay.current?.focus()
     }
   }, [book])
 
+  // The closing message is a toast (018 round 2, T060): it is shown by `closeBook`, and it
+  // goes when `notice` does, which is every way the old message went: a new address, a book
+  // that starts again, a place no longer kept, sign-out. Its own × calls `dismissNotice` too.
+  useEffect(() => {
+    if (notice === null) {
+      endClosingToast()
+    }
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [notice])
+
+  // Escape inside the toast goes the way its × does, as it did for the message.
+  useEffect(() => {
+    if (notice === null) {
+      return
+    }
+
+    function onEscape(event: globalThis.KeyboardEvent) {
+      if (
+        event.key === 'Escape' &&
+        event.target instanceof Element &&
+        event.target.closest('.toast--closing') !== null
+      ) {
+        dismissNotice()
+      }
+    }
+
+    document.addEventListener('keydown', onEscape)
+
+    return () => document.removeEventListener('keydown', onEscape)
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [notice])
+
   if (book === null) {
-    // Not live: the provider's region already said it, as the bar's status
-    // lines are not live either, so it would be said twice.
-    return notice === null ? null : (
-      <div
-        key={notice.key}
-        ref={noticeRef}
-        className="player-closed"
-        onKeyDown={(event) => {
-          if (event.key === 'Escape') {
-            dismissNotice()
-          }
-        }}
-      >
-        <CheckIcon size={20} className="player__icon" />
-        <p className="player-closed__text">{notice.text}</p>
-        {notice.place !== null && (
-          <button
-            type="button"
-            className="sheet__button sheet__button--primary player-closed__continue"
-            onClick={() => {
-              focusBarPlay.current = true
-              player.unlock()
-              listen(player, notice.book, false, notice.place)
-            }}
-          >
-            <PlayIcon size={18} className="player__icon" />
-            {notice.place.finished ? 'Слухати знову з початку' : 'Продовжити слухати'}
-          </button>
-        )}
-        <button
-          type="button"
-          className="player__button player-closed__hide"
-          aria-label="Сховати повідомлення"
-          onClick={dismissNotice}
-        >
-          <CloseIcon size={20} className="player__icon" />
-        </button>
-      </div>
-    )
+    return null
   }
 
   const chapters = book.chapters
@@ -332,6 +353,25 @@ export function Player() {
 
     focusPage.current = true
     setNotice({ ...outcome, key: Date.now() })
+    closingToast.current = true
+    endedByScript.current = false
+    showClosingToast(outcome, {
+      onContinue: () => {
+        focusBarPlay.current = true
+        latestPlayer.current.unlock()
+        listen(latestPlayer.current, outcome.book, false, outcome.place)
+      },
+      onHide: () => {
+        if (endedByScript.current) {
+          endedByScript.current = false
+          return
+        }
+
+        closingToast.current = false
+        setNotice(null)
+        focusMainHeading()
+      },
+    })
   }
 
   return (
@@ -640,6 +680,99 @@ export function Player() {
       </div>
     </section>
   )
+}
+
+/** One toast for the closing message, so a second closing replaces the first. */
+const CLOSING_TOAST = 'book-closed'
+
+/**
+ * What closing the book says (015 FR-019, 018 round 2 T060), as a toast that stays until it
+ * is dismissed: the sentence with a check, «Продовжити слухати» (or «Слухати знову з
+ * початку» for a finished book) where a place was kept, and Sonner's close button, named
+ * «Сховати повідомлення» by the Toaster. Nothing says it a second time: the toast region is
+ * the polite one, and the provider no longer announces it.
+ */
+function showClosingToast(
+  outcome: { text: string; book: BookDetail; place: ListeningPosition | null },
+  { onContinue, onHide }: { onContinue: () => void; onHide: () => void },
+) {
+  toast(outcome.text, {
+    id: CLOSING_TOAST,
+    duration: Infinity,
+    closeButton: true,
+    icon: <CheckIcon size={20} className="player__icon" />,
+    classNames: { toast: 'toast--closing' },
+    onDismiss: onHide,
+    action:
+      outcome.place === null
+        ? undefined
+        : {
+            label: outcome.place.finished ? 'Слухати знову з початку' : 'Продовжити слухати',
+            onClick: onContinue,
+          },
+  })
+}
+
+/**
+ * While the closing toast is on screen the end of the page, the footer included, scrolls clear
+ * of it, and an element that takes focus is never scrolled beneath it (WCAG 2.4.11), as for the
+ * bar. Its height and its distance from the viewport's bottom are measured from the card, which
+ * Sonner mounts a moment after it is asked for, so the card is looked for as the region changes.
+ */
+function useKeepClearOfToast(present: boolean) {
+  useEffect(() => {
+    if (!present) {
+      return
+    }
+
+    const root = document.documentElement
+    const body = document.body
+    const resize = new ResizeObserver(() => update())
+    let watched: Element | null = null
+
+    function update() {
+      const card = document.querySelector<HTMLElement>('.toast--closing')
+
+      if (card !== watched) {
+        if (watched !== null) {
+          resize.unobserve(watched)
+        }
+
+        watched = card
+
+        if (card !== null) {
+          resize.observe(card)
+        }
+      }
+
+      const stack = card?.closest('[data-sonner-toaster]')
+      const room =
+        card === null || !(stack instanceof HTMLElement)
+          ? ''
+          : `${card.offsetHeight + parseFloat(getComputedStyle(stack).bottom)}px`
+
+      root.style.scrollPaddingBottom = room
+      body.style.paddingBottom = room
+    }
+
+    const region = document.querySelector('section[aria-label="Сповіщення"]')
+    const mutations = new MutationObserver(update)
+
+    if (region !== null) {
+      mutations.observe(region, { childList: true, subtree: true })
+    }
+
+    window.addEventListener('resize', update)
+    update()
+
+    return () => {
+      mutations.disconnect()
+      resize.disconnect()
+      window.removeEventListener('resize', update)
+      root.style.scrollPaddingBottom = ''
+      body.style.paddingBottom = ''
+    }
+  }, [present])
 }
 
 /**

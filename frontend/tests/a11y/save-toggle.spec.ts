@@ -36,9 +36,12 @@ function heroToggle(page: Page): Locator {
   return hero(page).getByRole('button', { name: NAME })
 }
 
-/** The hero's status region: the toggle's own, which is the one beside it. */
-function heroStatus(page: Page): Locator {
-  return hero(page).locator('.save .status')
+/**
+ * What a press says: a toast (018 round 2, T059), in the site's one toast region, which is
+ * the polite one. There is only ever one, because every saved-book message replaces the last.
+ */
+function toast(page: Page): Locator {
+  return page.locator('[data-sonner-toast]')
 }
 
 function expandedToggle(page: Page): Locator {
@@ -147,8 +150,16 @@ test.describe('signed in', () => {
     await expect(toggle).toHaveAttribute('aria-pressed', 'true')
     await expect(toggle).toBeFocused()
     await expect(toggle.locator('path[fill="currentColor"]')).toHaveCount(1)
-    await expect(heroStatus(page)).toHaveText('Додано до моєї бібліотеки')
-    await expect(heroStatus(page)).toHaveAttribute('role', 'status')
+    await expect(toast(page)).toContainText('Додано до бібліотеки')
+    await expect(toast(page).getByRole('link', { name: 'Відкрити' })).toHaveAttribute(
+      'href',
+      '/library',
+    )
+    // The region the toast is in is the polite one, named in Ukrainian.
+    await expect(page.getByRole('region', { name: 'Сповіщення', exact: true })).toHaveAttribute(
+      'aria-live',
+      'polite',
+    )
     await expect.poll(() => isSaved(context, BOOK)).toBe(true)
 
     await page.reload()
@@ -160,7 +171,9 @@ test.describe('signed in', () => {
 
     await expect(heroToggle(page)).toHaveAttribute('aria-pressed', 'false')
     await expect(heroToggle(page)).toBeFocused()
-    await expect(heroStatus(page)).toHaveText('Прибрано з моєї бібліотеки')
+    await expect(toast(page)).toContainText('Прибрано з бібліотеки')
+    await expect(toast(page).getByRole('link')).toHaveCount(0)
+    await expect(toast(page)).toHaveCount(1)
     await expect.poll(() => isSaved(context, BOOK)).toBe(false)
   })
 
@@ -171,7 +184,7 @@ test.describe('signed in', () => {
     await heroToggle(page).click()
 
     await expect(heroToggle(page)).toHaveAttribute('aria-pressed', 'true')
-    await expect(heroStatus(page)).toHaveText('Додано до моєї бібліотеки')
+    await expect(toast(page)).toContainText('Додано до бібліотеки')
     await expect.poll(() => isSaved(context, COMPILED_BOOK)).toBe(true)
   })
 
@@ -200,11 +213,9 @@ test.describe('signed in', () => {
     await expect(toggle).toHaveAccessibleName('Збережено в моїй бібліотеці')
     await expect(toggle.locator('path[fill="currentColor"]')).toHaveCount(1)
     // Only the pressed instance speaks; the hero changes state silently.
-    await expect(toggle.locator('xpath=..').locator('.status')).toHaveText(
-      'Додано до моєї бібліотеки',
-    )
+    await expect(toast(page)).toHaveCount(1)
+    await expect(toast(page)).toContainText('Додано до бібліотеки')
     await expect(heroToggle(page)).toHaveAttribute('aria-pressed', 'true')
-    await expect(heroStatus(page)).toHaveText('')
     await expect.poll(() => isSaved(context, BOOK)).toBe(true)
 
     await collapsePlayer(page)
@@ -217,7 +228,6 @@ test.describe('signed in', () => {
     await expect(expandedToggle(page)).toHaveAttribute('aria-pressed', 'false')
     await expect(expandedToggle(page)).toHaveText('Зберегти')
     await expect(expandedToggle(page)).toHaveAccessibleName(NAME)
-    await expect(expandedToggle(page).locator('xpath=..').locator('.status')).toHaveText('')
   })
 
   test('the dock’s toggle claims no disclosure once the session has ended under the player', async ({
@@ -256,14 +266,14 @@ test.describe('signed in', () => {
     await toggle.click()
 
     await expect(toggle).toHaveAttribute('aria-pressed', 'true')
-    await expect(heroStatus(page)).toHaveText('Додано до моєї бібліотеки', { timeout: 10_000 })
+    await expect(toast(page)).toContainText('Додано до бібліотеки', { timeout: 10_000 })
     await expect.poll(() => isSaved(context, BOOK)).toBe(true)
 
     // Two presses, the other way: the follow-up request undoes the first.
     await toggle.click()
     await toggle.click()
     await expect(toggle).toHaveAttribute('aria-pressed', 'true')
-    await expect(heroStatus(page)).toHaveText('Додано до моєї бібліотеки', { timeout: 10_000 })
+    await expect(toast(page)).toContainText('Додано до бібліотеки', { timeout: 10_000 })
     await expect.poll(() => isSaved(context, BOOK)).toBe(true)
   })
 
@@ -276,7 +286,7 @@ test.describe('signed in', () => {
     await page.route(PUT_OR_DELETE, (route) => route.abort('failed'), { times: 1 })
     await heroToggle(page).click()
 
-    await expect(heroStatus(page)).toHaveText(
+    await expect(toast(page)).toContainText(
       'Не вдалося зберегти книжку. Перевірте з’єднання та спробуйте ще раз.',
     )
     await expect(heroToggle(page)).toHaveAttribute('aria-pressed', 'false')
@@ -294,7 +304,7 @@ test.describe('signed in', () => {
     )
     await heroToggle(page).click()
 
-    await expect(heroStatus(page)).toHaveText(
+    await expect(toast(page)).toContainText(
       'Цієї книжки більше немає в каталозі, тож її не вдалося зберегти.',
     )
     await expect(heroToggle(page)).toHaveAttribute('aria-pressed', 'false')
@@ -306,10 +316,58 @@ test.describe('signed in', () => {
     await page.route(PUT_OR_DELETE, (route) => route.abort('failed'), { times: 1 })
     await heroToggle(page).click()
 
-    await expect(heroStatus(page)).toHaveText(
+    await expect(toast(page)).toContainText(
       'Не вдалося прибрати книжку. Перевірте з’єднання та спробуйте ще раз.',
     )
     await expect(heroToggle(page)).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  // 018 round 2, T058: the toast stands outside the page the expanded view makes inert, so it
+  // can be reached and used with the view open, and it is above the view.
+  test('a toast is reachable while the expanded view is open, and its link is the accent with no underline', async ({
+    page,
+  }) => {
+    await openBook(page)
+    await playAndExpand(page)
+
+    await expect(page.locator('#main')).toHaveJSProperty('inert', true)
+    await expandedToggle(page).click()
+
+    const link = toast(page).getByRole('link', { name: 'Відкрити' })
+
+    await expect(link).toBeVisible()
+    await expect(toast(page)).toHaveCSS('opacity', '1')
+    expect(
+      await link.evaluate((element) => {
+        const box = element.getBoundingClientRect()
+        const top = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)
+
+        return { hit: element.contains(top), line: getComputedStyle(element).textDecorationLine }
+      }),
+      'nothing is drawn over the link, and it has no underline',
+    ).toEqual({ hit: true, line: 'none' })
+
+    await link.focus()
+    await page.keyboard.press('Enter')
+    await expect(page).toHaveURL(/\/library$/)
+  })
+
+  test('a toast has an edge under forced colours, and is a toast without a slide under reduced motion', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' })
+    await openBook(page)
+    await heroToggle(page).click()
+    await expect(toast(page)).toContainText('Додано до бібліотеки')
+
+    const style = await toast(page).evaluate((element) => {
+      const found = getComputedStyle(element)
+
+      return { width: found.borderTopWidth, transition: found.transitionDuration }
+    })
+
+    expect(style.width).toBe('1px')
+    expect(style.transition).toBe('0s')
   })
 
   test('has no serious violation and nothing left unchecked, in both states, hero and player', async ({
@@ -320,15 +378,25 @@ test.describe('signed in', () => {
 
     await heroToggle(page).click()
     await expect(heroToggle(page)).toHaveAttribute('aria-pressed', 'true')
-    await expect(heroStatus(page)).toHaveText('Додано до моєї бібліотеки')
+    await expect(toast(page)).toContainText('Додано до бібліотеки')
+    // Sonner fades a toast in over 400ms, and axe blends what it reads with the page behind.
+    await expect(toast(page)).toHaveCSS('opacity', '1')
     await expectNoBlockingViolations(page, 'the hero, saved')
 
     await playAndExpand(page)
     await expect(expandedToggle(page)).toHaveAttribute('aria-pressed', 'true')
+    await expect(toast(page)).toBeVisible()
+    await page.mouse.move(5, 5)
+    // A toast lies over the dock while it is up, and axe leaves what is under it unchecked.
+    await expect(toast(page)).toHaveCount(0, { timeout: 8000 })
     await expectNoBlockingViolations(page, 'the expanded player, saved')
 
     await expandedToggle(page).click()
     await expect(expandedToggle(page)).toHaveAttribute('aria-pressed', 'false')
+    await expect(toast(page)).toContainText('Прибрано з бібліотеки')
+    // A pointer resting over the stack holds the toast up, as it should.
+    await page.mouse.move(5, 5)
+    await expect(toast(page)).toHaveCount(0, { timeout: 8000 })
     await expectNoBlockingViolations(page, 'the expanded player, not saved')
   })
 })
@@ -407,7 +475,7 @@ test.describe('not signed in', () => {
     await heroToggle(page).click()
 
     await expect(heroToggle(page)).toHaveAttribute('aria-pressed', 'true')
-    await expect(heroStatus(page)).toHaveText('Додано до моєї бібліотеки')
+    await expect(toast(page)).toContainText('Додано до бібліотеки')
     await expect.poll(() => isSaved(context, BOOK)).toBe(true)
 
     // Signing out and in as somebody else, in this tab, shows nothing of the
