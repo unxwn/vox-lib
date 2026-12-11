@@ -1732,6 +1732,9 @@
 }
 
 .landing__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
   margin: var(--space-5) 0;
 }
 
@@ -1751,6 +1754,13 @@
   /* A pill, as every action on the redesigned pages is. */
   border-radius: calc(var(--target-min) / 2);
   text-decoration: none;
+}
+
+/* The quieter step beside it: the outlined pill of «Слухати з початку». */
+.landing__cta--secondary {
+  color: var(--heading);
+  background-color: var(--surface-chrome);
+  border: 1px solid var(--border-control);
 }
 
 /*
