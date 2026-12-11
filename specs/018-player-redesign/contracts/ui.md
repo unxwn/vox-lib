@@ -67,14 +67,16 @@ bar's top edge would be, and the ghost stands below it in the bar's strip, clear
 
 - Behind the view: the cover, `filter: var(--player-backdrop)`, filling the view. Round 2:
   `blur(4rem) brightness(0.42) saturate(1.9)`.
-- Round 3 (owner): the stage is one glass card, `backdrop-filter: var(--player-glass)`
-  (`brightness(0.5) saturate(1.3)`) with a crisp `--radius-lg` edge, so it reads as the cover's own
-  colour, deeper. It replaces round 2's 28% navy stage with soft 46% plates under the text, which
-  showed as separate dark patches on a light cover. The sliders bind: 3.17 against 3:1 over
-  magenta. The transport row shows 0.21 to 0.35 of the bare backdrop's luminance, which
-  `player-contrast.spec.ts` holds at 0.18, and keeps the cover's hue, which it also asserts.
+- Round 3 (owner): the stage is one card in the cover's own colour at one fixed lightness: its
+  `::before` is `--player-glass` (`rgb(44 44 44)`) with `mix-blend-mode: luminosity`, a crisp
+  `--radius-lg` edge and a hairline `--player-glass-edge`. It replaces round 2's 28% navy stage
+  with soft 46% plates under the text, which showed as separate dark patches on a light cover, and
+  a first round 3 try at `backdrop-filter: brightness(0.5)`, which turned a dark cover's card
+  black. The sliders bind: 3.17 against 3:1 over magenta. The transport row shows 0.14 to 0.35 of
+  the bare backdrop's luminance, which `player-contrast.spec.ts` holds at 0.12, and keeps the
+  cover's hue, which it also asserts.
 - `.player__stage`: radius `--radius-lg`, padding `--space-4` (`--space-3` below 45em tall), no
-  background of its own. Nothing else in the view is translucent.
+  background of its own; its children are `position: relative` above the `::before`. Nothing else in the view is translucent.
 - The backdrop's box reaches `--space-12` beyond the view on every side, clipped by the view, so its
   blurred rim is off screen; `aria-hidden`, no pointer events, not selectable.
 - Focus inside the view: the site's ring plus a `--ground` halo under it (R7), so the ring keeps 3:1

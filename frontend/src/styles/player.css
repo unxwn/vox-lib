@@ -658,11 +658,12 @@
 }
 
 /* More contrast and forced colours: no cover behind the view, the plain ground
-   (018 FR-015). The stage's scrim then sits on the ground, and axe measures it
+   (018 FR-015). The stage's card layer goes too, so its text is on the ground, and axe measures it
    as it does any other region. */
 @media (prefers-contrast: more), (forced-colors: active) {
   .player__backdrop-frame,
-  .player__backdrop {
+  .player__backdrop,
+  .player__stage::before {
     display: none;
   }
 }
@@ -712,11 +713,16 @@
  * only under what is read (018 R7). axe cannot compute a contrast over a
  * background image and reports it incomplete, which is why `.player__stage` is
  * excused in pages.ts, and why player-contrast.spec.ts measures it on the
- * rendered pixels. The card is glass, a `backdrop-filter` that darkens what is behind it
- * and keeps its hue, with a crisp edge, so it reads as the cover's own colour, deeper, rather
- * than as a dark patch (018 round 3).
+ * rendered pixels. The card is the backdrop's own colour at one fixed lightness (018 round 3):
+ * its `::before` is `--player-glass` blended with `luminosity`, which keeps the backdrop's hue
+ * and saturation and takes the layer's lightness, so a light cover's card comes down and a
+ * dark one's is not turned black. A pseudo-element, because axe ignores those; the rows are
+ * lifted above it with `position: relative`, and nothing between it and the backdrop may
+ * isolate it (no `z-index`, `opacity`, `filter` or `isolation` on the stage's ancestors in
+ * the view).
  */
 .player__stage {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -725,9 +731,24 @@
   width: 100%;
   min-width: 0;
   padding: var(--space-4);
+  border: 1px solid var(--player-glass-edge);
   border-radius: var(--radius-lg);
-  backdrop-filter: var(--player-glass);
   text-align: center;
+}
+
+.player__stage::before {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background-color: var(--player-glass);
+  content: '';
+  mix-blend-mode: luminosity;
+  pointer-events: none;
+}
+
+.player__stage > *,
+.player__near > * {
+  position: relative;
 }
 
 /* The panel of chapters, notes and history: at the view's full height in two

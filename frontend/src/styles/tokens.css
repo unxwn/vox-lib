@@ -289,15 +289,17 @@
      site's 44px. */
   --dock-reset: 1.5rem;
 
-  /* The glass under the expanded view's controls (018 R7, round 3): the stage darkens the
-     backdrop behind it as one card with a crisp edge, and keeps its hue, so what reads as the
-     card's colour is the cover's own colour, deeper. It replaces a 28% navy stage with soft
-     46% plates under the text, which showed as separate dark patches on a light cover.
-     player-contrast.spec.ts decides the value on the rendered pixels over white, yellow and
-     magenta covers: the sliders bind, at 3.17 against their 3:1 over magenta, 3.26 over yellow
-     and 3.35 over white, and the muted text keeps 1.33 over its 4.5:1. Brightness 0.55 leaves
-     the yellow cover's slider at 2.98, and 0.52 leaves magenta 0.05 to spare. */
-  --player-glass: brightness(0.5) saturate(1.3);
+  /* The card under the expanded view's controls (018 R7, round 3): its layer is this grey
+     blended with `mix-blend-mode: luminosity`, so the card keeps the backdrop's hue and
+     saturation and takes this one lightness. Every cover gets a card in its own colour at
+     the same depth: a light cover's comes down, a dark one's comes up a little. It replaced
+     a 50% darkening, which turned a dark cover's card black, and before that a 28% navy
+     stage with soft 46% plates, which showed as separate dark patches on a light cover.
+     player-contrast.spec.ts decides it on the rendered pixels: the sliders bind, 3.17 against
+     their 3:1 over magenta (whose lightness the blend's weights underrate), 3.70 over yellow
+     and 3.87 over white; 48 leaves magenta at 2.89. The edge is a hairline. */
+  --player-glass: rgb(44 44 44);
+  --player-glass-edge: rgb(255 255 255 / 10%);
 
   /* The cover behind the expanded view (018 R7): blurred past recognition, and
      kept bright and saturated so the book's own colour is what the listener

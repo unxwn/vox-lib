@@ -6,7 +6,7 @@ import { collapseButton, waitForHydration } from './support'
 
 /**
  * 018 FR-012 to FR-015, SC-003: the stage of the expanded player, the block
- * from the heading down to the volume row, is a glass card over the
+ * from the heading down to the volume row, is a card in the cover's own colour over the
  * book's own blurred cover, and meets its contrast floors on the rendered
  * pixels whatever the cover.
  *
@@ -399,14 +399,14 @@ test.describe('the expanded player over the worst covers', () => {
           const share = luminance(ir, ig, ib) / luminance(mr, mg, mb)
 
           // The share of the bare backdrop's luminance that reaches the transport row. The
-          // glass at brightness 0.5 measures 0.211 to 0.351 over the three covers at both
-          // widths; the floor catches a glass darkened towards black. The hue checks below are
-          // what prove the card keeps the cover's colour.
+          // card (a grey of 44 blended by luminosity) measures 0.143 to 0.351 over the three
+          // covers on desktop; the floor catches a card taken towards black. The hue checks
+          // below are what prove the card keeps the cover's colour.
           expect(
             share,
             `018 review T067. The transport row of the stage shows only ${share.toFixed(3)} of ` +
               `the bare backdrop's luminance over ${fixture.name}: --player-glass is too dark.`,
-          ).toBeGreaterThanOrEqual(0.18)
+          ).toBeGreaterThanOrEqual(0.12)
 
           if (process.env.CONTRAST_LOG) {
             console.log(`SHARE ${viewport.name} ${fixture.name}: ${share.toFixed(3)}`)
