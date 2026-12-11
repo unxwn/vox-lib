@@ -65,11 +65,13 @@
   display: none;
 }
 
-/* The page behind the view does not scroll, and keeps its width where the
-   scrollbar goes (018 R3). */
+/* The page behind the view does not scroll. Its scrollbar goes with it, and
+   the room it took is given back as padding on the body by the lock itself
+   (`useLockPageScroll`), so the page keeps its width (018 R3) and the fixed view
+   is the viewport's full width: with `scrollbar-gutter: stable` the gutter
+   stayed `--ground`, a strip down the right edge that a fixed box cannot paint. */
 :root[data-player-open] {
   overflow: hidden;
-  scrollbar-gutter: stable;
 }
 
 /* --- The bar ------------------------------------------------------------- */
@@ -1154,8 +1156,9 @@
  * each, against the 77.5px «Збережено» needs at 12px (73.5 and its 4px of
  * padding; research R7). At 30rem they were 74px and the word was cut. The least that holds them is 31.25rem (500px, 77.7px each), and that
  * is the threshold and not 32rem (018 R6): the three-column view at 1440 gives
- * the column 520px, and a classic scrollbar's locked gutter takes 10 to 17px
- * of it, which 32rem would turn into rows of three. Where the controls' column
+ * the column more than 512px now that the view is the viewport's full width
+ * (the page's scrollbar is compensated on the body, not reserved as a gutter),
+ * and 31.25rem is the least that holds the words. Where the controls' column
  * is narrower than that, which is every phone and the three-column view at
  * 1280, the dock is rows of three equal items,
  * centred, so six are 3 + 3 and five (no note item) are 3 + 2: at 320px an item
@@ -1224,7 +1227,7 @@
   align-items: center;
   justify-content: center;
   width: fit-content;
-  max-width: min(40rem, calc(100% - 2 * var(--space-4)));
+  max-width: min(48rem, calc(100% - 2 * var(--space-4)));
   margin: 0 auto;
   padding: var(--space-3) var(--space-4);
   color: var(--text);

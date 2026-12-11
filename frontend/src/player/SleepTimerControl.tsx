@@ -82,7 +82,6 @@ export function SleepTimerControl() {
                 onReset: () => {
                   setSleepTimer('off')
                   announce(ANNOUNCEMENTS.sleepTimerOff)
-                  opener.current?.focus()
                 },
               }
             : undefined

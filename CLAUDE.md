@@ -399,13 +399,17 @@ just added>`, and restart the dev server rather than hunting the CSS. Touching t
 - **A sheet's initial focus follows `click.detail`, and the view's page is locked.** Enter and Space
   fire `click` with `detail` 0 and put focus on the first option (the checked chip, the note's
   field, the editor's slider); every pointer, a finger and a phone screen reader's double tap fire it
-  with 1 or more and put focus on the sheet's title, with no ring. So Playwright's `click()` on a
+  with 1 or more and put focus on the sheet's title, with no ring: a pointer path focuses with
+  `focusFor` in `PlayerSheet.tsx` (`{ focusVisible: false }` after a blur), because after a key the
+  browser's own guess rings a pointer's focus too. So Playwright's `click()` on a
   dock item lands on the `h2` and `press('Enter')` lands on the first option: a spec about the
   keyboard path focuses the opener and presses Enter. `<html data-player-open>` locks the page with
   `overflow: hidden`, so never call `scrollIntoView` from inside the view (it scrolls the locked
   page; `PlayerChapterList` sets `scrollTop` instead), and never put a `transform` or `filter` on
   `.player`, or the fixed view takes the region as its containing block (the backdrop's `filter` is
-  on its own frame for that reason).
+  on its own frame for that reason). The lock compensates the scrollbar's width as the body's
+  `padding-inline-end` and does not reserve `scrollbar-gutter`, which would leave a strip of the
+  page's ground down the view's right edge.
 
 - **A chapter is named only through `frontend/src/player/chapterNames.ts`, and a place is drawn with
   « · » and heard with «, ».** The module owns the title, the words for a chapter that has gone

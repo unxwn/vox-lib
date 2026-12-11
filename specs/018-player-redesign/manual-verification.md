@@ -37,6 +37,10 @@ Sign in, start a book from its page. The full player opens.
 5. Close the book. The closing message's sentence is read once. Swipe from the heading to
    «Продовжити слухати» and «Сховати повідомлення»; both are buttons and the message stays until
    dismissed.
+6. With a hardware keyboard paired, press a key, then tap a dock item, a reset badge and «Розгорнути
+   програвач» with a finger. No ring may be drawn on the title, the item or the heading afterwards.
+   This confirms Safari's support of `focus({ focusVisible: false })`, which 018 relies on; Chromium
+   and Firefox honour it and Safari is not confirmed.
 
 ## Contrast settings
 
@@ -49,6 +53,11 @@ Sign in, start a book from its page. The full player opens.
 2026-12-11. Signed in, the viewport only, at 1440 by 900, 1280 by 800, 1024 by 768 and 390 by 844
 (touch): the open view with «Розділи», «Нотатки» and «Історія»; 1,5× with a 15 minute timer running
 (both badges); the timer sheet opened by Enter and by a click, with «Свій час» at 25 and at 0; the
-closing message on the book page. All looked at by eye. Nothing wrong. One thing seen and left: a
-script that presses Enter and then clicks leaves the title ringed, because the browser still counts
-the last input as the keyboard; a touch alone draws none, which the browser suite checks.
+closing message on the book page. All looked at by eye. Nothing wrong. One thing seen: a script that
+presses Enter and then clicks left the title ringed, because the browser still counted the last input
+as the keyboard. T047 fixed it: every focus that follows a pointer press (the sheet's title, the
+view's heading, the item after a reset badge, the opener after a sheet closed by a pointer) is asked
+for with `focus({ focusVisible: false })`, after a blur, and the browser suite checks the Enter then
+click path for each sheet, the bar's toggle and the badge. Looked at again after T044 to T050 at
+1280 by 800, 1440 by 900 and 1920 by 1080 (no dark strip at the right edge, nothing shifted) and the
+closing message at 1440 (one line, with its check mark).

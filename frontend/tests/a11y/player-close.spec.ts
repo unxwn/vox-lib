@@ -278,6 +278,42 @@ test.describe('closing the book, signed in', () => {
     await expect(
       region(page).locator('.player__bar').getByRole('button', { name: 'Пауза', exact: true }),
     ).toBeFocused()
+    // No way back is offered after continuing (018 clarification 12).
+    await expect(page.locator(`${REGION} .way-back`)).toHaveCount(0)
+    await expect(region(page)).not.toHaveAttribute('data-way-back')
+  })
+
+  test('offers a finished book «Слухати знову з початку», which starts the first chapter over', async ({
+    page,
+  }) => {
+    await start(page)
+    await page.locator('[role="tabpanel"]:not([hidden]) li').last().getByRole('button').click()
+    await expect
+      .poll(() => page.evaluate(() => document.querySelector('audio')?.paused), { timeout: 10_000 })
+      .toBe(false)
+    await expect(region(page).locator('.player__chapter')).not.toHaveText('Вступ')
+    await page.evaluate(() => {
+      const element = document.querySelector('audio')!
+
+      element.currentTime = element.duration - 1
+    })
+    await expect
+      .poll(() => page.evaluate(() => document.querySelector('audio')!.ended), { timeout: 15_000 })
+      .toBe(true)
+    await closeItem(page).click()
+
+    const message = page.locator('.player-closed')
+
+    await expect(message.getByRole('button', { name: 'Продовжити слухати' })).toHaveCount(0)
+    await message.getByRole('button', { name: 'Слухати знову з початку' }).click()
+
+    await expect(message).toHaveCount(0)
+    await expect(region(page).locator('.player__chapter')).toHaveText('Вступ')
+    await expect
+      .poll(() => page.evaluate(() => document.querySelector('audio')!.currentTime), {
+        timeout: 10_000,
+      })
+      .toBeLessThan(5)
   })
 
   test('is dismissed by × and by Escape, and focus goes to the page heading', async ({ page }) => {

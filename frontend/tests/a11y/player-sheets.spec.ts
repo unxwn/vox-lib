@@ -722,12 +722,7 @@ test.describe('the dock and its sheets, signed in', () => {
 
       const narrow = await box(sheet)
       expect(narrow.y + narrow.height, 'touches the bottom of the screen').toBeCloseTo(844, 0)
-      // The page behind the open view keeps the room of its scrollbar (018 R3), which a
-      // desktop browser shows at this width and a phone does not.
-      const viewWidth = await page.evaluate(
-        () => document.querySelector('.player__view')!.getBoundingClientRect().width,
-      )
-      expect(narrow.width, 'the full width').toBeCloseTo(viewWidth, 0)
+      expect(narrow.width, 'the full width').toBeCloseTo(390, 0)
       await expect(sheet.locator('.sheet__grabber')).toBeVisible()
     })
   }
@@ -826,6 +821,25 @@ test.describe('the dock and its sheets, signed in', () => {
         isTitle: false,
         visible: true,
       })
+    })
+
+    test(`${which}: a click after the keyboard used the opener leaves the title with no ring`, async ({
+      page,
+    }) => {
+      await startAndExpand(page)
+      await opener(page, which).focus()
+      await page.keyboard.press('Enter')
+      const sheet = page.getByRole('dialog', { name: OPENERS[which].dialog })
+
+      await expect(sheet).toBeVisible()
+      await page.keyboard.press('Escape')
+      await expect(sheet).toHaveCount(0)
+      await expect(opener(page, which)).toBeFocused()
+
+      await opener(page, which).click()
+      await expect(sheet).toBeVisible()
+      await expect(sheet.getByRole('heading', { level: 2 })).toBeFocused()
+      expect(await focusState(page)).toMatchObject({ isTitle: true, visible: false })
     })
 
     test(`${which}: Enter on the opener puts focus where it did before, with a ring`, async ({

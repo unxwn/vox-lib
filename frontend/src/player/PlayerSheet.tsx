@@ -19,6 +19,27 @@ export function openedByOf(event: { detail: number }): SheetOpening {
 }
 
 /**
+ * Gives `element` focus, and after a pointer asks the browser not to draw the ring
+ * (`focusVisible: false`, 018 FR-003). The browser's own heuristic is not enough: a
+ * click on an element that already has focus keeps the keyboard's modality, and script
+ * focus then inherits it, so a press after the keyboard was used would ring.
+ */
+export function focusFor(element: HTMLElement | null | undefined, opening: SheetOpening): void {
+  if (opening === 'keyboard') {
+    element?.focus()
+    return
+  }
+
+  // Blurred first: in Chromium focus that moves on from an element drawn with a ring
+  // (the dialog's own first focus) keeps the ring whatever `focusVisible` says.
+  if (document.activeElement instanceof HTMLElement) {
+    document.activeElement.blur()
+  }
+
+  element?.focus({ focusVisible: false })
+}
+
+/**
  * The one sheet every player action opens: speed, sleep timer, skip step and,
  * later, the note (011 research R4). A title, a close button and whatever the
  * action needs, in one shape, because the owner's complaint was exactly that
@@ -97,6 +118,10 @@ export function PlayerSheet({
   // sheet (selecting text in the note's field) and ended outside it is not
   // taken for a press on the backdrop.
   const pressedBackdrop = useRef(false)
+  // The last input inside the sheet, which is how it closes whatever way that is
+  // (a chip commits by unmounting the sheet): the opener gets focus back with a
+  // ring after a key and without one after a pointer.
+  const lastInput = useRef<SheetOpening>(openedBy)
 
   // Shown here and not with `open`, and focused here and not with `autoFocus`:
   // React focuses an `autoFocus` element itself, while the dialog is not yet
@@ -111,7 +136,7 @@ export function PlayerSheet({
     element.showModal()
 
     if (openedBy === 'pointer') {
-      heading.current?.focus()
+      focusFor(heading.current, 'pointer')
     } else {
       initialFocus?.current?.focus()
     }
@@ -129,7 +154,7 @@ export function PlayerSheet({
       const anchor = opener.current
 
       if (anchor?.isConnected) {
-        anchor.focus()
+        focusFor(anchor, lastInput.current)
       }
     },
     [opener],
@@ -172,6 +197,8 @@ export function PlayerSheet({
   // also collapses the expanded view on Escape, and must not see this one, or
   // a single key would close the sheet and the view behind it together.
   function onKeyDown(event: KeyboardEvent<HTMLDialogElement>) {
+    lastInput.current = 'keyboard'
+
     if (event.key === 'Escape') {
       event.stopPropagation()
     }
@@ -206,6 +233,8 @@ export function PlayerSheet({
         pressedBackdrop.current = outside(event)
       }}
       onClick={(event) => {
+        lastInput.current = openedByOf(event)
+
         if (pressedBackdrop.current && outside(event)) {
           onClose()
         }
