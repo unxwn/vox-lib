@@ -102,7 +102,7 @@ export function Player() {
   } | null>(null)
   const focusPage = useRef(false)
   const closingToast = useRef(false)
-  const endedByScript = useRef(false)
+  const endedByScript = useRef(new Set<string | number>())
   const focusBarPlay = useRef(false)
   const short = useShortViewport()
   const wayBackOffered = useWayBack() !== null
@@ -132,8 +132,8 @@ export function Player() {
   function endClosingToast() {
     if (closingToast.current) {
       closingToast.current = false
-      endedByScript.current = true
-      toast.dismiss(CLOSING_TOAST)
+      endedByScript.current.add(closingToastId)
+      toast.dismiss(closingToastId)
     }
   }
 
@@ -354,16 +354,15 @@ export function Player() {
     focusPage.current = true
     setNotice({ ...outcome, key: Date.now() })
     closingToast.current = true
-    endedByScript.current = false
     showClosingToast(outcome, {
       onContinue: () => {
         focusBarPlay.current = true
         latestPlayer.current.unlock()
         listen(latestPlayer.current, outcome.book, false, outcome.place)
       },
-      onHide: () => {
-        if (endedByScript.current) {
-          endedByScript.current = false
+      onHide: (id) => {
+        // A message that went by script, or one already replaced by a later close, is not the ×.
+        if (endedByScript.current.delete(id) || id !== closingToastId) {
           return
         }
 
@@ -683,7 +682,9 @@ export function Player() {
 }
 
 /** One toast for the closing message, so a second closing replaces the first. */
-const CLOSING_TOAST = 'book-closed'
+// One id per message: Sonner keeps a dismissed toast's flag when the same id is shown again
+// during its exit, so a second close soon after a first would be removed as it appeared.
+let closingToastId: string | number = 'book-closed'
 
 /**
  * What closing the book says (015 FR-019, 018 round 2 T060), as a toast that stays until it
@@ -694,15 +695,16 @@ const CLOSING_TOAST = 'book-closed'
  */
 function showClosingToast(
   outcome: { text: string; book: BookDetail; place: ListeningPosition | null },
-  { onContinue, onHide }: { onContinue: () => void; onHide: () => void },
+  { onContinue, onHide }: { onContinue: () => void; onHide: (id: string | number) => void },
 ) {
+  closingToastId = `book-closed-${Date.now()}`
   toast(outcome.text, {
-    id: CLOSING_TOAST,
+    id: closingToastId,
     duration: Infinity,
     closeButton: true,
     icon: <CheckIcon size={20} className="player__icon" />,
     classNames: { toast: 'toast--closing' },
-    onDismiss: onHide,
+    onDismiss: (dismissed) => onHide(dismissed.id),
     action:
       outcome.place === null
         ? undefined

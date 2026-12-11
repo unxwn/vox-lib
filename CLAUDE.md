@@ -389,11 +389,17 @@ just added>`, and restart the dev server rather than hunting the CSS. Touching t
   (`clear()`). A spec that wants it must navigate in-site (`__reactRouterDataRouter.navigate`), since
   a `goto` ends the visit and with it the closed place. The dock has six items, «Закрити» last, in
   one row where the controls' column is at least 31.25rem wide and in rows of three where it is
-  not (a container query, 018 R6). The closing message, `.player-closed`, has no timer: it holds the
-  sentence, «Продовжити слухати» and «Сховати повідомлення», and goes when the listener dismisses it,
-  follows a link, starts a book or signs out. It comes back from axe as
-  `elmPartiallyObscured` where page text lies beneath it, as the avatar panel does;
-  `player-close.spec.ts` allows that one reason for that one node and measures its pair from
+  not (a container query, 018 R6). The closing message is a Sonner toast (`.toast--closing`, 018 round 2), with no timer: it holds the
+  sentence, «Продовжити слухати» and the close button «Сховати повідомлення», and goes when the
+  listener dismisses it, follows a link, starts a book or signs out, all through the one place
+  `notice` is cleared in `Player.tsx`. Sonner calls a toast's `onDismiss` for a dismissal made by
+  script as well as for the ×, so `Player` marks its own (`endedByScript`), and Sonner gives focus
+  back to whatever had it before the toast as soon as focus leaves it, so the focus to the bar's play
+  button is taken after leaving the toast with a `blur()`. The toast is a live region, the provider no
+  longer announces the closing, and a toast over the page leaves what lies beneath it incomplete for
+  axe (`elmPartiallyObscured`), so a spec waits for a transient toast to go before running axe, parks
+  the pointer off the stack (a pointer over it holds the timer), and waits for `opacity: 1`, as it
+  fades in. `player-close.spec.ts` allows that one reason for the toast and measures its pair from
   computed style.
 
 - **A sheet's initial focus follows `click.detail`, and the view's page is locked.** Enter and Space

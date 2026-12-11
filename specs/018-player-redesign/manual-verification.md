@@ -34,9 +34,15 @@ Sign in, start a book from its page. The full player opens.
    a chip or a field**. This is the case the owner reported on iOS Safari: before 018 a touch left a
    chip outlined. A swipe forward reaches the first control.
 4. Open «Свій час» and the field: it reads its value in words once. Type 0 and the reason is read.
-5. Close the book. The closing message's sentence is read once. Swipe from the heading to
-   «Продовжити слухати» and «Сховати повідомлення»; both are buttons and the message stays until
-   dismissed.
+5. Close the book. The closing toast's sentence is read once (the toast region, not the provider's).
+   Swipe from the heading to «Продовжити слухати» and «Сховати повідомлення»; both are buttons and the
+   toast stays until dismissed.
+   6a. **Swipe down (round 2).** In the open view, drag down from the cover, the title or «Згорнути»: the
+   view follows the finger and, let go past a quarter of the screen or flicked down, folds into the bar;
+   a short slow drag springs back. A drag that starts in the chapter list scrolls the list, and one on
+   the slider moves the slider. With a screen reader on, the buttons are still the way: nothing is
+   announced for the gesture. With «Reduce Motion» on (iOS) or «Remove animations» (Android) the view
+   does not follow the finger and a long swipe folds it at once.
 6. With a hardware keyboard paired, press a key, then tap a dock item, a reset badge and «Розгорнути
    програвач» with a finger. No ring may be drawn on the title, the item or the heading afterwards.
    This confirms Safari's support of `focus({ focusVisible: false })`, which 018 relies on; Chromium
@@ -61,3 +67,9 @@ for with `focus({ focusVisible: false })`, after a blur, and the browser suite c
 click path for each sheet, the bar's toggle and the badge. Looked at again after T044 to T050 at
 1280 by 800, 1440 by 900 and 1920 by 1080 (no dark strip at the right edge, nothing shifted) and the
 closing message at 1440 (one line, with its check mark).
+
+2026-12-11, round 2 (T052 to T063). Signed in, at 1024 by 768, 1440 by 900, 1920 by 1080 and 2560 by
+1440 (the cluster, with the cover at the boards' sizes: 150, 220 and 340 wide), 1280 by 800, and 390 by
+844 (touch): the open view, the dock with a speed badge, the skip step sheet, the saved-book toasts over
+the view and over the page, the closing toast, and the header at 1440, 1024 and 390. Looked at by eye
+against the boards.

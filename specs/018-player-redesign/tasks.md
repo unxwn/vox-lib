@@ -612,7 +612,7 @@ approved design is the canvas page «Програвач (018)», round 2, copied
 token. Where this phase and an earlier task or `contracts/ui.md` disagree, this phase wins, and
 `contracts/ui.md` is updated to say so in the same commit.
 
-- [ ] T052 [US1] Layout as «Редизайн 2». In the expanded view at desktop widths the content is one
+- [x] T052 [US1] Layout as «Редизайн 2». In the expanded view at desktop widths the content is one
   centred cluster, not three columns across the screen: a grid `[controls 1fr | panel]` inside a
   centred box of `max-width` 960px at 1024, 1200px at 1440 and 1440px at 2560 (interpolate
   between with `clamp()` or container units; check 1280 and 1920 too). The cover sits above the
@@ -622,13 +622,13 @@ token. Where this phase and an earlier task or `contracts/ui.md` disagree, this 
   single column apart from T057. Files: `frontend/src/player/Player.tsx`,
   `frontend/src/styles/player.css`. Screenshot 1024×768, 1440×900, 1920×1080, 2560×1440 and compare
   with the boards side by side.
-- [ ] T053 [US1] Backdrop with more of the cover's colour. The blurred cover behind the expanded
+- [x] T053 [US1] Backdrop with more of the cover's colour. The blurred cover behind the expanded
   view's stage uses `filter: blur(64px) brightness(0.42) saturate(1.9)` and the scrim over it
   `rgba(7, 13, 34, 0.28)` (as tokens). Only the player view, not the book hero.
   `player-contrast.spec.ts` must stay green over its white, yellow and magenta covers: if a
   sample fails, raise the scrim the least amount that passes and report the value you settled on;
   never lower a floor.
-- [ ] T054 [US1] «Згорнути» in three places, all doing what the top-left control does today
+- [x] T054 [US1] «Згорнути» in three places, all doing what the top-left control does today
   (collapse, focus back to the bar's toggle per the existing rules):
   1. the top-left control stays as it is;
   2. a pill beside the playback controls, in one row with the volume control (`.p18__near` and
@@ -644,16 +644,16 @@ token. Where this phase and an earlier task or `contracts/ui.md` disagree, this 
   `frontend/tests/a11y/support.ts` to target the top-left one explicitly, and add a test that each
   of the three collapses the view and returns focus as the top-left one does (keyboard path) in
   `frontend/tests/a11y/player-view.spec.ts` or the spec that owns collapsing today.
-- [ ] T055 [US2] Reset badges: the × that resets speed and the sleep timer is a 24px circle
+- [x] T055 [US2] Reset badges: the × that resets speed and the sleep timer is a 24px circle
   (2px border in the view's surface colour) overlaid on the dock item's top-right corner, `top:
   2px; right: 2px`, absolutely positioned, so the item's icon and label do not move at all when
   it appears. Remove the 20px shift added earlier. Its hit area stays at least 24×24 (target-size
   spec). Check that an item with a badge and one without have their icons on the same line.
-- [ ] T056 [US2] «2 з 8» centred under the slider whatever the lengths of the times: the times row
+- [x] T056 [US2] «2 з 8» centred under the slider whatever the lengths of the times: the times row
   becomes `display: grid; grid-template-columns: 1fr auto 1fr`, elapsed left, counter centre,
   remaining `justify-self: end` (`.p18__times--grid`). Assert in a spec that the counter's centre
   is within 1px of the slider's centre with a short and a long elapsed time.
-- [ ] T057 [US1] Phone: swipe down to collapse. A grabber bar (36×4px, rounded, muted) at the top
+- [x] T057 [US1] Phone: swipe down to collapse. A grabber bar (36×4px, rounded, muted) at the top
   of the view on touch layouts (`PhonePlayer018.dc.html`), `aria-hidden`, purely a hint. A touch
   drag that starts in the view's top area (header, cover, title; never in the chapter list, a
   slider, a sheet or any scroller) moves the view down with the finger via `transform:
@@ -666,7 +666,7 @@ token. Where this phase and an earlier task or `contracts/ui.md` disagree, this 
   announce. Test in `frontend/tests/a11y/` with a touch-enabled phone project, dispatching pointer
   events: a long drag collapses, a short one springs back, a drag starting in the chapter list does
   nothing.
-- [ ] T058 [US3] Notifications through Sonner. Add `sonner` to `frontend` (`CI=true pnpm --filter
+- [x] T058 [US3] Notifications through Sonner. Add `sonner` to `frontend` (`CI=true pnpm --filter
   frontend add sonner`), mount one `<Toaster>` in the root layout, bottom centre, Ukrainian region
   label «Сповіщення», styled with tokens in its own stylesheet to match `.p18-toast` in
   `Details018.dc.html` (dark raised card, radius, shadow, the action as a text link in the accent
@@ -675,14 +675,14 @@ token. Where this phase and an earlier task or `contracts/ui.md` disagree, this 
   Toaster sits outside that subtree; verify a toast is reachable while the view is open). Hold
   `prefers-reduced-motion` (no slide), forced colours (a border) and contrast (axe; add a pixel or
   computed-style check if axe reports it incomplete, as the closing message's gotcha describes).
-- [ ] T059 [US3] Saved-book messages become toasts. In `frontend/src/library/useSavedBook.ts`
+- [x] T059 [US3] Saved-book messages become toasts. In `frontend/src/library/useSavedBook.ts`
   the sentences become «Додано до бібліотеки» and «Прибрано з бібліотеки»; «Додано» carries an
   action «Відкрити» linking to the library page (in-site navigation). They show for about 4s and
   replace each other rather than stack when the toggle is pressed repeatedly. The error sentences
   also go through Sonner as error toasts that stay until dismissed. Remove the old inline
   message element and its styles; keep the toggle's own state announcement if it has one. Update
   every spec and unit test that reads the old sentences or element.
-- [ ] T060 [US4] The closing message becomes a toast that stays until dismissed: the sentence with
+- [x] T060 [US4] The closing message becomes a toast that stays until dismissed: the sentence with
   the check icon, the action «Продовжити слухати» (or «Слухати знову з початку» for a finished
   book, T048) and Sonner's close button named «Сховати повідомлення». It still goes when the
   listener follows a link, starts a book or signs out (dismiss it programmatically from where
@@ -690,16 +690,16 @@ token. Where this phase and an earlier task or `contracts/ui.md` disagree, this 
   `.player-closed` and its rules; port `player-close.spec.ts` to the toast (all its cases keep
   their meaning, including the phones' «keeps every action whole» and «no way back after
   continuing»). Update the CLAUDE.md gotcha that describes `.player-closed`.
-- [ ] T061 [US2] The «Крок перемотки» sheet fits its content: its width is the content's
+- [x] T061 [US2] The «Крок перемотки» sheet fits its content: its width is the content's
   (`inline-size: fit-content` with the same viewport cap), not the generic sheet width, anchored
   over its dock item as now. Check the other sheets did not change.
-- [ ] T062 Header navigation as «Редизайн 2» (`v2.css`, `.z-nav`): each link a pill, `min-height`
+- [x] T062 Header navigation as «Редизайн 2» (`v2.css`, `.z-nav`): each link a pill, `min-height`
   44px, `padding: 0 12px`, radius 22px, gap 8px; hover fills it with the raised surface token
   (#1a2654 in the design) and no underline; the current page has that fill plus the existing inset
   2px bottom bar in the action colour and the heading colour. Keep `:focus-visible` as a visible
   ring, keep the forced-colours rule (adjust it if the fill hides the current page there). File:
   `frontend/src/styles/shell.css`. Check 390, 1024, 1440.
-- [ ] T063 After T052 to T062: run the full browser suite once (`pnpm --filter frontend
+- [x] T063 After T052 to T062: run the full browser suite once (`pnpm --filter frontend
   test:a11y`, restart `pnpm dev` first per CLAUDE.md), the unit tests and the CI checks (`pnpm
   format:check` fails only on `.design/`, which is expected). Screenshot the expanded view at
   390×844, 1024×768, 1440×900, 2560×1440, the bar, a dock item with a badge, the skip-step sheet,

@@ -544,9 +544,9 @@ test.describe('the player region', () => {
 
         expect(dock.count).toBe(6)
 
-        // Rows of three on a phone, and at 1280, where the view is three columns
-        // and the controls' column is narrower than six items need.
-        if (width >= 500 && width !== 1280) {
+        // Rows of three on a phone. From 500 the controls' column has room for one row (018
+        // round 2: the three columns at 1280 are gone, the cluster has two).
+        if (width >= 500) {
           expect(dock.tops, 'one row').toBe(1)
         } else {
           expect(dock.tops, 'two rows').toBe(2)
