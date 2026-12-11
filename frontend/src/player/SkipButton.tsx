@@ -1,5 +1,6 @@
-import { useState, useSyncExternalStore } from 'react'
+import { useState } from 'react'
 import { SkipIcon } from '../components/icons'
+import { useMotionAllowed } from '../motion/motion'
 
 /**
  * A skip button, style A: the arrow with the chosen interval inside it as real
@@ -10,8 +11,9 @@ import { SkipIcon } from '../components/icons'
  * counter, so a new press remounts it and restarts the animation rather than
  * stacking a second one, and it is removed when its animation ends. It is
  * `aria-hidden`, because the button's name already says what happened
- * (FR-023), and under `prefers-reduced-motion: reduce` it is not rendered at
- * all, rather than rendered and kept still by CSS (research R9). Lock-screen
+ * (FR-023), and where motion is off (reduced motion, forced colours or more
+ * contrast, 019 FR-001) it is not rendered at all, rather than rendered and
+ * kept still by CSS (research R9). Lock-screen
  * and headphone skips never reach this component, so they show nothing, as
  * nothing on screen was pressed.
  */
@@ -31,7 +33,7 @@ export function SkipButton({
   strokeWidth: number
   className?: string
 }) {
-  const reducedMotion = useReducedMotion()
+  const motionAllowed = useMotionAllowed()
   const [presses, setPresses] = useState(0)
   const [confirming, setConfirming] = useState(false)
 
@@ -57,7 +59,7 @@ export function SkipButton({
           className="player__icon"
         />
       </button>
-      {confirming && !reducedMotion && (
+      {confirming && motionAllowed && (
         <span
           key={presses}
           className="skip__confirm"
@@ -68,24 +70,5 @@ export function SkipButton({
         </span>
       )}
     </span>
-  )
-}
-
-const REDUCED_MOTION = '(prefers-reduced-motion: reduce)'
-
-function subscribeToMotion(onChange: () => void): () => void {
-  const query = window.matchMedia(REDUCED_MOTION)
-
-  query.addEventListener('change', onChange)
-  return () => query.removeEventListener('change', onChange)
-}
-
-/** True when the device asks for reduced motion; followed live, as the player's viewport query is. */
-function useReducedMotion(): boolean {
-  return useSyncExternalStore(
-    subscribeToMotion,
-    () => window.matchMedia(REDUCED_MOTION).matches,
-    // Nothing moves before the browser has said it may.
-    () => true,
   )
 }

@@ -139,8 +139,8 @@
 @media (prefers-reduced-motion: no-preference) {
   .book-card {
     transition:
-      transform 150ms ease-out,
-      background-color 150ms ease-out;
+      transform var(--duration-state) var(--ease-state),
+      background-color var(--duration-state) var(--ease-state);
   }
 
   .book-card:hover {
@@ -443,15 +443,15 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .book-card__bars[data-playing='true'] span {
-    animation: book-card-bars 900ms ease-in-out infinite alternate;
+    animation: book-card-bars var(--duration-pulse) var(--ease-pulse) infinite alternate;
   }
 
   .book-card__bars[data-playing='true'] span:nth-child(2) {
-    animation-delay: -300ms;
+    animation-delay: calc(var(--duration-pulse) / -3);
   }
 
   .book-card__bars[data-playing='true'] span:nth-child(3) {
-    animation-delay: -600ms;
+    animation-delay: calc(var(--duration-pulse) / -1.5);
   }
 }
 
@@ -541,9 +541,9 @@
 @media (prefers-reduced-motion: no-preference) {
   .continue__button {
     transition:
-      filter 150ms ease-out,
-      box-shadow 150ms ease-out,
-      transform 150ms ease-out;
+      filter var(--duration-state) var(--ease-state),
+      box-shadow var(--duration-state) var(--ease-state),
+      transform var(--duration-state) var(--ease-state);
   }
 
   .continue__button:hover {
@@ -1796,11 +1796,11 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .pill-link {
-    transition: background-color 150ms ease-out;
+    transition: background-color var(--duration-state) var(--ease-state);
   }
 
   .pill-link__icon {
-    transition: transform 150ms ease-out;
+    transition: transform var(--duration-state) var(--ease-state);
   }
 
   .pill-link:hover .pill-link__icon {

@@ -283,7 +283,7 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .skip__confirm {
-    animation: skip-confirm 600ms ease-out;
+    animation: skip-confirm var(--duration-confirm) var(--ease-enter);
   }
 
   @keyframes skip-confirm {
@@ -488,6 +488,47 @@
   height: 100dvh;
   overflow: hidden;
   background-color: var(--ground);
+  /* It rises from the bottom edge and goes back down it (019 FR-012). Only
+     `translate`, never `transform` or `filter`, which would make the region the
+     containing block of the fixed view. */
+  translate: 0 0;
+  transition: translate var(--duration-view) var(--ease-enter);
+}
+
+@starting-style {
+  .player__view {
+    translate: 0 100%;
+  }
+}
+
+/* Closed and still drawn for its exit: `Player` makes it `inert` as well, so a
+   press falls through to the page (019 FR-003, FR-013). The bar returns above
+   it, below. */
+.player__view[data-leaving] {
+  translate: 0 100%;
+  transition-duration: var(--duration-view-exit);
+  transition-timing-function: var(--ease-exit);
+}
+
+/* The bar comes back as the view goes: from the moment the region stops saying
+   `data-expanded` it is drawn again, above the leaving view, and fades up into
+   place. Only when it is the view that left: a bar that appears because a book
+   started has no `data-view-leaving` and does not move (019 FR-013, R6). */
+.player__bar {
+  transition:
+    opacity var(--duration-panel) var(--ease-enter),
+    translate var(--duration-panel) var(--ease-enter);
+}
+
+@starting-style {
+  .player[data-view-leaving] .player__bar {
+    opacity: 0;
+    translate: 0 var(--rise-small);
+  }
+}
+
+.player[data-view-leaving] .player__bar {
+  z-index: 1;
 }
 
 /* The backdrop's own clip: its overhang past the view is clipped here, so it is
@@ -532,6 +573,25 @@
     position: relative;
     inset: auto;
     height: auto;
+    /* In flow and covering nothing, it neither slides nor waits (019 FR-014). */
+    transition: none;
+  }
+
+  .player__view[data-leaving] {
+    translate: 0 0;
+  }
+
+  @starting-style {
+    .player__view {
+      translate: 0 0;
+    }
+  }
+
+  @starting-style {
+    .player[data-view-leaving] .player__bar {
+      opacity: 1;
+      translate: 0 0;
+    }
   }
 
   .player__scroller {
