@@ -328,6 +328,55 @@ test.describe('closing the book, signed in', () => {
     await expect(heading).toBeFocused()
   })
 
+  // 018 round 2 review, T064: Sonner gives focus back to whatever had it before the toast was
+  // entered, so a test that enters it from the heading passes by coincidence. Enter it from
+  // elsewhere, by Tab from the last footer link and by Alt+T from the first control of the page.
+  for (const entry of ['Tab from the last footer link', 'Alt+T']) {
+    for (const leave of ['× by Enter', 'Escape']) {
+      test(`focus goes to the page heading after ${leave}, the toast entered by ${entry}`, async ({
+        page,
+      }) => {
+        await start(page)
+        await pauseAt(page, 65)
+        await closeItem(page).click()
+
+        const message = page.locator('.toast--closing')
+        const heading = page.locator('#main h1').first()
+
+        await expect(message).toBeVisible()
+
+        if (entry === 'Alt+T') {
+          await page.getByRole('link', { name: 'Каталог' }).first().focus()
+          await page.keyboard.press('Alt+KeyT')
+        } else {
+          await page.locator('footer a').last().focus()
+          await page.keyboard.press('Tab')
+        }
+
+        await expect
+          .poll(() =>
+            page.evaluate(
+              () => !!document.activeElement?.closest('[data-sonner-toast], [data-sonner-toaster]'),
+            ),
+          )
+          .toBe(true)
+
+        const close = message.getByRole('button', { name: 'Сховати повідомлення' })
+
+        await close.focus()
+
+        if (leave === 'Escape') {
+          await page.keyboard.press('Escape')
+        } else {
+          await page.keyboard.press('Enter')
+        }
+
+        await expect(message).toHaveCount(0)
+        await expect(heading).toBeFocused()
+      })
+    }
+  }
+
   test('goes when a link is followed, a book starts again, or the session ends', async ({
     page,
   }) => {
