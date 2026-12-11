@@ -356,7 +356,7 @@ off 016's arrival is unchanged.
 
 ### Tests first
 
-- [ ] T031 [US5] In `motion.spec.ts`, describe "controls": hovering a `.player__button`, a
+- [x] T031 [US5] In `motion.spec.ts`, describe "controls": hovering a `.player__button`, a
   `.dock-item`, a `.player-tab` and a `.pill-link` starts a running transition on the element whose
   property is a colour or background; pressing (mouse down, held) a `.player__button` gives a
   computed `scale` of `0.97` after `settle` and `1` after release; a chapter row in the player's list
@@ -368,23 +368,23 @@ off 016's arrival is unchanged.
 
 ### Implementation
 
-- [ ] T032 [P] [US5] In `frontend/src/styles/base.css` add the `:where(...)` rule of research R10
+- [x] T032 [P] [US5] In `frontend/src/styles/base.css` add the `:where(...)` rule of research R10
   and contracts/motion.md section 2, with a comment that `outline` is absent on purpose (019
   FR-024) and that zero specificity lets component transitions win. Add the press rule for the
   compact buttons listed there (`:active:not([aria-disabled='true'])`, `scale: var(--press-scale)`)
   in `base.css` too, listing them by class
-- [ ] T033 [P] [US5] In `frontend/src/styles/player.css` give `.player__chapter-button`, `.chip__face`
+- [x] T033 [P] [US5] In `frontend/src/styles/player.css` give `.player__chapter-button`, `.chip__face`
   and `.player-tab` the transitions of contracts/motion.md section 2 where their own rules would
   otherwise override the base rule (check computed style), and the closing message: replace
   `player-closed-in` with the entrance by `@starting-style` (`opacity: 0; translate: 0
   var(--rise-small)`) and an exit on `[data-leaving]` per contracts/motion.md, durations
   `--duration-panel` and `--duration-panel-exit`
-- [ ] T034 [US5] In `frontend/src/player/Player.tsx` keep the last notice while
+- [x] T034 [US5] In `frontend/src/player/Player.tsx` keep the last notice while
   `usePresence(notice !== null, noticeRef)` is leaving (a `shownNotice` state that only follows a
   non-null notice), render it with `inert` and `data-leaving` while leaving, and leave the path
   where a book starts again rendering the bar at once (research R8, FR-025). Keep 018's hold on
   pointer and focus: the exit starts only when 018 clears the notice. T031 passes
-- [ ] T035 [US5] Run `pnpm --filter frontend exec playwright test tests/a11y/player-close.spec.ts
+- [x] T035 [US5] Run `pnpm --filter frontend exec playwright test tests/a11y/player-close.spec.ts
   tests/a11y/player-controls.spec.ts tests/a11y/target-size.spec.ts tests/a11y/contrast.spec.ts
   tests/a11y/book-card-states.spec.ts tests/a11y/catalogue.spec.ts`: green
 

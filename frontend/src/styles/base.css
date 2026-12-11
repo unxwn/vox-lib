@@ -289,3 +289,40 @@ a {
   font-family: var(--font-text);
   font-weight: 600;
 }
+
+/* --- Controls change state smoothly (019 FR-023 to FR-025, R10) ------------ */
+
+/*
+ * One rule keyed on what an element is, so the next button is covered too. Zero
+ * specificity (`:where`), so a component that sets its own `transition` (the book
+ * card, the continue button, the pill link) wins for its own element, and the
+ * durations are the tokens', which the off switch zeroes. `outline` is absent on
+ * purpose: the focus ring appears at once and never fades in, because a ring
+ * that arrives late is a ring that is missing when a key has just been pressed
+ * (019 FR-024). `scale` is the independent property, so a press never overwrites
+ * a `transform` a component already uses.
+ */
+:where(button, a, summary, label.chip, [role='tab']) {
+  transition-property: color, background-color, border-color, box-shadow, filter, scale;
+  transition-duration: var(--duration-state);
+  transition-timing-function: var(--ease-state);
+}
+
+/*
+ * A press, on the compact buttons only: a target the size of a fingertip shrinks
+ * by three percent and never leaves the pointer. Not on rows, links, cards or the
+ * slider, where scaling a wide box moves its edges further than a press does
+ * (019 R10). A button that says it does nothing (`aria-disabled`) does not move.
+ */
+:is(
+    .player__button,
+    .sheet__button,
+    .dock-item,
+    .chip__face,
+    .history-entry__play,
+    .way-back,
+    .continue__button,
+    .session-menu__panel button
+  ):active:not([aria-disabled='true']) {
+  scale: var(--press-scale);
+}

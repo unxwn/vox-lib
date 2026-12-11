@@ -543,7 +543,8 @@
     transition:
       filter var(--duration-state) var(--ease-state),
       box-shadow var(--duration-state) var(--ease-state),
-      transform var(--duration-state) var(--ease-state);
+      transform var(--duration-state) var(--ease-state),
+      scale var(--duration-state) var(--ease-state);
   }
 
   .continue__button:hover {
