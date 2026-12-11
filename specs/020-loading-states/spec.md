@@ -68,7 +68,7 @@ agreed scope and the code as it stands after 018 and 019.
   a skeleton that then vanishes for a listener with nothing in progress would announce something
   that never comes. Reason: the owner's goal is that nothing moves; a reserved empty band would be
   a visible hole for everyone else.
-- Q: The delay before a waiting state is shown and how long it stays once shown. → A: Nothing is
+- Q: How long does a wait last before its waiting state is shown, and how long does that state stay once shown? → A: Nothing is
   shown for the first 300 milliseconds of a wait; once shown, a waiting state stays for at least
   500 milliseconds, and the content that arrives during that time waits for the rest of it. A wait
   that ends within 300 milliseconds shows nothing and announces nothing (FR-015 to FR-017).
@@ -83,17 +83,19 @@ agreed scope and the code as it stands after 018 and 019.
   moves are released together at the end of the minimum, so what is heard always matches what is
   seen. A press is never held back, and the top bar never holds a page (019 FR-002 governs motion;
   this is a wait for data, not motion) (FR-016).
-- Q: To keep the book page's buttons in place, may their arrangement change from today's one
-  wrapping row? → A: Yes. Where the first listening button, «Слухати з початку» and «Зберегти» fit
-  on one line at the hero's width, «Зберегти» stands at the end of that line, so the first button
-  can grow and «Слухати з початку» can appear without moving it; where they do not fit, the first
-  button has the first line to itself and the other two share the second, «Зберегти» at its end, in
-  both states. The tab order does not change. On a phone the first button keeps room for two lines
-  of words (FR-007).
+- Q: To keep the book page's buttons in place, may their arrangement and order change from today's
+  one wrapping row («Слухати», «Слухати з початку», «Зберегти»)? → A: Yes. The first listening
+  button has the first line to itself, at every width; the second line starts with «Зберегти», and
+  «Слухати з початку» appears after it when offered. The first button can then grow and the second
+  choice can appear without moving anything, whichever offer the answer brings; in today's row every
+  longer offer pushed «Зберегти» along or onto a new line. The tab order follows what is seen: the
+  first button, «Зберегти», «Слухати з початку». This replaces 005 FR-025's "right after the offer"
+  and 017's «Зберегти» beside «Слухати» for the book page's hero only. On a phone the first button
+  spans the line and keeps room for two lines of words (FR-007).
 - Q: 019 allows only one motion that repeats by itself (the catalogue's playing indicator); is the
-  skeleton's shimmer a second one? → A: Yes, the shimmer and the bar's movement are the two further
-  exceptions, both decoration, both still where 019 turns motion off, and neither faster than one
-  pass a second, so neither can flash (FR-017, FR-025).
+  skeleton's shimmer a second one? → A: Yes. The shimmer, the bar's movement and the pending
+  button's turning mark are three further exceptions, all decoration, all still where 019 turns
+  motion off, and none faster than one pass a second, so none can flash (FR-017, FR-025, FR-029).
 
 Decided from the agreed scope without a question, recorded so the plan does not reopen them: the
 shimmer of a skeleton is decoration and stands still under reduced motion, more contrast and forced
@@ -350,11 +352,11 @@ announcement, the refused second press, and that with a fast answer nothing chan
 - **FR-007**: The book page's listening area MUST keep one size from the first paint to the answer:
   the first listening button's start edge, «Зберегти» and the progress line MUST NOT move when
   «Слухати» becomes «Продовжити: …», «Слухати знову з початку» or «Відтворити», or when «Слухати з
-  початку» appears. The tab order MUST stay: the first listening button, «Слухати з початку» when
-  offered, «Зберегти». Where the three fit on one line at the hero's width, «Зберегти» MUST stand at
-  the end of that line; where they do not, the first button MUST have the first line to itself and
-  the other two share the second, «Зберегти» at its end, whichever offer is shown. On a phone the
-  first button MUST keep room for two lines of words.
+  початку» appears. The first listening button MUST have the first line of the area to itself; the
+  second line MUST begin with «Зберегти», followed by «Слухати з початку» when offered; the tab order
+  MUST follow the same order. On a phone the first button MUST span the line and keep room for two
+  lines of words. Where the second line cannot hold both at the hero's width, the area MUST keep a
+  third line for «Слухати з початку» on every book that can be heard.
 - **FR-008**: On a book that can be heard, the chapter list MUST have its first column from the
   first paint for everyone. It holds the chapter's play button for a listener, and the chapter's
   number, hidden from assistive technology, for anyone else and before the session is known.
@@ -400,7 +402,8 @@ announcement, the refused second press, and that with a fast answer nothing chan
 - **FR-020**: A read that fails after its skeleton was shown MUST show the place's error state in
   the skeleton's place, under the same FR-016 minimum.
 - **FR-021**: A page opened directly whose data is read in the browser MUST draw the banner, the
-  footer and its heading at once, never an empty window until the data arrives.
+  footer and its heading at once (for a book or an author, whose heading is the data itself, the
+  skeleton of the heading), never an empty window until the data arrives.
 
 **The navigation bar (US4)**
 
@@ -473,8 +476,9 @@ announcement, the refused second press, and that with a fast answer nothing chan
   the account and data answers held back by two seconds, the browser records a cumulative layout
   shift of 0 (no layout shift entry at all) from the first paint until 3 seconds after the last
   answer, with the typefaces already available.
-- **SC-002**: At 1024 pixels on the book page as a listener with a position, and with a
-  «Продовжити: …» offer whose chapter title is 40 characters long, the same measure is 0.
+- **SC-002**: At 1024 and 390 pixels on the book page as a listener with a position in the
+  catalogue's longest-titled chapter («Частина 1, розділ 1», at more than an hour in), the same
+  measure is 0.
 - **SC-003**: For waits answered within 100 milliseconds, in 100 percent of checked loads no
   skeleton, bar or pending state is drawn and no waiting announcement is made.
 - **SC-004**: For waits held back by 2 seconds, each waiting state is drawn between 300 and 400
@@ -499,9 +503,9 @@ announcement, the refused second press, and that with a fast answer nothing chan
   skeleton or the bar; that is intended.
 - The site does not know a book's colour; the plate is neutral and the cover's blurred fill is the
   first sign of its colour. A colour stored with each cover is a separate change.
-- The one accepted exception to FR-001: on a phone, a «Продовжити: …» offer that needs more than two
-  lines inside the listening button grows the hero by the extra lines. Every offer whose chapter
-  title is up to 40 characters fits in the kept place.
+- The one accepted exception to FR-001: a «Продовжити: …» offer that needs more lines than the kept
+  place holds (more than one line on a wider screen, more than two on a phone) grows the hero by the
+  extra lines. Every offer for the chapters in the catalogue today fits in the kept place.
 - The typefaces swap from a metric-matched fallback; their vertical metrics already match (003), and
   requesting them early makes a swap after the first paint rare. A swap that still happens on a
   very slow first visit may move a line break; it is outside SC-001, which measures with the
