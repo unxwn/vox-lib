@@ -322,6 +322,56 @@ test.describe('signed in', () => {
     await expect(heroToggle(page)).toHaveAttribute('aria-pressed', 'true')
   })
 
+  // 018 review, T065: with the view open, a toast covers no control of it.
+  for (const [width, height] of [
+    [1024, 768],
+    [1440, 900],
+    [2560, 1440],
+    [390, 844],
+  ]) {
+    test(`the saved toast covers no control of the open view at ${width} by ${height}`, async ({
+      page,
+    }) => {
+      await openBook(page)
+      await page.setViewportSize({ width, height })
+      await playAndExpand(page)
+
+      // Whatever the account's last test left behind: start from unsaved.
+      if ((await expandedToggle(page).getAttribute('aria-pressed')) === 'true') {
+        await expandedToggle(page).click()
+        await expect(expandedToggle(page)).toHaveAttribute('aria-pressed', 'false')
+      }
+
+      await expandedToggle(page).click()
+      await expect(expandedToggle(page)).toHaveAttribute('aria-pressed', 'true')
+      await expect(toast(page)).toContainText('Додано до бібліотеки')
+      await expect(toast(page)).toHaveCSS('opacity', '1')
+
+      const hits = await page.evaluate(() => {
+        const toast = document.querySelector('[data-sonner-toast]:not([data-removed="true"])')!
+        const box = toast.getBoundingClientRect()
+
+        return ['.player-dock', '.player__near', 'button.player__collapse']
+          .flatMap((selector) => [...document.querySelectorAll(selector)])
+          .filter((element) => {
+            const other = element.getBoundingClientRect()
+
+            return (
+              other.width > 0 &&
+              other.height > 0 &&
+              box.left < other.right &&
+              box.right > other.left &&
+              box.top < other.bottom &&
+              box.bottom > other.top
+            )
+          })
+          .map((element) => element.className)
+      })
+
+      expect(hits, 'what the toast lies over').toEqual([])
+    })
+  }
+
   // 018 round 2, T058: the toast stands outside the page the expanded view makes inert, so it
   // can be reached and used with the view open, and it is above the view.
   test('a toast is reachable while the expanded view is open, and its link is the accent with no underline', async ({
@@ -385,18 +435,15 @@ test.describe('signed in', () => {
 
     await playAndExpand(page)
     await expect(expandedToggle(page)).toHaveAttribute('aria-pressed', 'true')
-    await expect(toast(page)).toBeVisible()
-    await page.mouse.move(5, 5)
-    // A toast lies over the dock while it is up, and axe leaves what is under it unchecked.
-    await expect(toast(page)).toHaveCount(0, { timeout: 8000 })
+    // With the view open the toast stands at the top on a desktop, clear of the dock, so axe
+    // runs with it up (018 review T065).
+    await expect(toast(page)).toHaveCSS('opacity', '1')
     await expectNoBlockingViolations(page, 'the expanded player, saved')
 
     await expandedToggle(page).click()
     await expect(expandedToggle(page)).toHaveAttribute('aria-pressed', 'false')
     await expect(toast(page)).toContainText('Прибрано з бібліотеки')
-    // A pointer resting over the stack holds the toast up, as it should.
-    await page.mouse.move(5, 5)
-    await expect(toast(page)).toHaveCount(0, { timeout: 8000 })
+    await expect(toast(page)).toHaveCSS('opacity', '1')
     await expectNoBlockingViolations(page, 'the expanded player, not saved')
   })
 })
