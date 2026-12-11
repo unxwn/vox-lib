@@ -3,10 +3,12 @@
 Decisions taken while planning, each with what was rejected and why, referenced from plan.md,
 data-model.md, contracts/loading.md and tasks.md as R1, R2 and so on. The clarifications of
 2026-12-11 in spec.md are taken as given. Code was read on `feature/player-redesign` (018) as it
-stands on 2026-12-11, and checked again on `feature/motion` once 019 was built (its tokens and
-`motion.ts` as they are, its page cross-fade dropped); line numbers are 018's, and where 019 moved
-a line the task names the role as well. On 019 the player's three images are at `Player.tsx:369`,
-`:492` and `:511`. Versions from the installed packages:
+stands on 2026-12-11, checked again on `feature/motion` once 019 was built (its tokens and
+`motion.ts` as they are, its page cross-fade dropped), and checked a third time on `feature/motion`
+at `76a3ddd`, after 018's round 2 (toasts, header pills, the player's cluster) went under 019. Line
+numbers are `76a3ddd`'s, and every task names the role as well. There the player's three images are
+at `Player.tsx:393` (the bar's cover), `:516` (the backdrop) and `:538` (the art). Versions from the
+installed packages:
 React 19.3.1, React Router 8.5.3, Vite 8.4, Playwright 1.65.2.
 
 ## R1. The audit: everything that arrives late or moves
@@ -26,12 +28,12 @@ research item that decides how; "Out" names the reason it is not changed.
 | # | Where (file:line on 018) | What happens today | Why | Decision |
 | - | ------------------------ | ------------------ | --- | -------- |
 | 1 | `components/SiteHeader.tsx:70` | «Моя бібліотека» is appended to the navigation when the session says signed in. | The `<li>` is rendered only for `signedIn`. Between 40em and the width where the row is tight, the search field (`flex: 1 1 14rem`, `margin-inline-start: auto`) shrinks and its start edge moves; where the row wraps, the banner grows and the whole page moves down. | Fix: FR-006, R7.1. A kept `<li>` from the first paint, invisible and hidden from assistive technology until signed in. |
-| 2 | `components/SessionMenu.tsx:157` | The account slot is empty, then «Увійти» or the avatar. | Already reserved (`.session-menu__slot`, `min-width: 5.25rem`, `min-height: var(--target-min)`, `shell.css:247`). | Fix (small): FR-003, R8. The arrival fades in; geometry unchanged and now measured by SC-001. |
-| 3 | `components/SiteFooter.tsx:45` and `:59` | The footer's links change between «Моя бібліотека» and «Увійти», «Створити обліковий запис». | Session-dependent; the footer is docked to the bottom of a short page (`#main { flex: 1 0 auto }`, `shell.css:707`), so on a short page it is on the first screen and its list can rewrap. | Fix: FR-005, FR-011, R7.6. The first screen ends before the footer; the links fade in. |
-| 4 | `components/ListenControl.tsx:140`, `:145` | «Слухати» becomes «Продовжити: Частина 1, розділ 1, 33 хвилини» (or «Слухати знову з початку») when the position arrives. | The offer is known only after the session and then the position read. The wider button pushes «Зберегти» along its row (`.book-hero__actions`, flex-wrap, `catalogue.css:972`) or onto a new line. | Fix: FR-007, R7.3. The first button has a line to itself; the words change in place with a fade. |
+| 2 | `components/SessionMenu.tsx:157` | The account slot is empty, then «Увійти» or the avatar. | Already reserved (`.session-menu__slot`, `min-width: 5.25rem`, `min-height: var(--target-min)`, `shell.css:252`). | Fix (small): FR-003, R8. The arrival fades in; geometry unchanged and now measured by SC-001. |
+| 3 | `components/SiteFooter.tsx:45` and `:59` | The footer's links change between «Моя бібліотека» and «Увійти», «Створити обліковий запис». | Session-dependent; the footer is docked to the bottom of a short page (`#main { flex: 1 0 auto }`, `shell.css:785`), so on a short page it is on the first screen and its list can rewrap. | Fix: FR-005, FR-011, R7.6. The first screen ends before the footer; the links fade in. |
+| 4 | `components/ListenControl.tsx:140`, `:145` | «Слухати» becomes «Продовжити: Частина 1, розділ 1, 33 хвилини» (or «Слухати знову з початку») when the position arrives. | The offer is known only after the session and then the position read. The wider button pushes «Зберегти» along its row (`.book-hero__actions`, flex-wrap, `catalogue.css:973`) or onto a new line. | Fix: FR-007, R7.3. The first button has a line to itself; the words change in place with a fade. |
 | 5 | `components/ListenControl.tsx:265` | «Слухати з початку» appears beside the offer. | Same read; it joins the same wrapping row, between the offer and «Зберегти». | Fix: FR-007, R7.3. It appears after «Зберегти» on the second line, where nothing follows it. |
 | 6 | `components/BookHero.tsx:113`, `components/BookProgress.tsx` | «Прослухано N%» and its bar fill in. | Already a reserved slot (006, `.book-progress { min-height: 1.5rem }`). | Fix (small): FR-010, R8. The fill and words fade in. |
-| 7 | `components/ChapterList.tsx:72` | Play buttons appear in front of every chapter when the session says signed in. | `canListen` adds the `chapters__list--listen` class, which adds a 52px column (`catalogue.css:1406`); every title column narrows and long titles rewrap, so every row below can move. | Fix: FR-008, R7.4. The column exists for every book that can be heard; it holds the chapter's number until a listener's play button takes its place. |
+| 7 | `components/ChapterList.tsx:72` | Play buttons appear in front of every chapter when the session says signed in. | `canListen` adds the `chapters__list--listen` class, which adds a 52px column (`catalogue.css:1398`); every title column narrows and long titles rewrap, so every row below can move. | Fix: FR-008, R7.4. The column exists for every book that can be heard; it holds the chapter's number until a listener's play button takes its place. |
 | 8 | `components/ChapterList.tsx:144` | «Ви зупинилися тут» appears under the stopped chapter's title. | `.chapters__name` is a flex column; one more line makes that row taller and moves every row below it. | Fix: FR-009, R7.5. The words move to the progress cell, which already has the room. |
 | 9 | `components/ChapterList.tsx:137`, `:150` | The visually hidden «, прослухано N%» and the chapter bars appear. | Inside fixed cells; no size change. | Fix (small): R8. The bars fade in. |
 | 10 | `library/HomeContinue.tsx:27`, `:47` | «Продовжити слухати» appears at the end of the home page. | Session, then a read; rendered only when there are entries (008 FR-024: nothing for a visitor). On a short page it pushes the docked footer down. | Fix: FR-005, FR-011, R7.6. Footer below the first screen; the section fades in. No skeleton (clarification 3). |
@@ -44,19 +46,20 @@ research item that decides how; "Out" names the reason it is not changed.
 | 17 | `components/CoverArt.tsx:51` | A cover's frame is a dark box, then the blurred fill pops in, then the sharp cover pops in. | `.cover-frame` holds a 2:3 box (no shift), but nothing marks the wait and nothing eases the arrival. | Fix: FR-030, FR-031, R9. A plate, the fill when its small image has arrived, the cover fading in (client-mounted only). |
 | 18 | `components/CoverArt.tsx:63` | A failed cover is replaced by the placeholder. | Already designed (FR-046 of 004). | Keep: FR-032. Verified by a test. |
 | 19 | `components/BookHero.tsx:67` | The hero's blurred backdrop pops in. | `background-image` on a zero-size box, drawn by `::before`; cannot report its load. | Fix: R9. Same treatment as the cover frame's fill. |
-| 20 | `player/Player.tsx:348`, `:464`, `:483` | The bar's cover, the full player's backdrop and art pop in when a book is opened. | Plain `<img>` with no load handling. | Fix: FR-031, R9. Fade in on load. |
+| 20 | `player/Player.tsx:393`, `:516`, `:538` | The bar's cover, the full player's backdrop and art pop in when a book is opened. | Plain `<img>` with no load handling. | Fix: FR-031, R9. Fade in on load. |
 | 21 | `routes/sign-in.tsx:141`, `:150` and the same pair in `register.tsx:151,158`, `forgot-password.tsx:104,111`, `reset-password.tsx:129,136`, `feedback.tsx:456,463`, `confirm.tsx:151` | The button turns grey and disabled; a line («Входимо…») appears under the form and goes. | `disabled` while busy; the progress paragraph inside the visible `StatusRegion`. The line grows and shrinks the page, and `disabled` on the focused button makes Chromium move focus to the body. | Fix: FR-026 to FR-028, R10. |
-| 22 | `notes/NoteSheet.tsx:248`, `notes/NoteList.tsx:222` and `:299`, `history/ClearHistory.tsx:53` | Saving a note, saving a change, confirming a deletion, confirming the history's clearing: nothing visible happens until the answer. | `busy` refs guard double presses but nothing is shown. | Fix: FR-026, R10. Same pending button. |
+| 22 | `notes/NoteSheet.tsx:266`, `notes/NoteList.tsx:223` and `:299`, `history/ClearHistory.tsx:53` | Saving a note, saving a change, confirming a deletion, confirming the history's clearing: nothing visible happens until the answer. | `busy` refs guard double presses but nothing is shown. | Fix: FR-026, R10. Same pending button. |
 | 23 | `styles/base.css:21`, `:29` | The two typefaces swap in from the metric-matched fallback. | `font-display: swap`; no preload, so on a first visit the request starts only when the stylesheet is parsed. Vertical metrics match (`base.css:37`), advance widths do not, so a line can rewrap. | Fix: FR-033, R11. Preload both faces. A swap on a slow first visit remains (spec Assumptions). |
 | 24 | `components/BookCard.tsx:118` | After hydration, on a fine pointer, the badge gains its action word. | The two words share one grid cell (`catalogue.css:320`); the pill is absolutely placed at the cover's corner, so nothing else can move. | Keep: FR-012. Measured by SC-001. |
 | 25 | `components/BookCard.tsx:96` | The card of the book loaded in the player is ringed and says «Зараз звучить». | Player state, known at render on an in-site page; the ring is an outline. | Keep: FR-012. Measured. |
 | 26 | `routes/feedback.tsx:125` | The reply address fills in when the session says signed in. | A field's value; no size change. | Keep. |
-| 27 | `components/HeaderSearch.tsx:162` | The field's example words start rotating once suggestions arrive. | A placeholder; no size change. | Out (spec Out of Scope). |
+| 27 | `components/HeaderSearch.tsx:189` | The field's example words start rotating once suggestions arrive. | A placeholder; no size change. | Out (spec Out of Scope). |
 | 28 | `routes/confirm.tsx` | «Підтверджуємо адресу…» until the request answers. | The page is that message; the heading changes in place. | Out (spec Out of Scope). |
 | 29 | `__spa-fallback.html` (build output) | Account pages, the library, the feedback form and the search: the first paint is the ground alone, until the scripts run. | The fallback document is rendered in SPA mode with the root's default `HydrateFallback` (`@react-router/dev`, `X-React-Router-SPA-Mode`), which is empty. | Out: R15.1. |
 | 30 | `components/Ground.tsx` | The ground's texture arrives after the first paint. | A decorative background image behind opaque regions. | Out: decoration; nothing moves and nothing is read on it. |
 | 31 | `player/PlayerProvider.tsx` (status `loading`) | Opening a book, the player has no visible "buffering" sign. | Audio is a separate concern (005, 014). | Out (spec Out of Scope: faster loading, not playback). |
 | 32 | Player tab counts (`NotesTab`, `HistoryTab` badges) | A count badge appears in a tab when its list is read. | The tabs are `flex: 1 1 0`, equal widths. | Keep: no size change. |
+| 33 | `components/Notifications.tsx` (018 round 2) | A toast (a saved book, the closing message) appears over the page, and while the closing toast stands the page's end is padded so it can scroll clear of it. | Sonner's stack is `position: fixed`; the padding is added at the end of `body` by `useKeepClearOfToast` (`Player.tsx:732`), after a press. | Keep: an overlay moves nothing, and the padding follows an input and moves nothing above it. «Зберегти» has no status line of its own any more, which R7.3 uses. |
 
 ## R2. The waiting timeline: 300 ms before, 500 ms at least, in one pure module
 
@@ -88,10 +91,10 @@ no minimum); a different pair per place (one rule is one thing to test, SC-003 a
 
 **Decision**: `frontend/src/loading/WaitingProvider.tsx` renders one visually hidden
 `StatusRegion tone="status"` (class `waiting-announcer`) as the last child inside
-`PlayerProvider` in `root.tsx`, after the footer, and offers `announceWaiting(text)` and `clearWaiting(text)` through context.
+`PlayerProvider` in `root.tsx`, after the footer and `<Notifications />`, and offers `announceWaiting(text)` and `clearWaiting(text)` through context.
 `useWaiting(waiting, { announce })` calls `announceWaiting` when its view becomes `waiting` and
 `clearWaiting` when it leaves it. The region is outside `main`, outside the header and outside the
-footer, so `useInertPage` in `player/Player.tsx:830` (on 019) never makes it inert, and the player's tabs
+footer, so `useInertPage` in `player/Player.tsx:993` never makes it inert, and the player's tabs
 can announce through it while the full player is open.
 
 Two exceptions keep the announcement where it is today: a pending button announces through the
@@ -104,6 +107,12 @@ use the same function for their pending words.
 `StatusRegion` exists); one region that is always there and changes its words is reliable, adds no
 landmark and no live region to any page, and keeps `library.spec.ts`'s "no live region in main"
 true. Clearing it announces nothing.
+
+Since 018's round 2 a second polite region stands outside `main`: Sonner's `section
+aria-label="Сповіщення"` (`components/Notifications.tsx`), which says the toasts. A wait is not
+made a toast: a toast is a visible card on a timer of its own, while a waiting place already shows
+its wait as a skeleton, a bar or a pending face, so the announcer stays the one region for waits and
+nothing here calls `toast()`.
 
 **Rejected**: a `role="status"` inside every skeleton (added at the moment it speaks, and a dozen
 regions on a page with several waits); `player.announce` for everything (it exists only inside the
@@ -195,6 +204,11 @@ minimum, then a `data-state="ending"` class runs `scale: 1 1` and `opacity: 0` o
 The bar never gates the page: the router commits the new page whenever its data is in, and the
 bar's minimum only keeps the bar itself on screen (FR-016, FR-024).
 
+Sonner's toast stack (018 round 2) keeps its own `z-index`, above every value in `shell.css` and
+`player.css`. It never shares a pixel with the bar: it stands `var(--space-4)` from the bottom edge,
+or from the top edge while the expanded view is open at 60em and wider, so the bar's three pixels
+are "above everything" it can meet.
+
 `routes/catalogue.tsx` loses `isLoading`, the `LoadingState` and its `useNavigation` import (R1,
 finding 15).
 
@@ -221,8 +235,11 @@ then be replaced by the page; NProgress or another bar library (a dependency for
 
 `SiteHeader` always renders the fourth `<li>`. Signed in, it holds the `NavLink`, with the arrival
 class (R8). Otherwise it holds `<span className="site-nav__kept" aria-hidden="true">Моя
-бібліотека</span>`, styled exactly as `.site-nav a` (`font-size: var(--text-sm)`, `min-height:
-var(--target-min)`, `padding-inline: var(--space-1)`) and `visibility: hidden`. `visibility: hidden`
+бібліотека</span>`, styled exactly as `.site-nav a`, which 018's round 2 made a pill (`display:
+inline-flex`, `font-size: var(--text-sm)`, `min-height: var(--target-min)`, `padding-inline:
+var(--space-3)`, `border-radius: calc(var(--target-min) / 2)`, in a list whose gap is
+`var(--space-2)`), and `visibility: hidden`. It never draws the pill's fill: it is neither hovered
+nor current. `visibility: hidden`
 takes it out of the accessibility tree and the tab ring; `aria-hidden` says so to any reader that
 does not follow CSS. The `<li>` keeps no list semantics of its own for a visitor (a hidden item is
 not counted). The text is the same words in the same face, so the kept width is exact.
@@ -237,7 +254,9 @@ Unchanged geometry (`.session-menu__slot`); the avatar and «Увійти» take
 ### R7.3 The book page's listening area
 
 The DOM order becomes: the first listening button, the listening explanation (hidden until opened),
-«Зберегти» with its explanation and status, then «Слухати з початку». `ListenControl` takes a new
+«Зберегти» with its explanation, then «Слухати з початку». «Зберегти» has had no status line since
+018's round 2 (`SaveToggle.tsx`, `catalogue.css`): what a press says is a toast, so it takes no row
+here. `ListenControl` takes a new
 `beside` prop (a `ReactNode`) that it renders after the explanation and before the second choice;
 `BookHero` passes `<SaveToggle slug variant="hero" />` there and no longer renders it beside the
 control.
@@ -248,7 +267,7 @@ control.
 grid-template-columns: auto auto minmax(0, 1fr)
 row 1: the first listening button, grid-column 1 / -1, justify-self start
 row 2: «Зберегти» (column 1), «Слухати з початку» (column 2)
-row 3: the explanations and the save message, grid-column 1 / -1
+row 3: the explanations, grid-column 1 / -1
 ```
 
 placed with explicit `grid-row` and `grid-column` per class, so the hidden explanation between the
@@ -383,8 +402,10 @@ nothing is hidden.
 The frame's own fill (`--surface-sunk`) is the plate; nothing changes in the placeholder for a book
 with no cover.
 
-The player's three images (`Player.tsx:348`, `:464`, `:483`) take the same `data-reveal` handling
+The player's three images (`Player.tsx:393`, `:516`, `:538`) take the same `data-reveal` handling
 through a small `useReveal()` hook shared with `CoverArt` (`frontend/src/loading/useReveal.ts`).
+Since 018's round 2 the backdrop `<img>` sits inside `.player__backdrop-frame`, which carries the
+blur and brightness filter, so the fade's `opacity` goes on the image and never on the frame.
 
 **Interplay with 019**: none. 019 dropped its page cross-fade, which would have waited for the new
 page's images to decode; a navigation now commits at once and each cover fades in on `load`.
@@ -498,9 +519,10 @@ change).
   check 7 (019) already rejects a raw duration or easing outside `tokens.css`, which is why
   `linear` becomes a token.
 - **The off query**: `loading.css` repeats `MOTION_OFF_QUERY` where the motion-off look differs (the
-  shimmer gone, the bar full and still, the mark still); 019's comments in `tokens.css` and
-  `motion.ts` say the query is written in three places that must agree, and gain this file as a
-  fourth.
+  shimmer gone, the bar full and still, the mark still). 019's comments in `tokens.css` and
+  `motion.ts` say the query is written in three places that must agree (`tokens.css`, `motion.ts`,
+  `catalogue.css`); 018's round 2 wrote it a fourth time in `toast.css` without naming it there.
+  The comments gain both `toast.css` and this file.
 - **019 FR-010** ("no motion repeats by itself, except the playing indicator") gains three
   exceptions (spec clarification 8); 019's motion spec, if it asserts the absence of repeating
   animations site-wide, excludes `.skeleton`, `.nav-progress` and `[data-pending]`.
@@ -509,7 +531,14 @@ change).
   one describe in `loading-states.spec.ts` opts into `'no-preference'` to prove the shimmer, the bar
   and the mark run and that covers fade.
 - **018's player**: the tab panels and the three images are in `Player.tsx` and the tab
-  components as 018 left them; tasks name the roles, not only the lines.
+  components as 018 left them; tasks name the roles, not only the lines. Round 2 rebuilt the view
+  as one centred cluster from 60em, but the tab panels are still `NotesTab.tsx`'s three
+  `role="tabpanel"` elements inside `.player__chapters` on `--surface`, so `--skeleton-raised` still
+  sits on `--surface`, and `HistoryTab` and `NotesTab` still draw their loading line as
+  `<p className="notes-note">`.
+- **018's round 2 elsewhere**: the toasts (R3, R6, R1 row 33), the header's pills (R7.1),
+  «Зберегти» without a status line (R7.3) and the backdrop's frame (R9). `--rise-confirm` and the
+  player's cluster tokens are not used here.
 
 ## R14. Constitution: what is decoration here
 

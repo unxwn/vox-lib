@@ -188,6 +188,12 @@ every class this plan names to the one that exists; tasks name roles ("the histo
 
 Points of contact, decided here so the implementer does not have to:
 
+- **018's round 2** (under 019 since `76a3ddd`): the saved-book messages and the closing message
+  are Sonner toasts in `<Notifications />`, a sibling after the footer, so the announcer is mounted
+  around it too and stays the one region for waits (R3); «Зберегти» lost its status line, so the
+  hero's third row holds the explanations only (R7.3); the header's links are pills, whose
+  measurements the kept «Моя бібліотека» copies (R7.1); the view is one centred cluster, with the
+  tabs and their panel unchanged (R13); the bar meets no toast (R6).
 - **Tokens.** 020's durations go inside 019's Motion block and inside the same off-switch rule; no
   second switch.
 - **019 FR-010** (one repeating motion) gains three exceptions: the shimmer, the bar, the mark

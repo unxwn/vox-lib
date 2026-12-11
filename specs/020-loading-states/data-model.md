@@ -110,8 +110,9 @@ export function useWaitingAnnouncer(): WaitingContext
 
 Renders, after its children, `<div className="visually-hidden waiting-announcer"><StatusRegion
 tone="status">{text}</StatusRegion></div>`. Mounted in `root.tsx` inside `PlayerProvider`, wrapping
-`SiteHeader`, `main`, `Player` and `SiteFooter`, so the region is a sibling after the footer and
-never inside an element `useInertPage` makes inert.
+`SiteHeader`, `main`, `Player`, `SiteFooter` and `Notifications` (018 round 2's toasts), so the
+region is a sibling after them and never inside an element `useInertPage` makes inert. Sonner's
+own polite region says the toasts; nothing in this feature is a toast (research R3).
 
 The words (spec FR-018, FR-024):
 

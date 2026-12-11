@@ -13,7 +13,8 @@ are independent of each other apart from shared stylesheets (`loading.css`, `cat
 agent does them in this order.
 
 **This feature starts after 018 and 019 are merged.** Every path below is as it is on
-`feature/motion` (019 built, its page cross-fade dropped). Before T001, rebase onto `main` with both
+`feature/motion` at `76a3ddd` (019 built, its page cross-fade dropped, 018's round 2 under it:
+toasts, header pills, the player's cluster; spec Clarifications, the alignment session). Before T001, rebase onto `main` with both
 in it. Where a task names a class or a component, it means the
 element that plays that role after 018 and 019: re-read the file and apply the task there. Never
 undo a decision of 018 (layout, content, focus targets) or of 019 (motions, the off switch).
@@ -51,8 +52,9 @@ click. Assert from those numbers, not from Node's clock.
   `frontend/src/library/{SaveToggle,HomeContinue}.tsx`, `frontend/src/routes/{library,catalogue,catalogue-page,search,book,author}.tsx`,
   `frontend/src/history/{HistoryTab,BookHistory,ClearHistory}.tsx`,
   `frontend/src/notes/{NotesTab,BookNotes,NoteSheet,NoteList}.tsx`, the three `<img>` in
-  `frontend/src/player/Player.tsx`, `frontend/src/account/StatusRegion.tsx` (or wherever
-  `StatusRegion` lives), `frontend/tests/a11y/{support,pages,session-fixture,library-fixture}.ts`
+  `frontend/src/player/Player.tsx`, `frontend/src/components/StatusRegion.tsx`,
+  `frontend/src/components/Notifications.tsx` (018 round 2's toasts, mounted after the footer),
+  `frontend/tests/a11y/{support,pages,session-fixture,library-fixture}.ts`
 - [ ] T002 Baseline: `pnpm lint`, `pnpm --filter frontend test:unit`, and `pnpm --filter frontend
   exec playwright test tests/a11y/book.spec.ts tests/a11y/book-progress.spec.ts
   tests/a11y/listening-position.spec.ts tests/a11y/library.spec.ts tests/a11y/feedback.spec.ts
@@ -92,8 +94,9 @@ helpers. Blocks every story.
   says `text`. It renders `{children}` then `<div className="visually-hidden waiting-announcer">
   <StatusRegion tone="status">{text}</StatusRegion></div>`. `useWaitingAnnouncer()` throws outside
   the provider, as the other providers' hooks do. In `frontend/src/root.tsx` wrap the
-  children of `PlayerProvider` (the banner, `main`, the player, the footer) in it, so the region is
-  the last child, after the footer, outside every element `useInertPage` marks inert
+  children of `PlayerProvider` (the banner, `main`, the player, the footer and `<Notifications />`)
+  in it, so the region is the last child, after the toasts' region, outside every element
+  `useInertPage` marks inert. Leave `<Notifications />` where it is in that order
 - [ ] T008 Create `frontend/src/loading/useWaiting.ts` per data-model.md section 3: state holds a
   `WaitClock`; an effect applies `begin` or `end` with `performance.now()` when `waiting` changes;
   one `setTimeout` to `nextChangeAt` that applies `tick`; the returned view is `viewAt(clock,
@@ -106,8 +109,10 @@ helpers. Blocks every story.
   var(--duration-reveal) var(--ease-enter) both` and `@keyframes arrive { from { opacity: 0 } }`;
   an animation, never a `transition`, so it does not replace 019's `:where(button, a, ...)`
   transition list in `base.css` on the buttons and links that carry it) and
-  `.waiting-announcer` (nothing beyond `.visually-hidden`); each story adds its own section. Add
-  `loading.css` to the motion-off places listed in 019's comments in `tokens.css`
+  `.waiting-announcer` (nothing beyond `.visually-hidden`); each story adds its own section. The
+  comments in `tokens.css` (above the off switch) and `motion/motion.ts` list where the off query is
+  written (`catalogue.css` besides themselves); add `toast.css`, which 018's round 2 wrote it into
+  without naming it, and `loading.css` (research R13)
 - [ ] T010 Create `frontend/tests/a11y/layout-shift.ts` per research R12: `recordShifts(page)` (init
   script: `PerformanceObserver` on `layout-shift`, `buffered: true`, entries with `value`,
   `hadRecentInput` and each source node as `tag#id.class.class`, on `window.__shifts`),
@@ -168,15 +173,16 @@ FR-033). **Independent test**: `layout-stability.spec.ts`. **Screens**: `Session
 - [ ] T014 [US1] Banner (R7.1): in `frontend/src/components/SiteHeader.tsx` always render the fourth
   `<li>`; signed in it holds the existing `NavLink` with `className` gaining `arrives`, otherwise
   `<span className="site-nav__kept" aria-hidden="true">Моя бібліотека</span>`. In
-  `frontend/src/styles/shell.css` style `.site-nav__kept` exactly as `.site-nav a` (same font size,
-  weight, `min-height`, padding, `display`) plus `visibility: hidden`. Check `NavDrawer` (the phone
+  `frontend/src/styles/shell.css` style `.site-nav__kept` exactly as `.site-nav a`, the pill of
+  018's round 2 (same font size, weight, `display: inline-flex`, `min-height: var(--target-min)`,
+  `padding-inline: var(--space-3)`), never its hover or current fill, plus `visibility: hidden`. Check `NavDrawer` (the phone
   menu): if it renders the same list, the kept item must not appear in the drawer's list for a
   visitor; render it only in the banner's row
 - [ ] T015 [P] [US1] In `frontend/src/components/SessionMenu.tsx` add `arrives` to the class of the
   slot's contents («Увійти» link and the avatar button; not the slot, which is in the first paint).
   In `frontend/src/components/SiteFooter.tsx` add `arrives` to the personal links' items (those that
   depend on the session, lines about 45 and 59)
-- [ ] T016 [P] [US1] In `frontend/src/styles/shell.css`, on `#main` (about line 707, beside
+- [ ] T016 [P] [US1] In `frontend/src/styles/shell.css`, on `#main` (about line 785, beside
   `flex: 1 0 auto`) add `min-block-size: 100lvh` with a comment citing 020 FR-005 and R7.6: the
   first screen of every page ends before the footer, so a late section at the end of a page moves
   nothing on screen. Check `page-column.spec.ts` and `shell.spec.ts` still pass (a footer-position
@@ -191,14 +197,14 @@ FR-033). **Independent test**: `layout-stability.spec.ts`. **Screens**: `Session
   listen--absent">…</p>{beside}</>`. In `frontend/src/components/BookHero.tsx` pass `beside={<SaveToggle
   slug={book.slug} variant="hero" />}` and remove the separate `SaveToggle`
 - [ ] T018 [US1] In `frontend/src/styles/catalogue.css` replace the hero's wrapping row (the
-  `.book-hero__actions` block and the `display: contents` / `order` rules after it, about lines 970
-  to 1012, and their 017 comment) with the grid of research R7.3, keeping every existing visual
+  `.book-hero__actions` block and the `display: contents` / `order` rules after it, about lines 971
+  to 1005, and their 017 comment) with the grid of research R7.3, keeping every existing visual
   token: `.book-hero__actions .listen:not(.listen--absent)` is `display: grid;
   grid-template-columns: auto auto minmax(0, 1fr); column-gap: var(--space-3); row-gap:
   var(--space-3)`; `.listen__button` row 1, `grid-column: 1 / -1; justify-self: start`; `.save`
   `display: contents` and `.save__button` row 2 column 1; `.listen__secondary` row 2 column 2;
-  `.listen__explanation`, `.save__explanation`, `.save .status` row 3, `grid-column: 1 / -1` (the
-  empty status keeps `position: absolute`). Give the hero's text column `container: hero-text /
+  `.listen__explanation`, `.save__explanation` row 3, `grid-column: 1 / -1` («Зберегти» has no
+  status line since 018's round 2: what a press says is a toast). Give the hero's text column `container: hero-text /
   inline-size`. Phone (`max-width: 39.99em`): `.listen__button` `justify-self: stretch`,
   `min-block-size: calc(2 * 1.5em + 2 * var(--space-2) + 2px)`, words may wrap (`white-space:
   normal`, `text-align: start`). `@container hero-text (max-width: 24rem)` (research R7.3):
@@ -215,7 +221,7 @@ FR-033). **Independent test**: `layout-stability.spec.ts`. **Screens**: `Session
   `.chapters__progress`, before the track; remove `aria-hidden` from `.chapters__progress` and put
   it on `.chapters__progress-track`; the track gains `arrives`. The visually hidden «, прослухано
   N%» stays in `.chapters__name`. Update the component's doc comment (the progress paragraph)
-- [ ] T020 [US1] In `frontend/src/styles/catalogue.css` (chapters, about lines 1393 to 1550):
+- [ ] T020 [US1] In `frontend/src/styles/catalogue.css` (chapters, about lines 1374 to 1568):
   `.chapters__number` fills the `play` area, `inline-size` and `block-size` `var(--target-min)`,
   centred, `color: var(--text-muted)`, `font-variant-numeric: tabular-nums`; `.chapters__progress`
   is a column (`display: flex; flex-direction: column; gap: var(--space-1); justify-content:
@@ -256,8 +262,10 @@ test**: `loading-states.spec.ts`, describe "skeletons". **Screens**: `Library020
 - [ ] T024 [US2] Create `frontend/tests/a11y/loading-states.spec.ts` with describe "skeletons"
   (motion default). For each place of contracts/loading.md section 1 (library; search opened
   directly; `/books/page/2` with `paging-fixture.ts`; a book and an author not prerendered, from
-  `sparse-books-fixture.ts` or a seeded row; the player's «Історія» and «Нотатки» on a first read),
-  hold its read 2 s and assert: (a) the heading (or the tab panel) is drawn before the skeleton;
+  `sparse-books-fixture.ts` or a seeded row; the player's «Історія» and «Нотатки» on a first read,
+  the view opened with `expandPlayer` from `support.ts`, and closed, if a test must, with
+  `collapseButton`, which since 018's round 2 picks the top left control by its class because three
+  controls share its name), hold its read 2 s and assert: (a) the heading (or the tab panel) is drawn before the skeleton;
   (b) the skeleton appears 300 to 400 ms after the wait began (`waitsOf`, timing rule above); (c)
   the announcer (`.waiting-announcer [role="status"]`) says the place's words of data-model.md
   section 4 exactly once (sample its text every 50 ms); (d) the skeleton is `aria-hidden`, holds no
@@ -357,7 +365,9 @@ test**: `loading-states.spec.ts`, describe "skeletons". **Screens**: `Library020
   marks `shown` at once if the image is already `complete` with a `naturalWidth`; `onLoad` marks
   `shown`. In `frontend/src/components/CoverArt.tsx` use it (`data-reveal={reveal}`, merge
   `onLoad`), keep `onError` as it is. In `frontend/src/player/Player.tsx` use it on the bar's
-  cover, the backdrop and the art (three `<img>`, research R1 row 20)
+  cover, the backdrop and the art (three `<img>`, research R1 row 20 and R9: the backdrop's image
+  inside `.player__backdrop-frame`, the art inside `.player__cluster`; the attribute goes on the
+  image, never on the frame that holds the filter)
 - [ ] T034 [US3] Blurred fills: in `frontend/src/components/CoverFrame.tsx` and
   `frontend/src/components/BookHero.tsx` (the backdrop) add a `useFillReveal(url)` (in
   `useReveal.ts`): for an element mounted after hydration, `data-fill="waiting"` until an `Image()`
@@ -367,8 +377,8 @@ test**: `loading-states.spec.ts`, describe "skeletons". **Screens**: `Library020
   transition: opacity var(--duration-reveal) var(--ease-enter) }`, `[data-reveal='waiting'] {
   opacity: 0 }`; `[data-fill]::before { transition: opacity var(--duration-reveal)
   var(--ease-enter) }`, `[data-fill='waiting']::before { opacity: 0 }` (check the backdrop's and the
-  frame's fill really are their `::before`, catalogue.css about lines 626 to 690 and the hero's
-  backdrop rule). The frame's own fill is the plate: no change. Run describe "covers",
+  frame's fill really are their `::before`, catalogue.css about lines 649 to 690 and the hero's
+  backdrop rule at about line 844). The frame's own fill is the plate: no change. Run describe "covers",
   `hero-contrast.spec.ts`, `player-contrast.spec.ts`, `book-card-states.spec.ts`, `player.spec.ts`
 
 **Checkpoint**: no empty box, no pop; prerendered covers untouched.
@@ -408,7 +418,7 @@ bar". **Screen**: `NavBar020`.
 - [ ] T038 [US4] In `frontend/src/styles/loading.css` add the bar: `position: fixed;
   inset-block-start: 0; inset-inline: 0; block-size: 3px; z-index` above the banner and the player
   (use the existing z-index tokens or values in `shell.css` and `player.css` and go one above the
-  highest); `background-color: var(--action)`; `transform-origin: left`; `scale: 0.08 1` with
+  highest; Sonner's toast stack keeps its own, higher one and never meets the bar, research R6); `background-color: var(--action)`; `transform-origin: left`; `scale: 0.08 1` with
   `@starting-style`, then `scale: 0.9 1` over `var(--duration-progress) var(--ease-exit)`;
   `[data-state='ending']` `scale: 1 1; opacity: 0` over `var(--duration-progress-end)`;
   `pointer-events: none`. Under 019's off query `scale: 1 1; transition: none`; under

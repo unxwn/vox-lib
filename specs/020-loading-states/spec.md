@@ -104,6 +104,22 @@ the browser, and only for data the browser is reading); the book's own colour is
 site, so a cover waits on a neutral plate, and on its own blurred copy once that small image has
 arrived; nothing in this feature changes what a page says once it has loaded.
 
+### Session 2026-12-11, alignment with 018 and 019 round 2
+
+The specification was written against `feature/motion` before the owner's round 2 of 018 and 019
+went under it (`76a3ddd`). Checked against that code; no requirement changes, and three premises
+are recorded so the plan does not reopen them:
+
+- What a press of «Зберегти» says and what closing a book says are toasts now (Sonner, in
+  `<Notifications />` outside everything the expanded player makes inert), not lines on the page.
+  «Зберегти» therefore has no status line under it, and the hero's listening area keeps a place for
+  the explanations only (FR-007 unchanged). A toast is an overlay and moves nothing (FR-001). A
+  waiting state is not a toast: it keeps its one announcement from the waiting announcer (FR-018).
+- The banner's navigation links are pills (44 pixels tall, a fill on hover and on the current one).
+  The kept place for «Моя бібліотека» takes the pill's measurements (FR-006 unchanged).
+- The expanded player is one centred cluster from 60em; its «Історія» and «Нотатки» tabs and their
+  panel are unchanged, so their skeletons are as planned (FR-013 unchanged).
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Nothing moves when the site learns who is looking (Priority: P1)

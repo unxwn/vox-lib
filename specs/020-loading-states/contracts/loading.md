@@ -27,7 +27,7 @@ text; under "off" the shimmer is absent and, in forced colours, each block has a
 
 | Place | Kept from the first paint | Arrives (fades in) | Screen |
 | ----- | ------------------------- | ------------------ | ------ |
-| banner navigation | a hidden 4th item the width of «Моя бібліотека» | the link, for a listener | `Session020` |
+| banner navigation | a hidden 4th item the size of the «Моя бібліотека» pill | the link, for a listener | `Session020` |
 | banner account | the slot, `5.25rem` × 44 px | «Увійти» or the avatar | `Session020` |
 | hero, line 1 | the first listening button, alone on its line; on a phone full width, two lines tall | the offer's words | `BookBefore020`, `BookAfter020`, `PhoneBook020` |
 | hero, line 2 | «Зберегти» at its start | «Слухати з початку» after it | `BookBefore020`, `BookAfter020`, `PhoneBook020` |
