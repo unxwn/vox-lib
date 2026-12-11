@@ -455,7 +455,7 @@ shipped.
   prettier --write CLAUDE.md`
 - [x] T043 [P] `docs/BACKLOG.md`: a row for the manual pass of `specs/019-motion/manual-verification.md`
   (Safari, Firefox, VoiceOver, TalkBack), and, if T039 dropped US6, that row
-- [ ] T044 Full checks: `dotnet format backend/VoxLib.slnx --verify-no-changes`, `pnpm format:check
+- [x] T044 Full checks: `dotnet format backend/VoxLib.slnx --verify-no-changes`, `pnpm format:check
   && pnpm lint && pnpm build`, `pnpm --filter frontend test:unit`, then `pnpm --filter frontend
   test:a11y` twice in a row with the API restarted before each (the account rate limit): both runs
   green apart from the baseline's known flaky cases (SC-008)
