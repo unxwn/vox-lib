@@ -249,20 +249,31 @@ Canvas: `Feedback021` (idea), `PhoneFeedback021` (Побажання), `PhoneFee
 
 ## 13. Site message (`SiteMessage`)
 
-The closing message's box and motion (`.player-closed` as 019 built it): `--surface-raised`,
-`--border-structural`, `--radius-lg`, `--shadow-region`, centred above the bottom edge (above the bar
-when there is one); it rises in and sinks out as the closing message does, and appears and goes at
-once with motion off. Content: an icon (`aria-hidden`; `SignOutIcon` for signed out, `ClockIcon`
-for an ended session), text, action link (secondary pill), «Сховати повідомлення» (icon button, `CloseIcon`). The
-action and the close button sit together at the end and wrap to the next line as one group, never apart.
+A toast through the site's one Sonner `Toaster` (`components/Notifications.tsx`), with the closing
+toast's look and behaviour (018 round 2; research R9): the `.toast` card of `toast.css`
+(`--surface-raised`, `--border-control` edge, `--radius-lg`, `--shadow-region`, at least
+`--toast-width-min` and at most `--toast-width` wide), class `toast--session`; bottom centre, above
+the bar when there is one, at the top while the expanded view is open at 60em and wider; it enters
+and leaves as every toast does, and appears and goes at once with motion off. Content in the
+toast's order: an icon (20px, `aria-hidden`; `SignOutIcon` for signed out, `ClockIcon` for an ended
+session), the sentence (`.toast__title`, `--heading`, `--text-sm`), the action as a link in the
+toast's link look (`.toast__link`: `--badge-listen-text`, weight 600, no underline, 44px tall, as
+the saved-book toast's «Відкрити»), and «Сховати повідомлення» (the Toaster's close button,
+`CloseIcon`, 44 by 44, last in the row). The link and the × stay together: where the row cannot
+hold them beside the sentence (a phone), they go to a second line together, at its end, as the
+closing toast's button and × do (`.toast--session .toast__content` a basis of `14rem`, and
+`.toast--session .toast__link` `margin-inline-start: auto`, in `toast.css`).
 
 | Notice | Text | Action |
 | --- | --- | --- |
 | signedOut | Ви вийшли з облікового запису. | «Увійти знову» to `/sign-in` |
 | expired | Сеанс завершився. Увійдіть знову, щоб продовжити. | «Увійти» to `/sign-in?returnTo=<here>&reason=expired` |
 
-The text is inside a polite region that is always present inside the message's host. Escape inside
-it dismisses it, as the closing message does.
+It stays until it goes (no timer), and goes on «Сховати повідомлення», on Escape inside it, on a
+change of address and on sign-in; after the first two, focus that was in it moves to the main
+heading. It is said once by the toast region (`section aria-label="Сповіщення"`, polite), which is
+never inert; it has no live region of its own. It replaces the closing toast and the saved-book
+toast that says the session ended, and a closing toast replaces it (spec FR-036).
 
 Canvas: `Messages021`.
 

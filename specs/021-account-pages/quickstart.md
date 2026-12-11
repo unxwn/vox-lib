@@ -52,7 +52,8 @@ pnpm format:check && pnpm lint && pnpm build
    both books, newest first, under «Сьогодні»; follow an entry and land on its chapter. Open «Мої
    нотатки»: two groups, the latest-written first.
 6. At 390 open «Меню»: the account card first, «Вийти» last.
-7. Sign out: «Ви вийшли з облікового запису.» above the bottom edge, with «Увійти знову».
+7. Sign out: «Ви вийшли з облікового запису.» as a toast at the bottom centre, as after closing a
+   book, with «Увійти знову» and «Сховати повідомлення».
 8. Sign in, then in a second browser sign in as the same account and in a third end every session
    by resetting the password; back in the first, press «Зберегти» on a book: «Сеанс завершився…»
    with «Увійти»; follow it and return to the same book.

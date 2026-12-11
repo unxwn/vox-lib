@@ -1,9 +1,11 @@
 # Research: Account Pages and Small Windows
 
 Decisions for `specs/021-account-pages/spec.md`. Paths are relative to the repository root. Line
-numbers are those of `feature/motion` at `ba0b6e3` (018 and 019 implemented) on 2026-12-11; 020
-lands before this feature and may move some of them, so a task names the element as well as the
-line.
+numbers are those of `feature/motion` at `76a3ddd` (018 with the owner's round 2, and 019,
+implemented) on 2026-12-11; they were first read at `ba0b6e3`, before round 2 went under 019, and
+are the same there except in the 29 frontend files round 2 changed, where they were checked again.
+020 lands before this feature and may move some of them, so a task names the element as well as
+the line.
 
 ## R1. One card, one outcome, one state: three shared shapes
 
@@ -152,7 +154,7 @@ pending button.
   viewport less the banner and margins with `overflow-y: auto` (FR-023). 019's entrance and exit
   apply unchanged because the element and its `[hidden]` toggle are the same.
 - The panel's StatusRegion for «Ви вийшли» (`SessionMenu.tsx:224-226`) and `MenuButton`'s
-  (`MenuButton.tsx:65-69`) are removed: the site message (R9) says it once for both.
+  (`MenuButton.tsx:65-69`) are removed: the session toast (R9) says it once for both.
 - `NavDrawer`: `.nav-drawer__account` moves directly under `.nav-drawer__top`; signed in it holds
   the who row and `AccountLinks`; signed out, one line («Увійдіть, щоб слухати книжки й зберігати,
   де ви зупинилися.»), `Увійти` primary and `Створити обліковий запис`. `DrawerLink` for `/library`
@@ -219,37 +221,60 @@ not "what did I listen to", and cannot do notes at all); a combined `/api/accoun
   `NotesProvider.tsx:165`, `PlayerProvider.tsx:776`) already call `refresh()`, which is exactly
   "a request the page makes anyway".
 - `SiteMessage` (`frontend/src/components/SiteMessage.tsx`), rendered in `root.tsx` directly after
-  `<Player />`: the text, the action link (`/sign-in?returnTo=<path+search>` plus `&reason=expired`
-  for the expired one; `Увійти знову` for signed out), and «Сховати повідомлення» (an icon button
-  with that name). Its text sits in an always-present polite `StatusRegion` inside it, so it is
-  announced once. It goes on dismiss, on a change of address made after it appeared (a read that fails during a
-  navigation keeps its message) and on sign-in; if focus was inside,
-  focus goes to the main heading through `focusMainHeading`, moved from `player/Player.tsx:711` to
-  `frontend/src/components/focusMainHeading.ts` and imported by both.
-- Its look and its motion are the closing message's as 019 built them (`player.css:1278-1345`,
-  `Player.tsx:100-116,236-281`). Every rule written for `.player-closed` becomes `.player-closed,
-  .site-message`: the box (with `--border-structural`, not `--border-control`), the entrance
-  (`@starting-style`, `--duration-panel`, `--ease-enter`, `--rise-small`), the exit
-  (`[data-leaving]`, `--duration-panel-exit`, `--ease-exit`) and the forced-colours edge; the text
-  takes `.player-closed__text`'s rule and the close button `.player-closed__hide`'s. `SiteMessage`
-  drives the exit exactly as `Player` does: it keeps the last notice it showed (`shownNotice`),
-  calls `usePresence(notice !== null, ref)` from `frontend/src/motion/presence.tsx`, renders while
-  `present`, and while `leaving` is `inert` with `data-leaving="true"`; focus and the live region
-  change at the press, never after the picture (019 FR-002, FR-003). With motion off (the suite's
-  default) it unmounts in the same render. Like the closing message (which leads with `CheckIcon`)
-  it leads with an icon, `aria-hidden`: `SignOutIcon` for signed out, `ClockIcon` for an ended
-  session. Its action and close button are wrapped in one `.site-message__end` (`display: flex`,
-  `margin-inline-start: auto`) so they wrap to the next line together, never apart. When the bar is up, the message sits above it
-  (`:root:has(.player) .site-message { bottom: calc(var(--player-bar) + var(--space-4)); }`), and
-  `useKeepContentAboveTheBar` (018) keeps the page's end reachable under it. `Player.tsx` drops its
-  own notice when the session notice appears (one line beside its existing "a book that starts
-  again" rule), so the two never stack (FR-036).
-- `player-close.spec.ts`'s `elmPartiallyObscured` allowance for `.player-closed` is extended to
-  `.site-message` in the new spec, with the pair measured from computed style, exactly as that spec
-  does.
+  `<Notifications />`, draws nothing of its own (alignment of 2026-12-11, spec Clarifications): it
+  shows the notice as a toast through the site's one Sonner `Toaster` (`components/Notifications.tsx`,
+  018 round 2), with the closing toast's options (`showClosingToast`, `player/Player.tsx:704-725`):
+  `duration: Infinity`, so it stays until it goes; `closeButton: true`, which the Toaster names
+  «Сховати повідомлення»; an icon, 20px with `player__icon`, `aria-hidden` as every icon is
+  (`SignOutIcon` for signed out, `ClockIcon` for an ended session, as the closing toast leads with
+  `CheckIcon`); `classNames: { toast: 'toast--session' }`; and as its `action` a React Router `Link`
+  with the toast's link look, `toast__link` (the saved-book toast's «Відкрити»): «Увійти знову» to
+  `/sign-in`, or «Увійти» to `/sign-in?returnTo=<path+search>&reason=expired`. The action is a link
+  because it goes to a page; `.toast__button`, the closing toast's filled «Продовжити слухати», is
+  for an action done in place. One toast id per message (`session-<time>`), for the reason
+  `closingToastId`'s comment gives (`Player.tsx:692-695`). The link is narrower than the closing
+  toast's button, so on a phone the × alone would wrap under the sentence; two rules in `toast.css`
+  keep the link and the × together (`.toast--session .toast__content { flex-basis: 14rem }`, and
+  `.toast--session .toast__link { margin-inline-start: auto }`), and nothing else is written for
+  it.
+- It is announced once, by the toast region (Sonner's polite `section aria-label="Сповіщення"`),
+  which stands outside everything the expanded player makes `inert`; it has no `StatusRegion` of
+  its own, as the closing toast has none. Its place is the Toaster's: bottom centre, above the bar
+  when there is one (`toast.css`), at the top while the expanded view is open at 60em and wider.
+  While it stands the page's end scrolls clear of it, as for the closing toast:
+  `useKeepClearOfToast` (`Player.tsx:732-786`) moves to
+  `frontend/src/components/useKeepClearOfToast.ts` and takes the card's selector, `.toast--closing`
+  from `Player`, `.toast--session` from `SiteMessage`; the two never stand at once (FR-036).
+- It goes on its ×, on Escape inside it (a document listener, as `Player` has for `.toast--closing`,
+  `Player.tsx:270-290`), on a change of address made after it appeared (compare the `location.key`
+  held when it appeared, so a read that fails during a navigation keeps its message) and on
+  sign-in (`notice` becomes `null`). Sonner calls `onDismiss` for a dismissal by script as well as
+  for the ×, so `SiteMessage` marks its own dismissals, as `Player` does (`endClosingToast`,
+  `Player.tsx:136-145`). On the × or Escape it calls `dismissNotice()` and moves focus to the main
+  heading through `focusMainHeading`, which moves with `leaveToast` from `player/Player.tsx:853-887`
+  to `frontend/src/components/focusMainHeading.ts`, imported by both: Sonner gives focus back to
+  whatever had it before the toast was entered as soon as focus leaves the toast, so `leaveToast`
+  blurs first (`Player.tsx:853-866`). Following its link is a change of address, and focus goes
+  where the router's navigation puts it.
+- Never two at once (FR-036): when a session notice appears `Player` drops its own notice (one line
+  beside its existing "a book that starts again" rule, `Player.tsx:151-154`), which dismisses the
+  closing toast; when a book is closed while a session notice stands, `closeBook` calls
+  `dismissNotice()` before `showClosingToast`; and the session-ended toast dismisses the saved-book
+  toast (`toast.dismiss('saved-book')`, `library/savedToasts.tsx`), because a press of «Зберегти»
+  that found the session gone has just said 008's «Сеанс завершився. Увійдіть, щоб зберігати
+  книжки.», a toast since 018's round 2, and this message says the same with a way back in.
+- Its motion is Sonner's, the closing toast's, which `toast.css` stills under the off query (019
+  FR-001); nothing here adds motion (R16).
+- `player-close.spec.ts` allows `elmPartiallyObscured` on the toast's nodes and measures the pair
+  from computed style once the card's `opacity` is 1; the new spec does the same, for
+  `.toast--session` only.
 
-**Rationale**: one message shape on the site, and nothing that pushes the page down after it has
-been read. The detection reuses the refresh every personal read already makes.
+**Rationale**: one message shape on the site, the toast, and nothing that pushes the page down after
+it has been read. The detection reuses the refresh every personal read already makes.
+
+**Alternatives**: a `SiteMessage` box of its own joining the `.player-closed` rules (planned before
+018's round 2; those rules are gone, and a second shape beside the toasts is what FR-036 rules out);
+Sonner's `action` object for «Увійти» (it renders a `button`, and a way to another page is a link).
 
 ## R10. Library views
 
@@ -319,10 +344,10 @@ viewport 360px wide and wrap below that without shrinking text (FR-029).
 | Library section empty | `routes/library.tsx:184-193` | FR-038 |
 | Library error | `routes/library.tsx:145-151` | FR-038 |
 | Loading states | `components/LoadingState.tsx:11`, `routes/library.tsx:58,142`, `routes/catalogue.tsx:102` | out of scope: 020 |
-| Save toggle's status | `library/SaveToggle.tsx:126` | out of scope: a polite line beside the toggle, 008 |
+| Saved-book messages | `library/savedToasts.tsx` (toasts since 018's round 2; the toggle has no status line) | out of scope, except that the session-ended toast replaces the one that says the session ended (R9, FR-036) |
 | Player tab empty states, note and history problems | `history/HistoryTab.tsx:20-35`, `notes/NoteList.tsx:404,463,470`, `notes/NoteSheet.tsx:370`, `notes/MomentEditor.tsx:320`, `history/ClearHistory.tsx:103` | out of scope: 018's player |
 | Note saved after the session ended | `notes/SessionEnded.tsx:56-85` | out of scope: 013, inside the sheet; its own alert stays (FR-035) |
-| Closing message | `player/Player.tsx:236-281` | out of scope; shares its look with the site message (R9) |
+| Closing message | `player/Player.tsx:343-372`, `:704-725` (a toast since 018's round 2) | out of scope; the session messages are toasts with its options (R9) |
 | About, landing | `routes/about.tsx`, `routes/landing.tsx` | out of scope |
 
 ## R13. The error page
@@ -381,25 +406,29 @@ mark), drawn like the others (24 viewBox, stroke 2, round caps).
 
 ## R16. What 019 and 020 give, and what this feature must not redo
 
-- 019 (implemented, `feature/motion` at `ba0b6e3`): the panel's fade (`hidden` plus `inert`,
-  `SessionMenu.tsx:178`), the drawer's slide through `<Leaving>` (`MenuButton.tsx:57-63`) and
-  `useLeaving()` in `NavDrawer`, the closing message's rise and sink, the state transition rule
+- 019 (implemented, `feature/motion` at `76a3ddd`, with 018's round 2 under it): the panel's fade
+  (`hidden` plus `inert`, `SessionMenu.tsx:178`), the drawer's slide through `<Leaving>`
+  (`MenuButton.tsx:57-63`) and `useLeaving()` in `NavDrawer`, the toasts' entrance and exit
+  (Sonner's, stilled by `toast.css` under the off query; round 2 replaced the closing message's
+  rise and sink with them), the state transition rule
   `:where(button, a, summary, label.chip, [role='tab'])` and the press scale list in `base.css`
   (`.session-menu__panel button` among them), the tokens in `tokens.css` and the off switch
   (`MOTION_OFF_QUERY` in `motion/motion.ts`, which zeroes every duration). The page cross-fade
   was dropped from 019 (`docs/BACKLOG.md`), so no route change here fades either. This feature
-  adds no `transition`, `animation`, keyframe or duration token of its own. Three places touch
+  adds no `transition`, `animation`, keyframe or duration token of its own. Two places touch
   019's rules, and only by extending a selector: `label.feedback__option` joins the `:where(...)`
   list in `base.css` (the feedback chips are not `.chip`, which is the player's speed chip with
-  its own face and must not be borrowed); `.site-message` joins every `.player-closed` rule (R9);
-  and the panel's rows, being links and a button, take the state rule as they are. The press
+  its own face and must not be borrowed); and the panel's rows, being links and a button, take the state rule as they are. The press
   scale stays on `.session-menu__panel button` only, so «Вийти» shrinks on press as today and the
   links do not.
 - 019's tests that this feature's changes reach: `motion.spec.ts` «fades in, and is out of reach
   at once while it fades out» tabs three times to leave the panel, which today holds two
   controls; the new panel holds five, so the test tabs out by pressing Tab until focus is outside
   `.session-menu__panel` (at most six presses) rather than a fixed three. «the closing message
-  rises, sinks …» stays as it is, and a sibling test proves the same for `.site-message`. The
+  rises, sinks …» is gone from `motion.spec.ts` since 018's round 2 made the message a toast;
+  `player-close.spec.ts` proves the toast's motion on and off («appears without motion when motion
+  is reduced», by its `transitionDuration` and `getAnimations()`), and the new spec proves the same for
+  `.toast--session`. The
   drawer tests address `dialog.nav-drawer` and `.nav-drawer__close`, which this feature keeps.
 - 020 (specified and planned in `specs/020-loading-states`, tasks at `5857d57`): `PendingButton`
   and `usePendingAction` (`frontend/src/loading/PendingButton.tsx`, 020 R10) already replace the

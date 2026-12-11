@@ -12,8 +12,9 @@ because the panel's quick links lead to the new views), US3 and US4 (Phases 6 an
 US7, then Polish. Phase 2 blocks every story.
 
 **This feature starts after 020 is merged.** 018 and 019 are already built (`feature/motion` at
-`ba0b6e3`). Before T001, rebase onto `main` with 018, 019 and 020 in it. Every path and line below
-is the 019 tree's; 020 moves some lines, so each task names the element as well: re-read the file
+`76a3ddd`, with the owner's round 2 of 018 under 019: toasts, header pills, the player's cluster;
+spec Clarifications, the alignment session). Before T001, rebase onto `main` with 018, 019 and 020
+in it. Every path and line below is that tree's; 020 moves some lines, so each task names the element as well: re-read the file
 and apply the task to that element. Never undo a decision of 018, 019 or 020 (presence and `inert`,
 `<Leaving>`, `PendingButton`, skeletons, reserved slots).
 
@@ -49,11 +50,14 @@ again), never through the form in a loop, and the API is restarted before a full
   `frontend/src/components/EmptyState.tsx`, `frontend/src/components/ErrorState.tsx`,
   `frontend/src/account/SessionProvider.tsx`, `frontend/src/account/useSignOut.ts`,
   `frontend/src/account/usePasswordPolicy.ts`, every route in `frontend/src/routes/` named in
-  research R12, `frontend/src/player/Player.tsx` (the closing message and `focusMainHeading`),
+  research R12, `frontend/src/player/Player.tsx` (the closing toast: `closeBook`,
+  `showClosingToast`, `useKeepClearOfToast`, `leaveToast`, `focusMainHeading`),
+  `frontend/src/components/Notifications.tsx`, `frontend/src/library/savedToasts.tsx`,
+  `frontend/src/styles/toast.css`,
   `frontend/src/motion/presence.tsx`, `frontend/src/styles/base.css`, `frontend/src/styles/shell.css`,
   `frontend/src/styles/account.css`, `frontend/src/styles/feedback.css`, and the specs
   `frontend/tests/a11y/signed-in.spec.ts`, `nav-drawer.spec.ts`, `motion.spec.ts` (the avatar panel
-  and closing message tests), `player-close.spec.ts`, `session-fixture.ts`, `pages.ts`. Read every
+  tests), `player-close.spec.ts` (the closing toast's tests), `session-fixture.ts`, `pages.ts`. Read every
   `*021.dc.html` screen listed in contracts/ui.md
 - [ ] T002 Baseline: with the API restarted, run `pnpm --filter frontend test:a11y` once and
   `dotnet test backend/VoxLib.slnx` once; note any failing test by name in the pull request's test
@@ -132,8 +136,11 @@ again), never through the form in a loop, and the API is restarted before a full
   `--radius-lg`, centred, content at most `--measure-prose`, actions a wrapping row of pills. Then
   make `frontend/src/components/EmptyState.tsx` and `ErrorState.tsx` thin wrappers over it with
   their props unchanged. Screen: `States021`
-- [ ] T014 [P] Move `focusMainHeading` from `frontend/src/player/Player.tsx` (line 711) to
-  `frontend/src/components/focusMainHeading.ts` and import it in `Player.tsx`; no behaviour change
+- [ ] T014 [P] Move `focusMainHeading` and `leaveToast`, which it calls first, from
+  `frontend/src/player/Player.tsx` (lines 853 to 887) to `frontend/src/components/focusMainHeading.ts`
+  (both exported), and `useKeepClearOfToast` (lines 732 to 786) to
+  `frontend/src/components/useKeepClearOfToast.ts` with the toast card's selector as a second
+  argument (`'.toast--closing'` from `Player`); import them in `Player.tsx`; no behaviour change
 - [ ] T015 Run `pnpm --filter frontend test:unit`, `pnpm lint`, `pnpm build`, and the existing
   account specs (`account-sign-in`, `account-register`, `account-confirm`, `account-recover`,
   `feedback`): only the field look has changed, so they pass as before (fix selectors only if a
@@ -382,36 +389,55 @@ again), never through the form in a loop, and the API is restarted before a full
 
 - [ ] T047 [US6] Write `frontend/tests/a11y/site-message.spec.ts` (fails first), each test with its
   own session (`freshSession`): sign out from the panel at 1440 and from the drawer at 390 shows
-  «Ви вийшли з облікового запису.» once in a polite region, with «Увійти знову» to `/sign-in`;
-  deleting the session cookie and then pressing «Зберегти» on a book shows «Сеанс завершився.
-  Увійдіть знову, щоб продовжити.» whose «Увійти» carries `returnTo` the book and
-  `reason=expired`; the message sits above the bar when a book plays and never beside the closing
-  message (close a book, then end the session: only the session message remains); Escape, «Сховати
-  повідомлення», following a link and signing in each remove it, and focus inside it moves to the
-  main `h1`; no message on a first visit that finds nobody signed in. Axe with the
-  `elmPartiallyObscured` allowance for `.site-message` only, its pair measured from computed style
-  as `player-close.spec.ts` does
+  one `.toast--session` card «Ви вийшли з облікового запису.» (its `.toast__title`), inside the
+  polite toast region (`section[aria-live="polite"]` named «Сповіщення», as `player-close.spec.ts`
+  asserts it), with an icon, «Увійти знову» as a link to `/sign-in` and «Сховати повідомлення»;
+  it is still there after two minutes (`page.clock`, moved a minute at a time, as
+  `player-close.spec.ts` does: no timer); deleting the session cookie and then pressing «Зберегти»
+  on a book shows «Сеанс завершився. Увійдіть знову, щоб продовжити.» whose «Увійти» carries
+  `returnTo` the book and `reason=expired`, and no saved-book toast stands beside it (one
+  `[data-sonner-toast]` without `data-removed="true"`); with a book in the bar the card's bottom is
+  above the bar's top; never two at once: close a book, then end the session, and only the session
+  toast remains; end the session with the player still up, then close the book, and only the
+  closing toast remains; Escape, «Сховати повідомлення», following a link and signing in each
+  remove it, and after Escape or «Сховати повідомлення» focus is on the main `h1`, also when the
+  toast was entered by Tab from the last footer link and by Alt+T (the four cases
+  `player-close.spec.ts` runs for the closing toast); no toast on a first visit that finds nobody
+  signed in. Motion: with `reducedMotion: 'no-preference'` the live card's `transitionDuration` is
+  not `0s`, under the suite's default it is `0s` with no animation (as `player-close.spec.ts`'s
+  «appears without motion when motion is reduced»). Axe once the card's `opacity` is 1, with the
+  `elmPartiallyObscured` allowance for `.toast--session` nodes only and its pair measured from
+  computed style, as `player-close.spec.ts` does for the closing toast
 - [ ] T048 [US6] Session notice (R9, data-model §2) in `frontend/src/account/SessionProvider.tsx`:
   `notice`, `dismissNotice`, `refresh({ cause })` with the transition table; in
   `frontend/src/account/useSignOut.ts` pass `cause: 'signOut'`. No timer and no new request
 - [ ] T049 [US6] `SiteMessage` in `frontend/src/components/SiteMessage.tsx`, rendered in
-  `frontend/src/root.tsx` right after `<Player />`: the presence wiring of the closing message
-  (`shownNotice`, `usePresence(notice !== null, ref)`, render while `present`, `inert` and
-  `data-leaving="true"` while `leaving`), the icon (`SignOutIcon` or `ClockIcon`, `aria-hidden`), the
-  text in an always-present polite `StatusRegion`, `.site-message__end` holding the action link and
-  «Сховати повідомлення» (icon button, `CloseIcon`); Escape dismisses; a change of `location.key` after the notice appeared dismisses it
-  (compare the key held when it appeared, so a read failing during a navigation keeps its message); focus inside a message that goes moves through `focusMainHeading`. In
-  `frontend/src/player/Player.tsx` drop the closing message when a session notice appears (beside
-  the rule for a book that starts again). Screen: `Messages021`
-- [ ] T050 [US6] CSS in `frontend/src/styles/player.css`: add `.site-message` to every
-  `.player-closed` rule (box, entrance, `@starting-style`, `[data-leaving]`, forced colours) and
-  `.site-message__text` to `.player-closed__text`'s, plus `.site-message__end`; in
-  `frontend/src/styles/shell.css` `:root:has(.player) .site-message { bottom: calc(var(--player-bar)
-  + var(--space-4)); }` (use the bar-height token 018 defines). No new motion
-- [ ] T051 [US6] Update `account-sign-out.spec.ts` (the message replaces the old region) and add to
-  `motion.spec.ts` a sibling of «the closing message rises, sinks when sent away…» for
-  `.site-message` (motion on, as that spec does); run `site-message`, `account-sign-out`,
-  `player-close` and `motion` specs until green
+  `frontend/src/root.tsx` right after `<Notifications />`; it renders nothing and shows the notice
+  as a toast (R9, contracts/ui.md §13) with the closing toast's options: `toast(text, options)`
+  with an `id` of `session-` and the time (one per message), `duration: Infinity`, `closeButton:
+  true`, the icon (`SignOutIcon` or `ClockIcon` at 20px with `player__icon`), `classNames: { toast:
+  'toast--session' }`, as `action` a `<Link className="toast__link">` with the words and address of
+  contracts/ui.md §13, and `onDismiss`. For `expired` it first dismisses the
+  saved-book toast (`toast.dismiss('saved-book')`). When `notice` becomes `null` it dismisses its
+  own toast, marking that dismissal so `onDismiss` tells it from the × (as `endClosingToast` in
+  `Player.tsx` does). The × and Escape inside `.toast--session` (a document `keydown` listener while
+  a notice stands, as `Player`'s for `.toast--closing`) call `dismissNotice()` and then
+  `focusMainHeading()`. A change of `location.key` after the notice appeared calls `dismissNotice()`
+  (compare the key held when it appeared, so a read failing during a navigation keeps its message).
+  While a notice stands, `useKeepClearOfToast(true, '.toast--session')`. Screen: `Messages021`
+- [ ] T050 [US6] In `frontend/src/player/Player.tsx`: drop the closing notice when a session notice
+  appears (beside the rule for a book that starts again, which already ends the closing toast
+  through the `notice` effect), and in `closeBook` call `dismissNotice()` before `showClosingToast`
+  when a session notice stands (spec FR-036). In `frontend/src/styles/toast.css` add the two
+  `.toast--session` rules of R9 (the content's basis `14rem`, the link's `margin-inline-start:
+  auto`) so the link and the × wrap together; the card, the link and the close button are
+  otherwise drawn as they are (no new motion, R16). Screen: `Messages021` (the phone)
+- [ ] T051 [US6] Update the tests that read the old «Ви вийшли» regions: `account-sign-out.spec.ts`
+  (the toast replaces the banner's region), `nav-drawer.spec.ts` (about lines 394 and 411,
+  `getByRole('status')` filtered by «Ви вийшли» becomes the `.toast--session` card) and
+  `library.spec.ts` (about line 449, the sentence was inside the «Обліковий запис» navigation;
+  it is now the toast's). Run `site-message`, `account-sign-out`, `nav-drawer`, `library`,
+  `player-close`, `save-toggle` and `motion` specs until green
 
 ## Phase 10: User Story 7, every small surface at the same quality (Priority: P3)
 
@@ -459,8 +485,9 @@ updated `addresses`, `library`, `search`, `catalogue` specs.
   opens each of the account, feedback, library view and 404 entries at 320 by 640 and asserts
   `document.documentElement.scrollWidth <= clientWidth` (FR-041, SC-006); run those specs
 - [ ] T058 [P] Forced colours and more contrast (FR-043): in `high-contrast.spec.ts` add the checked
-  chip, the current panel row, the met rule and the site message under `forced-colors: active`
-  (each drawn with a system colour edge or fill) and `prefers-contrast: more`
+  chip, the current panel row, the met rule and the session toast (`.toast--session`, its edge
+  `CanvasText` as `toast.css` draws every toast) under `forced-colors: active` (each drawn with a
+  system colour edge or fill) and `prefers-contrast: more`
 - [ ] T059 Screenshots, and look at each one (the owner wants every page looked at). With motion
   off, take full-page screenshots at 1440, 1024 and 390 of: `/sign-in` (plain, with
   `?reason=expired`, with the not-confirmed box), `/register` (empty, with an address error and the
@@ -468,16 +495,17 @@ updated `addresses`, `library`, `search`, `catalogue` specs.
   `/forgot-password` (form, sent), `/reset-password` (form with rule met, changed, not valid,
   incomplete), `/feedback` (each kind chosen, sent), `/library`, `/library/history`,
   `/library/notes` (signed in with entries, empty, signed out, failed), the avatar panel open on
-  each library view, the drawer at 390 signed in and signed out, the two site messages (with and
-  without the bar), `/no-such-page`, the error page, the catalogue, search with no results and a
+  each library view, the drawer at 390 signed in and signed out, the two session toasts (with and
+  without the bar, and at the top with the expanded view open at 1440), `/no-such-page`, the error page, the catalogue, search with no results and a
   book page (to see nothing else moved). Compare each with its canvas screen and contracts/ui.md;
   check the banner, the footer, the column's edges, wrapping, overlaps, the 44px targets and that
   nothing scrolls sideways at 320. Fix every difference, then take them again. Keep the images out
   of the repository
 - [ ] T060 [P] `CLAUDE.md` Gotchas, only what this feature taught: one entry for "the session
   notice is derived from `refresh()`'s transition, so a new personal read that gets a 401 only has
-  to call `refresh()`; the site message shares every `.player-closed` rule, motion included, and
-  a change to one is a change to both"; one for "every route sits under the pathless
+  to call `refresh()`; the session messages are toasts shown by `SiteMessage` with the closing
+  toast's options (`showClosingToast`), so a change to one is a change to both, and they never
+  stand together"; one for "every route sits under the pathless
   `routes/page.tsx`, whose `ErrorBoundary` keeps the shell; a root `ErrorBoundary` would replace
   it". Run `pnpm exec prettier --write CLAUDE.md`
 - [ ] T061 Full checks: `dotnet format backend/VoxLib.slnx --verify-no-changes`, `dotnet test

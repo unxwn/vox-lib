@@ -25,7 +25,8 @@ avatar panel's quick links need (research R8).
   the context line, the signed-in outcome, the incomplete link and the retry.
 - **US5, feedback** (R11): chips over the same radios, new labels, the sent outcome.
 - **US6, site message** (R9): `SessionProvider` derives `notice` from its own refresh; `SiteMessage`
-  takes the closing message's look and place; the two banner status lines go.
+  shows it as a toast with the closing toast's look, place and behaviour (018 round 2); the two
+  banner status lines go.
 - **US7, small surfaces** (R12, R13): the 404 numeral, a layout route with an `ErrorBoundary`, and
   every state in research R12's table moved onto `StatePanel`.
 
@@ -65,7 +66,7 @@ tests; 18 canvas screens.
 
 | Question | Before research | After design |
 | --- | --- | --- |
-| 1. Accessibility | Yes. Every screen keeps 002's field wiring (label, `aria-invalid`, `aria-describedby` with the error first), live regions present from the first render, focus to the outcome's heading, the panel's disclosure mechanics. New controls are native (`button` with `aria-pressed` for the reveal, radios under the chips, links for the library views). Marks, the avatar copy and the 404 numeral are decoration: inline SVG or `aria-hidden` with no text the eye reads as content, never under text, hidden from AT, still under the three modes (019 owns motion), no flashing. No playback change, so media session is untouched. | Yes. R2 puts every mark in SVG with no text node; R3 keeps the rule out of live regions; R7 keeps the disclosure pattern; R9's message has a polite region of its own and focus rules; contracts/ui.md names every target at 44px and every forced-colours state. |
+| 1. Accessibility | Yes. Every screen keeps 002's field wiring (label, `aria-invalid`, `aria-describedby` with the error first), live regions present from the first render, focus to the outcome's heading, the panel's disclosure mechanics. New controls are native (`button` with `aria-pressed` for the reveal, radios under the chips, links for the library views). Marks, the avatar copy and the 404 numeral are decoration: inline SVG or `aria-hidden` with no text the eye reads as content, never under text, hidden from AT, still under the three modes (019 owns motion), no flashing. No playback change, so media session is untouched. | Yes. R2 puts every mark in SVG with no text node; R3 keeps the rule out of live regions; R7 keeps the disclosure pattern; R9's message is said once by the toast region, which is never inert, and has focus rules; contracts/ui.md names every target at 44px and every forced-colours state. |
 | 2. Dependency rule | Yes. The two reads add store methods to interfaces in `.Model`, queries in `.Dal`, use cases in `.Orchestrator`, endpoints and contracts in `.Api`; nothing in the handlers but parse, ask, map. | Yes (data-model §1, contracts/api.md). |
 | 3. Audio and access | No audio path changes. The history view links to book pages; nothing hands out a recording address. | Unchanged. |
 | 4. HTTP | Yes. `GET /api/account/listening-history` and `GET /api/account/notes` are resources under `/api/account/`, called by relative path through the existing clients. | Yes. |
@@ -125,7 +126,7 @@ backend/
 frontend/
 ├── src/
 │   ├── routes.ts                                    # US2 routes, US7 layout route
-│   ├── root.tsx                                     # US6 SiteMessage, US7 bare ErrorBoundary
+│   ├── root.tsx                                     # US6 SiteMessage after Notifications, US7 bare ErrorBoundary
 │   ├── routes/
 │   │   ├── page.tsx                                 # US7: new layout route with ErrorBoundary
 │   │   ├── sign-in.tsx, register.tsx                # US3
@@ -144,6 +145,7 @@ frontend/
 │   │   ├── FormField.tsx                            # reveal, rule
 │   │   ├── SessionMenu.tsx, NavDrawer.tsx, MenuButton.tsx   # US1, US6
 │   │   ├── StatePanel.tsx, RouteError.tsx, SiteMessage.tsx, focusMainHeading.ts   # new
+│   │   ├── useKeepClearOfToast.ts                   # moved from Player.tsx, takes the toast's selector (R9)
 │   │   ├── EmptyState.tsx, ErrorState.tsx           # US7: wrappers over StatePanel
 │   │   └── icons.tsx                                # six icons
 │   ├── library/LibraryNav.tsx                       # US2: new
@@ -152,18 +154,18 @@ frontend/
 │   ├── api/history.ts, api/notes.ts, api/schema.d.ts   # US2: reads, regenerated types
 │   ├── catalogue/breadcrumbs.ts                     # US2: trails
 │   ├── feedback/draft.ts                            # US5: labels, descriptions
-│   ├── player/Player.tsx                            # US6: drop its notice for a session notice; import focusMainHeading
+│   ├── player/Player.tsx                            # US6: drop its notice for a session notice, end the session notice on a close; import focusMainHeading and useKeepClearOfToast
 │   └── styles/
 │       ├── tokens.css                               # seven size tokens
 │       ├── base.css                                 # `label.feedback__option` joins 019's state transition list
 │       ├── account.css                              # card, fields, outcome, form message, rule
 │       ├── feedback.css                             # chips
-│       ├── shell.css                                # panel, drawer card, site message placement
+│       ├── shell.css                                # panel, drawer card
 │       ├── catalogue.css                            # StatePanel, library nav and views, 404
-│       └── player.css                               # `.player-closed, .site-message` in every closing-message rule, motion included
+│       └── toast.css                                # two `.toast--session` rules: the link and the × wrap together
 └── tests/
     ├── unit/initials.test.ts, unit/fieldChecks.test.ts, unit/feedbackDraft.test.ts
-    └── a11y/ (see research R15; plus `motion.spec.ts`: the panel tab-out, the site message's rise and sink)
+    └── a11y/ (see research R15; plus `motion.spec.ts`: the panel tab-out)
 ```
 
 **Structure Decision**: the existing web application layout. New account pieces go in
@@ -192,11 +194,12 @@ library views' lists beside their per-book counterparts in `history/` and `notes
   the `elmPartiallyObscuring` allowance). Keep the DOM structure of the slot, the button and the
   `[hidden]` panel; change only what is inside the panel. The allowance stays scoped to the panel's
   text nodes.
-- **019 is built** (`feature/motion` at `ba0b6e3`): the panel fades (`hidden` plus `inert`), the
-  drawer leaves through `<Leaving>` and `useLeaving()`, the closing message rises and sinks through
-  `usePresence`. Keep every one of those mechanisms; do not reintroduce `{open && ...}` or remove
-  `inert`. `SiteMessage` copies the closing message's presence wiring, and its CSS joins the
-  `.player-closed` rules rather than writing new motion (R9, R16). `motion.spec.ts` tabs out of the
+- **019 is built** (`feature/motion` at `76a3ddd`, with 018's round 2 under it): the panel fades
+  (`hidden` plus `inert`), the drawer leaves through `<Leaving>` and `useLeaving()`, and the closing
+  message is a Sonner toast whose motion `toast.css` stills under the off query. Keep every one of
+  those mechanisms; do not reintroduce `{open && ...}` or remove `inert`. `SiteMessage` shows a
+  toast with the closing toast's options, adds two layout rules to `toast.css` and no motion (R9,
+  R16). `motion.spec.ts` tabs out of the
   panel by a fixed count that the new panel breaks; fix the test as R16 says, not the panel. The
   page cross-fade is not built (dropped from 019), so nothing here assumes a route transition.
 - **020 must be merged first**: the account and feedback buttons are 020's `PendingButton`s and

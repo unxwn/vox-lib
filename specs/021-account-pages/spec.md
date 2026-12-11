@@ -107,6 +107,24 @@ Five further questions from the coverage scan, answered on the owner's behalf.
   panel within one screen at 1024 by 768; anything beyond that is a page in the library, not a row
   in the panel.
 
+### Session 2026-12-11, alignment with 018 and 019 round 2
+
+The specification was written against `feature/motion` before the owner's round 2 of 018 and 019
+went under it (`76a3ddd`). Checked against that code:
+
+- The message after closing a book is a toast now (Sonner, bottom centre, above the player's bar
+  when there is one, at the top while the full player is open on a wide screen; an icon, the
+  sentence, «Продовжити слухати» and «Сховати повідомлення»; it stays until dismissed; said by the
+  toast region). So «Ви вийшли» and «Сеанс завершився» are toasts in the same stack, with the same
+  look and behaviour, which is what "the place and shape of the message after closing a book"
+  means now (FR-036). Their way onward is a link and is drawn as a toast's link.
+- What a press of «Зберегти» says is a toast too, so 008's «Сеанс завершився. Увійдіть, щоб
+  зберігати книжки.» would stand in the same stack as the session-ended message, saying the same
+  thing twice. The session-ended message replaces it (FR-035, FR-036); every other saved-book
+  toast stays as 018 has it.
+- The banner's navigation links are pills. The avatar, its reserved box, the panel under it and
+  the phone drawer are unchanged by that, and so is everything this feature asks of them.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - The avatar opens the person's own corner (Priority: P1)
@@ -356,7 +374,8 @@ screen on the canvas.
 - A note whose chapter has gone: its moment is named as 016 names a gone chapter and leads to the
   book page without a chapter.
 - Both a session message and the closing message of a book would show: the newer replaces the
-  older; they never stack.
+  older; they never stack. The saved-book toast that says the session ended is replaced by the
+  session-ended message.
 - Forced colours, more contrast and reduced motion: every mark keeps its shape, chips keep a
   visible checked state, and nothing moves (019).
 - Scripts off: the account screens, the feedback form and the library views are not prerendered
@@ -519,9 +538,12 @@ screen on the canvas.
 - **FR-035**: When a request the page makes anyway (a personal read, a save, a recording address)
   finds that the session it had has ended without the person signing out, the site MUST show «Сеанс завершився. Увійдіть знову, щоб продовжити.» with «Увійти» (returning to the page
   that is open) and «Сховати повідомлення», announced politely once. Feature messages of 008, 012,
-  013 and 018 stay as they are.
+  013 and 018 stay as they are, except 008's «Сеанс завершився. Увійдіть, щоб зберігати книжки.»,
+  which this message replaces (FR-036).
 - **FR-036**: Both messages MUST take the place and shape of the message after closing a book (015,
-  018), MUST never stack with it or each other (the newest replaces the older), and MUST go when
+  018: a toast since 018's round 2, in the site's one toast stack), MUST never stack with it, with
+  each other or with the saved-book toast that says the session ended (the newest replaces the
+  older), and MUST go when
   dismissed, when a link is followed or when the person signs in; focus inside a message that goes
   MUST move to the page's main heading.
 
@@ -563,8 +585,8 @@ screen on the canvas.
   secondary links.
 - **State**: the single shape of an empty, error or signed-out region: mark kind, title, sentence,
   actions.
-- **Site message**: a short message about the session or the player, one at a time, above the bottom
-  of the screen.
+- **Site message**: a short message about the session or the player, shown as a toast, one at a
+  time, above the bottom of the screen (at its top while the full player is open on a wide screen).
 - **History entry across books**: an event of 012 with the book it belongs to.
 - **Notes of a book**: a book with the person's notes on it and the time of the newest change.
 
@@ -602,7 +624,8 @@ screen on the canvas.
 - Motion is 019's (the panel's and drawer's entrances, chip and button transitions); pending
   buttons, skeletons and reserved places are 020's. This feature adds no motion and no loading state
   of its own.
-- The message after closing a book (015, 018) is the shape and place the session messages take.
+- The message after closing a book (015, 018), a toast since 018's round 2, is the shape and place
+  the session messages take.
 - The listening history across books and the notes across books need the server to answer for all
   of a person's books at once, which it does not today; the plan states this gap.
 - Avatars carry no picture: there is no profile and no upload.
