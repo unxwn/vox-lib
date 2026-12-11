@@ -707,3 +707,113 @@ token. Where this phase and an earlier task or `contracts/ui.md` disagree, this 
   what differs. Update `contracts/ui.md` and `manual-verification.md` (add the swipe to the iOS
   and Android sections). Tick T052 to T063 and commit in coherent pieces, Conventional Commits,
   `fix(web): ...` / `feat(web): ...`.
+
+## Phase: review of round 2
+
+Review of `3bd2d5e..HEAD` (T052 to T063) against the boards in `.design/` and CLAUDE.md. Layout,
+badges, the counter, the skip sheet and the header match the boards; the findings below are what
+does not hold. Each was reproduced in a browser where it says so.
+
+- [ ] T064 [US4] Focus after the closing toast's × and Escape goes back to wherever it was before
+  the toast, not to the page's heading. `frontend/src/player/Player.tsx`: `dismissNotice` and the
+  `onHide` branch of `showClosingToast` call `focusMainHeading()` while focus is still inside the
+  toast. Sonner's list (`onBlur` in `node_modules/sonner/dist/index.mjs`) then sees focus leave and
+  focuses `lastFocusedElementRef`, the element that had focus when the toast was entered, which
+  overrides ours. Reproduced: close the book, focus the last footer link, Tab into the toast, Tab to
+  «Сховати повідомлення», Enter: focus ends on «Ліцензія шрифту Fixel», not on `#main h1`. The
+  «Продовжити слухати» path already handles this with a `blur()` first (the effect on
+  `focusBarPlay`); the × and Escape do not. The existing test (`player-close.spec.ts`, «is dismissed
+  by × and by Escape») passes only because it enters the toast from the heading, so Sonner's
+  refocus lands on the heading by coincidence. Do: one helper that leaves the toast and then
+  focuses, used by all three paths (blur the active element when it is inside `[data-sonner-toast]`,
+  then focus the target), and update the CLAUDE.md gotcha to say every path does it. Verify: extend
+  that test so the toast is entered from somewhere other than the heading, once by Tab from the last
+  footer link and once by Alt+T, then × by Enter and, separately, Escape; both must end on
+  `#main h1`. Run `player-close.spec.ts`.
+- [ ] T065 [US3] A toast in the expanded view lies over the dock it came from. At desktop widths the
+  view's cluster is centred and the stack is bottom centre, so «Додано до бібліотеки» covers part of
+  «Збережено», the word of «Крок» and most of «Закрити» for 4s (`toast-over-view-1440.png` shows it).
+  The item just pressed cannot be pressed again by its word, and a pointer resting on «Крок» or
+  «Закрити» is over the toast, which holds its timer, so it does not go while the pointer stays.
+  `save-toggle.spec.ts` works around it (it waits for the toast to go before axe, with a comment
+  that the toast lies over the dock) instead of failing on it. Do: while the view is open, put the
+  stack where it covers no control. From 60em the simplest is Sonner's own `position="top-center"`
+  while `html[data-player-open]` is set (read it in `frontend/src/components/Notifications.tsx`
+  with `useSyncExternalStore` over a `MutationObserver` on that attribute, or from the player's
+  context), and `bottom-center` otherwise; check it clears the top left «Згорнути» and the cover at
+  1024×768, 1440×900 and 2560×1440. On a phone keep it at the bottom only if it clears the dock
+  (it does at 390×844, where it lies over the panel). Verify: in `save-toggle.spec.ts`, with the
+  view open at 1024, 1440, 2560 and 390, press the dock's «Зберегти» and assert the toast's box
+  intersects neither `.player-dock` nor `.player__near` nor `button.player__collapse`; then remove
+  the «wait for the toast to go» step before the expanded axe run, so axe runs with the toast up.
+  Run `save-toggle.spec.ts` and `player-close.spec.ts`.
+- [ ] T066 [US1] The swipe's `touch-action: none` costs more than the swipe needs, and it leaves
+  state behind. `frontend/src/styles/player.css` gives `.player__collapse`, `.player__art`,
+  `.player__heading` and `.player__byline` `touch-action: none`, which also forbids pinch zoom from
+  those areas (a person zooming the cover or the title gets nothing) and native scrolling from them:
+  reproduced at 360×640, where the view scrolls by 20px, an upward drag on the heading leaves
+  `scrollTop` at 0 while one on the dock scrolls it. Once the view is scrolled the swipe is off
+  (`scrollTop > 0` in `useSwipeToCollapse.ts`) and those areas still cannot scroll it back, so they
+  are dead to a finger. In `frontend/src/player/useSwipeToCollapse.ts`, `onDown` writes
+  `transition: none` inline even for a tap and nothing ever clears it (reproduced: the view keeps
+  `style="transition: none;"`), which will silently cancel any transition 019 puts on the view; and
+  the spring's `setTimeout(settle, 220)` is never cleared, so a second drag started within 220ms is
+  reset mid-drag by the first one's timer. Do: `touch-action: pan-down pinch-zoom` on those four
+  (MDN: `pan-down` is a finger moving up, so a finger moving down is still left to the script), and
+  only while the scroller is at its top: toggle a `data-scrolled` attribute on `.player__view` from
+  a passive `scroll` listener on the scroller and scope the rule with
+  `.player__view:not([data-scrolled])`. `settle()` sets `transition` and `transform` to `''`; keep
+  the spring's timer id and clear it in `onDown` and in the effect's cleanup. Verify, in
+  `player-swipe.spec.ts`: at 360×640 an upward drag starting on the heading scrolls the scroller;
+  a two finger touch on the cover (two `touchPoints`) moving down does not fold the view; after a
+  tap on the cover `.player__view` has no `style` attribute; two short drags 100ms apart both spring
+  back with the view at `transform: none`. The existing swipe tests still pass.
+- [ ] T067 [US1] More of the cover's colour behind the expanded view, without lowering a floor (the
+  owner's question on T053). Today the stage is one flat box at `--player-scrim` 52% with a soft
+  edge, and the yellow cover's slider (`--action` over a bright yellow backdrop) is what forced it
+  up from the design's 28%. Only the slider and the muted text need a dark ground; the transport
+  icons and the play disc are near white and clear 3:1 over every fixture cover at 28%. So make the
+  shade strong only under what needs it, and light everywhere else in the stage:
+  1. `frontend/src/styles/tokens.css`: `--player-scrim` back to the design's `rgb(7 13 34 / 28%)`,
+     and a new `--player-scrim-text` (start at `rgb(7 13 34 / 72%)`) for a local shade.
+  2. `frontend/src/styles/player.css`: the stage keeps `--player-scrim` as now. The rows that carry
+     text or a slider get the local shade, drawn as a soft plate that fades rather than a box:
+     `.player__heading`, `.player__byline`, `.player__status--view`, `.player__position` (the slider
+     and `.player__times`) and `.volume--view` (its slider and percentage), each with
+     `background-color: var(--player-scrim-text)`, a radius and
+     `box-shadow: 0 0 var(--space-3) var(--space-2) var(--player-scrim-text)`. The transport row and
+     the outlined «Згорнути» pill stay on the light stage shade. No `background-image` and no
+     `z-index: -1` on these (the axe gotchas in CLAUDE.md), and nothing on `.player` itself.
+  3. Lower `--player-scrim-text` to the least value at which `player-contrast.spec.ts` passes all
+     six runs (three covers, desktop and phone) with at least 0.05 to spare on every pair, and write
+     the measured worst margins into the token's comment as the current one does. If the slider
+     still binds above 80%, give `.player__position` alone the stronger value and keep the rest
+     lower; never lower a floor and never shrink what the spec measures.
+  4. Prove the colour: add to `player-contrast.spec.ts` a second bare patch inside the stage, at
+     the transport row's height midway between the stage's left edge and the previous-chapter
+     button, which must keep the fixture's hue (the same channel rules as the outer patch) and be
+     at least a fixed share of the outer patch's luminance. Measure the share at today's 52% and at
+     the new values, and set the floor between them so that it fails at 52%; record both figures
+     in the spec's comment.
+  Verify: `player-contrast.spec.ts` green; screenshot the view at 1440×900 and 390×844 with the
+  real cover and with the yellow fixture, before and after, and look at them side by side with
+  `Player018.dc.html`: colour must show between the rows of the stage and the rows must not read
+  as separate boxes. Run `player-layout.spec.ts` and `contrast.spec.ts` for the axe incompletes.
+- [ ] T068 Leftovers of the old layout. `frontend/src/styles/tokens.css` still defines
+  `--player-panel` and `--player-panel-wide`, which nothing reads since the three-column rules went
+  (T052); remove them. The cover's `sizes` in `frontend/src/player/Player.tsx`
+  (`(min-width: 80em) 28rem, 16.5rem`) describes the old cover; it is now `--player-cluster-art`
+  wide (150px at 1024, 220px at 1440, 340px at 2560), so the browser fetches a larger source than
+  it draws at every desktop width. Write `sizes` from the same two lines as the token
+  (`(min-width: 60em) min(16.83vw - 1.39rem, 10.71vw + 4.11rem), 16.5rem`, or what the phone
+  cover's real width is), and check with `currentSrc` at 1024, 1440 and 2560 that the chosen source
+  is the smallest that covers the drawn width at DPR 1 and 2. Verify: `node
+  frontend/scripts/check-design-tokens.mjs` passes and `pnpm build` passes.
+- [ ] T069 After T064 to T068: restart `pnpm dev` (CLAUDE.md: wait for the API, then warm the web
+  server), run `player-close`, `save-toggle`, `player-swipe`, `player-contrast`, `player-layout`,
+  `player-one-screen`, `contrast` and `target-size` specs, then the full browser suite once
+  (`pnpm --filter frontend test:a11y`), the unit tests and the CI checks (`pnpm format:check`
+  fails only on `.design/`, which is expected). Screenshot the expanded view at 390×844, 1024×768,
+  1440×900 and 2560×1440 with a saved toast up, and open each. Update `contracts/ui.md` for the
+  toast's place in the view and the local shade, and the CLAUDE.md gotcha for T064. Tick T064 to
+  T068 and commit in coherent pieces, Conventional Commits, `fix(web): ...`.
