@@ -324,7 +324,7 @@ off 016's arrival is unchanged.
 
 ### Tests first
 
-- [ ] T029 [US4] In `frontend/tests/a11y/player-settings.spec.ts` (the describe opted in by T007)
+- [x] T029 [US4] In `frontend/tests/a11y/player-settings.spec.ts` (the describe opted in by T007)
   and in `motion.spec.ts`: one press of «Вперед на 10 секунд» shows «+10» whose `opacity` is 1 at
   300 ms (read by `getAnimations()[0].currentTime` and computed style) and whose animation's
   duration is 1000 ms; three presses within 600 ms show «+10», «+20», «+30» in turn and never two
@@ -336,7 +336,7 @@ off 016's arrival is unchanged.
 
 ### Implementation
 
-- [ ] T030 [US4] In `frontend/src/player/SkipButton.tsx` keep `presses` as the key and add `total`
+- [x] T030 [US4] In `frontend/src/player/SkipButton.tsx` keep `presses` as the key and add `total`
   per data-model.md section 5; `press()` adds `seconds` to `total` when a confirmation is showing
   and starts from `seconds` otherwise; `onAnimationEnd` sets `total` to null; the text is `+${total}`
   or `−${total}` (U+2212). Update the doc comment (019 FR-021, FR-022, clarification 3). In

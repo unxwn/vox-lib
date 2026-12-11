@@ -859,3 +859,104 @@ test.describe('the history', () => {
     expect(light === null || (light.state === 'paused' && light.time === 0)).toBe(true)
   })
 })
+
+// --- The skip confirmation (019 FR-021, FR-022) ------------------------------
+
+const SKIP_KEY = 'voxlib.skipIntervals'
+
+test.describe('the skip confirmation', () => {
+  test.use({ viewport: { width: 1440, height: 900 } })
+
+  async function atTheBar(page: Page, back = 10, forward = 10) {
+    await openBook(page)
+    await page.evaluate(
+      ([key, value]) => localStorage.setItem(key, value),
+      [SKIP_KEY, JSON.stringify({ back, forward })],
+    )
+    await startAtTheBar(page)
+    await expect(
+      player(page).getByRole('button', { name: `Вперед на ${forward} секунд` }),
+    ).toBeVisible()
+  }
+
+  function skipButton(page: Page, name: string) {
+    return player(page).getByRole('button', { name, exact: true })
+  }
+
+  /** What the button's confirmations say right now, read in one go. */
+  function said(button: Locator) {
+    return button
+      .locator('xpath=..')
+      .locator('.skip__confirm')
+      .evaluateAll((nodes) => nodes.map((node) => node.textContent))
+  }
+
+  test('one press stays readable for a second, and then goes', async ({ page }) => {
+    await atTheBar(page)
+    const forward = skipButton(page, 'Вперед на 10 секунд')
+    const confirm = forward.locator('xpath=..').locator('.skip__confirm')
+
+    await forward.click()
+    await expect(confirm).toHaveText('+10')
+
+    const seen = await confirm.evaluate((node) => {
+      const animation = node.getAnimations()[0]!
+
+      animation.pause()
+      animation.currentTime = 300
+
+      return {
+        opacity: getComputedStyle(node).opacity,
+        duration: Number(animation.effect!.getTiming().duration),
+      }
+    })
+
+    expect(seen.opacity).toBe('1')
+    expect(seen.duration).toBe(1000)
+
+    await confirm.evaluate((node) => node.getAnimations()[0]!.play())
+    await expect(confirm).toHaveCount(0)
+
+    // After it has gone a press starts from its own interval again.
+    await forward.click()
+    await expect(confirm).toHaveText('+10')
+  })
+
+  test('presses that follow one another add up, one confirmation at a time', async ({ page }) => {
+    await atTheBar(page)
+    const forward = skipButton(page, 'Вперед на 10 секунд')
+    const back = skipButton(page, 'Назад на 10 секунд')
+
+    await forward.click()
+    expect(await said(forward)).toEqual(['+10'])
+    await forward.click()
+    expect(await said(forward)).toEqual(['+20'])
+    await back.click()
+    // The other button has its own run.
+    expect(await said(back)).toEqual(['−10'])
+    await forward.click()
+    expect(await said(forward)).toEqual(['+30'])
+  })
+
+  test('the sum follows the interval the skip step has been given', async ({ page }) => {
+    await atTheBar(page, 10, 30)
+    const forward = skipButton(page, 'Вперед на 30 секунд')
+
+    await forward.click()
+    await forward.click()
+    expect(await said(forward)).toEqual(['+60'])
+  })
+
+  for (const mode of ['forced-colors', 'more-contrast'] as const) {
+    test(`adds nothing under ${mode}`, async ({ page }) => {
+      await atTheBar(page)
+      await motionOff(page, mode)
+
+      const forward = skipButton(page, 'Вперед на 10 секунд')
+
+      await forward.click()
+      await forward.click()
+      expect(await said(forward)).toEqual([])
+    })
+  }
+})

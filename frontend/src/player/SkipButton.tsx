@@ -7,9 +7,12 @@ import { useMotionAllowed } from '../motion/motion'
  * text, named for that interval (006 ui §9, FR-021, FR-028).
  *
  * Each press on the page, by pointer, touch or keyboard, shows a «−N» or «+N»
- * that rises from the button and fades (FR-022). It is keyed on a press
- * counter, so a new press remounts it and restarts the animation rather than
- * stacking a second one, and it is removed when its animation ends. It is
+ * that rises from the button and fades over about a second, long enough to
+ * read (FR-022; 019 FR-021). It is keyed on a press counter, so a new press
+ * remounts it and restarts the animation rather than stacking a second one,
+ * and it is removed when its animation ends. A press while it shows adds to it:
+ * three quick presses of ten seconds read «+30», the sum of what was skipped,
+ * and the sum starts over once the confirmation has gone (019 FR-022). It is
  * `aria-hidden`, because the button's name already says what happened
  * (FR-023), and where motion is off (reduced motion, forced colours or more
  * contrast, 019 FR-001) it is not rendered at all, rather than rendered and
@@ -34,17 +37,25 @@ export function SkipButton({
   className?: string
 }) {
   const motionAllowed = useMotionAllowed()
+  // The key: a new press restarts the animation instead of stacking a second.
   const [presses, setPresses] = useState(0)
-  const [confirming, setConfirming] = useState(false)
+  // What the confirmation says it has skipped in this run; null while nothing shows.
+  const [total, setTotal] = useState<number | null>(null)
 
   const back = direction === 'back'
   const name = back ? `Назад на ${seconds} секунд` : `Вперед на ${seconds} секунд`
   // U+2212, the minus sign, not a hyphen.
-  const confirmation = back ? `−${seconds}` : `+${seconds}`
+  const confirmation = total === null ? '' : back ? `−${total}` : `+${total}`
 
+  // A press while the confirmation shows adds what it skipped to the run's sum,
+  // and one after it has gone starts from its own interval (019 FR-022). The
+  // interval is the button's at the press: the step can change between presses.
   function press() {
     setPresses((count) => count + 1)
-    setConfirming(true)
+    // Not kept while motion is off, where nothing is drawn and nothing would end it.
+    if (motionAllowed) {
+      setTotal((sum) => (sum === null ? seconds : sum + seconds))
+    }
     onSkip()
   }
 
@@ -59,12 +70,12 @@ export function SkipButton({
           className="player__icon"
         />
       </button>
-      {confirming && motionAllowed && (
+      {total !== null && motionAllowed && (
         <span
           key={presses}
           className="skip__confirm"
           aria-hidden="true"
-          onAnimationEnd={() => setConfirming(false)}
+          onAnimationEnd={() => setTotal(null)}
         >
           {confirmation}
         </span>
