@@ -318,7 +318,13 @@ test.describe('the player region', () => {
       const small = await page.evaluate(
         ({ region, selector, minimum }) =>
           [...document.querySelector(region)!.querySelectorAll(selector)]
-            .map((element) => ({ element, box: element.getBoundingClientRect() }))
+            // «Свій час»'s field is sized to its digits and sits in a label that is
+            // the whole bordered box: a press anywhere in the box focuses it, so the
+            // box is the target (018 R13).
+            .map((element) => ({
+              element,
+              box: (element.closest('.timer-custom__field') ?? element).getBoundingClientRect(),
+            }))
             // Not drawn: the bar's controls while the view is open (018 FR-001).
             .filter(({ box }) => box.width > 0 || box.height > 0)
             // The dock's reset badges are the one exception (018 FR-019): 24 by

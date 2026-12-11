@@ -1,7 +1,7 @@
 import { useId, useRef, useState } from 'react'
 import { InfoIcon, SpeedIcon } from '../components/icons'
 import { DockSlot } from './DockItem'
-import { ChoiceChip, PlayerSheet } from './PlayerSheet'
+import { ChoiceChip, openedByOf, PlayerSheet, type SheetOpening } from './PlayerSheet'
 import { DEFAULT_RATE, PLAYBACK_RATES, rateLabel } from './playbackRate'
 import { usePlayer } from './usePlayer'
 
@@ -18,7 +18,7 @@ import { usePlayer } from './usePlayer'
  */
 export function SpeedControl({ variant }: { variant: 'dock' | 'bar' }) {
   const { state, setRate, announce } = usePlayer()
-  const [open, setOpen] = useState(false)
+  const [opening, setOpening] = useState<SheetOpening | null>(null)
   const opener = useRef<HTMLButtonElement>(null)
   const label = rateLabel(state.rate)
   const name = `Швидкість: ${label}`
@@ -33,8 +33,8 @@ export function SpeedControl({ variant }: { variant: 'dock' | 'bar' }) {
           name={name}
           on={state.rate !== 1}
           opens
-          expanded={open}
-          onClick={() => setOpen(true)}
+          expanded={opening !== null}
+          onClick={(event) => setOpening(openedByOf(event))}
           reset={
             state.rate === DEFAULT_RATE
               ? undefined
@@ -58,24 +58,28 @@ export function SpeedControl({ variant }: { variant: 'dock' | 'bar' }) {
           className="player__pill player__rate player__wide-only"
           aria-label={name}
           aria-haspopup="dialog"
-          aria-expanded={open}
-          onClick={() => setOpen(true)}
+          aria-expanded={opening !== null}
+          onClick={(event) => setOpening(openedByOf(event))}
         >
           <SpeedIcon size={22} className="player__icon" />
           {label}
         </button>
       )}
 
-      {open && <SpeedSheet opener={opener} onClose={() => setOpen(false)} />}
+      {opening !== null && (
+        <SpeedSheet opener={opener} openedBy={opening} onClose={() => setOpening(null)} />
+      )}
     </>
   )
 }
 
 function SpeedSheet({
   opener,
+  openedBy,
   onClose,
 }: {
   opener: React.RefObject<HTMLElement | null>
+  openedBy: SheetOpening
   onClose: () => void
 }) {
   const { state, setRate } = usePlayer()
@@ -88,6 +92,7 @@ function SpeedSheet({
       opener={opener}
       onClose={onClose}
       initialFocus={checked}
+      openedBy={openedBy}
       className="speed-sheet"
     >
       <fieldset className="sheet__group">

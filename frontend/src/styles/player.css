@@ -1731,56 +1731,73 @@
   background-color: var(--surface-sunk);
 }
 
+/*
+ * The bordered box: one label around the digits and «хв», centred in it as one
+ * unit (018 R13). The input is sized to its digits and has no box of its own;
+ * the ring and the invalid border are the box's, so they show round both.
+ */
 .timer-custom__field {
-  position: relative;
-  flex: 1 1 auto;
-  min-width: 4.5rem;
-}
-
-.timer-custom__input {
   box-sizing: border-box;
-  display: block;
-  width: 100%;
+  display: flex;
+  flex: 1 1 auto;
+  align-items: baseline;
+  justify-content: center;
+  gap: var(--space-1);
+  min-width: 4.5rem;
   min-height: var(--target-min);
-  padding: 0 2.25rem 0 var(--space-2);
+  padding: 0 var(--space-2);
   color: var(--text);
-  font: inherit;
-  font-size: var(--text-base);
-  font-variant-numeric: tabular-nums;
-  text-align: end;
   background-color: var(--surface-sunk);
   border: 1px solid var(--border-control);
   border-radius: 0.875rem;
+  cursor: text;
 }
 
-.timer-custom__input:focus-visible {
+.timer-custom__field:has(.timer-custom__input:focus-visible) {
   outline: var(--focus-width) solid var(--focus);
   outline-offset: var(--focus-offset);
 }
 
-.timer-custom__input[aria-invalid='true'] {
+.timer-custom__field:has(.timer-custom__input[aria-invalid='true']) {
   border-color: var(--danger);
 }
 
-/* The unit is drawn inside the field's box and is not part of what is typed. */
-.timer-custom__unit {
-  position: absolute;
-  top: 50%;
-  right: var(--space-3);
-  color: var(--text-muted);
-  font-size: var(--text-sm);
-  pointer-events: none;
-  transform: translateY(-50%);
+.timer-custom__input {
+  box-sizing: content-box;
+  align-self: center;
+  width: auto;
+  min-width: 0;
+  padding: 0;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-lg);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  background-color: transparent;
+  border: 0;
+  /* The digits are what sizes the box, where the browser can (Chromium); `size`
+     is the width elsewhere. */
+  field-sizing: content;
 }
 
+/* The ring is the box's, so the field itself draws none: transparent, not
+   removed, which is what forced colours then still shows (FR-011). */
+.timer-custom__input:focus-visible {
+  outline-color: transparent;
+}
+
+.timer-custom__unit {
+  align-self: center;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+/* Only drawn while the value is out of range, and then it is the field's
+   description. */
 .timer-custom__readout {
   margin: var(--space-2) 0 0;
-  color: var(--text-muted);
-  font-size: var(--text-sm);
-}
-
-.timer-custom__readout--invalid {
   color: var(--danger);
+  font-size: var(--text-sm);
 }
 
 @media (max-width: 23.75em) {

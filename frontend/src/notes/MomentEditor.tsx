@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
 import type { BookDetail, Chapter } from '../api/catalogue'
 import { PlaySmallIcon } from '../components/icons'
-import { PlayerSheet } from '../player/PlayerSheet'
+import { PlayerSheet, type SheetOpening } from '../player/PlayerSheet'
 import { clockTime, positionInWords } from '../player/timeInWords'
 import { usePlayer } from '../player/usePlayer'
 import {
@@ -49,6 +49,7 @@ export function MomentEditor({
   chapters = book.chapters,
   initial,
   opener,
+  openedBy,
   onDone,
   onCancel,
 }: {
@@ -58,6 +59,8 @@ export function MomentEditor({
   initial: Moment
   /** The moment button that opened this, which gets focus back. */
   opener: RefObject<HTMLElement | null>
+  /** How the moment button was pressed (018 FR-025). */
+  openedBy: SheetOpening
   onDone: (moment: Moment) => void
   onCancel: () => void
 }) {
@@ -207,6 +210,7 @@ export function MomentEditor({
       opener={opener}
       onClose={onCancel}
       initialFocus={slider}
+      openedBy={openedBy}
       className="moment-editor"
       room={EDITOR_ROOM}
     >
