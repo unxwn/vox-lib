@@ -326,3 +326,23 @@ a {
   ):active:not([aria-disabled='true']) {
   scale: var(--press-scale);
 }
+
+/* --- The page cross-fade (019 FR-026 to FR-028, R12) ---------------------- */
+
+/*
+ * React names the page column `page` for the transition, so only it is captured:
+ * the banner, the footer and the player stay live and never fade. The group must
+ * not morph between pages of different heights, so it does not animate at all;
+ * the old and the new page cross-fade in place, on the tokens' duration, which
+ * the off switch makes zero. The live page is under the pseudo-elements, so a
+ * press during the fade reaches it.
+ */
+::view-transition-group(page) {
+  animation: none;
+}
+
+::view-transition-old(page),
+::view-transition-new(page) {
+  animation-duration: var(--duration-page);
+  animation-timing-function: var(--ease-state);
+}

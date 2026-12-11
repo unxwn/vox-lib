@@ -400,7 +400,7 @@ off 016's arrival is unchanged.
 
 ### Tests first
 
-- [ ] T036 [US6] In `motion.spec.ts`, describe "pages": (a) from the catalogue follow a book's
+- [x] T036 [US6] In `motion.spec.ts`, describe "pages": (a) from the catalogue follow a book's
   link: during the navigation `document.getAnimations()` contains animations whose
   `effect.pseudoElement` starts with `::view-transition` and names `page`, none naming `root`; the
   header, the footer and the player have no `view-transition-name`; after they finish, focus and
@@ -413,17 +413,17 @@ off 016's arrival is unchanged.
 
 ### Implementation
 
-- [ ] T037 [US6] In `frontend/src/root.tsx` wrap the page column inside `<main>` in React's
+- [x] T037 [US6] In `frontend/src/root.tsx` wrap the page column inside `<main>` in React's
   `<ViewTransition name="page" update={pageChanged ? 'page' : 'none'}>` per data-model.md section 7,
   with `shownPath` a ref assigned in a `useLayoutEffect` on `pathname`, and a comment: why React's
   component and not the router's deprecated `viewTransition` (research R12), why the ref is read in
   render, and that the banner, the footer and the player are outside on purpose (FR-026)
-- [ ] T038 [US6] In `frontend/src/styles/base.css` add `::view-transition-group(page) { animation:
+- [x] T038 [US6] In `frontend/src/styles/base.css` add `::view-transition-group(page) { animation:
   none; }` and, for `::view-transition-old(page)` and `::view-transition-new(page)`,
   `animation-duration: var(--duration-page)` and `animation-timing-function: var(--ease-state)`,
   with a comment (the group must not morph between pages of different heights; the tokens' switch
   makes the fade instant). T036 passes
-- [ ] T039 [US6] The gate (FR-028, SC-009, research R12): with a script in the scratch directory
+- [x] T039 [US6] The gate (FR-028, SC-009, research R12): with a script in the scratch directory
   (not committed) using Playwright with motion on, a cold cache (new context each run) and 10 runs
   each, measure the time from the click on a catalogue card to the book page's heading being
   focused, and from the book page to an author page, with the boundary and with it removed. Record

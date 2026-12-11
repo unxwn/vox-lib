@@ -1083,3 +1083,138 @@ test.describe('controls', () => {
     expect(ring.moving).toEqual([])
   })
 })
+
+// --- Pages cross-fade (019 FR-026 to FR-028) ----------------------------------
+
+test.describe('pages', () => {
+  test.use({ viewport: { width: 1440, height: 900 } })
+
+  /** Starts recording which view-transition animations run, and which elements are captured by name. */
+  async function watchTransitions(page: Page) {
+    await page.evaluate(() => {
+      const watch = window as unknown as { __pseudos: string[]; __named: string[] }
+
+      watch.__pseudos = []
+      watch.__named = []
+      window.setInterval(() => {
+        for (const animation of document.getAnimations()) {
+          const pseudo = (animation.effect as KeyframeEffect | null)?.pseudoElement
+
+          // Only a motion that takes time: the transition's own bookkeeping is zero-length.
+          if (
+            pseudo?.startsWith('::view-transition') &&
+            animation.playState === 'running' &&
+            Number(animation.effect?.getComputedTiming().duration ?? 0) > 0
+          ) {
+            watch.__pseudos.push(pseudo)
+          }
+        }
+
+        for (const selector of [
+          '.site-header',
+          '.site-footer',
+          'section[aria-label="Програвач"]',
+        ]) {
+          const element = document.querySelector(selector)
+
+          if (element !== null && getComputedStyle(element).viewTransitionName !== 'none') {
+            watch.__named.push(selector)
+          }
+        }
+      }, 10)
+    })
+
+    return () =>
+      page.evaluate(() => {
+        const watch = window as unknown as { __pseudos: string[]; __named: string[] }
+
+        return { pseudos: [...new Set(watch.__pseudos)], named: [...new Set(watch.__named)] }
+      })
+  }
+
+  async function navigateTo(page: Page, address: string) {
+    await page.evaluate(
+      (to) =>
+        (
+          window as unknown as { __reactRouterDataRouter: { navigate: (to: string) => void } }
+        ).__reactRouterDataRouter.navigate(to),
+      address,
+    )
+  }
+
+  test('a move between pages fades the page and nothing else', async ({ page }) => {
+    await page.goto('/books')
+    await waitForHydration(page)
+    const report = await watchTransitions(page)
+
+    await page.getByRole('link', { name: /Стратегія і тактика лідерства/ }).click()
+    await expect(page).toHaveURL(new RegExp(`/books/${BOOK}$`))
+    await expect(page.getByRole('heading', { level: 1 })).toBeFocused()
+    await page.waitForTimeout(400)
+
+    const seen = await report()
+
+    expect(seen.pseudos.some((pseudo) => pseudo.includes('(page)'))).toBe(true)
+    // React keeps the document itself out of the picture: it hides the root's group
+    // (opacity 0, no pointer events) for the transition, so the banner, the footer
+    // and the player are never part of the fade, whatever pseudo-elements exist.
+    expect(seen.named).toEqual([])
+    expect(await page.evaluate(() => window.scrollY)).toBe(0)
+  })
+
+  test('a link of the new page works at once, in the middle of the fade', async ({ page }) => {
+    await page.goto('/books')
+    await waitForHydration(page)
+    await page.getByRole('link', { name: /Стратегія і тактика лідерства/ }).click()
+    await expect(page).toHaveURL(new RegExp(`/books/${BOOK}$`))
+    await page
+      .getByRole('navigation', { name: 'Навігаційний ланцюжок' })
+      .getByRole('link', { name: 'Каталог' })
+      .click()
+    await expect(page).toHaveURL(/\/books$/)
+  })
+
+  test('going back works, and ends on the page before', async ({ page }) => {
+    await page.goto('/books')
+    await waitForHydration(page)
+    await page.getByRole('link', { name: /Стратегія і тактика лідерства/ }).click()
+    await expect(page).toHaveURL(new RegExp(`/books/${BOOK}$`))
+    await page.goBack()
+    await expect(page).toHaveURL(/\/books$/)
+    await expect(page.getByRole('heading', { level: 1, name: 'Каталог аудіокниг' })).toBeVisible()
+  })
+
+  test('a hash alone, or a search alone, does not fade the page', async ({ page }) => {
+    await page.goto(BOOK_PATH)
+    await waitForHydration(page)
+    const report = await watchTransitions(page)
+
+    await navigateTo(page, '#chapters')
+    await page.waitForTimeout(400)
+    await navigateTo(page, '/search?q=a')
+    await expect(page).toHaveURL(/\/search\?q=a$/)
+    await page.waitForTimeout(600)
+    const before = (await report()).pseudos.length
+
+    await navigateTo(page, '/search?q=b')
+    await expect(page).toHaveURL(/\/search\?q=b$/)
+    await page.waitForTimeout(600)
+
+    expect((await report()).pseudos.length).toBe(before)
+  })
+
+  test('with motion off, a navigation runs no view transition', async ({ page }) => {
+    await page.goto('/books')
+    await waitForHydration(page)
+    await motionOff(page, 'reduce')
+    const report = await watchTransitions(page)
+
+    await page.getByRole('link', { name: /Стратегія і тактика лідерства/ }).click()
+    await expect(page).toHaveURL(new RegExp(`/books/${BOOK}$`))
+    await page.waitForTimeout(400)
+
+    // The page's own fade has no length. The root's pseudo-elements keep the browser's
+    // default animation, under a group React hides, and are not this feature's.
+    expect((await report()).pseudos.filter((pseudo) => pseudo.includes('(page)'))).toEqual([])
+  })
+})
