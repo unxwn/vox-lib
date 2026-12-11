@@ -714,7 +714,7 @@ Review of `3bd2d5e..HEAD` (T052 to T063) against the boards in `.design/` and CL
 badges, the counter, the skip sheet and the header match the boards; the findings below are what
 does not hold. Each was reproduced in a browser where it says so.
 
-- [ ] T064 [US4] Focus after the closing toast's × and Escape goes back to wherever it was before
+- [x] T064 [US4] Focus after the closing toast's × and Escape goes back to wherever it was before
   the toast, not to the page's heading. `frontend/src/player/Player.tsx`: `dismissNotice` and the
   `onHide` branch of `showClosingToast` call `focusMainHeading()` while focus is still inside the
   toast. Sonner's list (`onBlur` in `node_modules/sonner/dist/index.mjs`) then sees focus leave and
@@ -730,7 +730,7 @@ does not hold. Each was reproduced in a browser where it says so.
   that test so the toast is entered from somewhere other than the heading, once by Tab from the last
   footer link and once by Alt+T, then × by Enter and, separately, Escape; both must end on
   `#main h1`. Run `player-close.spec.ts`.
-- [ ] T065 [US3] A toast in the expanded view lies over the dock it came from. At desktop widths the
+- [x] T065 [US3] A toast in the expanded view lies over the dock it came from. At desktop widths the
   view's cluster is centred and the stack is bottom centre, so «Додано до бібліотеки» covers part of
   «Збережено», the word of «Крок» and most of «Закрити» for 4s (`toast-over-view-1440.png` shows it).
   The item just pressed cannot be pressed again by its word, and a pointer resting on «Крок» or
@@ -747,7 +747,7 @@ does not hold. Each was reproduced in a browser where it says so.
   intersects neither `.player-dock` nor `.player__near` nor `button.player__collapse`; then remove
   the «wait for the toast to go» step before the expanded axe run, so axe runs with the toast up.
   Run `save-toggle.spec.ts` and `player-close.spec.ts`.
-- [ ] T066 [US1] The swipe's `touch-action: none` costs more than the swipe needs, and it leaves
+- [x] T066 [US1] The swipe's `touch-action: none` costs more than the swipe needs, and it leaves
   state behind. `frontend/src/styles/player.css` gives `.player__collapse`, `.player__art`,
   `.player__heading` and `.player__byline` `touch-action: none`, which also forbids pinch zoom from
   those areas (a person zooming the cover or the title gets nothing) and native scrolling from them:
@@ -768,7 +768,7 @@ does not hold. Each was reproduced in a browser where it says so.
   a two finger touch on the cover (two `touchPoints`) moving down does not fold the view; after a
   tap on the cover `.player__view` has no `style` attribute; two short drags 100ms apart both spring
   back with the view at `transform: none`. The existing swipe tests still pass.
-- [ ] T067 [US1] More of the cover's colour behind the expanded view, without lowering a floor (the
+- [x] T067 [US1] More of the cover's colour behind the expanded view, without lowering a floor (the
   owner's question on T053). Today the stage is one flat box at `--player-scrim` 52% with a soft
   edge, and the yellow cover's slider (`--action` over a bright yellow backdrop) is what forced it
   up from the design's 28%. Only the slider and the muted text need a dark ground; the transport
@@ -799,7 +799,7 @@ does not hold. Each was reproduced in a browser where it says so.
   real cover and with the yellow fixture, before and after, and look at them side by side with
   `Player018.dc.html`: colour must show between the rows of the stage and the rows must not read
   as separate boxes. Run `player-layout.spec.ts` and `contrast.spec.ts` for the axe incompletes.
-- [ ] T068 Leftovers of the old layout. `frontend/src/styles/tokens.css` still defines
+- [x] T068 Leftovers of the old layout. `frontend/src/styles/tokens.css` still defines
   `--player-panel` and `--player-panel-wide`, which nothing reads since the three-column rules went
   (T052); remove them. The cover's `sizes` in `frontend/src/player/Player.tsx`
   (`(min-width: 80em) 28rem, 16.5rem`) describes the old cover; it is now `--player-cluster-art`
@@ -809,7 +809,7 @@ does not hold. Each was reproduced in a browser where it says so.
   cover's real width is), and check with `currentSrc` at 1024, 1440 and 2560 that the chosen source
   is the smallest that covers the drawn width at DPR 1 and 2. Verify: `node
   frontend/scripts/check-design-tokens.mjs` passes and `pnpm build` passes.
-- [ ] T069 After T064 to T068: restart `pnpm dev` (CLAUDE.md: wait for the API, then warm the web
+- [x] T069 After T064 to T068: restart `pnpm dev` (CLAUDE.md: wait for the API, then warm the web
   server), run `player-close`, `save-toggle`, `player-swipe`, `player-contrast`, `player-layout`,
   `player-one-screen`, `contrast` and `target-size` specs, then the full browser suite once
   (`pnpm --filter frontend test:a11y`), the unit tests and the CI checks (`pnpm format:check`
