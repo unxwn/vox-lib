@@ -122,7 +122,8 @@ function toggle(page: Page) {
 }
 
 function collapse(page: Page) {
-  return player(page).getByRole('button', { name: 'Згорнути програвач', exact: true })
+  // The name is shared by three controls since 018 round 2; this is the one at the top left.
+  return player(page).locator('button.player__collapse')
 }
 
 function view(page: Page) {

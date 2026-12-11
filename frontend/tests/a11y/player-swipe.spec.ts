@@ -98,6 +98,8 @@ test.describe('a swipe down folds the view on a phone', () => {
 
   test.use({
     storageState: STATE,
+    // The suite's default is motion off (019 R13); the swipe follows the finger only with it on.
+    reducedMotion: 'no-preference',
     viewport: { width: 390, height: 844 },
     hasTouch: true,
     isMobile: true,
