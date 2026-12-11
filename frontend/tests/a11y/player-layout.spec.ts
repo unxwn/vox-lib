@@ -306,6 +306,8 @@ test.describe('the player region', () => {
         ({ region, selector, minimum }) =>
           [...document.querySelector(region)!.querySelectorAll(selector)]
             .map((element) => ({ element, box: element.getBoundingClientRect() }))
+            // Not drawn: the bar's controls while the view is open (018 FR-001).
+            .filter(({ box }) => box.width > 0 || box.height > 0)
             .filter(({ box }) => box.width < minimum || box.height < minimum)
             .map(
               ({ element, box }) =>
@@ -358,7 +360,8 @@ test.describe('the player region', () => {
         const button = buttons.nth(index)
         const icon = button.locator('svg')
 
-        if ((await icon.count()) === 0) {
+        // Not drawn: the bar's own while the view is open (018 FR-001).
+        if ((await icon.count()) === 0 || !(await button.isVisible())) {
           continue
         }
 
@@ -449,14 +452,16 @@ test.describe('the player region', () => {
     })
   }
 
-  // SC-001, as 015 clarification 1 amends it: the dock is equal items with
-  // whole words at every width the site is designed for, whatever its items
-  // say, in one row from 40em and in rows of three below it. Measured with the
-  // timer's longest word and again with the book saved, whose «Збережено» is
-  // the widest word the row ever holds.
-  for (const width of [320, 390, 768, 1024, 1440]) {
+  // SC-001, as 015 clarification 1 and 018 R6 amend it: the dock is equal items
+  // with whole words at every width the site is designed for, whatever its items
+  // say, in one row where the controls' column has the 31.25rem six whole words
+  // need and in rows of three where it has not: on a phone, and in the
+  // three-column view at 1280, where the column is about 400px. Measured with
+  // the timer's longest word and again with the book saved, whose «Збережено»
+  // is the widest word the row ever holds.
+  for (const width of [320, 390, 600, 768, 1024, 1280, 1440]) {
     for (const saved of [false, true]) {
-      test(`keeps the dock to equal items with whole words, one row from 40em and rows of three on phones and in the narrow two-column view, at ${width} pixels${saved ? ' with the book saved' : ''}`, async ({
+      test(`keeps the dock to equal items with whole words, one row where the column has room and rows of three where it has not, at ${width} pixels${saved ? ' with the book saved' : ''}`, async ({
         page,
       }) => {
         await page.setViewportSize({ width, height: 900 })
@@ -513,9 +518,9 @@ test.describe('the player region', () => {
 
         expect(dock.count).toBe(6)
 
-        // Rows of three on a phone, and where the view is two columns and the
-        // panel is narrower than six items need (60em to 70em).
-        if (width >= 640 && !(width >= 960 && width < 1120)) {
+        // Rows of three on a phone, and at 1280, where the view is three columns
+        // and the controls' column is narrower than six items need.
+        if (width >= 500 && width !== 1280) {
           expect(dock.tops, 'one row').toBe(1)
         } else {
           expect(dock.tops, 'two rows').toBe(2)
@@ -554,9 +559,6 @@ test.describe('the player region', () => {
           region: getComputedStyle(document.querySelector(region)!).position,
           view: getComputedStyle(view).position,
           viewTop: view.getBoundingClientRect().top + window.scrollY,
-          barBottom:
-            document.querySelector(`${region} .player__bar`)!.getBoundingClientRect().bottom +
-            window.scrollY,
           mainBottom:
             document.getElementById('main')!.getBoundingClientRect().bottom + window.scrollY,
           inert: [...document.querySelectorAll<HTMLElement>('[inert]')].map(
@@ -568,59 +570,13 @@ test.describe('the player region', () => {
       expect(layout.region).toBe('static')
       expect(layout.view).not.toBe('fixed')
       expect(layout.view).not.toBe('absolute')
-      // After the bar, which is after main: it covers nothing.
-      expect(layout.viewTop).toBeGreaterThanOrEqual(layout.barBottom - 1)
+      // After main: it covers nothing. The bar is hidden while it is open (018 FR-009), so
+      // the view takes the bar's place in the flow, and the page is not locked.
       expect(layout.viewTop).toBeGreaterThanOrEqual(layout.mainBottom)
       expect(layout.inert).toEqual([])
+      await expect(page.locator(`${REGION} .player__bar`)).toBeHidden()
+      await expect(page.locator('html')).not.toHaveAttribute('data-player-open', /.*/)
       expect(await page.evaluate(() => getComputedStyle(document.body).paddingBottom)).toBe('0px')
-    })
-
-    test(`covers the viewport above the bar and scrolls inside itself at 375 by 667 on ${name}`, async ({
-      page,
-    }) => {
-      await page.setViewportSize({ width: 375, height: 667 })
-      await startPlayback(page, path, true)
-
-      const box = await page.evaluate((region) => {
-        const view = document.querySelector(`${region} .player__view`)!.getBoundingClientRect()
-        const bar = document.querySelector(`${region} .player__bar`)!.getBoundingClientRect()
-        const scroller = document.querySelector(`${region} .player__scroller`)!
-
-        return {
-          top: view.top,
-          bottom: view.bottom,
-          barTop: bar.top,
-          overflowY: getComputedStyle(scroller).overflowY,
-          scrollHeight: scroller.scrollHeight,
-          clientHeight: scroller.clientHeight,
-        }
-      }, REGION)
-
-      // From the top of the viewport down to the bar, which stays below it.
-      expect(Math.abs(box.top)).toBeLessThanOrEqual(1)
-      expect(Math.abs(box.bottom - box.barTop)).toBeLessThanOrEqual(1)
-      expect(box.overflowY).toBe('auto')
-      // A phone's height does not hold the controls and eight chapters, so the
-      // view has somewhere to scroll to.
-      expect(box.scrollHeight).toBeGreaterThan(box.clientHeight)
-
-      // The wheel over the view moves the view and leaves the page where it is.
-      const pageBefore = await page.evaluate(() => window.scrollY)
-      await page.mouse.move(187, 200)
-      await page.mouse.wheel(0, 4000)
-
-      await expect
-        .poll(() =>
-          page.locator(`${REGION} .player__scroller`).evaluate((element) => element.scrollTop),
-        )
-        .toBeGreaterThan(0)
-      expect(await page.evaluate(() => window.scrollY)).toBe(pageBefore)
-
-      // And its last chapter can be scrolled into sight above the bar.
-      const last = page.locator(`${REGION} .player__chapter-list button`).last()
-      await last.scrollIntoViewIfNeeded()
-      const lastBox = await last.boundingBox()
-      expect(lastBox!.y + lastBox!.height).toBeLessThanOrEqual(box.barTop + 1)
     })
 
     test(`keeps only cover, titles, skip back, play/pause and the toggle in the bar at 375 pixels on ${name}`, async ({
@@ -832,7 +788,9 @@ test.describe('the player region', () => {
     await expand(page)
 
     const layout = await page.evaluate((region) => {
-      const control = document.querySelector(`${region} .way-back`)!.getBoundingClientRect()
+      const control = document
+        .querySelector(`${region} .player__view .way-back`)!
+        .getBoundingClientRect()
       const play = document
         .querySelector(`${region} .player__transport--large .player__button--play`)!
         .getBoundingClientRect()
@@ -852,7 +810,7 @@ test.describe('the player region', () => {
     expect(layout.controlBottom).toBeLessThanOrEqual(layout.dockTop + 1)
     // Centred under the transport, as the play button is.
     expect(Math.abs(layout.centre - layout.playCentre)).toBeLessThanOrEqual(2)
-    // The bar renders none of its transport meanwhile: the control exists once.
-    await expect(page.locator('.way-back')).toHaveCount(1)
+    // The bar is hidden meanwhile: the control is drawn once.
+    await expect(page.locator('.way-back:visible')).toHaveCount(1)
   })
 })

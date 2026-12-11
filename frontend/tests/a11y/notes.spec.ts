@@ -2,7 +2,13 @@ import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type BrowserContext, type Locator, type Page } from '@playwright/test'
 import { BOOK } from './pages'
 import { signIn } from './session-fixture'
-import { collapsePlayer, endSessionUnderPage, waitForHydration } from './support'
+import {
+  collapsePlayer,
+  endSessionUnderPage,
+  waitForHydration,
+  expandPlayer,
+  collapseButton,
+} from './support'
 
 /**
  * User Story 2 of 011: notes while listening (FR-009 to FR-021, research R11
@@ -67,13 +73,7 @@ async function listenAndExpand(page: Page, chapter: string) {
 }
 
 async function expand(page: Page) {
-  const toggle = player(page).getByRole('button', { name: 'Розгорнути програвач' })
-
-  if ((await toggle.getAttribute('aria-expanded')) !== 'true') {
-    await toggle.click()
-  }
-
-  await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  await expandPlayer(page)
   await expect(dockNote(page)).toBeVisible()
 }
 
@@ -262,9 +262,7 @@ test.describe('notes, signed in', () => {
     await page.keyboard.press('Escape')
     await expect(composer(page)).toBeHidden()
     await expect(dockNote(page)).toBeFocused()
-    await expect(
-      player(page).getByRole('button', { name: 'Розгорнути програвач' }),
-    ).toHaveAttribute('aria-expanded', 'true')
+    await expect(collapseButton(page)).toBeVisible()
 
     // Paused before the sheet: paused after it.
     await page.evaluate(() => document.querySelector('audio')!.pause())
@@ -547,8 +545,9 @@ test.describe('notes, signed in', () => {
     await expect(sheet).toBeHidden()
     await expect(dockNote(page)).toHaveCount(0)
     await expect(player(page).getByRole('tab')).toHaveCount(0)
-    // Focus did not fall to the page: the item it came from is gone, so it is on the view's toggle.
-    await expect(player(page).getByRole('button', { name: 'Розгорнути програвач' })).toBeFocused()
+    // Focus did not fall to the page: the item it came from is gone, so it is on the view's heading
+    // (the bar's toggle is hidden while the view is open, 018 FR-001).
+    await expect(page.locator('.player__heading')).toBeFocused()
   })
 
   test('a session that ends while a note is edited keeps the edit and its text, on the page', async ({

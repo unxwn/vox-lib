@@ -4,7 +4,7 @@ import { LONG_CHAPTER, setPosition } from './library-fixture'
 import { BOOK } from './pages'
 import { signIn } from './session-fixture'
 import { clearSingleChapterBook, seedSingleChapterBook } from './single-chapter-fixture'
-import { collapsePlayer, waitForHydration } from './support'
+import { collapsePlayer, waitForHydration, collapseButton } from './support'
 
 /**
  * User Story 2 of 014: the book page's start controls open the full player
@@ -64,7 +64,7 @@ async function expectPlaying(page: Page) {
 }
 
 async function expectOpen(page: Page) {
-  await expect(toggle(page)).toHaveAttribute('aria-expanded', 'true')
+  await expect(collapseButton(page)).toBeVisible()
 }
 
 async function expectFolded(page: Page) {
@@ -168,11 +168,13 @@ test.describe('the full player opens from the book page, signed in', () => {
         await expect(firstButton(page)).toHaveAccessibleName(/^Пауза /)
         await expect(page.locator('#main')).toHaveJSProperty('inert', false)
 
-        // 005 unchanged for a view opened by the toggle.
+        // The toggle opens the view with focus on its heading like every other start (018 FR-003),
+        // and «Згорнути» gives focus back to the toggle, which no control has asked for.
         await toggle(page).focus()
         await page.keyboard.press('Enter')
         await expectOpen(page)
-        await expect(toggle(page)).toBeFocused()
+        await expect(heading(page)).toBeFocused()
+        await collapseButton(page).focus()
         await page.keyboard.press('Enter')
         await expectFolded(page)
         await expect(toggle(page)).toBeFocused()
@@ -383,7 +385,7 @@ test.describe('the full player opens from the book page, signed in', () => {
 
     await expectOpen(page)
     await expect(heading(page)).toBeFocused()
-    const problem = player(page).locator('.player__panel .player__status')
+    const problem = player(page).locator('.player__stage .player__status')
 
     await expect(problem).toHaveText('Аудіо зараз недоступне. Спробуйте пізніше.')
     // Not live: the one status region outside the player already said it.

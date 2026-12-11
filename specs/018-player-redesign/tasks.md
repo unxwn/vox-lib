@@ -29,7 +29,7 @@ between full suite runs.
 
 ## Phase 1: Setup
 
-- [ ] T001 Read `CLAUDE.md` (Gotchas in full), `.specify/memory/constitution.md`, and in
+- [x] T001 Read `CLAUDE.md` (Gotchas in full), `.specify/memory/constitution.md`, and in
   `specs/018-player-redesign/`: spec.md, research.md, data-model.md, contracts/ui.md. Open the
   canvas copies in the worktree's `.design/` if present (`Player018.dc.html`,
   `Player018Mid.dc.html`, `PhonePlayer018.dc.html`, `Details018.dc.html`, `p18.css`; never commit
@@ -43,7 +43,7 @@ between full suite runs.
   `closedPlace`, `ANNOUNCEMENTS`, `setRate`, `setSleepTimer`; in `frontend/src/styles/player.css`
   the bar, the expanded view, the dock, the closing message and the sheet sections. Confirm the
   stack answers; if not, start `pnpm dev` as the rules above say
-- [ ] T002 Baseline: run `pnpm --filter frontend exec playwright test tests/a11y/player-layout.spec.ts
+- [x] T002 Baseline: run `pnpm --filter frontend exec playwright test tests/a11y/player-layout.spec.ts
   tests/a11y/player-controls.spec.ts tests/a11y/player-sheets.spec.ts
   tests/a11y/player-close.spec.ts tests/a11y/player-full-open.spec.ts`; note any failure that
   exists before this feature (docs/BACKLOG.md lists known flaky ones), so it is not mistaken for a
@@ -55,7 +55,7 @@ between full suite runs.
 
 **Purpose**: the tokens every story reads. Nothing on screen changes yet.
 
-- [ ] T003 In `frontend/src/styles/tokens.css`, beside the player's tokens, add with a comment each
+- [x] T003 In `frontend/src/styles/tokens.css`, beside the player's tokens, add with a comment each
   (why, citing 018): `--player-scrim: rgb(7 13 34 / 72%)`, `--player-art-floor: 5rem`,
   `--player-art-max: 16.5rem`, `--player-panel: 21.25rem`, `--player-panel-wide: 25rem`,
   `--player-panel-peek` (the tab list's height plus one chapter row plus the panel's padding,
@@ -77,7 +77,7 @@ scrolling, «Згорнути» and Escape with focus where it belongs.
 
 ### Tests first
 
-- [ ] T004 [US1] Rewrite the helpers in `frontend/tests/a11y/support.ts` (research R15):
+- [x] T004 [US1] Rewrite the helpers in `frontend/tests/a11y/support.ts` (research R15):
   `expandPlayer(page)` presses the region's «Розгорнути програвач» only when
   `section[aria-label="Програвач"]` lacks `data-expanded`, then expects
   `collapseButton(page)` visible; `collapsePlayer(page)` returns at once when the region lacks
@@ -87,7 +87,7 @@ scrolling, «Згорнути» and Escape with focus where it belongs.
   програвач', exact: true })`; new `export async function isExpanded(page)` reading the region's
   `data-expanded`. Update their doc comments: the bar's toggle is hidden while the view is open
   (018 FR-001), so it is never the way to read or change the view's state
-- [ ] T005 [US1] Create `frontend/tests/a11y/player-one-screen.spec.ts` (signed in through
+- [x] T005 [US1] Create `frontend/tests/a11y/player-one-screen.spec.ts` (signed in through
   `session-fixture.ts`; playback started on the eight-chapter book `BOOK` and paused, then the view
   opened by the bar's toggle unless the test says otherwise). For each size of SC-001 (1440 × 900,
   1280 × 800, 1024 × 768, 390 × 844, 375 × 667): every `button, a[href], input, [role="tab"]` inside
@@ -117,7 +117,7 @@ scrolling, «Згорнути» and Escape with focus where it belongs.
 
 ### Implementation
 
-- [ ] T006 [US1] `frontend/src/player/Player.tsx`, the bar and focus (R1, R4, R5): render the bar's
+- [x] T006 [US1] `frontend/src/player/Player.tsx`, the bar and focus (R1, R4, R5): render the bar's
   transport, clock, volume and speed unconditionally (drop the `!expanded` guards and update the
   component's doc comment: the bar is hidden while the view is open, so no control exists twice);
   the toggle's `onClick` opens only (sets `returnFocus.current = null`, `focusHeading.current =
@@ -128,14 +128,14 @@ scrolling, «Згорнути» and Escape with focus where it belongs.
   first child of `.player__layout`, `<button type="button" className="player__collapse"
   aria-label="Згорнути програвач" onClick={collapse}>` with `<CollapseIcon size={22}
   className="player__icon" />` and `<span>Згорнути</span>` (contracts/ui.md section 1)
-- [ ] T007 [US1] `frontend/src/player/Player.tsx`, the page (R2, R3, R8): `useKeepContentAboveTheBar`
+- [x] T007 [US1] `frontend/src/player/Player.tsx`, the page (R2, R3, R8): `useKeepContentAboveTheBar`
   takes the bar's ref (add `bar = useRef<HTMLDivElement>(null)` on `.player__bar`) and a `frozen`
   flag, `expanded`, while which it neither updates nor clears the padding; add
   `useLockPageScroll(active)` beside `useInertPage`, setting and removing
   `data-player-open` on `document.documentElement`, called with the same condition as
   `useInertPage` (`book !== null && expanded && !short`); doc comments citing 018 R2 and R3,
   including R3's caution about `scrollIntoView`
-- [ ] T008 [US1] `frontend/src/player/Player.tsx`, the view's markup (R6, R12, contracts/ui.md
+- [x] T008 [US1] `frontend/src/player/Player.tsx`, the view's markup (R6, R12, contracts/ui.md
   section 1): replace `.player__now`/`.player__panel` with: the cover art; `<div
   className="player__stage">` holding the heading, the status line (and, for `signedOut`, the same
   `Link` to `/sign-in?returnTo=…` the bar draws, class `player__sign-in`), the byline,
@@ -143,7 +143,7 @@ scrolling, «Згорнути» and Escape with focus where it belongs.
   `<div className="player__controls">` (the container for the dock's rows) wrapping stage and dock.
   The cover art's `sizes` becomes `(min-width: 80em) 28rem, 16.5rem`. Keep `.player__scroller` as
   the view's fallback scroller (R6)
-- [ ] T009 [US1] `frontend/src/styles/player.css` (R1, R3, R6, R8; contracts/ui.md section 2):
+- [x] T009 [US1] `frontend/src/styles/player.css` (R1, R3, R6, R8; contracts/ui.md section 2):
   `.player[data-expanded] .player__bar { display: none; }`; `:root[data-player-open] { overflow:
   hidden; scrollbar-gutter: stable; }`; `.player__view` from 30em tall `position: fixed; inset: 0;
   height: 100dvh` (the short-viewport block keeps it in flow); `.player__collapse` (opaque
@@ -160,17 +160,17 @@ scrolling, «Згорнути» and Escape with focus where it belongs.
   the view covers the viewport with no bar under it, and the stage is the one region with text that
   is not opaque, proved by `player-contrast.spec.ts` (written in US2; until then the stage has the
   same opaque `--surface` the panel had, so axe still measures it)
-- [ ] T010 [US1] `frontend/src/notes/NotesTab.tsx` and `player.css`: the panel
+- [x] T010 [US1] `frontend/src/notes/NotesTab.tsx` and `player.css`: the panel
   (`.player__chapters` in `ChaptersAndNotes`) is a flex column at its grid area's full height; the
   tab list keeps its height; each `role="tabpanel"` is `flex: 1 1 auto; min-height: 0; overflow-y:
   auto; overscroll-behavior: contain`; widths `--player-panel` (two columns) and
   `--player-panel-wide` (three); on a phone it reaches the bottom edge, top corners rounded, no
   bottom border, `min-height: var(--player-panel-peek)`. No change to the tabs' behaviour
-- [ ] T011 [US1] `frontend/src/player/PlayerChapterList.tsx` (R10): on mount, and when the playing
+- [x] T011 [US1] `frontend/src/player/PlayerChapterList.tsx` (R10): on mount, and when the playing
   chapter changes while mounted, set the closest scrolling tab panel's `scrollTop` so the playing
   row is inside it (centred when it was outside), from `offsetTop` relative to the scroller. Never
   `scrollIntoView`; never move focus. Doc comment citing 018 FR-011 and R3's caution
-- [ ] T012 [US1] Remove `--player-art`, `--player-art-narrow` and `--player-chapters` from
+- [x] T012 [US1] Remove `--player-art`, `--player-art-narrow` and `--player-chapters` from
   `tokens.css` if `grep -rn` finds no reader left in `frontend/src`; `pnpm lint` green. Restart
   `pnpm dev`; T005 passes
 
@@ -181,7 +181,7 @@ Each file below: replace reads of the bar's toggle's `aria-expanded="true"` with
 `collapsePlayer(page)`; replace an expectation that focus stays on the toggle after opening with the
 view's heading; keep every other assertion. Run each file after editing it.
 
-- [ ] T013 [P] [US1] `frontend/tests/a11y/player-layout.spec.ts`: rewrite «opens the view in flow,
+- [x] T013 [P] [US1] `frontend/tests/a11y/player-layout.spec.ts`: rewrite «opens the view in flow,
   with nothing inert, at a viewport shorter than 30em» for the hidden bar (the view's top at or
   below `main`'s bottom; no `data-player-open`); replace «covers the viewport above the bar and
   scrolls inside itself at 375 by 667» with a test that the view's box is the viewport and nothing
@@ -192,20 +192,20 @@ view's heading; keep every other assertion. Run each file after editing it.
   update «keeps only cover, titles, skip back, play/pause and the toggle in the bar at 375» only if
   it reads the expanded state; and «draws the way back between the transport and the dock in the
   expanded view» for the stage
-- [ ] T014 [P] [US1] `frontend/tests/a11y/player-controls.spec.ts`, `player-full-open.spec.ts`,
+- [x] T014 [P] [US1] `frontend/tests/a11y/player-controls.spec.ts`, `player-full-open.spec.ts`,
   `player-settings.spec.ts`, `player-sleep-timer.spec.ts`, `player-volume.spec.ts`: the toggle
   reads and focus expectations as above. In `player-controls.spec.ts` keep the assertion that the
   bar's toggle is named «Розгорнути програвач» (checked while the view is closed) and add that the
   view's «Згорнути програвач» has no `aria-expanded`
-- [ ] T015 [P] [US1] `frontend/tests/a11y/notes.spec.ts`, `note-drafts.spec.ts`,
+- [x] T015 [P] [US1] `frontend/tests/a11y/notes.spec.ts`, `note-drafts.spec.ts`,
   `note-moments.spec.ts`, `history-link.spec.ts`, `history-devices.spec.ts`,
   `listening-history.spec.ts`, `listening-position.spec.ts`, `way-back.spec.ts`,
   `save-toggle.spec.ts`, `target-size.spec.ts`, `player.spec.ts`, `chapter-titles.spec.ts`,
   `book-card-states.spec.ts`, `player-media-session.spec.ts`, `player-recovery.spec.ts`: the same
   sweep (most only call the helpers and need nothing; read each use)
-- [ ] T016 [P] [US1] `frontend/tests/a11y/player-sheets.spec.ts` and `player-close.spec.ts`: the
+- [x] T016 [P] [US1] `frontend/tests/a11y/player-sheets.spec.ts` and `player-close.spec.ts`: the
   toggle reads only (their US3, US4 and US5 changes come later)
-- [ ] T017 [US1] Run every spec touched in T013 to T016 and `player-one-screen.spec.ts`; fix what
+- [x] T017 [US1] Run every spec touched in T013 to T016 and `player-one-screen.spec.ts`; fix what
   this story broke. Take screenshots of the open view at 1440 × 900, 1280 × 800, 1024 × 768 and
   390 × 844 with a throwaway script under `frontend/test-results/018-screens/` (gitignored, never
   committed), open each, and fix any overlap, clipping or misalignment before moving on. Commit

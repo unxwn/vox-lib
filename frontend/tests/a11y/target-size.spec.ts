@@ -181,7 +181,8 @@ test.describe('the way back', () => {
       // The chapter's play control opens the full player (014 FR-006); the bar is measured folded, then the view.
       await collapsePlayer(page)
 
-      const control = page.locator('.way-back')
+      // Visible ones only: the bar's own is drawn only while the view is closed (018 FR-001).
+      const control = page.locator('.way-back:visible')
 
       await expect(control).toBeVisible()
       expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(MINIMUM)

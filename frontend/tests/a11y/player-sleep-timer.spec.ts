@@ -3,7 +3,13 @@ import { expect, test, type Locator, type Page, type Request } from '@playwright
 import { BOOK } from './pages'
 import { pressSignOut, signIn } from './session-fixture'
 import { clearSingleChapterBook, seedSingleChapterBook } from './single-chapter-fixture'
-import { collapsePlayer, expandPlayer, expectListenName, waitForHydration } from './support'
+import {
+  collapsePlayer,
+  expandPlayer,
+  expectListenName,
+  waitForHydration,
+  collapseButton,
+} from './support'
 
 /**
  * The sleep timer (009), against the real stack, as 011 re-drew it: the dock
@@ -43,11 +49,9 @@ function toggle(page: Page) {
   return player(page).getByRole('button', { name: 'Розгорнути програвач', exact: true })
 }
 
-/** The expanded view: the element the toggle's `aria-controls` names. */
+/** The expanded view. The bar's toggle names it with `aria-controls`, but is hidden while it is open. */
 async function view(page: Page): Promise<Locator> {
-  const id = await toggle(page).getAttribute('aria-controls')
-  expect(id, 'the toggle names the view it controls').toBeTruthy()
-  return page.locator(`[id="${id}"]`)
+  return page.locator('section[aria-label="Програвач"] .player__view')
 }
 
 /** The view open, pressing the toggle only when a start control has not opened it already (014 FR-006). */
@@ -379,7 +383,7 @@ test.describe('the sleep timer, signed in', () => {
       await expect(sheet(page)).toHaveCount(0)
       await expect(timer).toBeFocused()
       await expect(timer).toHaveAttribute('aria-expanded', 'false')
-      await expect(toggle(page)).toHaveAttribute('aria-expanded', 'true')
+      await expect(collapseButton(page)).toBeVisible()
     }
 
     // Seven single-choice chips, in order, none chosen while there is no timer.
@@ -422,7 +426,7 @@ test.describe('the sleep timer, signed in', () => {
     await page.mouse.click(8, 8)
     await expect(sheet(page)).toHaveCount(0)
     await expect(timer).toBeFocused()
-    await expect(toggle(page)).toHaveAttribute('aria-expanded', 'true')
+    await expect(collapseButton(page)).toBeVisible()
 
     // The item again with the sheet shut: Escape is 005's and collapses the view.
     await timer.focus()
@@ -794,8 +798,7 @@ test.describe('the sleep timer, signed in', () => {
     const armedAt = Date.now()
 
     // The expanded view makes the page behind it inert; the timer outlives it.
-    await toggle(page).click()
-    await expect(toggle(page)).toHaveAttribute('aria-expanded', 'false')
+    await collapsePlayer(page)
 
     for (let step = 0; step < 10; step++) {
       await page
@@ -824,8 +827,7 @@ test.describe('the sleep timer, signed in', () => {
     await expand(page)
     await choose(page, '15 хв')
     await expect(pill(page)).toHaveAccessibleName(/^Таймер сну: ще (15|14) хвилин/)
-    await toggle(page).click()
-    await expect(toggle(page)).toHaveAttribute('aria-expanded', 'false')
+    await collapsePlayer(page)
 
     // Seeded only now, for the shortest stretch that still shows it in the
     // catalogue, and cleared straight after, as its doc comment asks: the
@@ -1343,8 +1345,7 @@ test.describe('the sleep timer and signing out', () => {
       await choose(page, '45 хв')
       await expect(pill(page)).toHaveAccessibleName(/^Таймер сну: ще (45|44) хвилин/)
 
-      await toggle(page).click()
-      await expect(toggle(page)).toHaveAttribute('aria-expanded', 'false')
+      await collapsePlayer(page)
       await pressSignOut(page)
       await expect(player(page)).toHaveCount(0)
 

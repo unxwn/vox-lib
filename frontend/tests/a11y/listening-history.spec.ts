@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type BrowserContext, type Page } from '@playwright/test'
 import { BOOK } from './pages'
 import { pressSignOut, signIn } from './session-fixture'
-import { waitForHydration, collapsePlayer, heardTexts } from './support'
+import { waitForHydration, collapsePlayer, heardTexts, expandPlayer } from './support'
 
 /**
  * User Story 2 of 012: the history of listening to one book (FR-008 to FR-011,
@@ -87,11 +87,7 @@ async function playFrom(page: Page, seconds: number) {
 }
 
 async function expand(page: Page) {
-  const toggle = player(page).getByRole('button', { name: 'Розгорнути програвач' })
-
-  if ((await toggle.getAttribute('aria-expanded')) !== 'true') {
-    await toggle.click()
-  }
+  await expandPlayer(page)
 
   await expect(player(page).getByRole('slider', { name: 'Позиція в розділі' })).toBeVisible()
 }
@@ -509,7 +505,7 @@ test('signing out with entries still queued leaves none of them on the device', 
     .toBeGreaterThan(0)
 
   // The expanded view covers the banner; the person closes it to reach the account.
-  await player(page).getByRole('button', { name: 'Розгорнути програвач' }).click()
+  await collapsePlayer(page)
   await pressSignOut(page)
 
   await expect(player(page)).toHaveCount(0)
