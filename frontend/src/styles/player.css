@@ -730,6 +730,24 @@
   text-align: center;
 }
 
+/* The rows that carry text or a slider have a darker plate of their own, a soft one that
+   fades at its edge (the same token as its fill) so the rows do not read as separate boxes
+   and the cover's colour shows between them (018 review T067). A plate, never a
+   `background-image` or a `z-index: -1` layer: axe reads both as something it cannot
+   measure. The transport row and the pill stay on the stage's lighter shade. The radius and
+   the blur are as small as they are because a slider's box reaches the plate's corners, and a
+   rounder or wider one lets the cover's colour in there: the white cover's slider margin is
+   0.09 and 0.053 over yellow, and `--radius-lg` or a blur of `--space-4` loses it. */
+.player__heading,
+.player__byline,
+.player__status--view,
+.player__position,
+.volume--view {
+  background-color: var(--player-scrim-text);
+  border-radius: var(--radius-md);
+  box-shadow: 0 0 var(--space-3) var(--space-2) var(--player-scrim-text);
+}
+
 /* The panel of chapters, notes and history: at the view's full height in two
    and three columns, with its own scrolling list, and on a phone running down
    to the bottom edge (018 R6). */
