@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type BrowserContext, type Locator, type Page } from '@playwright/test'
 import { LONG_CHAPTER, setPosition } from './library-fixture'
-import { BOOK } from './pages'
+import { BOOK, uncheckedContrast } from './pages'
 import { signIn } from './session-fixture'
 import { clearSingleChapterBook, seedSingleChapterBook } from './single-chapter-fixture'
 import { collapsePlayer, waitForHydration, collapseButton } from './support'
@@ -406,12 +406,18 @@ test.describe('the full player opens from the book page, signed in', () => {
     expect(violations.map((violation) => `${violation.id}: ${violation.help}`)).toEqual([])
 
     // The skip arrows' numbers are SVG text, which axe never measures
-    // (CLAUDE.md); no other contrast result may be incomplete.
-    const unmeasured = incomplete
-      .filter((result) => result.id === 'color-contrast')
-      .flatMap((result) => result.nodes)
-      .filter((node) => !String(node.target.at(-1)).includes('.skip-icon__number'))
-      .map((node) => node.html.slice(0, 100))
+    // (CLAUDE.md), and the stage's text is over the blurred cover and measured on
+    // pixels by player-contrast.spec.ts (018); no other contrast result may be
+    // incomplete.
+    const unmeasured = await uncheckedContrast(
+      page,
+      incomplete.map((result) => ({
+        ...result,
+        nodes: result.nodes.filter(
+          (node) => !String(node.target.at(-1)).includes('.skip-icon__number'),
+        ),
+      })),
+    )
 
     expect(unmeasured).toEqual([])
   })

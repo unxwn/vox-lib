@@ -107,6 +107,8 @@ function ResetBadge({
 
     return () => {
       if (button !== null && document.activeElement === button) {
+        // The item as it is now, which is what is wanted: it outlives the badge.
+        // oxlint-disable-next-line react-hooks/exhaustive-deps
         item.current?.focus()
       }
     }

@@ -424,7 +424,7 @@ measured on pixels; none under more contrast or forced colours.
 
 ## Phase 8: Polish and cross-cutting
 
-- [ ] T039 [P] `CLAUDE.md` Gotchas: rewrite «The book hero is the one place axe may report
+- [x] T039 [P] `CLAUDE.md` Gotchas: rewrite «The book hero is the one place axe may report
   `color-contrast` incomplete» as two places, `.book-hero` and `.player__stage`, each replaced by a
   pixel spec (`hero-contrast.spec.ts`, `player-contrast.spec.ts`), selectors not to be widened;
   in «A start control opens the full player…» say that every opening now focuses the view's heading
@@ -437,7 +437,7 @@ measured on pixels; none under more contrast or forced colours.
   `scrollIntoView` from inside the view (it scrolls the locked page); and never put a `transform`
   or `filter` on `.player` (the fixed view would take the region as its containing block; 019).
   Then `pnpm exec prettier --write CLAUDE.md` and `pnpm exec prettier --check CLAUDE.md`
-- [ ] T040 [P] Create `specs/018-player-redesign/manual-verification.md` in the style of 015's:
+- [x] T040 [P] Create `specs/018-player-redesign/manual-verification.md` in the style of 015's:
   VoiceOver on macOS with Safari, VoiceOver on iOS and TalkBack on Android: opening the view lands
   on the chapter's title and the bar is not reachable; «Згорнути програвач» is read and folds the
   view; the badges are read by name after their items and announce their change once; a tapped
@@ -447,11 +447,11 @@ measured on pixels; none under more contrast or forced colours.
   `prefers-contrast` and Windows high contrast show no backdrop. In `docs/BACKLOG.md` add the row
   `| 018 player redesign | \`specs/018-player-redesign/manual-verification.md\`: VoiceOver, TalkBack,
   iOS Safari focus ring |` to the deferred table, then `pnpm exec prettier --write docs/BACKLOG.md`
-- [ ] T041 Run the full checks once: `dotnet format backend/VoxLib.slnx --verify-no-changes`,
+- [x] T041 Run the full checks once: `dotnet format backend/VoxLib.slnx --verify-no-changes`,
   `dotnet test backend/VoxLib.slnx`, `pnpm --filter frontend test:unit`, `pnpm format:check && pnpm
   lint && pnpm build`, and the whole browser suite `pnpm --filter frontend test:a11y` (restart the
   API first). Fix anything this feature broke; record anything T002 found already failing
-- [ ] T042 Screenshots, checked by eye (owner rule): extend the throwaway script under
+- [x] T042 Screenshots, checked by eye (owner rule): extend the throwaway script under
   `frontend/test-results/018-screens/` (never committed) to capture, signed in, at 1440 × 900, 1280
   × 800, 1024 × 768, 390 × 844 and 375 × 667, the viewport only: the open view with «Розділи»,
   «Нотатки» and «Історія»; with 1,5× and a timer running (both badges); with the way back offered;
@@ -463,7 +463,7 @@ measured on pixels; none under more contrast or forced colours.
   showing under the view, text on a bright patch without its scrim, colour outside the roles. Fix
   and capture again. List in `manual-verification.md` the date, the sizes and "checked by eye,
   nothing wrong" or what was fixed
-- [ ] T043 Tick every task here, and commit `docs(web): record the 018 verification`
+- [x] T043 Tick every task here, and commit `docs(web): record the 018 verification`
 
 ---
 
