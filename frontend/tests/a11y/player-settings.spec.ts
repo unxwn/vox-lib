@@ -147,8 +147,7 @@ test.describe('choosing the skip intervals, signed in', () => {
     await context.close()
   })
 
-  // This describe proves the confirmation rises; the suite's default is motion off (019 R13).
-  test.use({ storageState: STATE, reducedMotion: 'no-preference' })
+  test.use({ storageState: STATE })
 
   test('opens from the dock, holds two groups of four, and nothing about speed', async ({
     page,
@@ -283,6 +282,8 @@ test.describe('choosing the skip intervals, signed in', () => {
   test('a press jumps by the chosen interval and shows «−N» or «+N», hidden from the tree', async ({
     page,
   }) => {
+    // This test proves the confirmation rises; the suite's default is motion off (019 R13).
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
     await rememberIntervals(page, 15, 30)
     await startPlaying(page)
     const bar = player(page)

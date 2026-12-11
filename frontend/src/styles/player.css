@@ -1463,6 +1463,64 @@
   background-color: var(--sheet-backdrop);
 }
 
+/*
+ * Entrance and exit (019 FR-015 to FR-017, R5, contracts/motion.md section 1).
+ * A phone sheet rises from the bottom edge and sinks back into it, so the page
+ * dims and clears with it. The entrance is the `[open]` state's own transition
+ * from `@starting-style`; the exit is the transition to the `:not([open])`
+ * state, which `PlayerSheet` reaches by closing the dialog at once, so what is
+ * still drawn is only a picture: `display` and `overlay` are in the transition,
+ * discretely, so the closed dialog stays displayed and in the top layer until
+ * the exit ends. Where `overlay` cannot be transitioned the sheet has no exit
+ * (`topLayerExitSupported`), and with motion off every duration is zero.
+ */
+.sheet {
+  translate: 0 0;
+  opacity: 1;
+  scale: 1;
+  transition-property: translate, opacity, scale, display, overlay;
+  transition-duration: var(--duration-sheet-exit);
+  transition-timing-function: var(--ease-exit);
+  transition-behavior: allow-discrete;
+}
+
+.sheet[open] {
+  transition-duration: var(--duration-sheet);
+  transition-timing-function: var(--ease-enter);
+}
+
+.sheet:not([open]) {
+  translate: 0 100%;
+}
+
+@starting-style {
+  .sheet[open] {
+    translate: 0 100%;
+  }
+}
+
+.sheet::backdrop {
+  transition-property: background-color, display, overlay;
+  transition-duration: var(--duration-sheet-exit);
+  transition-timing-function: var(--ease-exit);
+  transition-behavior: allow-discrete;
+}
+
+.sheet[open]::backdrop {
+  transition-duration: var(--duration-sheet);
+  transition-timing-function: var(--ease-enter);
+}
+
+.sheet:not([open])::backdrop {
+  background-color: transparent;
+}
+
+@starting-style {
+  .sheet[open]::backdrop {
+    background-color: transparent;
+  }
+}
+
 /* A bottom sheet on a phone: the full width, rounded at the top, touching the
    bottom of the viewport. */
 .sheet {
@@ -1510,6 +1568,45 @@
     height: fit-content;
     max-height: calc(100dvh - 2 * var(--space-4));
     margin: auto;
+  }
+
+  /* Standing above its opener it fades in rising a few pixels and sinks back
+     as it fades out; centred it grows from slightly smaller instead. */
+  .sheet[open] {
+    transition-duration: var(--duration-panel);
+  }
+
+  .sheet:not([open]) {
+    translate: 0 var(--rise-small);
+    opacity: 0;
+    transition-duration: var(--duration-panel-exit);
+  }
+
+  @starting-style {
+    .sheet[open] {
+      translate: 0 var(--rise-small);
+      opacity: 0;
+    }
+  }
+
+  .sheet[data-centered]:not([open]) {
+    translate: 0 0;
+    scale: 0.96;
+  }
+
+  @starting-style {
+    .sheet[data-centered][open] {
+      translate: 0 0;
+      scale: 0.96;
+    }
+  }
+
+  .sheet::backdrop {
+    transition-duration: var(--duration-panel-exit);
+  }
+
+  .sheet[open]::backdrop {
+    transition-duration: var(--duration-panel);
   }
 }
 

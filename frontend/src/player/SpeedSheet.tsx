@@ -1,5 +1,6 @@
 import { useId, useRef, useState } from 'react'
 import { InfoIcon, SpeedIcon } from '../components/icons'
+import { Leaving } from '../motion/presence'
 import { DockSlot } from './DockItem'
 import { ChoiceChip, openedByOf, PlayerSheet, type SheetOpening } from './PlayerSheet'
 import { DEFAULT_RATE, PLAYBACK_RATES, rateLabel } from './playbackRate'
@@ -65,9 +66,13 @@ export function SpeedControl({ variant }: { variant: 'dock' | 'bar' }) {
         </button>
       )}
 
-      {opening !== null && (
-        <SpeedSheet opener={opener} openedBy={opening} onClose={() => setOpening(null)} />
-      )}
+      <Leaving open={opening !== null}>
+        <SpeedSheet
+          opener={opener}
+          openedBy={opening ?? 'keyboard'}
+          onClose={() => setOpening(null)}
+        />
+      </Leaving>
     </>
   )
 }

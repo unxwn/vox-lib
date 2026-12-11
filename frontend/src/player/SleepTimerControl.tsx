@@ -2,6 +2,7 @@ import { useId, useRef, useState, type KeyboardEvent } from 'react'
 import { MinusIcon, MoonIcon, PlusIcon } from '../components/icons'
 import { readCustomMinutes, writeCustomMinutes } from './customSleepMinutes'
 import { DockSlot } from './DockItem'
+import { Leaving } from '../motion/presence'
 import { ChoiceChip, openedByOf, PlayerSheet, type SheetOpening } from './PlayerSheet'
 import {
   CUSTOM_STEP,
@@ -88,9 +89,13 @@ export function SleepTimerControl() {
         }
       />
 
-      {opening !== null && (
-        <TimerSheet opener={opener} openedBy={opening} onClose={() => setOpening(null)} />
-      )}
+      <Leaving open={opening !== null}>
+        <TimerSheet
+          opener={opener}
+          openedBy={opening ?? 'keyboard'}
+          onClose={() => setOpening(null)}
+        />
+      </Leaving>
     </>
   )
 }
