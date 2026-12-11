@@ -246,17 +246,11 @@
   --player-play: 3rem;
   --player-play-large: 4.5rem;
 
-  /* The expanded view's cover where the view is one or two columns (018 R6): it
-     takes the height the other rows leave, between a floor, under which the
-     view scrolls inside itself, and a greatest height. In three columns its
-     width comes from the viewport's height instead (player.css). */
+  /* The expanded view's cover where the view is one column (018 R6): it takes the
+     height the other rows leave, between a floor, under which the view scrolls
+     inside itself, and a greatest height. From 60em it is the cluster's cover. */
   --player-art-floor: 5rem;
   --player-art-max: 16.5rem;
-
-  /* The panel of chapters, notes and history beside the controls: 340px in two
-     columns and 400px in three (018 R6). */
-  --player-panel: 21.25rem;
-  --player-panel-wide: 25rem;
 
   /* The expanded view from 60em is one centred cluster, not columns across the
      screen (018 round 2, «Редизайн 2»): a box, a gap, a panel and a cover, each

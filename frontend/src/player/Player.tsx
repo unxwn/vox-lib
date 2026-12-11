@@ -525,7 +525,7 @@ export function Player() {
                       className="player__art"
                       src={sources.reduce((a, b) => (a.width >= b.width ? a : b)).url}
                       srcSet={srcSet}
-                      sizes="(min-width: 80em) 28rem, 16.5rem"
+                      sizes="(min-width: 60em) min(16.83vw - 1.39rem, 10.71vw + 4.11rem), 11rem"
                       alt=""
                     />
                   )}
