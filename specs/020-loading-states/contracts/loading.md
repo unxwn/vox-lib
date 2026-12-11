@@ -12,7 +12,7 @@ colours (019's off query).
 | `/library` | the session, then the two lists | banner, footer, «Моя бібліотека» `h1` | two `SectionSkeleton`s of 4 cards | «Завантажуємо вашу бібліотеку…» | `Library020`, `PhoneLibrary020` |
 | `/search?q=…` opened directly | the search (`clientLoader`) | banner with the term in the field, footer, «Пошук аудіокниг» `h1` | `LineSkeleton` (the count line), `CardGridSkeleton` of 8 | «Шукаємо книжки…» | `Search020` |
 | `/books/page/N` opened directly | the page (`clientLoader`) | banner, footer, trail, «Каталог аудіокниг» `h1` | `CardGridSkeleton` of 8 | «Завантажуємо каталог…» | `Catalogue020`, `PhoneCatalogue020` |
-| `/books/<slug>` not prerendered, opened directly | the book (`clientLoader`) | banner, footer | `BookHeroSkeleton` (full width) | «Завантажуємо книжку…» | `BookBefore020`, `BookAfter020` |
+| `/books/<slug>` not prerendered, opened directly | the book (`clientLoader`) | banner, footer | `BookHeroSkeleton` (full width) | «Завантажуємо книжку…» | `BookSkeleton020` |
 | `/authors/<slug>` not prerendered, opened directly | the author (`clientLoader`) | banner, footer, trail | heading bar, `LineSkeleton`, `CardGridSkeleton` of 4 | «Завантажуємо автора…» | `Catalogue020` (same grid) |
 | player «Історія», first read for a book | the history | the tabs | `ListRowsSkeleton` history, 3 rows, `--skeleton-raised` | «Завантажуємо історію…» | `PlayerTabs020` |
 | player «Нотатки», first read for a book | the notes | the tabs | `ListRowsSkeleton` note, 3 rows | «Завантажуємо нотатки…» | `PlayerTabs020` |
@@ -20,7 +20,8 @@ colours (019's off query).
 In every row: under the threshold nothing is drawn and nothing announced; once drawn, the
 skeleton stays for the minimum, then the content (or the place's error state) replaces it in one
 step and its fade (`.arrives`) runs; the skeleton is `aria-hidden`, has no focusable element and no
-text; under "off" the shimmer is absent and, in forced colours, each block has a `GrayText` edge.
+text; under "off" the shimmer is absent and, in forced colours, each block has a `GrayText` edge
+(`MotionOff020`).
 
 ## 2. Places kept for the session (no skeleton)
 
@@ -47,7 +48,7 @@ before the answer waits for it, as today (005, 008).
 | ------ | --- | ---- | --------- |
 | link followed | nothing | the current page, unchanged, usable | nothing |
 | 300 ms, still waiting | 3 px at the top edge, `--action`, grows from 8 to 90 percent over `--duration-progress` | unchanged | «Завантажуємо сторінку…», once |
-| page ready, bar shown under 500 ms | holds to 500 ms, then completes and fades over `--duration-progress-end` | the new page at once (019's cross-fade) | nothing more |
+| page ready, bar shown under 500 ms | holds to 500 ms, then completes and fades over `--duration-progress-end` | the new page at once | nothing more |
 | page ready, bar shown longer | completes and fades | the new page at once | nothing more |
 | a second link while waiting | the same bar continues | | nothing more |
 | hash-only change, or a page ready in under 300 ms | never drawn | | nothing |

@@ -7,7 +7,7 @@
 ## Summary
 
 Frontend only, built on top of 018 (the player redesign) and 019 (motion), which are merged first.
-No library: CSS for every shape and motion, `@starting-style` for arrivals, React Router's own
+No library: CSS for every shape and motion, a one-shot opacity animation for arrivals, React Router's own
 `HydrateFallback` and `useNavigation`, and one small pure module for the timing.
 
 - **Foundation** (R2, R3, R13): tokens for the new durations and the three skeleton colours, added
@@ -46,8 +46,8 @@ No library: CSS for every shape and motion, `@starting-style` for arrivals, Reac
 one describe opting into motion; `pnpm lint` running the token check (019's check 7 rejects raw
 durations and easings; two new design floors).
 
-**Target Platform**: evergreen browsers. `@starting-style` (Chromium, Safari, Firefox 129+); where
-it is missing an arrival simply appears, in its kept place. `lvh` units everywhere current. Screen
+**Target Platform**: evergreen browsers. CSS animations, `@starting-style` (only for the bar's
+first frame: Chromium, Safari, Firefox 129+; where it is missing the bar starts at its middle). `lvh` units everywhere current. Screen
 readers VoiceOver and TalkBack.
 
 **Project Type**: web application; this feature is frontend only.
@@ -100,7 +100,7 @@ specs/020-loading-states/
 
 ### Source Code (repository root)
 
-Paths as they are on 018; starred files are also changed by 019 and are read again as 019 left them.
+Paths as they are on `feature/motion` (018 and 019 built); starred files were changed by 018 or 019.
 
 ```text
 frontend/
@@ -181,7 +181,8 @@ docs/BACKLOG.md                          # R15.1, the fallback document's shell
 
 Both are implemented and merged before this feature starts. 018 owns the player's layout, its tabs
 and its sheets; 019 owns the Motion tokens, the off switch (`MOTION_OFF_QUERY`), presence for sheets
-and the page cross-fade. The first task re-reads the starred files as they are on `main` and maps
+and the controls' transitions in `base.css`; it dropped its page cross-fade (User Story 6,
+`docs/BACKLOG.md`), so nothing here builds on one. The first task re-reads the starred files as they are on `main` and maps
 every class this plan names to the one that exists; tasks name roles ("the history tab's panel",
 "the note sheet's save button") as well as classes.
 
@@ -190,13 +191,16 @@ Points of contact, decided here so the implementer does not have to:
 - **Tokens.** 020's durations go inside 019's Motion block and inside the same off-switch rule; no
   second switch.
 - **019 FR-010** (one repeating motion) gains three exceptions: the shimmer, the bar, the mark
-  (clarification 8). A dated note goes into 019's spec; if 019's `motion.spec.ts` asserts no running
-  infinite animation site-wide, it excludes `.skeleton`, `.nav-progress` and
-  `.pending-button[data-pending]`.
+  (clarification 8). A dated note goes into 019's spec. 019's `motion.spec.ts` asks only whether
+  named surfaces animate, never whether anything repeats site-wide, so it needs no change.
 - **019 FR-002** (state changes at the press, never at the end of a motion) is untouched: the 500 ms
   minimum is a wait for data, not a motion, and a press is never held back (clarification 6).
-- **The page cross-fade** captures the page column only; the bar is outside it (R6). Covers that
-  mount during the cross-fade fade on load (R9).
+- **No page cross-fade.** 019 dropped it; a navigation commits the new page at once, the bar's end
+  is its only motion (R6), and covers fade on `load` (R9).
+- **The controls' transitions.** 019's `:where(button, a, ...)` rule in `base.css` eases every
+  control's colours and press; `.arrives` is therefore an animation, never a `transition`, so it
+  does not replace that list (R8). A pending button is `aria-disabled`, which 019's press scale
+  already skips.
 - **Sheets.** `NoteSheet` is wrapped in 019's `<Leaving>`; its new status region lives inside the
   dialog and leaves with it.
 
@@ -219,10 +223,11 @@ Points of contact, decided here so the implementer does not have to:
   and adds at most 500 ms. If the owner finds it slow, the constant is one line in `waiting.ts`.
 - **The hero's order breaks memory.** Listeners used to «Зберегти» beside «Слухати» find it on the
   line below. Recorded as an amendment to 005 FR-025 and 017 (clarification 7); the screens show it.
-- **`@starting-style` on first paint.** An `.arrives` element that is in a prerendered document
-  would fade on every load; the class is only on elements that never are (R8). A fade moves nothing, so the stability spec
-  cannot see a mistake here; `loading-states.spec.ts` therefore asserts that no prerendered file
-  under `frontend/build/client` contains `arrives`, `skeleton` or `data-reveal`.
+- **An arrival's animation on first paint.** An `.arrives` element that is in a prerendered document
+  would fade on every load; the class is only on elements that never are (R8). A
+  fade moves nothing, so the stability spec cannot see a mistake here; `prerender.spec.ts` therefore
+  asserts that no prerendered document under `frontend/build/client` contains `arrives`,
+  `skeleton`, `nav-progress`, `data-reveal`, `data-fill` or `data-pending`.
 - **The router's `HydrateFallback` changes in a minor version.** Its behaviour is read from the
   installed 8.5.3 (R5); `loading-states.spec.ts` opens each of the four addresses directly and
   asserts the banner is drawn before the read answers.

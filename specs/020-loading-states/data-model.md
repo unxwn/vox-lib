@@ -144,8 +144,12 @@ export function PendingButton(props: PendingButtonProps): ReactNode
 export function usePendingAction(): {
   pending: boolean
   shown: boolean
-  /** Runs `work`; resolves with its value no earlier than the minimum once the face was shown. */
-  run<T>(work: Promise<T>): Promise<T>
+  /**
+   * Starts `work` and resolves with its value, no earlier than the minimum once the face was shown.
+   * While a run is in flight a second call does not start `work` and resolves with `undefined`
+   * at once: the guard is a ref, so two submissions in one task are refused (feedback.spec.ts).
+   */
+  run<T>(work: () => Promise<T>): Promise<T | undefined>
 }
 ```
 

@@ -3,8 +3,10 @@
 Decisions taken while planning, each with what was rejected and why, referenced from plan.md,
 data-model.md, contracts/loading.md and tasks.md as R1, R2 and so on. The clarifications of
 2026-12-11 in spec.md are taken as given. Code was read on `feature/player-redesign` (018) as it
-stands on 2026-12-11; 019 (motion) is specified but not yet built, so its modules and tokens are
-cited by the names in `specs/019-motion/data-model.md`. Versions from the installed packages:
+stands on 2026-12-11, and checked again on `feature/motion` once 019 was built (its tokens and
+`motion.ts` as they are, its page cross-fade dropped); line numbers are 018's, and where 019 moved
+a line the task names the role as well. On 019 the player's three images are at `Player.tsx:369`,
+`:492` and `:511`. Versions from the installed packages:
 React 19.3.1, React Router 8.5.3, Vite 8.4, Playwright 1.65.2.
 
 ## R1. The audit: everything that arrives late or moves
@@ -200,17 +202,18 @@ Under 019's off query the bar is `scale: 1 1`, still, and goes at once; under `f
 active` it is `background-color: Highlight` with `forced-color-adjust: none`, so a forced palette
 cannot remove it.
 
-**Interplay with 019**: 019's `<ViewTransition name="page">` captures only the page column; the
-bar is outside it and is drawn live above both snapshots. The cross-fade begins after the commit,
-so the bar's end and the fade overlap; nothing waits for the other.
+**Interplay with 019**: 019 planned a page cross-fade and dropped it (its User Story 6, recorded in
+`docs/BACKLOG.md`), so the new page replaces the old one at once when its data is in; the bar's
+end is the only motion of a navigation. If a cross-fade comes back, it captures the page column
+only and the bar, outside it, stays live above both pictures.
 
 **Why**: clarification 1. Every catalogue, book and author page is prerendered and its `.data` file
 is static, so the wait is almost always under the threshold; keeping the current page still is
-what the owner asked for ("nothing jumps"), and it keeps focus, scroll and 019's fade as they are.
+what the owner asked for ("nothing jumps"), and it keeps focus and scroll as they are.
 
 **Rejected**: route-level skeletons during navigation (React Router's `defer`/`Await`, or rendering
 the target's fallback from `navigation.location`): a skeleton would flash on most navigations and
-then cross-fade into the page; NProgress or another bar library (a dependency for one element).
+then be replaced by the page; NProgress or another bar library (a dependency for one element).
 
 ## R7. Kept places
 
@@ -296,6 +299,11 @@ is a row (the words, then the track, `flex: 1`), which stays under the duration'
 cell has the same `min-block-size` on every row of a book that can be heard, so a row is the same
 height whatever marks it carries.
 
+«Зараз грає» (`.chapters__now`), which takes the stopped words' place on the row loaded in the player,
+moves with them for the same reason: on a book page reached while a book plays it is known at
+render, but the player's state also arrives after hydration on a reload, and under the title it
+would grow the row.
+
 `book-progress.spec.ts:177` asserts `aria-hidden` on `.chapters__progress`; it moves to
 `.chapters__progress-track`.
 
@@ -314,18 +322,27 @@ other way, and the prerendered document would no longer be the same for everyone
 
 ## R8. Arrivals fade in, and only things that were never in the first paint
 
-**Decision**: one class in `frontend/src/styles/loading.css`:
+**Decision**: one class in `frontend/src/styles/loading.css`, an animation rather than a transition:
 
 ```css
 .arrives {
-  transition: opacity var(--duration-reveal) var(--ease-enter);
-  @starting-style {
+  animation: arrive var(--duration-reveal) var(--ease-enter) both;
+}
+
+@keyframes arrive {
+  from {
     opacity: 0;
   }
 }
 ```
 
-`@starting-style` applies to an element's first style, including the first paint of a page, so the
+An animation, because 019 gives every `button` and `a` a `transition` of its state colours and its
+press scale (`base.css`, a `:where` rule): a `transition` shorthand on `.arrives` would replace that
+list on the play buttons, «Слухати з початку», «Увійти» and the avatar, and their hover and press
+would stop easing. An animation adds to the element's transitions instead. 019's off switch makes
+`--duration-reveal` 0s, so the animation ends at once and is never `running`.
+
+A CSS animation starts with an element's first style, including the first paint of a page, so the
 class goes only on elements that are never in a prerendered document: the account slot's contents,
 the kept navigation link, the listening button's words (a `<span key={text}>` inside the button, so
 a change of offer remounts the words and fades them; the button itself is never remounted, so
@@ -364,10 +381,8 @@ with no cover.
 The player's three images (`Player.tsx:348`, `:464`, `:483`) take the same `data-reveal` handling
 through a small `useReveal()` hook shared with `CoverArt` (`frontend/src/loading/useReveal.ts`).
 
-**Interplay with 019**: React's view transition waits up to 500 ms for visible images in the new
-page to decode (019 R12). A fading cover is in the DOM with `opacity: 0`; React still waits for its
-decode, and the fade starts on `load`, so a cover that arrives in the transition window fades in on
-the live page.
+**Interplay with 019**: none. 019 dropped its page cross-fade, which would have waited for the new
+page's images to decode; a navigation now commits at once and each cover fades in on `load`.
 
 **Why**: a book has no known colour (spec Assumptions), so the plate is neutral and the blurred
 fill is the first sign of the cover; fading only what the browser mounts keeps prerendered pages
@@ -405,7 +420,7 @@ The words are generated content and the name is the `aria-label`, so axe's
 `label-content-name-mismatch`, which compares the name with every visible text node, sees only the
 hidden label (CLAUDE.md, the sleep timer pill uses the same means).
 
-`usePendingAction()` (same module) returns `{ pending, view, run }`: `run(promise)` sets `pending`,
+`usePendingAction()` (same module) returns `{ pending, shown, run }`: `run(() => promise)` sets `pending`,
 drives `useWaiting(pending)` and resolves with the promise's value no earlier than the minimum when
 the pending face was shown (R2), so the code after `await run(...)` (navigation, announcement,
 focus) is released with the button.
@@ -478,8 +493,9 @@ change).
   check 7 (019) already rejects a raw duration or easing outside `tokens.css`, which is why
   `linear` becomes a token.
 - **The off query**: `loading.css` repeats `MOTION_OFF_QUERY` where the motion-off look differs (the
-  shimmer gone, the bar full and still, the mark still); the comments at 019's places name this file
-  as a fourth.
+  shimmer gone, the bar full and still, the mark still); 019's comments in `tokens.css` and
+  `motion.ts` say the query is written in three places that must agree, and gain this file as a
+  fourth.
 - **019 FR-010** ("no motion repeats by itself, except the playing indicator") gains three
   exceptions (spec clarification 8); 019's motion spec, if it asserts the absence of repeating
   animations site-wide, excludes `.skeleton`, `.nav-progress` and `[data-pending]`.

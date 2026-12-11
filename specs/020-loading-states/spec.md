@@ -53,8 +53,8 @@ agreed scope and the code as it stands after 018 and 019.
   appears whole. Skeletons are for a page opened directly whose data is read in the browser, and
   for a part of a page that waits for its own data. Reason: every catalogue, book and author page
   arrives already prepared, usually in a few tens of milliseconds, so a skeleton there would flash
-  more often than it helped; keeping the page still also keeps 019's cross-fade from fading into a
-  skeleton and then into the page (FR-022, FR-023).
+  more often than it helped, and a page that stays still keeps its focus and scroll until the next
+  one replaces it (FR-022, FR-023).
 - Q: A visitor who is not signed in has no play buttons in front of the chapters; does the column
   stay empty for them so that it does not appear for a listener? → A: The column is there for
   everyone on a book that can be heard, and for anyone who cannot play from it, a visitor included,
