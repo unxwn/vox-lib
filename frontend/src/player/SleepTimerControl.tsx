@@ -1,7 +1,7 @@
 import { useId, useRef, useState, type KeyboardEvent } from 'react'
 import { MinusIcon, MoonIcon, PlusIcon } from '../components/icons'
 import { readCustomMinutes, writeCustomMinutes } from './customSleepMinutes'
-import { DockItem } from './DockItem'
+import { DockSlot } from './DockItem'
 import { ChoiceChip, PlayerSheet } from './PlayerSheet'
 import {
   CUSTOM_STEP,
@@ -15,6 +15,7 @@ import {
   presetsWith,
 } from './sleepTimer'
 import { elapsedInWords } from './timeInWords'
+import { ANNOUNCEMENTS } from './PlayerProvider'
 import { usePlayer, useSleepTimer } from './usePlayer'
 
 /**
@@ -47,6 +48,7 @@ import { usePlayer, useSleepTimer } from './usePlayer'
  */
 export function SleepTimerControl() {
   const { choice, face, name } = useSleepTimer()
+  const { setSleepTimer, announce } = usePlayer()
   const [open, setOpen] = useState(false)
   const opener = useRef<HTMLButtonElement>(null)
 
@@ -57,7 +59,7 @@ export function SleepTimerControl() {
 
   return (
     <>
-      <DockItem
+      <DockSlot
         buttonRef={opener}
         icon={<MoonIcon size={22} className="dock-item__icon" />}
         word={
@@ -73,6 +75,18 @@ export function SleepTimerControl() {
         opens
         expanded={open}
         onClick={() => setOpen(true)}
+        reset={
+          running
+            ? {
+                name: 'Вимкнути таймер сну',
+                onReset: () => {
+                  setSleepTimer('off')
+                  announce(ANNOUNCEMENTS.sleepTimerOff)
+                  opener.current?.focus()
+                },
+              }
+            : undefined
+        }
       />
 
       {open && <TimerSheet opener={opener} onClose={() => setOpen(false)} />}

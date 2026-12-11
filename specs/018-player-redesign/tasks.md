@@ -278,7 +278,7 @@ measured on pixels; none under more contrast or forced colours.
 
 **Independent test**: spec US3.
 
-- [ ] T023 [US3] Create `frontend/tests/a11y/player-reset.spec.ts` (signed in, view open at 1440 ×
+- [x] T023 [US3] Create `frontend/tests/a11y/player-reset.spec.ts` (signed in, view open at 1440 ×
   900 unless said): at 1× and no timer, no `.dock-reset` exists; set 1,5× through the speed sheet
   (Enter on a chip), then «Скинути швидкість до 1×» by click: no dialog opened, the speed item named
   «Швидкість: 1×» and focused, the badge gone, the player's status region said «Швидкість: 1×.»
@@ -292,13 +292,13 @@ measured on pixels; none under more contrast or forced colours.
   the bar's speed pill has no badge at 1,5×; at 1440, 1280 and 390 each badge is at least 24 × 24,
   and its item keeps a 44 × 44 rectangle the badge does not cover (R9); under forced colours the
   badge is visible (its border is not `Canvas`). Run it: it fails
-- [ ] T024 [US3] `frontend/src/player/DockItem.tsx`: add `DockSlot` (data-model.md section 3, R9):
+- [x] T024 [US3] `frontend/src/player/DockItem.tsx`: add `DockSlot` (data-model.md section 3, R9):
   `<div className="dock-slot">` with the `DockItem` and, when `reset` is given, `<button
   type="button" className="dock-reset" aria-label={reset.name} onClick={reset.onReset}>` holding
   `<CloseIcon size={14} className="dock-reset__icon" />`; an effect that, when the badge goes while
   it holds `document.activeElement`, focuses the item (`buttonRef`). `onReset` callers focus the
   item themselves after acting. Doc comment citing 018 FR-016 to FR-024
-- [ ] T025 [US3] `frontend/src/styles/player.css`: `.dock-slot` takes a dock item's place in the
+- [x] T025 [US3] `frontend/src/styles/player.css`: `.dock-slot` takes a dock item's place in the
   row (`display: flex; flex: 1 1 0; min-width: 0; position: relative`, and the rows-of-three basis
   in the container query, where `.dock-item`'s basis moves to the slot), the item inside it `flex:
   1 1 auto`; `.dock-reset` as contracts/ui.md section 4 (size `--dock-reset`, right and bottom 2px,
@@ -307,14 +307,14 @@ measured on pixels; none under more contrast or forced colours.
   '--badge-listen-text', 3, '018 FR-023, the reset badge glyph']` to `CONTRAST_FLOORS` in
   `frontend/scripts/check-design-tokens.mjs` and the same pair, with its measured ratio, in prose to
   `specs/003-visual-identity/data-model.md`
-- [ ] T026 [P] [US3] `frontend/src/player/SpeedSheet.tsx`: the dock variant renders `DockSlot` with
+- [x] T026 [P] [US3] `frontend/src/player/SpeedSheet.tsx`: the dock variant renders `DockSlot` with
   `reset` while `state.rate !== 1`: `name` «Скинути швидкість до 1×», `onReset` calls `setRate(1)`,
   `announce('Швидкість: 1×.')` (from `usePlayer()`), then `opener.current?.focus()`. The bar variant
   is unchanged
-- [ ] T027 [P] [US3] `frontend/src/player/SleepTimerControl.tsx`: render `DockSlot` with `reset`
+- [x] T027 [P] [US3] `frontend/src/player/SleepTimerControl.tsx`: render `DockSlot` with `reset`
   while `choice !== 'off'`: `name` «Вимкнути таймер сну», `onReset` calls `setSleepTimer('off')`,
   `announce(ANNOUNCEMENTS.sleepTimerOff)`, then focuses the item
-- [ ] T028 [US3] `frontend/tests/a11y/target-size.spec.ts` and `player-layout.spec.ts`'s 44 by 44
+- [x] T028 [US3] `frontend/tests/a11y/target-size.spec.ts` and `player-layout.spec.ts`'s 44 by 44
   test: exempt `.dock-reset` from 44 and require at least 24 × 24 for it, with a comment citing 018
   FR-019 and WCAG 2.5.8. Restart `pnpm dev`; T023 passes; `pnpm lint` green. Commit
   `feat(web): reset speed and the sleep timer from the dock in one press`

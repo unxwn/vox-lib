@@ -79,6 +79,7 @@ const CONTRAST_FLOORS = [
   ['--border-control', '--surface-sunk', 3, 'FR-007, a field boundary on its own fill'],
   ['--badge-listen-text', '--badge-listen', 4.5, '006 FR-006, the «Можна слухати» mark'],
   ['--badge-listen-text', '--ground', 4.5, '006, «Ви зупинилися тут» in the content column'],
+  ['--ground', '--badge-listen-text', 3, '018 FR-023, the reset badge glyph'],
   ['--text-muted', '--badge-soon', 4.5, '006 FR-006, the «Аудіо незабаром» mark'],
   ['--heading', '--badge-listen', 4.5, '006 FR-008, a card title on the hover tint'],
   ['--text', '--badge-listen', 4.5, '006 FR-008, body text on the hover tint'],
