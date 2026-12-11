@@ -44,6 +44,8 @@ function closeItem(page: Page) {
 }
 
 /** Presses the book page's first listening button and waits for the sound. */
+const LIVE = '.toast--closing:not([data-removed="true"])'
+
 async function listen(page: Page) {
   await page.getByRole('main').locator('.listen__button').first().click()
   await expect
@@ -277,6 +279,9 @@ test.describe('closing the book, signed in', () => {
       .poll(() => page.evaluate(() => document.querySelector('audio')?.paused), { timeout: 10_000 })
       .toBe(false)
     await expect(region(page).locator('.player__chapter')).not.toHaveText('Вступ')
+    await expect
+      .poll(() => page.evaluate(() => Number.isFinite(document.querySelector('audio')!.duration)))
+      .toBe(true)
     await page.evaluate(() => {
       const element = document.querySelector('audio')!
 
@@ -613,25 +618,20 @@ test.describe('closing the book, signed in', () => {
   test('appears without motion when motion is reduced', async ({ page }) => {
     await start(page)
     await closeItem(page).click()
-    await expect(page.locator('.toast--closing')).toBeVisible()
+    await expect(page.locator(LIVE)).toBeVisible()
     expect(
-      await page
-        .locator('.toast--closing')
-        .evaluate((element) => getComputedStyle(element).transitionDuration),
+      await page.locator(LIVE).evaluate((element) => getComputedStyle(element).transitionDuration),
     ).not.toBe('0s')
 
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await listen(page)
+    // The first message is still leaving for a moment, and a second stands beside it.
     await closeItem(page).click()
-    await expect(page.locator('.toast--closing')).toBeVisible()
+    await expect(page.locator(LIVE)).toBeVisible()
     expect(
-      await page
-        .locator('.toast--closing')
-        .evaluate((element) => getComputedStyle(element).transitionDuration),
+      await page.locator(LIVE).evaluate((element) => getComputedStyle(element).transitionDuration),
     ).toBe('0s')
-    expect(
-      await page.locator('.toast--closing').evaluate((element) => element.getAnimations().length),
-    ).toBe(0)
+    expect(await page.locator(LIVE).evaluate((element) => element.getAnimations().length)).toBe(0)
   })
 
   test('remembers nothing after a reload', async ({ page }) => {
