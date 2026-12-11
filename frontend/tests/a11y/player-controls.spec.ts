@@ -367,7 +367,18 @@ test.describe('the player controls, signed in', () => {
       region.locator('.player__bar').getByRole('group', { name: 'Гучність' }),
     ).toHaveCount(0)
     await expect(expanded.getByRole('group', { name: 'Гучність', exact: true })).toHaveCount(1)
-    expect(duplicates(await controlsInTree(page)), 'no control twice, expanded').toEqual([])
+    // «Згорнути програвач» is the one name three controls share, on purpose (018 round 2, T054): the
+    // top left one, the pill beside the volume and the ghost at the corner.
+    const expandedControls = await controlsInTree(page)
+
+    expect(
+      expandedControls.filter((name) => name === 'button "Згорнути програвач"'),
+      'three ways to collapse',
+    ).toHaveLength(3)
+    expect(
+      duplicates(expandedControls.filter((name) => name !== 'button "Згорнути програвач"')),
+      'no other control twice, expanded',
+    ).toEqual([])
   })
 
   test('draws every icon as the canvas does, at its size', async ({ page }) => {
@@ -1114,6 +1125,41 @@ test.describe('the player controls, signed in', () => {
       ),
     ])
   })
+
+  // 018 round 2, T056: «2 з 8» is centred under the slider whatever the lengths of the times.
+  for (const [title, long] of [
+    ['Вступ', false],
+    ['Частина 1, розділ 1', true],
+  ] as const) {
+    test(`the chapter counter is centred under the slider with ${long ? 'a long' : 'a short'} elapsed time`, async ({
+      page,
+    }) => {
+      await startChapter(page, title)
+      const expanded = await expand(page)
+
+      if (long) {
+        // The end of a three hour chapter: «3:05:…» on the left and «-0:00» on the right.
+        await expanded.getByRole('slider', { name: 'Позиція в розділі' }).focus()
+        await page.keyboard.press('End')
+      }
+
+      const times = expanded.locator('.player__times > span')
+
+      await expect(times.nth(1)).toHaveText(long ? '2 з 8' : '1 з 8')
+
+      if (long) {
+        expect((await times.nth(0).textContent())!.length).toBeGreaterThan(5)
+      }
+
+      const counter = (await times.nth(1).boundingBox())!
+      const slider = (await expanded.locator('.player__slider').boundingBox())!
+
+      expect(
+        Math.abs(counter.x + counter.width / 2 - (slider.x + slider.width / 2)),
+        'the counter is under the middle of the slider',
+      ).toBeLessThanOrEqual(1)
+    })
+  }
 
   test('has no critical or serious violations with the view expanded', async ({ page }) => {
     await startChapter(page, 'Вступ')

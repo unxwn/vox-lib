@@ -64,6 +64,7 @@ function SkipStepSheet({
   return (
     <PlayerSheet
       title="Крок перемотки"
+      className="skip-sheet"
       opener={opener}
       onClose={onClose}
       initialFocus={firstGroup}

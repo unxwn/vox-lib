@@ -583,6 +583,39 @@
   }
 }
 
+/*
+ * The hint for the swipe down (018 round 2, T057): a small bar at the very top
+ * of the view where the layout is one column, which is where a finger folds the
+ * view. Drawn, never pressed.
+ */
+.player__grabber {
+  position: absolute;
+  top: var(--space-1);
+  left: 50%;
+  width: 2.25rem;
+  height: var(--space-1);
+  background-color: var(--text-muted);
+  border-radius: 2px;
+  pointer-events: none;
+  translate: -50% 0;
+}
+
+@media (min-width: 60em), (max-height: 30em) {
+  .player__grabber {
+    display: none;
+  }
+}
+
+/* The swipe's own ground: a drag that starts on these is the view's, so the
+   browser must not take it for a scroll. Nothing else gets this, so the lists
+   and the sliders scroll and move as ever. */
+.player__collapse,
+.player__art,
+.player__heading,
+.player__byline {
+  touch-action: none;
+}
+
 /* The only control with nothing on the cover or the stage behind it: opaque,
    so it is measured as any other control is. Not a toggle, it has no state. */
 .player__collapse {
@@ -726,74 +759,151 @@
   display: none;
 }
 
+/*
+ * The cluster (018 round 2): the cover, the controls and the panel, which sit
+ * straight in the layout's grid below 60em and so need no box of their own.
+ */
+.player__cluster {
+  display: contents;
+}
+
+/* Beside the volume, where the view has one, and alone and centred where it has
+   not. Below 60em the row is not a box, so the volume is the stage's own row and
+   the top left «Згорнути» is the only one. */
+.player__near {
+  display: contents;
+}
+
+.player__chevron,
+.player__ghost {
+  display: none;
+}
+
+/*
+ * From 60em the view is one cluster in the middle of the screen, as in the
+ * canvas: «Згорнути» at the top left, and under it a box of a greatest width
+ * that grows with the screen (`--player-cluster-max`) and holds the controls'
+ * column and the panel. The cover stands above the title in the controls'
+ * column, centred, and the controls are centred in the height the panel takes
+ * whole. The cover's row is the one that grows first, up to the cover's own
+ * height, so the stage and the dock are never pushed off a 768 or 900px screen,
+ * and what is left is shared by the two `1fr` rows above and below the column.
+ */
 @media (min-width: 60em) {
   .player__layout {
-    grid-template-columns: minmax(0, 1fr) var(--player-panel);
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: max-content minmax(0, 1fr);
+    gap: var(--space-2);
+    padding: var(--space-4) var(--space-6) var(--space-5);
+  }
+
+  .player__cluster {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--player-cluster-panel);
     grid-template-rows:
-      max-content 1fr minmax(var(--player-art-floor), var(--player-art-max))
+      1fr minmax(var(--player-art-floor), calc(1.5 * var(--player-cluster-art)))
       max-content 1fr;
-    gap: 0 var(--space-6);
-    padding: var(--space-4) var(--space-5) var(--space-5);
-  }
-
-  .player__collapse {
-    grid-column: 1 / -1;
-  }
-
-  .player__collapse {
-    margin-bottom: var(--space-3);
+    column-gap: var(--player-cluster-gap);
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 0;
+    max-width: var(--player-cluster-max);
+    justify-self: center;
   }
 
   .player__art {
-    grid-row: 3;
+    grid-column: 1;
+    grid-row: 2;
   }
 
   .player__controls {
-    grid-row: 4;
-    margin-top: var(--space-3);
+    grid-column: 1;
+    grid-row: 3;
+    max-width: var(--player-controls-max);
+    margin-top: var(--space-4);
   }
 
   .player__chapters {
     grid-column: 2;
-    grid-row: 2 / -1;
-    padding-bottom: var(--space-4);
+    grid-row: 1 / -1;
+    /* Clear of the ghost «Згорнути» at the view's corner, which would otherwise
+       lie over the last row of a long list. */
+    padding-bottom: calc(var(--player-ghost) + var(--space-1));
     border-bottom: 1px solid var(--border-structural);
     border-radius: var(--radius-lg);
   }
+
+  .player__near {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-4);
+    width: 100%;
+  }
+
+  .player__near:has(.volume) {
+    justify-content: space-between;
+  }
+
+  .player__near .volume--view {
+    flex: 1 1 auto;
+    width: auto;
+    max-width: 20rem;
+  }
+
+  /* An outlined pill, never filled: the quiet second «Згорнути» beside the
+     playback controls. */
+  .player__chevron {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: var(--target-min);
+    padding: 0 var(--space-4) 0 var(--space-3);
+    color: var(--heading);
+    font: inherit;
+    font-size: var(--text-sm);
+    font-weight: 600;
+    background-color: transparent;
+    border: 1px solid var(--border-control);
+    border-radius: var(--target-min);
+    cursor: pointer;
+  }
+
+  .player__chevron:hover {
+    background-color: var(--surface);
+  }
+
+  /* Where the bar's chevron was: translucent at rest, raised on hover. Icon only. */
+  .player__ghost {
+    position: absolute;
+    right: var(--space-5);
+    bottom: var(--space-4);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: var(--player-ghost);
+    height: var(--player-ghost);
+    padding: 0;
+    color: var(--ghost-icon);
+    background-color: var(--ghost-fill);
+    border: 1px solid var(--ghost-edge);
+    border-radius: 50%;
+    cursor: pointer;
+  }
+
+  .player__ghost:hover {
+    color: var(--heading);
+    background-color: var(--surface);
+  }
 }
 
-/* Three columns: the cover from the viewport's height, the controls beside it,
-   the panel at the full height, and «Згорнути» in a row of its own above them. */
-@media (min-width: 80em) {
-  .player__layout {
-    grid-template-columns: auto minmax(0, 1fr) var(--player-panel-wide);
-    grid-template-rows: max-content minmax(0, 1fr);
-    gap: var(--space-3) var(--space-8);
-    padding: var(--space-5) var(--space-6) var(--space-6);
-  }
-
-  .player__collapse {
-    margin-bottom: 0;
-  }
-
-  .player__art {
-    grid-row: 2;
-    grid-column: 1;
-    align-self: center;
-    width: clamp(12rem, 40dvh, 28rem);
-    height: auto;
-  }
-
-  .player__controls {
-    grid-row: 2;
-    grid-column: 2;
-    align-self: center;
-    margin-top: 0;
-  }
-
-  .player__chapters {
-    grid-column: 3;
-    grid-row: 2;
+@media (min-width: 60em) and (forced-colors: active) {
+  .player__chevron,
+  .player__ghost {
+    color: ButtonText;
+    border-color: ButtonText;
   }
 }
 
@@ -824,15 +934,26 @@
   accent-color: var(--action);
 }
 
+/* Elapsed on the left, remaining on the right and «2 з 8» in the middle of the
+   slider whatever the lengths of the two times: the outer columns share what
+   the middle leaves, so the middle is centred and not pushed by the longer
+   side (018 round 2, T056). */
 .player__times {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
   gap: 0 var(--space-3);
   margin: 0;
   color: var(--text-muted);
   font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;
+}
+
+.player__times > :first-child {
+  justify-self: start;
+}
+
+.player__times > :last-child {
+  justify-self: end;
 }
 
 /* One row from 375px up; wraps rather than overflowing at 320px, where four
@@ -1045,16 +1166,17 @@
 }
 
 /*
- * The badge: a round button in the item's lower right corner, 26px, which
- * leaves the item more than a 44 by 44 rectangle uncovered. At 14px the glyph
- * is small, which is why the button, not the glyph, is what has to be at least
- * 24 by 24 (WCAG 2.5.8). The ring is the dock's own fill, so the badge reads
- * as cut out of the item it sits on.
+ * The badge: a round button over the item's upper right corner, 24px (018 round
+ * 2, T055), which is the least WCAG 2.5.8 asks of a target and leaves the item
+ * far more than a 44 by 44 rectangle uncovered. It is laid over the item and not
+ * beside it, so the item's icon and word do not move by a pixel when it comes
+ * and goes: they are centred in the item's own box and the corner is empty. The
+ * ring is the dock's own fill, so the badge reads as cut out of the item.
  */
 .dock-reset {
   position: absolute;
+  top: 2px;
   right: 2px;
-  bottom: 2px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1067,18 +1189,6 @@
   border: 2px solid var(--surface-sunk);
   border-radius: 50%;
   cursor: pointer;
-}
-
-/*
- * With a badge in its corner an item draws its icon and word clear of it,
- * shifted left, so a long word («До кінця», «7:59:59») is not under the
- * badge; the item keeps its size. The badge is a circle and its corner is
- * empty, so the shift is less than its width; at the narrowest single row,
- * 77.7px an item, «До кінця» is 47px and the box it has left is 53px, which
- * is as much as the word can be given (at the badge's full width it was cut).
- */
-.dock-slot:has(.dock-reset) > .dock-item {
-  padding-right: calc(var(--dock-reset) - 6px);
 }
 
 .dock-reset:hover {
@@ -1541,6 +1651,34 @@
   .speed-sheet[data-centered] {
     left: 0;
     width: var(--sheet-width-speed);
+  }
+}
+
+/*
+ * «Крок перемотки» is as wide as its content from 40em (018 round 2, T061): two
+ * rows of four short chips do not need the generic sheet's 23rem. Its width is
+ * not known to the stylesheet, so it is centred on the opener by its own half
+ * (`translate`) and not by a clamp, and capped to the viewport as the others
+ * are. Below 40em it is the full-width bottom sheet like every other.
+ */
+@media (min-width: 40em) {
+  .skip-sheet {
+    left: var(--sheet-anchor-x);
+    width: fit-content;
+    max-width: calc(100vw - 2 * var(--space-4));
+    translate: -50% 0;
+  }
+
+  .skip-sheet[data-centered] {
+    left: 0;
+    width: fit-content;
+    translate: none;
+  }
+
+  .skip-sheet .chips--short {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(3.5rem, auto);
   }
 }
 
