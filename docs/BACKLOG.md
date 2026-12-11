@@ -23,6 +23,7 @@ feature. VoiceOver on iOS and TalkBack on Android, each journey recorded in that
 | 015 volume and close | `specs/015-player-volume-close/manual-verification.md`: VoiceOver, TalkBack, a real iPad       |
 | 016 chapter titles   | `specs/016-chapter-titles/manual-verification.md`: VoiceOver, TalkBack                         |
 | 018 player redesign  | `specs/018-player-redesign/manual-verification.md`: VoiceOver, TalkBack, iOS Safari focus ring |
+| 019 motion           | `specs/019-motion/manual-verification.md`: Safari, Firefox, VoiceOver, TalkBack                |
 
 ## Technical debt and checks
 

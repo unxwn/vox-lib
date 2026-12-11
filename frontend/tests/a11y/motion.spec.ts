@@ -1218,3 +1218,93 @@ test.describe('pages', () => {
     expect((await report()).pseudos.filter((pseudo) => pseudo.includes('(page)'))).toEqual([])
   })
 })
+
+// --- Motion off, in each of its three ways (019 FR-029 to FR-031, SC-002) ------
+
+/**
+ * What is moving in the document right now, by target and property. A zero-length
+ * animation is not motion, and the view transition's root bookkeeping, which React
+ * hides, is not this feature's.
+ */
+async function moving(page: Page): Promise<string[]> {
+  return page.evaluate(() =>
+    document
+      .getAnimations()
+      .filter((animation) => {
+        const effect = animation.effect as KeyframeEffect | null
+        const pseudo = effect?.pseudoElement ?? ''
+
+        return (
+          animation.playState === 'running' &&
+          Number(effect?.getComputedTiming().duration ?? 0) > 0 &&
+          !pseudo.includes('(root)')
+        )
+      })
+      .map((animation) => {
+        const effect = animation.effect as KeyframeEffect
+        const target = effect.target as Element | null
+        const name =
+          (animation as CSSTransition).transitionProperty ??
+          (animation as CSSAnimation).animationName ??
+          ''
+
+        return `${target?.tagName.toLowerCase() ?? '?'}.${target?.className ?? ''} ${effect.pseudoElement ?? ''} ${name}`
+      }),
+  )
+}
+
+const OFF_MODES: MotionOff[] = ['reduce', 'forced-colors', 'more-contrast']
+
+for (const mode of OFF_MODES) {
+  test.describe(`motion off by ${mode}`, () => {
+    test('the player, a sheet, the account panel and a link run nothing', async ({ page }) => {
+      await page.setViewportSize({ width: 1440, height: 900 })
+      await motionOff(page, mode)
+      await openBook(page)
+
+      // Open the full player by a start control.
+      await page.getByRole('main').getByRole('button', { name: 'Слухати розділ Вступ' }).click()
+      await expect(collapse(page)).toBeVisible()
+      expect(await moving(page)).toEqual([])
+
+      // A sheet in and out.
+      await dock(page)
+        .getByRole('button', { name: /^Швидкість: / })
+        .click()
+      await expect(sheetOf(page)).toBeVisible()
+      expect(await moving(page)).toEqual([])
+      await page.keyboard.press('Escape')
+      await expect(sheetOf(page)).toHaveCount(0)
+      expect(await moving(page)).toEqual([])
+
+      // The view down, with no exit left behind.
+      await collapsePlayer(page)
+      expect(await moving(page)).toEqual([])
+      await expect(viewContent(page)).toHaveCount(0)
+
+      // The avatar panel in and out.
+      await openAccountPanel(page)
+      expect(await moving(page)).toEqual([])
+      await page.keyboard.press('Escape')
+      expect(await moving(page)).toEqual([])
+
+      // A link: no fade of the page.
+      await page.getByRole('banner').getByRole('link', { name: 'Каталог' }).first().click()
+      await expect(page).toHaveURL(/\/books$/)
+      expect(await moving(page)).toEqual([])
+    })
+
+    test('the drawer runs nothing', async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 844 })
+      await motionOff(page, mode)
+      await openBook(page)
+
+      await page.getByRole('button', { name: 'Меню', exact: true }).click()
+      await expect(page.getByRole('dialog', { name: 'Меню' })).toBeVisible()
+      expect(await moving(page)).toEqual([])
+      await page.keyboard.press('Escape')
+      await expect(page.getByRole('dialog', { name: 'Меню' })).toHaveCount(0)
+      expect(await moving(page)).toEqual([])
+    })
+  })
+}
