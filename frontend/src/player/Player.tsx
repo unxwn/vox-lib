@@ -14,6 +14,7 @@ import {
 } from '../components/icons'
 import type { ListeningPosition } from '../api/listening'
 import { listen } from '../library/listenAction'
+import { usePresence } from '../motion/presence'
 import { SaveToggle } from '../library/SaveToggle'
 import { NoteDockItem } from '../notes/NoteSheet'
 import { ChaptersAndNotes } from '../notes/NotesTab'
@@ -106,6 +107,11 @@ export function Player() {
   const focusBarPlay = useRef(false)
   const short = useShortViewport()
   const wayBackOffered = useWayBack() !== null
+  // Focus, the page's `inert`, `aria-expanded` and Escape follow `expanded`, at
+  // the press; only the picture of the view follows `present`, which stays true
+  // while it leaves (019 FR-002, R6). The view is `inert` while it does, so it
+  // is out of the accessibility tree, the tab order and hit testing.
+  const presence = usePresence(expanded, view)
 
   const book = state.book
 
@@ -372,6 +378,7 @@ export function Player() {
       ref={region}
       className="player"
       data-expanded={expanded ? 'true' : undefined}
+      data-view-leaving={presence.leaving ? 'true' : undefined}
       data-way-back={wayBackOffered ? 'true' : undefined}
       aria-label="Програвач"
       onKeyDown={onKeyDown}
@@ -486,8 +493,15 @@ export function Player() {
         </div>
       </div>
 
-      <div ref={view} id={viewId} className="player__view" hidden={!expanded}>
-        {expanded && (
+      <div
+        ref={view}
+        id={viewId}
+        className="player__view"
+        hidden={!presence.present}
+        inert={presence.leaving}
+        data-leaving={presence.leaving ? 'true' : undefined}
+      >
+        {presence.present && (
           <>
             {/*
               The cover, blurred, as the view's ground: decoration (Constitution

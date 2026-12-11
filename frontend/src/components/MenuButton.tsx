@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { Leaving } from '../motion/presence'
 import { MenuIcon } from './icons'
 import { NavDrawer } from './NavDrawer'
 import { StatusRegion } from './StatusRegion'
@@ -53,13 +54,13 @@ export function MenuButton() {
         </a>
       )}
 
-      {open && (
+      <Leaving open={open}>
         <NavDrawer
           opener={button}
           onClose={() => setOpen(false)}
           onSignedOut={() => setSignedOut(true)}
         />
-      )}
+      </Leaving>
 
       <div className="visually-hidden">
         <StatusRegion tone="status">

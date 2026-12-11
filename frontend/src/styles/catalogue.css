@@ -139,8 +139,8 @@
 @media (prefers-reduced-motion: no-preference) {
   .book-card {
     transition:
-      transform 150ms ease-out,
-      background-color 150ms ease-out;
+      transform var(--duration-state) var(--ease-state),
+      background-color var(--duration-state) var(--ease-state);
   }
 
   .book-card:hover {
@@ -443,15 +443,15 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .book-card__bars[data-playing='true'] span {
-    animation: book-card-bars 900ms ease-in-out infinite alternate;
+    animation: book-card-bars var(--duration-pulse) var(--ease-pulse) infinite alternate;
   }
 
   .book-card__bars[data-playing='true'] span:nth-child(2) {
-    animation-delay: -300ms;
+    animation-delay: calc(var(--duration-pulse) / -3);
   }
 
   .book-card__bars[data-playing='true'] span:nth-child(3) {
-    animation-delay: -600ms;
+    animation-delay: calc(var(--duration-pulse) / -1.5);
   }
 }
 
@@ -541,9 +541,10 @@
 @media (prefers-reduced-motion: no-preference) {
   .continue__button {
     transition:
-      filter 150ms ease-out,
-      box-shadow 150ms ease-out,
-      transform 150ms ease-out;
+      filter var(--duration-state) var(--ease-state),
+      box-shadow var(--duration-state) var(--ease-state),
+      transform var(--duration-state) var(--ease-state),
+      scale var(--duration-state) var(--ease-state);
   }
 
   .continue__button:hover {
@@ -1389,6 +1390,9 @@
   padding: var(--space-2) var(--space-3);
   border: 1px solid transparent;
   border-radius: var(--radius-lg);
+  transition:
+    background-color var(--duration-state) var(--ease-state),
+    border-color var(--duration-state) var(--ease-state);
 }
 
 .chapters__list--listen .chapters__item {
@@ -1427,16 +1431,40 @@
   border-color: var(--action);
 }
 
-/* The chapter arrived at from a history entry (016 FR-019, R11): a bar at the
-   inline start, so the mark is a shape and not a colour, and in --link, which
-   no other row state uses, so it combines with the playing row's edge and the
-   stopped row's tint without hiding either. The padding gives back the three
-   pixels the bar adds beside the row's own 1px edge, so nothing moves. Still:
-   no animation, no transition, whatever the motion preference. */
-/* Two classes, so the playing row's `border-color` does not repaint the bar. */
+/* The chapter arrived at from a history entry (016 FR-019, R11; 019 FR-019,
+   FR-020). With motion allowed it is a light that passes over the row once:
+   it comes in, holds and fades out, then the row is its own again, and focus,
+   which has been on the row from the moment of arrival, is what keeps the
+   place. The keyframes give no `from` or `to`, so the row starts from and
+   returns to its own look, whatever it is (playing, stopped, plain), and the
+   light is a fill and an inset bar in --link, which no other row state uses.
+   The animation is declared paused: it does not play when the class is drawn
+   (on hydration, for an address opened directly) but only when
+   `useChapterArrival` plays it, once the scroll has ended. Where motion is off
+   nothing fades, so the still bar below is the only mark there is. */
+@keyframes chapter-arrival {
+  9%,
+  55% {
+    background-color: var(--arrival-light);
+    box-shadow: inset 4px 0 0 var(--link);
+  }
+}
+
 .chapters__item.chapters__item--arrived {
-  border-inline-start: 4px solid var(--link);
-  padding-inline-start: calc(var(--space-3) - 3px);
+  animation: chapter-arrival var(--duration-arrival) var(--ease-state) paused;
+}
+
+/* 016's still mark, drawn exactly where nothing fades: a bar at the inline
+   start, so the mark is a shape and not a colour, and in --link. The padding
+   gives back the three pixels the bar adds beside the row's own 1px edge, so
+   nothing moves. Two classes, so the playing row's `border-color` does not
+   repaint the bar. The same query as MOTION_OFF_QUERY in
+   frontend/src/motion/motion.ts and the off switch in tokens.css. */
+@media (prefers-reduced-motion: reduce), (forced-colors: active), (prefers-contrast: more) {
+  .chapters__item.chapters__item--arrived {
+    border-inline-start: 4px solid var(--link);
+    padding-inline-start: calc(var(--space-3) - 3px);
+  }
 }
 
 .chapters__play {
@@ -1525,8 +1553,10 @@
     padding-inline: var(--space-2);
   }
 
-  .chapters__item.chapters__item--arrived {
-    padding-inline-start: calc(var(--space-2) - 3px);
+  @media (prefers-reduced-motion: reduce), (forced-colors: active), (prefers-contrast: more) {
+    .chapters__item.chapters__item--arrived {
+      padding-inline-start: calc(var(--space-2) - 3px);
+    }
   }
 
   .chapters__list--listen .chapters__item {
@@ -1796,11 +1826,11 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .pill-link {
-    transition: background-color 150ms ease-out;
+    transition: background-color var(--duration-state) var(--ease-state);
   }
 
   .pill-link__icon {
-    transition: transform 150ms ease-out;
+    transition: transform var(--duration-state) var(--ease-state);
   }
 
   .pill-link:hover .pill-link__icon {

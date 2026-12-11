@@ -94,7 +94,7 @@ export async function expandPlayer(page: Page) {
 
 /**
  * Folds the full player into the bar: Escape inside it, then waits for the
- * bar's toggle to be back. Focus is put on «Згорнути програвач» first when it
+ * bar's toggle to be back and the view's exit to end. Focus is put on «Згорнути програвач» first when it
  * is not already in the player, because the key is handled by the player's own
  * region. Does nothing when the view is already closed.
  */
@@ -119,6 +119,8 @@ export async function collapsePlayer(page: Page) {
       .getByRole('region', { name: 'Програвач' })
       .getByRole('button', { name: PLAYER_TOGGLE, exact: true }),
   ).toHaveAttribute('aria-expanded', 'false')
+  // With motion on the view is still drawn, inert, for its exit (019): it is gone when its content is.
+  await expect(page.locator(`${REGION} .player__view .player__layout`)).toHaveCount(0)
 }
 
 /**

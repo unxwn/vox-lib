@@ -1,6 +1,8 @@
 import {
+  useCallback,
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   type KeyboardEvent,
   type MouseEvent,
@@ -9,6 +11,8 @@ import {
   type RefObject,
 } from 'react'
 import { CheckIcon, CloseIcon } from '../components/icons'
+import { topLayerExitSupported } from '../motion/motion'
+import { useLeaving } from '../motion/presence'
 
 /** How a sheet was asked for: see `PlayerSheet`. */
 export type SheetOpening = 'keyboard' | 'pointer'
@@ -50,12 +54,21 @@ export function focusFor(element: HTMLElement | null | undefined, opening: Sheet
  * hand-written trapping. It is rendered only while open: a caller mounts it
  * and unmounts it, so nothing in it is counted or reached while it is shut.
  *
- * **Closing, whichever way it happens, ends in the same place.** Escape, the
- * close button, a press on the backdrop and a caller that simply stops
- * rendering the sheet (a choice that applies and closes) all unmount it, and
- * the unmount gives focus back to `opener`. That is done in a passive effect's
- * cleanup, which runs after the dialog has left the document: focusing while
- * the dialog is still the modal one would be refused, the opener being inert.
+ * **Closing, whichever way it happens, ends in the same place, at once.**
+ * Escape, the close button, a press on the backdrop and a caller that simply
+ * stops rendering the sheet (a choice that applies and closes) all end the
+ * sheet, and `opener` gets focus back in that same moment, with the page
+ * reachable again. Under a `<Leaving>` the dialog is closed (`close()`), made
+ * `inert` and given `data-leaving` when its caller stops asking for it, and
+ * stays mounted only so its picture can leave: the stylesheet keeps the closed
+ * dialog in the top layer for its exit (`overlay`), and nothing in it can be
+ * reached, focused or read meanwhile (019 FR-002, FR-003, FR-017, R5). Where
+ * the browser cannot keep a closed dialog in the top layer the sheet has no
+ * exit and unmounts at once. Rendered without a `<Leaving>` it unmounts at once
+ * and the same hand-back runs in a passive effect's cleanup, after the dialog
+ * has left the document: focusing while it is still the modal one would be
+ * refused, the opener being inert. A sheet asked for again while it leaves is
+ * shown again, on the same element.
  *
  * **Placement.** From 40em the sheet stands above its opener, centred on it
  * and kept inside the viewport by CSS, which is given only the two numbers it
@@ -111,7 +124,20 @@ export function PlayerSheet({
   room?: number
   children: ReactNode
 }) {
-  const dialog = useRef<HTMLDialogElement>(null)
+  const dialog = useRef<HTMLDialogElement | null>(null)
+  const { leaving, exitRef } = useLeaving()
+  const exits = topLayerExitSupported()
+  // The exit waits for the dialog's own animations (019 R4), where it can have one.
+  const attach = useCallback(
+    (node: HTMLDialogElement | null) => {
+      dialog.current = node
+
+      if (exits) {
+        exitRef(node)
+      }
+    },
+    [exitRef, exits],
+  )
   const titleId = useId()
   const heading = useRef<HTMLHeadingElement>(null)
   // The press that started on the backdrop, so a drag that began inside the
@@ -126,39 +152,95 @@ export function PlayerSheet({
   // Shown here and not with `open`, and focused here and not with `autoFocus`:
   // React focuses an `autoFocus` element itself, while the dialog is not yet
   // shown and nothing inside it can take focus (CLAUDE.md).
-  useEffect(() => {
+  const givenBack = useRef(false)
+
+  function show() {
     const element = dialog.current
 
     if (element === null) {
       return
     }
 
-    element.showModal()
+    if (!element.open) {
+      element.showModal()
+    }
 
     if (openedBy === 'pointer') {
       focusFor(heading.current, 'pointer')
     } else {
       initialFocus?.current?.focus()
     }
+  }
+
+  useEffect(() => {
+    // Strict mode runs this effect's cleanup once at mount, which hands focus back;
+    // the sheet is only now really shown, so that does not count.
+    givenBack.current = false
+    show()
 
     // The initial focus is a one-time choice for this mount.
     // oxlint-disable-next-line react/exhaustive-deps
   }, [])
 
-  // Hand focus back once the dialog is gone, however it went (see above). The
-  // opener is read when the sheet goes and not when it came: the note's button
-  // on the empty tab is replaced by another as the first note is saved, and the
-  // ref then names the one that is on the page.
-  useEffect(
-    () => () => {
-      const anchor = opener.current
+  // Hand focus back to the opener, once. The opener is read when the sheet goes
+  // and not when it came: the note's button on the empty tab is replaced by
+  // another as the first note is saved, and the ref then names the one that is
+  // on the page.
+  function giveBack() {
+    if (givenBack.current) {
+      return
+    }
 
-      if (anchor?.isConnected) {
-        focusFor(anchor, lastInput.current)
+    givenBack.current = true
+
+    const anchor = opener.current
+
+    if (anchor?.isConnected) {
+      focusFor(anchor, lastInput.current)
+    }
+  }
+
+  const handBack = useRef(giveBack)
+
+  handBack.current = giveBack
+
+  // However the sheet goes, focus is back by the time it is gone: here for a
+  // sheet that unmounts at once, and already done, below, for one that left.
+  useEffect(() => () => handBack.current(), [])
+
+  // Asked to leave: close the dialog now, which ends its modality, and give the
+  // opener focus in this same task. A layout effect, so it runs before the
+  // presence hook's, which then finds the exit transitions to wait for. Asked
+  // for again before the exit ended: shown again, which is the reverse of this.
+  const wasLeaving = useRef(false)
+
+  useLayoutEffect(() => {
+    const element = dialog.current
+
+    if (element === null) {
+      return
+    }
+
+    if (leaving) {
+      wasLeaving.current = true
+
+      if (element.open) {
+        element.close()
       }
-    },
-    [opener],
-  )
+
+      giveBack()
+      return
+    }
+
+    if (wasLeaving.current) {
+      wasLeaving.current = false
+      givenBack.current = false
+      lastInput.current = openedBy
+      show()
+    }
+    // Only a change of `leaving` is a close or a reopening.
+    // oxlint-disable-next-line react/exhaustive-deps
+  }, [leaving])
 
   // Where the opener is, for the wide placement.
   useEffect(() => {
@@ -220,9 +302,11 @@ export function PlayerSheet({
 
   return (
     <dialog
-      ref={dialog}
+      ref={attach}
       className={className === undefined ? 'sheet' : `sheet ${className}`}
       aria-labelledby={titleId}
+      inert={leaving}
+      data-leaving={leaving ? 'true' : undefined}
       onKeyDown={onKeyDown}
       onCancel={(event) => {
         // Closed by unmounting, so the element is not closed twice.

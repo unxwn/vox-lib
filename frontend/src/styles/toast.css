@@ -142,11 +142,13 @@ body:has(.player:not([data-expanded])) [data-sonner-toaster][data-y-position='bo
   background-color: var(--surface);
 }
 
-/* The stack arrives where it stands, with no slide, and goes the same way. */
-@media (prefers-reduced-motion: reduce) {
+/* The stack arrives where it stands, with no slide, and goes the same way, under the
+   three that switch motion off (019 FR-001, the query in tokens.css and motion.ts). */
+@media (prefers-reduced-motion: reduce), (forced-colors: active), (prefers-contrast: more) {
   [data-sonner-toaster],
   [data-sonner-toast] {
     transition: none;
+    animation: none;
   }
 }
 

@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type RefObject } from 'react'
+import { Leaving } from '../motion/presence'
 import { fetchBook, type BookDetail, type Chapter } from '../api/catalogue'
 import type { Note } from '../api/notes'
 import { EditIcon, PlaySmallIcon, TrashIcon } from '../components/icons'
@@ -420,20 +421,20 @@ function NoteItem({
             </button>
           </div>
 
-          {choosing !== null && (
+          <Leaving open={choosing !== null}>
             <MomentEditor
               book={book}
               chapters={chapters}
               initial={moment}
               opener={momentButton}
-              openedBy={choosing}
+              openedBy={choosing ?? 'keyboard'}
               onDone={(next) => {
                 setMoment(next)
                 setChoosing(null)
               }}
               onCancel={() => setChoosing(null)}
             />
-          )}
+          </Leaving>
         </div>
       ) : (
         <>

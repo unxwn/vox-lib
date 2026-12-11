@@ -1,4 +1,5 @@
 import { useEffect, useRef, type RefObject } from 'react'
+import { motionAllowed } from '../motion/motion'
 
 /**
  * A downward swipe that folds the expanded view into the bar (018 round 2,
@@ -33,6 +34,8 @@ const SPEED = 0.5
 const SLOP = 8
 /** The window the speed is read over, in milliseconds. */
 const WINDOW = 100
+/** The spring's length: `--duration-panel`, which the off switch zeroes (019). */
+const SPRING_MS = 200
 /** Only below the two-column layout, and not where the view is in the page's flow. */
 const TOUCH_LAYOUT = '(max-width: 59.99em) and (min-height: 30.01em)'
 
@@ -65,7 +68,8 @@ export function useSwipeToCollapse(
     let swiping = false
     let samples: Sample[] = []
     let spring: number | null = null
-    const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    // The one off switch of 019 (reduced motion, forced colours, more contrast), not reduced motion alone.
+    const reduced = () => !motionAllowed()
 
     const reset = () => {
       pointer = null
@@ -176,9 +180,10 @@ export function useSwipeToCollapse(
       }
 
       // Back to where it was: a spring, and then nothing left on the element.
-      element.style.transition = 'transform 200ms ease-out'
+      // The motion set's own panel timing (019), so the spring is one of its motions.
+      element.style.transition = 'transform var(--duration-panel) var(--ease-enter)'
       element.style.transform = 'translateY(0)'
-      spring = window.setTimeout(settle, 220)
+      spring = window.setTimeout(settle, SPRING_MS + 20)
     }
 
     const onCancel = (event: PointerEvent) => {

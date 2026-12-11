@@ -136,6 +136,13 @@
   --badge-listen: #201f47;
   --badge-listen-text: #cbb8ff;
 
+  /* The arrival's light (019 FR-019, R11): the fill that passes over a chapter
+     row arrived at from the history, a step lighter than --surface-raised so
+     it reads as light on that row. Text on it is held to the matrix, since a
+     row's text is read while it is lit: --text 7.60:1, --text-muted 4.74:1,
+     --heading 8.37:1, --badge-listen-text 5.24:1 and --link 5.32:1. */
+  --arrival-light: #324382;
+
   /* «Аудіо незабаром»: rgb(175 184 220 / 12%), the grey of --text-muted, over
      --ground. Its text is --text-muted, so the mark that offers nothing yet is
      the quieter of the two. */
@@ -345,10 +352,68 @@
   --sheet-anchor-x: 50vw;
   --sheet-anchor-bottom: 4rem;
 
+  /* --- Motion ------------------------------------------------------------ */
+
+  /*
+   * The one set every transition and animation takes its timing from (019 R2);
+   * check-design-tokens.mjs fails a stylesheet that writes a duration or an
+   * easing of its own. Short and snappy: nothing waits on any of it, because
+   * focus, `inert` and what a screen reader reads change at the press and only
+   * the picture follows. The off switch below zeroes the durations, so one rule
+   * turns all of it off and a zero-length exit still ends in the right state.
+   */
+  --duration-state: 150ms; /* hover, press, check, selection */
+  --duration-panel: 200ms; /* a panel, a sheet above its opener, the closing message, the bar's return */
+  --duration-panel-exit: 150ms;
+  --duration-sheet: 260ms; /* a phone sheet and the drawer in */
+  --duration-sheet-exit: 200ms;
+  --duration-view: 320ms; /* the full player rising */
+  --duration-view-exit: 260ms;
+  --duration-confirm: 1000ms; /* the skip confirmation */
+  --duration-arrival: 3300ms; /* the arrival's light: 0.3 s in, 1.5 s hold, 1.5 s out */
+  --duration-pulse: 900ms; /* the catalogue's playing indicator */
+
+  --ease-enter: cubic-bezier(0.05, 0.7, 0.1, 1); /* arriving: fast start, long settle */
+  --ease-exit: cubic-bezier(0.3, 0, 0.8, 0.15); /* leaving: slow start, fast end */
+  --ease-state: cubic-bezier(
+    0.2,
+    0,
+    0,
+    1
+  ); /* a change in place, the page fade, the arrival's light */
+  --ease-pulse: ease-in-out;
+
+  --rise-small: 0.5rem; /* how far a sheet, a panel, the message and the bar travel */
+  --rise-confirm: 3em; /* the skip confirmation's rise */
+  --press-scale: 0.97; /* a compact button while pressed */
+
   /* --- Thresholds -------------------------------------------------------- */
 
   /* Not steps on a scale. Each is a floor a requirement names. */
   --target-min: 44px;
   --focus-width: 3px;
   --focus-offset: 2px;
+}
+
+/*
+ * The off switch (019 FR-001): reduced motion, forced colours and more
+ * contrast, the three the constitution names for decoration, make every
+ * duration above zero, so everything this set times happens at once. The same
+ * query is MOTION_OFF_QUERY in frontend/src/motion/motion.ts, which asks it of
+ * script, and is written again in catalogue.css for the arrival's still mark;
+ * the three must stay identical.
+ */
+@media (prefers-reduced-motion: reduce), (forced-colors: active), (prefers-contrast: more) {
+  :root {
+    --duration-state: 0s;
+    --duration-panel: 0s;
+    --duration-panel-exit: 0s;
+    --duration-sheet: 0s;
+    --duration-sheet-exit: 0s;
+    --duration-view: 0s;
+    --duration-view-exit: 0s;
+    --duration-confirm: 0s;
+    --duration-arrival: 0s;
+    --duration-pulse: 0s;
+  }
 }

@@ -111,6 +111,11 @@ case for light text.
 | link on ground, the arrival bar on a chapter row | 11.04:1  | 3:1        | 016 FR-019                |
 | link on the stopped row's tint, the same bar     | 8.92:1   | 3:1        | 016 FR-019                |
 | reset badge glyph (ground) on the badge's fill   | 10.86:1  | 3:1        | 018 FR-023                |
+| body text on the arrival's light                 | 7.60:1   | 4.5:1      | 019 FR-019                |
+| muted text on the arrival's light                | 4.74:1   | 4.5:1      | 019 FR-019                |
+| heading on the arrival's light                   | 8.37:1   | 4.5:1      | 019 FR-019                |
+| listen badge text on the arrival's light         | 5.24:1   | 4.5:1      | 019 FR-019                |
+| link on the arrival's light                      | 5.32:1   | 3:1        | 019 FR-019                |
 | error text on surface                            | 7.20:1   | 4.5:1      | FR-006, FR-021            |
 | body text on ground, worst case                  | 14.68:1  | 4.5:1      | FR-006                    |
 | muted text on ground, worst case                 | 9.15:1   | 4.5:1      | FR-006                    |
