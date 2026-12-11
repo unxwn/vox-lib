@@ -587,7 +587,7 @@ test.describe('the player region', () => {
           viewTop: view.getBoundingClientRect().top + window.scrollY,
           mainBottom:
             document.getElementById('main')!.getBoundingClientRect().bottom + window.scrollY,
-          inert: [...document.querySelectorAll<HTMLElement>('[inert]')].map(
+          inert: [...document.querySelectorAll<HTMLElement>('[inert]:not([hidden])')].map(
             (element) => element.tagName,
           ),
         }

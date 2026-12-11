@@ -960,3 +960,126 @@ test.describe('the skip confirmation', () => {
     })
   }
 })
+
+// --- Controls (019 FR-023, FR-024; the closing message is a toast since 018 round 2) ------------------
+
+/** The properties currently transitioning on the element itself. */
+async function transitioning(locator: Locator): Promise<string[]> {
+  return locator.evaluate((element) =>
+    element
+      .getAnimations()
+      .filter((animation) => animation instanceof CSSTransition)
+      .map((animation) => (animation as CSSTransition).transitionProperty),
+  )
+}
+
+test.describe('controls', () => {
+  test.use({ viewport: { width: 1440, height: 900 } })
+
+  test('a hover starts a colour transition on a button, a dock item and a tab', async ({
+    page,
+  }) => {
+    await startPlaying(page)
+    await expect(collapse(page)).toBeVisible()
+    await settle(view(page))
+
+    const targets = [
+      page.locator(`${VIEW} .player__button`).first(),
+      page.locator(`${VIEW} .dock-item`).first(),
+      page.locator(`${VIEW} [role="tab"]:not([aria-selected="true"])`).first(),
+    ]
+
+    for (const target of targets) {
+      await target.hover()
+      const properties = await transitioning(target)
+
+      expect(
+        properties.some((property) => /color|background/.test(property)),
+        `a colour or background transition on ${await target.evaluate((element) => element.className)}`,
+      ).toBe(true)
+      await page.mouse.move(0, 0)
+    }
+  })
+
+  test('a press shrinks a compact button and its release gives it back', async ({ page }) => {
+    await startPlaying(page)
+    await expect(collapse(page)).toBeVisible()
+    await settle(view(page))
+
+    const button = page.locator(`${VIEW} .player__button`).first()
+
+    await button.hover()
+    await page.mouse.down()
+    await expect
+      .poll(() => button.evaluate((element) => getComputedStyle(element).scale))
+      .toBe('0.97')
+    await page.mouse.up()
+    await expect
+      .poll(() => button.evaluate((element) => getComputedStyle(element).scale))
+      .toMatch(/^(none|1)$/)
+  })
+
+  test('chips and chapter rows transition their fill, and the focus ring never does', async ({
+    page,
+  }) => {
+    await startPlaying(page)
+    await expect(collapse(page)).toBeVisible()
+    await settle(view(page))
+
+    const row = page.locator(`${VIEW} .player__chapter-button`).nth(1)
+    const style = (locator: Locator) =>
+      locator.evaluate((element) => {
+        const computed = getComputedStyle(element)
+
+        return {
+          property: computed.transitionProperty,
+          duration: computed.transitionDuration,
+        }
+      })
+
+    expect((await style(row)).property).toContain('background-color')
+    expect((await style(row)).duration).not.toBe('0s')
+
+    await dock(page)
+      .getByRole('button', { name: /^Швидкість: / })
+      .click()
+    const face = page.locator('dialog.sheet .chip__face').first()
+
+    await settle(sheetOf(page))
+    expect((await style(face)).property).toContain('background-color')
+    expect((await style(face)).duration).not.toBe('0s')
+    // Checking a chip changes its fill, and the fill fades. The radio sits over the
+    // face, so the pointer goes to the label that holds both.
+    await page.locator('dialog.sheet label.chip').nth(1).click()
+    expect(
+      (await transitioning(page.locator('dialog.sheet .chip__face').nth(1))).some((property) =>
+        /background/.test(property),
+      ),
+    ).toBe(true)
+    await page.keyboard.press('Escape')
+    await expect(sheetOf(page)).toHaveCount(0)
+
+    // Focus by Tab: the full ring on the next frame, with nothing fading it in.
+    await page.keyboard.press('Tab')
+
+    const ring = await page.evaluate(
+      () =>
+        new Promise<{ width: string; moving: string[] }>((resolve) =>
+          requestAnimationFrame(() => {
+            const active = document.activeElement!
+
+            resolve({
+              width: getComputedStyle(active).outlineWidth,
+              moving: active
+                .getAnimations()
+                .map((animation) => (animation as CSSTransition).transitionProperty)
+                .filter((property) => /outline/.test(property ?? '')),
+            })
+          }),
+        ),
+    )
+
+    expect(ring.width).toBe('3px')
+    expect(ring.moving).toEqual([])
+  })
+})

@@ -2074,6 +2074,11 @@
   background-color: var(--surface-sunk);
   border: 1px solid var(--border-control);
   border-radius: 1.375rem;
+  /* The face is the span the check and the hover change, not the label the base
+     rule covers (019 FR-023). */
+  transition-property: color, background-color, border-color, box-shadow, scale;
+  transition-duration: var(--duration-state);
+  transition-timing-function: var(--ease-state);
 }
 
 /* The chosen chip: the action fill and a check mark, so it is not told by
