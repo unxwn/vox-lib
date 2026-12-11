@@ -30,7 +30,7 @@ requests per 15 minutes: restart the API between full suite runs. Never use `pag
 
 ## Phase 1: Setup
 
-- [ ] T001 Read `CLAUDE.md` (Gotchas in full), `.specify/memory/constitution.md`, and in
+- [x] T001 Read `CLAUDE.md` (Gotchas in full), `.specify/memory/constitution.md`, and in
   `specs/019-motion/`: spec.md, research.md, data-model.md, contracts/motion.md. Read whole, as 018
   left them: `frontend/src/player/Player.tsx`, `frontend/src/player/PlayerSheet.tsx`,
   `frontend/src/player/SkipButton.tsx`, `frontend/src/components/NavDrawer.tsx`,
@@ -43,7 +43,7 @@ requests per 15 minutes: restart the API between full suite runs. Never use `pag
   `catalogue.css` every `transition`, `animation` and `.chapters__item--arrived` rule. Write down,
   in the commit message of T002, which classes 018 renamed for the view, the bar, the collapse
   control and the closing message
-- [ ] T002 Baseline: `pnpm lint`, `pnpm --filter frontend test:unit`, and `pnpm --filter frontend
+- [x] T002 Baseline: `pnpm lint`, `pnpm --filter frontend test:unit`, and `pnpm --filter frontend
   exec playwright test tests/a11y/player.spec.ts tests/a11y/player-full-open.spec.ts
   tests/a11y/player-sheets.spec.ts tests/a11y/nav-drawer.spec.ts tests/a11y/signed-in.spec.ts
   tests/a11y/history-link.spec.ts tests/a11y/player-close.spec.ts
@@ -57,7 +57,7 @@ requests per 15 minutes: restart the API between full suite runs. Never use `pag
 **Purpose**: the motion set and its switch, the check that keeps it the only source, the two
 modules, and the suite's default. Blocks every story.
 
-- [ ] T003 In `frontend/scripts/check-design-tokens.mjs` add check 7 (research R2), and list it in
+- [x] T003 In `frontend/scripts/check-design-tokens.mjs` add check 7 (research R2), and list it in
   the header comment: outside `tokens.css`, in a declaration whose property is `transition`,
   `transition-duration`, `transition-delay`, `transition-timing-function`, `animation`,
   `animation-duration`, `animation-delay` or `animation-timing-function`, fail on a time literal
@@ -65,7 +65,7 @@ modules, and the suite's default. Blocks every story.
   Use the existing `declarations()` over `stripComments`/`stripStrings` output. Run `pnpm lint`: it
   fails, listing today's raw values (book card, continue button, pill link, playing bars, drawer,
   closing message, skip confirmation)
-- [ ] T004 In `frontend/src/styles/tokens.css` add the "Motion" block and the off switch exactly as
+- [x] T004 In `frontend/src/styles/tokens.css` add the "Motion" block and the off switch exactly as
   data-model.md section 1 (durations, easings, `--rise-small`, `--rise-confirm`,
   `--press-scale`), with a comment naming the two other places the query appears
   (`frontend/src/motion/motion.ts`, `catalogue.css`). Leave `--arrival-light` to T033. Then replace
@@ -77,7 +77,7 @@ modules, and the suite's default. Blocks every story.
   `var(--duration-panel) var(--ease-enter)`; `skip-confirm 600ms ease-out` with
   `var(--duration-confirm) var(--ease-enter)` (its keyframes change in US4). Keep the existing
   `prefers-reduced-motion: no-preference` wrappers as they are. `pnpm lint` passes
-- [ ] T005 [P] Create `frontend/src/motion/motion.ts` per data-model.md section 2:
+- [x] T005 [P] Create `frontend/src/motion/motion.ts` per data-model.md section 2:
   `MOTION_OFF_QUERY`, `motionAllowed()`, `useMotionAllowed()` (a `useSyncExternalStore` hook,
   server snapshot `false`, subscribing to the query's `change`), `topLayerExitSupported()`
   (`typeof CSS !== 'undefined' && CSS.supports('overlay', 'auto')`). Doc comment: the one question
@@ -85,7 +85,7 @@ modules, and the suite's default. Blocks every story.
   R2, R3). In `frontend/src/player/SkipButton.tsx` replace `useReducedMotion`, `subscribeToMotion`
   and `REDUCED_MOTION` with `useMotionAllowed()` (render the confirmation only when it is true);
   update its doc comment (motion off now also means forced colours and more contrast)
-- [ ] T006 [P] Create `frontend/src/motion/presence.tsx` per data-model.md section 3 and research
+- [x] T006 [P] Create `frontend/src/motion/presence.tsx` per data-model.md section 3 and research
   R4: `usePresence(open, element)`, `<Leaving open>` with its context, `useLeaving()` (outside a
   `<Leaving>`: `{ leaving: false, exitRef: () => {} }`), `EXIT_FALLBACK_MS = 600`. Rules: with
   motion not allowed, `open` false makes `present` false in the same render (state adjusted during
@@ -96,7 +96,7 @@ modules, and the suite's default. Blocks every story.
   `present` false unless the generation counter moved (an `open` true in between). No animation:
   unmount at once. Doc comment: why the element's own animations and not events (R4), and that the
   caller must make the element `inert` while `leaving`
-- [ ] T007 In `frontend/playwright.config.ts` add `reducedMotion: 'reduce'` to `use`, with a comment:
+- [x] T007 In `frontend/playwright.config.ts` add `reducedMotion: 'reduce'` to `use`, with a comment:
   the suite checks the site with motion off so no check measures a half-faded element and no spec
   waits for an exit; `motion.spec.ts` turns it on (019 FR-011, R13). Then make the specs that prove
   motion is on opt back in, found by `grep -rn "skip__confirm\|getAnimations\|animationName\|reducedMotion" frontend/tests/a11y`:
@@ -106,7 +106,7 @@ modules, and the suite's default. Blocks every story.
   is reduced", call `page.emulateMedia({ reducedMotion: 'no-preference' })` before its first part.
   `history-link.spec.ts` "calm: nothing animates" is rewritten in T031. Run those three spec files
   and the T002 set: same results as the baseline
-- [ ] T008 Create `frontend/tests/a11y/motion.spec.ts` with `test.use({ reducedMotion:
+- [x] T008 Create `frontend/tests/a11y/motion.spec.ts` with `test.use({ reducedMotion:
   'no-preference' })` and helpers only (tests come per story): `runningOn(locator)` (the number of
   animations whose effect targets the element or its pseudo-elements, by `evaluate`), `settle(locator)`
   (await every such animation's `finished`, ignoring rejections), `isInert(locator)`,
@@ -130,7 +130,7 @@ that existing motions take their timing from tokens.
 
 ### Tests first
 
-- [ ] T009 [US1] In `frontend/tests/a11y/motion.spec.ts`, describe "the full player" (serial,
+- [x] T009 [US1] In `frontend/tests/a11y/motion.spec.ts`, describe "the full player" (serial,
   signed in, a book playing, widths 1440 and 390): (a) expand: straight after the press the view
   has a running animation, its heading is focused, `pageInert` is true; after `settle` the view's
   `translate` is `0px` (or `none`); (b) collapse by «Згорнути»: straight after the press
@@ -146,14 +146,14 @@ that existing motions take their timing from tokens.
 
 ### Implementation
 
-- [ ] T010 [US1] In `frontend/src/player/Player.tsx` (as 018 left it): `const presence =
+- [x] T010 [US1] In `frontend/src/player/Player.tsx` (as 018 left it): `const presence =
   usePresence(expanded, view)`; render the view's content while `presence.present` instead of while
   `expanded`, and its `hidden` from `!presence.present`; while `presence.leaving` set `inert` and
   `data-leaving` on the view. Leave `useInertPage`, the heading focus effect, the return focus
   effect, `aria-expanded` and Escape keyed on `expanded` (research R6). Pass a flag to the region
   (`data-view-leaving`) while leaving, for the bar's stacking. Doc comment beside the presence:
   focus and the page's `inert` follow `expanded`, the picture follows `present` (019 FR-002, R6)
-- [ ] T011 [US1] In `frontend/src/styles/player.css`: the view takes `translate: 0 0` with
+- [x] T011 [US1] In `frontend/src/styles/player.css`: the view takes `translate: 0 0` with
   `transition: translate var(--duration-view) var(--ease-enter)`, `@starting-style` (for the view
   not `[hidden]`) `translate: 0 100%`, and `[data-leaving]` `translate: 0 100%` with
   `transition-duration: var(--duration-view-exit)` and `transition-timing-function:
@@ -162,7 +162,7 @@ that existing motions take their timing from tokens.
   `[data-view-leaving]` is stacked above the view (`position: relative; z-index` one above the
   view's). Inside `@media (max-height: 30em)` the view has `transition: none` and no
   `@starting-style` offset (FR-014). Comment on each rule with its FR. T009 passes
-- [ ] T012 [US1] Run `pnpm --filter frontend exec playwright test tests/a11y/player.spec.ts
+- [x] T012 [US1] Run `pnpm --filter frontend exec playwright test tests/a11y/player.spec.ts
   tests/a11y/player-full-open.spec.ts tests/a11y/player-layout.spec.ts tests/a11y/history-link.spec.ts
   tests/a11y/player-close.spec.ts`: same results as the baseline (motion is off there, so the view
   must open and close exactly as before)
@@ -179,7 +179,7 @@ that existing motions take their timing from tokens.
 
 ### Tests first
 
-- [ ] T013 [US2] In `motion.spec.ts`, describe "sheets" (serial, signed in, full player open): for
+- [x] T013 [US2] In `motion.spec.ts`, describe "sheets" (serial, signed in, full player open): for
   «Швидкість», «Таймер», «Крок перемотки» and «Нотатка», at 390 and at 1440: straight after the
   press of the opener the dialog is open, has a running animation, and focus is where 018 puts it;
   straight after Escape the dialog has no `open` attribute, is `inert`, has a running animation,
@@ -192,7 +192,7 @@ that existing motions take their timing from tokens.
   after opening «Швидкість» (during its entrance) changes the speed (FR-004); pressing the opener
   again within 100 ms of Escape leaves the dialog `open`, not `inert`, with focus inside it, and
   after `settle` it is still in the document (FR-008). Run it: it fails
-- [ ] T014 [US2] In the same file, describe "menus": the drawer at 390 (open by «Меню»: running
+- [x] T014 [US2] In the same file, describe "menus": the drawer at 390 (open by «Меню»: running
   animation, close button focused; Escape: not `open`, `inert`, «Меню» focused, page reachable,
   gone after `settle`); the avatar panel at 1440 signed in (`openAccountPanel`: running animation,
   as today's focus; close by Escape and by Tab out: `hidden`, `inert` at once, a running animation,
@@ -200,7 +200,7 @@ that existing motions take their timing from tokens.
 
 ### Implementation
 
-- [ ] T015 [US2] In `frontend/src/player/PlayerSheet.tsx`: read `useLeaving()`; attach `exitRef` to
+- [x] T015 [US2] In `frontend/src/player/PlayerSheet.tsx`: read `useLeaving()`; attach `exitRef` to
   the dialog only when `topLayerExitSupported()` (research R5); when `leaving` turns true, in one
   effect call `dialog.close()` if it is open, set `inert` and `data-leaving`, and give focus back
   to the opener through a `giveBack()` shared with the unmount cleanup and guarded by a ref so it
@@ -210,20 +210,20 @@ that existing motions take their timing from tokens.
   dialog is still displayed, so its transition turns back from where it is. Update the doc
   comment's "Closing, whichever way it happens" paragraph: the close is at once, the picture leaves
   after (019 FR-017, R5)
-- [ ] T016 [P] [US2] Wrap each sheet in `<Leaving open={...}>` instead of `{open && ...}`:
+- [x] T016 [P] [US2] Wrap each sheet in `<Leaving open={...}>` instead of `{open && ...}`:
   `frontend/src/player/SpeedSheet.tsx`, `frontend/src/player/SleepTimerControl.tsx`,
   `frontend/src/player/PlayerSettings.tsx`, `frontend/src/notes/NoteSheet.tsx` (the note sheet
   where it is rendered, and its `editing` moment editor), `frontend/src/notes/NoteList.tsx` (the
   `choosing` moment editor). Any other `{x && <…Sheet` found by `grep -rn "&& <.*Sheet\|&& (\s*$"
   frontend/src` that renders a `PlayerSheet` gets the same
-- [ ] T017 [US2] In `frontend/src/styles/player.css`, the sheet per contracts/motion.md section 1:
+- [x] T017 [US2] In `frontend/src/styles/player.css`, the sheet per contracts/motion.md section 1:
   phone (`translate` from `0 100%`), above the opener from 40em (`opacity` and `translate` by
   `--rise-small`), centred (`opacity` and `scale: 0.96`); entrance by `@starting-style` on
   `.sheet[open]`, exit on `.sheet:not([open])`, with `display` and `overlay` in the transition and
   `transition-behavior: allow-discrete`; `::backdrop`'s `background-color` from `transparent` the
   same way. Entrance durations `--duration-sheet` (phone) and `--duration-panel` (wide), exits the
   `-exit` tokens, easings `--ease-enter` and `--ease-exit`. T013 passes
-- [ ] T018 [US2] In `frontend/src/components/NavDrawer.tsx` do what T015 did (read `useLeaving`,
+- [x] T018 [US2] In `frontend/src/components/NavDrawer.tsx` do what T015 did (read `useLeaving`,
   `exitRef` when supported, close, `inert`, focus back to «Меню» at once through a shared guarded
   `giveBack()`, and `showModal()` with the close button focused again when reopened during the
   exit); in `frontend/src/components/MenuButton.tsx` wrap it in `<Leaving open={open}>`. In
@@ -231,13 +231,13 @@ that existing motions take their timing from tokens.
   contracts/motion.md (`translate: 100% 0` in and out, `display` and `overlay` allow-discrete,
   backdrop fading); remove the `prefers-reduced-motion: no-preference` wrapper that held the
   keyframes, since the tokens now turn it off
-- [ ] T019 [US2] In `frontend/src/components/SessionMenu.tsx` add `inert={!open}` beside
+- [x] T019 [US2] In `frontend/src/components/SessionMenu.tsx` add `inert={!open}` beside
   `hidden={!open}` on the panel (research R7). In `shell.css` give `.session-menu__panel`
   `transition-property: opacity, translate, display`, `transition-behavior: allow-discrete`,
   durations and easings per contracts/motion.md, `@starting-style` for the shown panel, and
   `opacity: 0; translate: 0 calc(-1 * var(--rise-small))` beside the existing `display: none` in
   `[hidden]`. T014 passes
-- [ ] T020 [US2] Run `pnpm --filter frontend exec playwright test tests/a11y/player-sheets.spec.ts
+- [x] T020 [US2] Run `pnpm --filter frontend exec playwright test tests/a11y/player-sheets.spec.ts
   tests/a11y/player-settings.spec.ts tests/a11y/player-sleep-timer.spec.ts tests/a11y/notes.spec.ts
   tests/a11y/note-moments.spec.ts tests/a11y/note-drafts.spec.ts tests/a11y/nav-drawer.spec.ts
   tests/a11y/signed-in.spec.ts tests/a11y/shell.spec.ts`: same results as the baseline

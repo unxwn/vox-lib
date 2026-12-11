@@ -170,9 +170,12 @@ export function SessionMenu() {
             {/*
               In the document whenever somebody is signed in, so aria-controls
               always points at something; `hidden` while closed, so nothing in
-              it is on screen, in the tab ring or under an axe run.
+              it is on screen, in the tab ring or under an axe run. `inert` as
+              well, because the panel fades out (019 R7): it is drawn for a
+              moment after it is `hidden`, and in that moment nothing in it may
+              be reached, focused or read.
             */}
-            <div id={panelId} className="session-menu__panel" hidden={!open}>
+            <div id={panelId} className="session-menu__panel" hidden={!open} inert={!open}>
               <p className="session-menu__who">{session.email}</p>
               {/*
                 A link to the person's own books. Pressing it on the page it

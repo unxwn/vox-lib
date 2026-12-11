@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { BOOK } from './pages'
-import { signIn } from './session-fixture'
+import { accountAvatar, openAccountPanel, signIn } from './session-fixture'
 import { collapsePlayer, expandPlayer, waitForHydration } from './support'
 
 /**
@@ -165,7 +165,12 @@ async function activeIs(page: Page, selector: string): Promise<boolean> {
 test.describe.configure({ mode: 'serial' })
 
 test.beforeAll(async ({ browser }) => {
-  const context = await browser.newContext({ storageState: undefined, reducedMotion: 'reduce' })
+  // A desktop width whatever the first test uses: the account slot is not drawn on a phone.
+  const context = await browser.newContext({
+    storageState: undefined,
+    reducedMotion: 'reduce',
+    viewport: { width: 1280, height: 800 },
+  })
 
   await signIn(await context.newPage())
   await context.storageState({ path: STATE })
@@ -285,7 +290,7 @@ for (const viewport of [
       const wide = viewport.width >= 640
       const target = wide
         ? page.getByRole('banner').getByRole('link', { name: 'Каталог' }).first()
-        : page.getByRole('button', { name: 'Меню' })
+        : page.getByRole('button', { name: 'Меню', exact: true })
       const box = (await target.boundingBox())!
 
       await page.keyboard.press('Escape')
@@ -313,5 +318,285 @@ test.describe('the full player in a short window', () => {
     await collapsePlayer(page)
     await expect(viewContent(page)).toHaveCount(0)
     await expandPlayer(page)
+  })
+})
+
+const SHEETS = [
+  { name: 'speed', opener: /^Швидкість: /, title: 'Швидкість' },
+  { name: 'timer', opener: /^Таймер сну: /, title: 'Таймер сну' },
+  { name: 'skip step', opener: /^Крок перемотки: /, title: 'Крок перемотки' },
+  { name: 'note', opener: 'Нотатка', title: 'Нотатка' },
+] as const
+
+function dock(page: Page) {
+  return player(page).getByRole('group', { name: 'Дії програвача' })
+}
+
+function sheetOf(page: Page) {
+  return page.locator('dialog.sheet')
+}
+
+/** The state of a closing dialog: no `open`, `inert`, and still painted. */
+async function leavingState(dialog: Locator) {
+  return dialog.evaluate((element) => ({
+    open: element.hasAttribute('open'),
+    inert: element.closest('[inert]') !== null,
+  }))
+}
+
+async function sheetsReady(page: Page) {
+  await startPlaying(page)
+  await expect(collapse(page)).toBeVisible()
+  await settle(view(page))
+}
+
+for (const viewport of [
+  { width: 1440, height: 900 },
+  { width: 390, height: 844 },
+]) {
+  test.describe(`sheets at ${viewport.width}`, () => {
+    test.use({ viewport })
+
+    for (const sheet of SHEETS) {
+      test(`${sheet.name}: enters moving, leaves at once and gives the page back`, async ({
+        page,
+      }) => {
+        await sheetsReady(page)
+        const opener = dock(page).getByRole('button', { name: sheet.opener })
+        const dialog = sheetOf(page)
+
+        await opener.click()
+
+        // Straight after the press: open, moving, and focus where 018 puts a pointer's.
+        expect(await dialog.evaluate((element) => element.hasAttribute('open'))).toBe(true)
+        expect(await runningOn(dialog)).toBeGreaterThan(0)
+        expect(await activeIs(page, '.sheet__title')).toBe(true)
+
+        // The first frame is the start of the entrance, not the end.
+        const first = await dialog.evaluate(
+          (element) =>
+            new Promise<{ translate: string; opacity: string }>((resolve) =>
+              requestAnimationFrame(() => {
+                const style = getComputedStyle(element)
+
+                resolve({ translate: style.translate, opacity: style.opacity })
+              }),
+            ),
+        )
+
+        if (viewport.width < 640) {
+          expect(first.translate).not.toBe('0px')
+        } else {
+          expect(Number(first.opacity)).toBeLessThan(1)
+        }
+
+        await settle(dialog)
+        await page.keyboard.press('Escape')
+
+        // Straight after Escape: closed, inert, still drawn, and everything else final.
+        expect(await leavingState(dialog)).toEqual({ open: false, inert: true })
+        expect(await runningOn(dialog)).toBeGreaterThan(0)
+        expect(await opener.evaluate((element) => element === document.activeElement)).toBe(true)
+        expect(await isInert(page.locator(`${VIEW} .player__layout`))).toBe(false)
+
+        await settle(dialog)
+        await expect(dialog).toHaveCount(0)
+      })
+    }
+
+    test('closes by the backdrop and by a choice, to the same end', async ({ page }) => {
+      await sheetsReady(page)
+      const opener = dock(page).getByRole('button', { name: /^Швидкість: / })
+      const dialog = sheetOf(page)
+
+      await opener.click()
+      await settle(dialog)
+      const box = (await dialog.boundingBox())!
+      const point = box.y > 40 ? { x: 8, y: 8 } : { x: viewport.width - 8, y: viewport.height - 8 }
+
+      await page.mouse.click(point.x, point.y)
+      expect(await leavingState(dialog)).toEqual({ open: false, inert: true })
+      expect(await opener.evaluate((element) => element === document.activeElement)).toBe(true)
+      await settle(dialog)
+      await expect(dialog).toHaveCount(0)
+
+      // A choice that applies and closes: the timer's presets.
+      const timer = dock(page).getByRole('button', { name: /^Таймер сну: / })
+
+      await timer.click()
+      await settle(dialog)
+      await dialog.locator('label.chip', { hasText: /^15 хв$/ }).click()
+      expect(await leavingState(dialog)).toEqual({ open: false, inert: true })
+      expect(await runningOn(dialog)).toBeGreaterThan(0)
+      await settle(dialog)
+      await expect(dialog).toHaveCount(0)
+    })
+
+    test('the note sheet outlives its moment editor, and the editor gives focus back', async ({
+      page,
+    }) => {
+      await sheetsReady(page)
+      await dock(page).getByRole('button', { name: 'Нотатка', exact: true }).click()
+      const note = page.getByRole('dialog', { name: 'Нотатка' })
+
+      await settle(note)
+      await note.getByRole('button', { name: /^Змінити момент/ }).click()
+
+      const editor = page.locator('dialog.sheet').last()
+
+      await expect(page.locator('dialog.sheet')).toHaveCount(2)
+      await settle(editor)
+      await page.keyboard.press('Escape')
+
+      expect(await leavingState(editor)).toEqual({ open: false, inert: true })
+      expect(await note.evaluate((element) => element.hasAttribute('open'))).toBe(true)
+      expect(await isInert(note)).toBe(false)
+      expect(await activeIs(page, 'dialog.sheet[open] .note-where button')).toBe(true)
+
+      await settle(editor)
+      await expect(page.locator('dialog.sheet')).toHaveCount(1)
+      await expect(note).toBeVisible()
+    })
+
+    if (viewport.width < 640) {
+      test('a press on the dock reaches it through the sheet that is leaving', async ({ page }) => {
+        await sheetsReady(page)
+        const dialog = sheetOf(page)
+
+        await dock(page)
+          .getByRole('button', { name: /^Швидкість: / })
+          .click()
+        await settle(dialog)
+        await page.keyboard.press('Escape')
+
+        const timer = dock(page).getByRole('button', { name: /^Таймер сну: / })
+        const box = (await timer.boundingBox())!
+
+        await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+        await expect(page.getByRole('dialog', { name: 'Таймер сну' })).toHaveAttribute('open', '')
+      })
+    } else {
+      test('a chip pressed during the entrance changes the speed', async ({ page }) => {
+        await sheetsReady(page)
+        const dialog = sheetOf(page)
+
+        await dock(page)
+          .getByRole('button', { name: /^Швидкість: / })
+          .click()
+        expect(await runningOn(dialog)).toBeGreaterThan(0)
+        await dialog.locator('label.chip', { hasText: /^1,25×$/ }).click({ force: true })
+
+        await expect(dock(page).getByRole('button', { name: /^Швидкість: / })).toHaveAccessibleName(
+          'Швидкість: 1,25×',
+        )
+      })
+    }
+
+    test('opened again while it is leaving, it stays', async ({ page }) => {
+      await sheetsReady(page)
+      const opener = dock(page).getByRole('button', { name: /^Швидкість: / })
+      const dialog = sheetOf(page)
+
+      await opener.click()
+      await settle(dialog)
+      await page.keyboard.press('Escape')
+      await opener.click()
+
+      expect(
+        await dialog.evaluate((element) => ({
+          open: element.hasAttribute('open'),
+          inert: element.closest('[inert]') !== null,
+          focusInside: element.contains(document.activeElement),
+        })),
+      ).toEqual({ open: true, inert: false, focusInside: true })
+
+      await settle(dialog)
+      await expect(dialog).toHaveCount(1)
+      await expect(dialog).toBeVisible()
+    })
+  })
+}
+
+test.describe('menus', () => {
+  test.describe('the drawer at 390', () => {
+    test.use({ viewport: { width: 390, height: 844 } })
+
+    test('slides in, and goes at once while it slides out', async ({ page }) => {
+      await openBook(page)
+      const opener = page.getByRole('button', { name: 'Меню', exact: true })
+      const drawer = page.locator('dialog.nav-drawer')
+
+      await opener.click()
+      expect(await drawer.evaluate((element) => element.hasAttribute('open'))).toBe(true)
+      expect(await runningOn(drawer)).toBeGreaterThan(0)
+      expect(await activeIs(page, '.nav-drawer__close')).toBe(true)
+
+      await settle(drawer)
+      await page.keyboard.press('Escape')
+
+      expect(await leavingState(drawer)).toEqual({ open: false, inert: true })
+      expect(await runningOn(drawer)).toBeGreaterThan(0)
+      expect(await opener.evaluate((element) => element === document.activeElement)).toBe(true)
+      expect(await pageInert(page)).toBe(false)
+
+      await settle(drawer)
+      await expect(drawer).toHaveCount(0)
+    })
+
+    test('opened again while it leaves, it stays and keeps its close button focused', async ({
+      page,
+    }) => {
+      await openBook(page)
+      const opener = page.getByRole('button', { name: 'Меню', exact: true })
+      const drawer = page.locator('dialog.nav-drawer')
+
+      await opener.click()
+      await settle(drawer)
+      await page.keyboard.press('Escape')
+      await opener.click()
+
+      expect(await drawer.evaluate((element) => element.hasAttribute('open'))).toBe(true)
+      expect(await isInert(drawer)).toBe(false)
+      expect(await activeIs(page, '.nav-drawer__close')).toBe(true)
+      await settle(drawer)
+      await expect(drawer).toHaveCount(1)
+    })
+  })
+
+  test.describe('the avatar panel at 1440', () => {
+    test.use({ viewport: { width: 1440, height: 900 } })
+
+    test('fades in, and is out of reach at once while it fades out', async ({ page }) => {
+      await openBook(page)
+      const panel = page.locator('.session-menu__panel')
+
+      await openAccountPanel(page)
+      expect(await runningOn(panel)).toBeGreaterThan(0)
+      await settle(panel)
+
+      // Escape.
+      await page.keyboard.press('Escape')
+      expect(
+        await panel.evaluate((element) => ({
+          hidden: element.hasAttribute('hidden'),
+          inert: element.hasAttribute('inert'),
+        })),
+      ).toEqual({ hidden: true, inert: true })
+      expect(await runningOn(panel)).toBeGreaterThan(0)
+      await settle(panel)
+      expect(await panel.evaluate((element) => getComputedStyle(element).display)).toBe('none')
+
+      // Tab out of it.
+      await openAccountPanel(page)
+      await settle(panel)
+      await page.keyboard.press('Tab')
+      await page.keyboard.press('Tab')
+      await page.keyboard.press('Tab')
+      await expect(accountAvatar(page)).toHaveAttribute('aria-expanded', 'false')
+      expect(await panel.evaluate((element) => element.hasAttribute('inert'))).toBe(true)
+      expect(await runningOn(panel)).toBeGreaterThan(0)
+      await settle(panel)
+      expect(await panel.evaluate((element) => getComputedStyle(element).display)).toBe('none')
+    })
   })
 })

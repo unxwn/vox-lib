@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, type RefObject } from 'react'
 import { useSession } from '../account/useSession'
 import { fetchBook, type BookDetail, type Chapter } from '../api/catalogue'
 import { NoteIcon } from '../components/icons'
+import { Leaving } from '../motion/presence'
 import { DockItem } from '../player/DockItem'
 import { openedByOf, PlayerSheet, type SheetOpening } from '../player/PlayerSheet'
 import type { NoteHold } from '../player/PlayerProvider'
@@ -19,6 +20,8 @@ import { MomentEditor, type Moment } from './MomentEditor'
 import { dropDraft, keepDraft } from './noteDraft'
 import { useBookNotes, useKeepNotes } from './NotesProvider'
 import { SessionEnded } from './SessionEnded'
+
+let sheetCount = 0
 
 /** A draft opened again after signing in (013 contracts/ui.md section 9). */
 export type RestoredNote = Moment & {
@@ -47,6 +50,8 @@ export type RestoredNote = Moment & {
 export function useNoteComposer(book: BookDetail) {
   const { pauseForNote, resumeAfterNote } = usePlayer()
   const [open, setOpen] = useState<{
+    /** Tells one sheet from the next while the first is still leaving. */
+    id: number
     opener: RefObject<HTMLElement | null>
     hold: NoteHold
     restored?: RestoredNote
@@ -83,26 +88,39 @@ export function useNoteComposer(book: BookDetail) {
     restored?: RestoredNote,
     openedBy?: SheetOpening,
   ) {
-    setOpen({ opener, hold: pauseForNote(), restored, openedBy })
+    setOpen({ id: ++sheetCount, opener, hold: pauseForNote(), restored, openedBy })
   }
 
-  const sheet =
-    open === null ? null : (
-      <NoteSheet
-        book={book}
-        hold={open.hold}
-        opener={open.opener}
-        restored={open.restored}
-        openedBy={open.openedBy}
-        onClose={(options) => {
-          if (options?.resume === false) {
-            resumes.current = false
-          }
+  // The sheet that was last asked for, kept while it leaves: `open` is null from
+  // the press that closed it, and its exit still needs the props it had (019
+  // R4). A new sheet is a new `hold`, so it is a new element, with a fresh text.
+  const [shown, setShown] = useState(open)
 
-          setOpen((current) => (current === open ? null : current))
-        }}
-      />
-    )
+  if (open !== null && open !== shown) {
+    setShown(open)
+  }
+
+  const sheet = (
+    <Leaving open={open !== null}>
+      {shown !== null && (
+        <NoteSheet
+          key={shown.id}
+          book={book}
+          hold={shown.hold}
+          opener={shown.opener}
+          restored={shown.restored}
+          openedBy={shown.openedBy}
+          onClose={(options) => {
+            if (options?.resume === false) {
+              resumes.current = false
+            }
+
+            setOpen((current) => (current === shown ? null : current))
+          }}
+        />
+      )}
+    </Leaving>
+  )
 
   return { compose, sheet, open: open !== null }
 }
@@ -374,20 +392,20 @@ function NoteSheet({
         </div>
       </PlayerSheet>
 
-      {editing !== null && (
+      <Leaving open={editing !== null}>
         <MomentEditor
           book={book}
           chapters={chapters}
           initial={moment}
           opener={momentButton}
-          openedBy={editing}
+          openedBy={editing ?? 'keyboard'}
           onDone={(next) => {
             setMoment(next)
             setEditing(null)
           }}
           onCancel={() => setEditing(null)}
         />
-      )}
+      </Leaving>
     </>
   )
 }
