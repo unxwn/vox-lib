@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { BOOK } from './pages'
 import { signIn } from './session-fixture'
-import { expandPlayer, waitForHydration } from './support'
+import { expandPlayer, waitForHydration, collapsePlayer, collapseButton } from './support'
 
 /**
  * User Story 1 of 011: the dock of actions in the expanded player and the one
@@ -189,8 +189,8 @@ test.describe('the dock and its sheets, signed in', () => {
     await expect(opener).toBeFocused()
 
     // Collapsed, the bar's own button opens the same sheet, above itself.
+    await collapsePlayer(page)
     const toggle = player(page).getByRole('button', { name: 'Розгорнути програвач' })
-    await toggle.click()
     await expect(toggle).toHaveAttribute('aria-expanded', 'false')
 
     const barButton = player(page).locator('.player__bar .player__rate')
@@ -653,9 +653,7 @@ test.describe('the dock and its sheets, signed in', () => {
       await page.keyboard.press('Escape')
       await expect(sheet).toHaveCount(0)
       await expect(opener).toBeFocused()
-      await expect(
-        player(page).getByRole('button', { name: 'Розгорнути програвач' }),
-      ).toHaveAttribute('aria-expanded', 'true')
+      await expect(collapseButton(page)).toBeVisible()
 
       // The close button.
       await opener.click()
@@ -722,7 +720,12 @@ test.describe('the dock and its sheets, signed in', () => {
 
       const narrow = await box(sheet)
       expect(narrow.y + narrow.height, 'touches the bottom of the screen').toBeCloseTo(844, 0)
-      expect(narrow.width, 'the full width').toBeCloseTo(390, 0)
+      // The page behind the open view keeps the room of its scrollbar (018 R3), which a
+      // desktop browser shows at this width and a phone does not.
+      const viewWidth = await page.evaluate(
+        () => document.querySelector('.player__view')!.getBoundingClientRect().width,
+      )
+      expect(narrow.width, 'the full width').toBeCloseTo(viewWidth, 0)
       await expect(sheet.locator('.sheet__grabber')).toBeVisible()
     })
   }

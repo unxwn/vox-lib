@@ -4,7 +4,7 @@ import { positionInWords } from '../../src/player/timeInWords'
 import { BOOK } from './pages'
 import { signIn } from './session-fixture'
 import { clearSingleChapterBook, seedSingleChapterBook } from './single-chapter-fixture'
-import { collapsePlayer, expandPlayer, waitForHydration } from './support'
+import { collapsePlayer, expandPlayer, waitForHydration, collapseButton } from './support'
 
 /**
  * User Story 2 on the page: every acceptance scenario the player's own
@@ -48,11 +48,9 @@ function toggle(page: Page) {
   return player(page).getByRole('button', { name: 'Розгорнути програвач', exact: true })
 }
 
-/** The expanded view: the element the toggle's `aria-controls` names. */
+/** The expanded view. The bar's toggle names it with `aria-controls`, but is hidden while it is open. */
 async function view(page: Page): Promise<Locator> {
-  const id = await toggle(page).getAttribute('aria-controls')
-  expect(id, 'the toggle names the view it controls').toBeTruthy()
-  return page.locator(`[id="${id}"]`)
+  return page.locator(`${REGION} .player__view`)
 }
 
 async function expand(page: Page): Promise<Locator> {
@@ -264,11 +262,16 @@ test.describe('the player controls, signed in', () => {
 
     expect(duplicates(await controlsInTree(page)), 'no control twice, collapsed').toEqual([])
 
-    // The toggle keeps its name; its state is aria-expanded.
+    // The toggle names the view it opens, and its name never changes. It can only open
+    // it (the bar is hidden while the view is open), and the view's own «Згорнути» is
+    // an action with no state of its own (018 FR-002).
+    await expect(toggle(page)).toHaveAttribute('aria-controls', /.+/)
     await toggle(page).focus()
     await page.keyboard.press('Enter')
-    await expect(toggle(page)).toHaveAttribute('aria-expanded', 'true')
-    await expect(toggle(page)).toHaveAccessibleName('Розгорнути програвач')
+    await expect(collapseButton(page)).toBeVisible()
+    await expect(collapseButton(page)).toHaveAccessibleName('Згорнути програвач')
+    await expect(collapseButton(page)).not.toHaveAttribute('aria-expanded', /.*/)
+    await expect(toggle(page)).toHaveCount(0)
 
     const expanded = await view(page)
     await expect(expanded).toBeVisible()
@@ -355,10 +358,11 @@ test.describe('the player controls, signed in', () => {
     }
     await expect(expanded.locator('button[aria-current="true"]')).toHaveAccessibleName('Вступ')
 
-    // While expanded, the bar renders none of the transport or speed controls,
-    // and the volume is the view's, never the bar's as well (015 FR-008, FR-009).
-    await expect(region.locator('.player__bar button')).toHaveCount(1)
-    await expect(region.locator('.player__bar .player__rate')).toHaveCount(0)
+    // While expanded, the bar is not shown at all (018 FR-001): none of its controls
+    // is in the accessibility tree, and the volume is the view's, never the bar's as
+    // well (015 FR-008, FR-009).
+    await expect(region.locator('.player__bar')).toBeHidden()
+    await expect(region.locator('.player__bar').getByRole('button')).toHaveCount(0)
     await expect(
       region.locator('.player__bar').getByRole('group', { name: 'Гучність' }),
     ).toHaveCount(0)
@@ -426,7 +430,10 @@ test.describe('the player controls, signed in', () => {
     })
 
     const expanded = await expand(page)
-    expect(await drawn(toggle(page))).toMatchObject({ shapes: ['M6 9l6 6 6-6'], size: '22' })
+    expect(await drawn(collapseButton(page))).toMatchObject({
+      shapes: ['M6 9l6 6 6-6'],
+      size: '22',
+    })
     expect(await drawn(button(expanded, 'Назад на 10 секунд'))).toMatchObject({
       shapes: BACK,
       number: '10',
@@ -495,7 +502,7 @@ test.describe('the player controls, signed in', () => {
     expect(face.loaded).toBe(true)
   })
 
-  test('expanding and collapsing keep focus on the toggle and shut the page behind', async ({
+  test('expanding puts focus on the heading and collapsing gives it back to the toggle, and the page behind is shut', async ({
     page,
   }) => {
     await startChapter(page, 'Вступ')
@@ -505,14 +512,14 @@ test.describe('the player controls, signed in', () => {
 
     await toggle(page).focus()
     await page.keyboard.press('Enter')
-    await expect(toggle(page)).toHaveAttribute('aria-expanded', 'true')
-    await expect(toggle(page)).toBeFocused()
+    await expect(collapseButton(page)).toBeVisible()
+    await expect(page.locator('.player__heading')).toBeFocused()
 
     for (const element of await covered.all()) {
       await expect(element).toHaveJSProperty('inert', true)
     }
 
-    // The next Tab enters the view, which follows the bar in source order.
+    // The next Tab stays in the view, which follows the bar in source order.
     const expanded = await view(page)
     await page.keyboard.press('Tab')
     expect(await expanded.evaluate((element) => element.contains(document.activeElement))).toBe(
@@ -549,16 +556,10 @@ test.describe('the player controls, signed in', () => {
       await expect(element).toHaveJSProperty('inert', false)
     }
 
-    // Escape on the toggle itself collapses it as well, leaving focus there.
+    // «Згорнути» does the same, by a press.
     await page.keyboard.press('Enter')
-    await expect(toggle(page)).toHaveAttribute('aria-expanded', 'true')
-    await page.keyboard.press('Escape')
-    await expect(toggle(page)).toHaveAttribute('aria-expanded', 'false')
-    await expect(toggle(page)).toBeFocused()
-
-    // Activating it again collapses it too.
-    await page.keyboard.press('Enter')
-    await page.keyboard.press('Enter')
+    await expect(collapseButton(page)).toBeVisible()
+    await collapseButton(page).click()
     await expect(toggle(page)).toHaveAttribute('aria-expanded', 'false')
     await expect(toggle(page)).toBeFocused()
 
@@ -567,10 +568,10 @@ test.describe('the player controls, signed in', () => {
     await page.keyboard.press('Enter')
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
     await page.keyboard.press('Escape')
-    await expect(toggle(page)).toHaveAttribute('aria-expanded', 'true')
+    await expect(collapseButton(page)).toBeVisible()
   })
 
-  test('following «Увійти» from the bar closes the view, so the sign-in form can be reached', async ({
+  test('following «Увійти» from the view closes it, so the sign-in form can be reached', async ({
     page,
   }) => {
     await startChapter(page, 'Вступ')
@@ -722,7 +723,7 @@ test.describe('the player controls, signed in', () => {
     ])
 
     // The view stayed open throughout.
-    await expect(toggle(page)).toHaveAttribute('aria-expanded', 'true')
+    await expect(collapseButton(page)).toBeVisible()
   })
 
   test('next on the last chapter says there is none, keeps focus and does nothing', async ({
@@ -790,7 +791,7 @@ test.describe('the player controls, signed in', () => {
       const src = (await audio(page)).src
 
       // Focusable, in the tab order: the slider, then previous.
-      await toggle(page).focus()
+      await page.locator('.player__heading').focus()
       await page.keyboard.press('Tab')
       await page.keyboard.press('Tab')
       await expect(previous).toBeFocused()
@@ -843,7 +844,7 @@ test.describe('the player controls, signed in', () => {
 
     // Focused, it says where playback was, to the second rather than snapped
     // to the grid, and stays there while it plays on.
-    await toggle(page).focus()
+    await page.locator('.player__heading').focus()
     await page.keyboard.press('Tab')
     await expect(slider).toBeFocused()
     const frozenSeconds = await said()
@@ -952,7 +953,7 @@ test.describe('the player controls, signed in', () => {
       const marks = window as unknown as { __askedAt?: number; __playingAt?: number }
 
       document
-        .querySelector<HTMLInputElement>('input[type="range"]')!
+        .querySelector<HTMLInputElement>('.player__view .player__slider')!
         .addEventListener('change', () => (marks.__askedAt ??= performance.now()), {
           capture: true,
         })
@@ -1053,7 +1054,7 @@ test.describe('the player controls, signed in', () => {
     await expect(target).toHaveAttribute('aria-current', 'true')
     await expect(expanded.locator('button[aria-current="true"]')).toHaveCount(1)
     await expect(target).toBeFocused()
-    await expect(toggle(page)).toHaveAttribute('aria-expanded', 'true')
+    await expect(collapseButton(page)).toBeVisible()
     await expect(expanded.getByRole('heading', { level: 2 }).first()).toHaveText(
       'Частина 1, розділ 2',
     )
@@ -1098,7 +1099,7 @@ test.describe('the player controls, signed in', () => {
 
     await expanded.getByRole('slider', { name: 'Позиція в розділі' }).focus()
     await page.waitForTimeout(3_000)
-    await toggle(page).focus()
+    await page.locator('.player__heading').focus()
     await page.waitForTimeout(2_000)
     expect(await said(), 'nothing while it plays').toEqual([])
 

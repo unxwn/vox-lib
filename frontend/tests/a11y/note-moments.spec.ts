@@ -4,7 +4,7 @@ import { elapsedInWords, positionInWords } from '../../src/player/timeInWords'
 import { BOOK } from './pages'
 import { signIn } from './session-fixture'
 import { clearSingleChapterBook, seedSingleChapterBook } from './single-chapter-fixture'
-import { waitForHydration } from './support'
+import { waitForHydration, expandPlayer, collapsePlayer } from './support'
 
 /**
  * 013: choosing a note's moment (US1 to US3). The moment is a button in the
@@ -87,11 +87,7 @@ async function listenAndExpand(page: Page, chapter: string) {
     .click()
   await expect.poll(() => paused(page), { timeout: 10_000 }).toBe(false)
 
-  const toggle = player(page).getByRole('button', { name: 'Розгорнути програвач' })
-
-  if ((await toggle.getAttribute('aria-expanded')) !== 'true') {
-    await toggle.click()
-  }
+  await expandPlayer(page)
 
   await expect(dockNote(page)).toBeVisible()
 }
@@ -598,7 +594,7 @@ test.describe('moving a note to another chapter', () => {
     await expect(panel.locator('.note__text')).toHaveText([moved, stays])
     await expect(panel.locator('.note__where').first()).toHaveText('Вступ')
 
-    await player(page).getByRole('button', { name: 'Розгорнути програвач' }).click()
+    await collapsePlayer(page)
 
     const section = page.getByRole('region', { name: 'Мої нотатки' })
 

@@ -10,7 +10,7 @@ import {
 import { goodPassword } from './account-support'
 import { BOOK, COMPILED_BOOK, uncheckedContrast } from './pages'
 import { pressSignOut, signIn } from './session-fixture'
-import { endSessionUnderPage, expandPlayer, waitForHydration } from './support'
+import { endSessionUnderPage, expandPlayer, waitForHydration, collapsePlayer } from './support'
 
 /**
  * User Story 1 of 008: «Зберегти» in the book page's hero and in the expanded
@@ -207,7 +207,7 @@ test.describe('signed in', () => {
     await expect(heroStatus(page)).toHaveText('')
     await expect.poll(() => isSaved(context, BOOK)).toBe(true)
 
-    await page.getByRole('button', { name: 'Розгорнути програвач', exact: true }).click()
+    await collapsePlayer(page)
     await expect(heroToggle(page)).toHaveAttribute('aria-pressed', 'true')
 
     // And the other way: a press in the hero shows in the expanded view.

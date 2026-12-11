@@ -32,26 +32,28 @@ import { WayBackControl } from './WayBackControl'
  * order, an expanded view the bar's last button opens.
  *
  * A named section, so it is a landmark (FR-004), rendered only once something
- * has been loaded in this visit. It never moves focus (FR-031): not on
- * appearing, not on a chapter change, not on finishing, not on an error, and
- * not on expanding or collapsing, which leave focus on the toggle. The first
- * exception is a request from the book page's start controls (014 FR-006): the
- * view opens, focus goes to its heading, and when the view closes, by any
- * route, focus goes back to the control that asked, if it is still there. The
- * second is closing the book (015 FR-018): the player goes and focus moves to
- * the page's main heading, because the control that was focused goes with it.
+ * has been loaded in this visit. It never moves focus (FR-031) on appearing,
+ * on a chapter change, on finishing or on an error. Opening the view is the
+ * first exception: by the bar's toggle or by a book page's start control (014
+ * FR-006) focus goes to the view's heading (018 FR-003), and when the view
+ * closes, by «Згорнути» or Escape, focus goes back to the control that asked,
+ * if it is still there, and otherwise to the toggle. The second exception is
+ * closing the book (015 FR-018): the player goes and focus moves to the page's
+ * main heading, because the control that was focused goes with it.
  *
- * **No control exists twice.** While the view is open the bar renders none of
- * its transport or speed controls, because the view has them; below `40em` the
- * bar's skip forward, clock and speed are hidden, because the view has those
- * too. The volume (015) is in the bar from 60em while the view is closed, and
- * in the view otherwise, and nowhere at all where it is not offered. The way
- * back (012) follows the same rule: it is the next control after
- * the play button, in the bar's transport or the view's, whichever is drawn,
- * and the section says `data-way-back` while it is offered so the bar can make
- * room for its second line. Every button is an icon with its name in `aria-label`, and the names
- * are the contract's. Every icon is the canvas's own, from icons.tsx, at the
- * size contracts/icons.md gives for where it sits (006 FR-020).
+ * **No control exists twice.** The bar is `display: none` while the view is
+ * open (018 FR-001, from the region's `data-expanded`), so it renders its
+ * transport, clock, volume and speed always and nothing in it is reachable
+ * behind the view; below `40em` the bar's skip forward, clock and speed are
+ * hidden, because the view has those too. The volume (015) is in the bar from
+ * 60em while the view is closed, and in the view otherwise, and nowhere at all
+ * where it is not offered. The way back (012) follows the same rule: it is the
+ * next control after the play button, in the bar's transport or the view's,
+ * whichever is drawn, and the section says `data-way-back` while it is offered
+ * so the bar can make room for its second line. Every button is an icon with
+ * its name in `aria-label`, and the names are the contract's. Every icon is the
+ * canvas's own, from icons.tsx, at the size contracts/icons.md gives for where
+ * it sits (006 FR-020).
  */
 export function Player() {
   const player = usePlayer()
@@ -64,9 +66,12 @@ export function Player() {
   const view = useRef<HTMLDivElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
   // The control that asked for the view, to get focus back when it closes, and
-  // whether focus is still owed to the heading (014 R6).
+  // whether focus is still owed to the heading (014 R6). `focusToggle` is set
+  // by «Згорнути» and Escape: only they leave focus owed to the bar's toggle,
+  // when no control asked for the view (018 R4).
   const returnFocus = useRef<HTMLElement | null>(null)
   const focusHeading = useRef(false)
+  const focusToggle = useRef(false)
   const viewId = useId()
   const [expanded, setExpanded] = useState(false)
   // What closing the book said, shown for a few seconds where the player was
@@ -99,11 +104,15 @@ export function Player() {
     setExpanded(false)
   }
 
-  useKeepContentAboveTheBar(region, book !== null)
+  // The bar's height is frozen while the view is open: the bar is hidden then
+  // and the region shrinks to its border, which would shorten the page behind
+  // the view and move a page scrolled to its end (018 R2).
+  useKeepContentAboveTheBar(region, book !== null, expanded)
   useKeepContentAboveTheBar(noticeRef, book === null && notice !== null)
   // Only while the view covers the page. At a short viewport the bar and the
   // view are in flow, cover nothing, and leave the page as reachable as ever.
   useInertPage(book !== null && expanded && !short)
+  useLockPageScroll(book !== null && expanded && !short)
 
   // The book page's start controls ask for the view (014 FR-006).
   const { fullPlayerRequests } = player
@@ -121,6 +130,7 @@ export function Player() {
         // A followed link: focus belongs to its destination (016 R12).
         returnFocus.current = null
         focusHeading.current = false
+        focusToggle.current = false
         setExpanded(false)
       }),
     [fullPlayerRequests],
@@ -137,19 +147,25 @@ export function Player() {
   }, [expanded])
 
   // When the view closes, by any route, focus goes back to the control that
-  // opened it, if it is still in the document. Declared after `useInertPage`
-  // on purpose: React runs a commit's passive cleanups before its setups, so
-  // the page's `inert` is already lifted here, and focusing an inert element
-  // would be refused.
+  // opened it, if it is still in the document, and when «Згорнути» or Escape
+  // closed it and nothing asked for it, to the bar's toggle, which is shown
+  // again in this commit (018 R4). Declared after `useInertPage` on purpose:
+  // React runs a commit's passive cleanups before its setups, so the page's
+  // `inert` is already lifted here, and focusing an inert element would be
+  // refused.
   useEffect(() => {
     if (!expanded) {
       const opener = returnFocus.current
+      const toggle = focusToggle.current
 
       returnFocus.current = null
       focusHeading.current = false
+      focusToggle.current = false
 
       if (opener?.isConnected) {
         opener.focus()
+      } else if (toggle) {
+        toggleButton.current?.focus()
       }
     }
   }, [expanded])
@@ -221,23 +237,21 @@ export function Player() {
   const nextName =
     after === undefined ? 'Наступного розділу немає' : `Наступний розділ: ${after.title}`
 
+  // «Згорнути» and Escape: the one way the view closes by the listener's own
+  // act. Focus is given back by the effect above.
+  function collapse() {
+    focusToggle.current = true
+    setExpanded(false)
+  }
+
   // Escape closes the view only while focus is in the player, so it never
-  // takes a key from the page. Focus on the toggle stays there; focus inside
-  // the view would be left on nothing once the view closes, so it goes back to
-  // the toggle, which is where the person opened the view from.
+  // takes a key from the page.
   function onKeyDown(event: KeyboardEvent<HTMLElement>) {
     if (event.key !== 'Escape' || !expanded || event.defaultPrevented) {
       return
     }
 
-    const wasInView = view.current?.contains(document.activeElement) ?? false
-
-    setExpanded(false)
-
-    // A view that a start control opened gives focus back to it instead.
-    if (wasInView && returnFocus.current === null) {
-      toggleButton.current?.focus()
-    }
+    collapse()
   }
 
   // The view's own focus is not owed anywhere after this: the page's heading
@@ -315,48 +329,44 @@ export function Player() {
           </Link>
         )}
 
-        {!expanded && (
-          <div className="player__transport">
-            <SkipButton
-              direction="back"
-              seconds={skipIntervals.back}
-              onSkip={skipBack}
-              size={24}
-              strokeWidth={2}
-            />
-            <button
-              ref={barPlay}
-              type="button"
-              className="player__button player__button--play"
-              aria-label={playName}
-              onClick={toggle}
-            >
-              {playIcon(22)}
-            </button>
-            <WayBackControl fallback={barPlay} />
-            <SkipButton
-              direction="forward"
-              seconds={skipIntervals.forward}
-              onSkip={skipForward}
-              size={24}
-              strokeWidth={2}
-              className="player__wide-only"
-            />
-          </div>
-        )}
+        <div className="player__transport">
+          <SkipButton
+            direction="back"
+            seconds={skipIntervals.back}
+            onSkip={skipBack}
+            size={24}
+            strokeWidth={2}
+          />
+          <button
+            ref={barPlay}
+            type="button"
+            className="player__button player__button--play"
+            aria-label={playName}
+            onClick={toggle}
+          >
+            {playIcon(22)}
+          </button>
+          <WayBackControl fallback={barPlay} />
+          <SkipButton
+            direction="forward"
+            seconds={skipIntervals.forward}
+            onSkip={skipForward}
+            size={24}
+            strokeWidth={2}
+            className="player__wide-only"
+          />
+        </div>
 
         <div className="player__aside">
-          {!expanded && (
-            <>
-              <BarClock />
-              <VolumeControl variant="bar" />
-              <SpeedControl variant="bar" />
-            </>
-          )}
+          <BarClock />
+          <VolumeControl variant="bar" />
+          <SpeedControl variant="bar" />
 
           {/*
-            Its name never changes; its state is aria-expanded, and the
-            chevron says the same to the eye: up to open, down once open.
+            Its name never changes. It can only open the view, because the bar
+            is hidden while the view is open (018 FR-001), so `aria-expanded`
+            reads false whenever it can be read at all; the view's own
+            «Згорнути» closes it.
           */}
           <button
             ref={toggleButton}
@@ -366,19 +376,14 @@ export function Player() {
             aria-expanded={expanded}
             aria-controls={viewId}
             onClick={() => {
-              // Opened by the toggle, nothing is owed to any start control.
-              if (!expanded) {
-                returnFocus.current = null
-              }
-
-              setExpanded((open) => !open)
+              // Opened by the toggle: nothing is owed to any start control, and
+              // focus goes to the heading like every other opening (018 FR-003).
+              returnFocus.current = null
+              focusHeading.current = true
+              setExpanded(true)
             }}
           >
-            {expanded ? (
-              <CollapseIcon size={22} className="player__icon" />
-            ) : (
-              <ExpandIcon size={22} className="player__icon" />
-            )}
+            <ExpandIcon size={22} className="player__icon" />
           </button>
         </div>
       </div>
@@ -387,31 +392,46 @@ export function Player() {
         {expanded && (
           <>
             {/*
-              The cover, blurred and darkened, as the view's ground. Nothing
-              with text sits on it directly: every block of text is on an
-              opaque panel, or axe could not compute its contrast (CLAUDE.md).
+              The cover, blurred, as the view's ground: decoration (Constitution
+              I, 018 FR-012), so hidden from assistive technology and from
+              selection. Nothing with text sits on it except the stage, whose
+              scrim the pixel spec measures, and every other block of text is
+              on an opaque surface, or axe could not compute its contrast
+              (CLAUDE.md).
             */}
             {smallest !== undefined && (
-              <img className="player__backdrop" src={smallest.url} alt="" />
+              <div className="player__backdrop-frame" aria-hidden="true">
+                <img className="player__backdrop" src={smallest.url} alt="" aria-hidden="true" />
+              </div>
             )}
 
             <div className="player__scroller">
               <div className="player__layout">
-                <div className="player__now">
-                  {sources.length === 0 ? (
-                    <span className="player__art player__art--placeholder" aria-hidden="true" />
-                  ) : (
-                    <img
-                      className="player__art"
-                      src={sources.reduce((a, b) => (a.width >= b.width ? a : b)).url}
-                      srcSet={srcSet}
-                      sizes="(min-width: 40em) 256px, 192px"
-                      alt=""
-                    />
-                  )}
+                <button
+                  type="button"
+                  className="player__collapse"
+                  aria-label="Згорнути програвач"
+                  onClick={collapse}
+                >
+                  <CollapseIcon size={22} className="player__icon" />
+                  <span>Згорнути</span>
+                </button>
 
-                  <div className="player__panel">
-                    {/* Focusable by script only: it takes focus when a start control opens the view. */}
+                {sources.length === 0 ? (
+                  <span className="player__art player__art--placeholder" aria-hidden="true" />
+                ) : (
+                  <img
+                    className="player__art"
+                    src={sources.reduce((a, b) => (a.width >= b.width ? a : b)).url}
+                    srcSet={srcSet}
+                    sizes="(min-width: 80em) 28rem, 16.5rem"
+                    alt=""
+                  />
+                )}
+
+                <div className="player__controls">
+                  <div className="player__stage">
+                    {/* Focusable by script only: it takes focus whenever the view opens. */}
                     <h2
                       ref={heading}
                       className="player__heading"
@@ -420,11 +440,23 @@ export function Player() {
                     >
                       {chapterTitle}
                     </h2>
-                    {/* Said where the person has just been taken to, and not live: the region outside already said it. */}
+                    {/*
+                      Said where the person has just been taken to, and not live: the region
+                      outside already said it. The bar is hidden while the view is open, so
+                      «Увійти» is drawn here too and never twice (018 R12).
+                    */}
                     {state.problem !== null && (
                       <p className="player__status player__status--view">
                         {problemText(state.problem, chapterTitle)}
                       </p>
+                    )}
+                    {state.problem === 'signedOut' && (
+                      <Link
+                        className="player__sign-in"
+                        to={`/sign-in?returnTo=${encodeURIComponent(pathname + search)}`}
+                      >
+                        Увійти
+                      </Link>
                     )}
                     <p className="player__byline">
                       <span lang={book.language}>{book.title}</span>
@@ -478,29 +510,30 @@ export function Player() {
                     </div>
 
                     <VolumeControl variant="view" />
+                  </div>
 
-                    {/*
-                      The dock (011 research R6): equal items, each an icon above
-                      the word that says its state, in one row from 40em and in
-                      rows of three below it (015 FR-013). Speed, timer and skip
-                      step open a sheet of one shape; Save is a toggle; «Закрити»
-                      is neither and is always last. The note item is there for
-                      a signed-in listener only (FR-021), between the timer and
-                      Save.
-                    */}
-                    <div className="player-dock" role="group" aria-label="Дії програвача">
-                      <SpeedControl variant="dock" />
-                      <SleepTimerControl />
-                      <NoteDockItem book={book} fallback={toggleButton} />
-                      <SaveToggle slug={book.slug} variant="dock" />
-                      <SkipStepControl />
-                      <DockItem
-                        icon={<CloseIcon size={22} className="dock-item__icon" />}
-                        word={<span className="dock-item__word">Закрити</span>}
-                        name="Закрити книжку"
-                        onClick={closeBook}
-                      />
-                    </div>
+                  {/*
+                    The dock (011 research R6): equal items, each an icon above
+                    the word that says its state, in one row where its column
+                    has room for six whole words and in rows of three where it
+                    has not (015 FR-013, 018 R6). Speed, timer and skip step
+                    open a sheet of one shape; Save is a toggle; «Закрити» is
+                    neither and is always last. The note item is there for a
+                    signed-in listener only (FR-021), between the timer and
+                    Save.
+                  */}
+                  <div className="player-dock" role="group" aria-label="Дії програвача">
+                    <SpeedControl variant="dock" />
+                    <SleepTimerControl />
+                    <NoteDockItem book={book} fallback={heading} />
+                    <SaveToggle slug={book.slug} variant="dock" />
+                    <SkipStepControl />
+                    <DockItem
+                      icon={<CloseIcon size={22} className="dock-item__icon" />}
+                      word={<span className="dock-item__word">Закрити</span>}
+                      name="Закрити книжку"
+                      onClick={closeBook}
+                    />
                   </div>
                 </div>
 
@@ -616,7 +649,19 @@ function focusMainHeading() {
  * viewports, it covers nothing and both are dropped, as they are when there is
  * nothing to keep clear of.
  */
-function useKeepContentAboveTheBar(region: React.RefObject<HTMLElement | null>, present: boolean) {
+function useKeepContentAboveTheBar(
+  region: React.RefObject<HTMLElement | null>,
+  present: boolean,
+  frozen = false,
+) {
+  // Read by the observer, and not a dependency: freezing must not tear the
+  // padding down and set it up again, which is the very thing it holds still.
+  const held = useRef(frozen)
+
+  useEffect(() => {
+    held.current = frozen
+  }, [frozen])
+
   useEffect(() => {
     const element = region.current
 
@@ -628,6 +673,10 @@ function useKeepContentAboveTheBar(region: React.RefObject<HTMLElement | null>, 
     const body = document.body
 
     const update = () => {
+      if (held.current) {
+        return
+      }
+
       const box = element.getBoundingClientRect()
       const room =
         getComputedStyle(element).position === 'fixed'
@@ -650,6 +699,33 @@ function useKeepContentAboveTheBar(region: React.RefObject<HTMLElement | null>, 
       body.style.paddingBottom = ''
     }
   }, [region, present])
+}
+
+/**
+ * While the view covers the page, the page behind it does not scroll: the root
+ * is `overflow: hidden` by an attribute (player.css), which keeps its scroll
+ * position, so collapsing finds the page where it was (018 R3). Containment on
+ * the view's own scrollers is not enough: a wheel over a part of the view that
+ * does not scroll chains to the document.
+ *
+ * Never call `scrollIntoView` from inside the view: an element with
+ * `overflow: hidden` is still scrollable by script, and it would move the
+ * locked page. Scroll the panel's list by its own `scrollTop` (R10).
+ */
+function useLockPageScroll(active: boolean) {
+  useEffect(() => {
+    if (!active) {
+      return
+    }
+
+    const root = document.documentElement
+
+    root.dataset.playerOpen = ''
+
+    return () => {
+      delete root.dataset.playerOpen
+    }
+  }, [active])
 }
 
 /**

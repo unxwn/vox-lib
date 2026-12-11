@@ -11,6 +11,7 @@ import {
   expandPlayer,
   expectListenName,
   waitForHydration,
+  collapseButton,
 } from './support'
 
 /**
@@ -258,9 +259,7 @@ test.describe('closing the book, signed in', () => {
       })
       .toBeGreaterThanOrEqual(64)
     // The book page's start control opens the full player (014).
-    await expect(
-      region(page).getByRole('button', { name: 'Розгорнути програвач', exact: true }),
-    ).toHaveAttribute('aria-expanded', 'true')
+    await expect(collapseButton(page)).toBeVisible()
   })
 
   test('the continue card on the front page continues from it', async ({ page }) => {
@@ -305,14 +304,14 @@ test.describe('closing the book, signed in', () => {
     await expect(pill).not.toHaveAccessibleName('Таймер сну: вимкнено')
 
     await region(page).getByRole('button', { name: 'Частина 2, розділ 4', exact: true }).click()
-    await expect(page.locator(`${REGION} .way-back`)).toBeVisible()
+    await expect(page.locator(`${REGION} .way-back:visible`)).toBeVisible()
 
     await closeItem(page).click()
     await expect(page.locator(REGION)).toHaveCount(0)
 
     await listen(page)
     await expect(pill).toHaveAccessibleName('Таймер сну: вимкнено')
-    await expect(page.locator(`${REGION} .way-back`)).toHaveCount(0)
+    await expect(page.locator(`${REGION} .way-back:visible`)).toHaveCount(0)
   })
 
   test('closes the same when the session has ended, and says only that', async ({ page }) => {

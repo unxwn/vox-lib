@@ -246,13 +246,36 @@
   --player-play: 3rem;
   --player-play-large: 4.5rem;
 
-  /* The cover in the expanded view: 256px when wide, 192px when narrow, the
-     sizes the view's srcset tells the browser about. */
-  --player-art: 16rem;
-  --player-art-narrow: 12rem;
+  /* The expanded view's cover where the view is one or two columns (018 R6): it
+     takes the height the other rows leave, between a floor, under which the
+     view scrolls inside itself, and a greatest height. In three columns its
+     width comes from the viewport's height instead (player.css). */
+  --player-art-floor: 5rem;
+  --player-art-max: 16.5rem;
 
-  /* The column the chapter list takes beside the cover when the view is wide. */
-  --player-chapters: 26rem;
+  /* The panel of chapters, notes and history beside the controls: 340px in two
+     columns and 400px in three (018 R6). */
+  --player-panel: 21.25rem;
+  --player-panel-wide: 25rem;
+
+  /* The least height the panel has on a phone (018 R6): its tab list with the
+     gap under it, one chapter row at the target size, and its padding above
+     and border, so the list is always seen to be there. It runs to the screen's
+     edge, so it has no padding or border below. */
+  --player-panel-peek: calc(
+    var(--target-min) + 2 * var(--space-1) + 2px + var(--space-3) + var(--target-min) +
+      var(--space-4) + 1px
+  );
+
+  /* The reset badge on a dock item's corner (018 R9): 26px, above the 24px
+     WCAG 2.5.8 asks of a target, the one exception to the site's 44px. */
+  --dock-reset: 1.625rem;
+
+  /* The layer under the expanded view's controls (018 R7): the hero's scrim
+     value, a translucent navy that darkens the backdrop only where text sits,
+     so the backdrop keeps its colour everywhere else. The pixel spec decides
+     whether it is strong enough, over white, yellow and magenta covers. */
+  --player-scrim: rgb(7 13 34 / 72%);
 
   /* The cover behind the expanded view: blurred past recognition and darkened
      so it reads as a tint of the ground. Never under text without an opaque

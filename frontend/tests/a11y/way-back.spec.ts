@@ -3,7 +3,7 @@ import { expect, test, type BrowserContext, type Page } from '@playwright/test'
 import { BOOK } from './pages'
 import { pressSignOut, signIn } from './session-fixture'
 import { clearSingleChapterBook, seedSingleChapterBook } from './single-chapter-fixture'
-import { collapsePlayer, heardText, waitForHydration } from './support'
+import { collapsePlayer, heardText, waitForHydration, expandPlayer } from './support'
 
 /**
  * User Story 1 of 012: a way back after a jump (FR-001 to FR-007, research R1 to
@@ -93,24 +93,12 @@ async function playFrom(page: Page, seconds: number) {
 }
 
 async function expand(page: Page) {
-  const toggle = player(page).getByRole('button', { name: 'Розгорнути програвач' })
-
-  if ((await toggle.getAttribute('aria-expanded')) !== 'true') {
-    await toggle.click()
-  }
-
-  await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  await expandPlayer(page)
   await expect(player(page).getByRole('slider', { name: 'Позиція в розділі' })).toBeVisible()
 }
 
 async function collapse(page: Page) {
-  const toggle = player(page).getByRole('button', { name: 'Розгорнути програвач' })
-
-  if ((await toggle.getAttribute('aria-expanded')) === 'true') {
-    await toggle.click()
-  }
-
-  await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  await collapsePlayer(page)
 }
 
 /** «Повернутися до 1:02:03, Частина 1, розділ 3» as seconds and a chapter title, or null for no chapter. */
