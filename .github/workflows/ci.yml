@@ -216,7 +216,8 @@ jobs:
           grep -iq '<html' <<< "$page" || fail "/account is not the fallback document"
 
           books=$(headers /books)
-          if grep -iq '^x-robots-tag' <<< "$books"; then fail "/books is marked for no indexing"; fi
+          # The site is closed to search engines (2026-12-11); reopening means flipping this check.
+          grep -iq '^x-robots-tag: noindex' <<< "$books" || fail "/books is not marked for no indexing"
           grep -iq '^content-security-policy' <<< "$books" || fail "/books has no content policy"
 
           catalogue=$(curl -fsS http://localhost:8080/books)

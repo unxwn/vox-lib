@@ -104,6 +104,11 @@ feature. VoiceOver on iOS and TalkBack on Android, each journey recorded in that
   right names, authenticate the domain in Brevo and send from `no-reply@<domain>`, and point
   `Feedback:Recipient` and the billing and failure notifications at it.
 
+- **The site is closed to search engines** (owner, 2026-12-11): every response of the site host
+  carries `X-Robots-Tag: noindex`, catalogue included, until the rights to the books are settled.
+  Reopen by deleting that line in `SiteHosting.cs` and the matching test in `IndexingTests.cs`;
+  `robots.txt` and the sitemap were left as they were, so crawlers keep fetching and see the header.
+
 ## Product: next features
 
 - ~~**Personal library**: save a book, a "continue listening" list (005 kept the offer to continue on

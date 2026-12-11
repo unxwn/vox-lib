@@ -5,8 +5,9 @@ namespace VoxLib.Api.Tests.Hosting;
 
 /// <summary>
 /// contracts/hosting.md section 5, FR-008 and Principle IV: every route that is
-/// an application rather than a catalogue page says it is not to be indexed, and
-/// nothing a crawler is meant to read says so.
+/// an application rather than a catalogue page says it is not to be indexed. Since
+/// 2026-12-11 the catalogue says so as well, until the rights to its books are
+/// settled; only the probe is unmarked.
 /// </summary>
 [Collection(SiteCollection.Name)]
 public class IndexingTests(SiteFixture fixture)
@@ -52,12 +53,20 @@ public class IndexingTests(SiteFixture fixture)
     [InlineData("/robots.txt")]
     [InlineData("/sitemap.xml")]
     [InlineData("/assets/app-abc123.js")]
-    [InlineData("/health")]
-    public async Task What_a_crawler_is_meant_to_read_is_not_marked(string path)
+    public async Task While_the_site_is_closed_the_catalogue_is_noindex_too(string path)
     {
         var response = await GetAsync(path);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.False(response.Headers.Contains("X-Robots-Tag"), path);
+        Assert.Equal("noindex", response.Headers.GetValues("X-Robots-Tag").Single());
+    }
+
+    [Fact]
+    public async Task The_probe_is_not_marked()
+    {
+        var response = await GetAsync("/health");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.False(response.Headers.Contains("X-Robots-Tag"));
     }
 }

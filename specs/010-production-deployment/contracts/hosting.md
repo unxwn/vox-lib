@@ -78,7 +78,7 @@ sends no `Content-Security-Policy` and no HSTS.
 | -------------------------------------------------------- | -------------- |
 | Anything under `/api/`, including errors                 | `noindex`      |
 | The fallback document (section 2 step 5)                 | `noindex`      |
-| Generated documents, `sitemap.xml`, `robots.txt`, assets | absent         |
+| Generated documents, `sitemap.xml`, `robots.txt`, assets | `noindex` while the site is closed (2026-12-11), absent before |
 | `/health`                                                | absent         |
 
 The emitted `robots.txt` ends with `Sitemap: {VOXLIB_SITE_ORIGIN}/sitemap.xml`, absolute.
