@@ -295,16 +295,22 @@
      site's 44px. */
   --dock-reset: 1.5rem;
 
-  /* The layer under the expanded view's controls (018 R7, round 2): the hero's
-     scrim hue, a translucent navy that darkens the backdrop only where text
-     sits, so the backdrop keeps its colour everywhere else. The owner's design
-     asked for 28% over a backdrop at brightness 0.42; over a white cover that
-     leaves the slider at 2.2:1 against its floor of 3 and the muted text at 4.05
-     against 4.5. 50% passed white and left yellow at 2.996, 51% passed with
-     0.01 to spare, and 52% is the value kept, for a margin that does not hang on a
-     rounding; text and slider clear their floors on the rendered pixels of all
-     three worst covers. */
-  --player-scrim: rgb(7 13 34 / 52%);
+  /* The layers under the expanded view's controls (018 R7, round 2, review T067): the
+     hero's scrim hue, translucent navy. Two shades, so the backdrop keeps its colour
+     wherever nothing is read. --player-scrim is the stage as a whole, the owner's design's
+     28% over a backdrop at brightness 0.42, and is all the transport row and the pill
+     have: their icons and discs are near white and clear 3:1 on it over every cover.
+     --player-scrim-text is the plate under only what needs a dark ground, the heading,
+     the byline, the status, the position slider with its times and the volume row,
+     because over a white cover 28% alone leaves the slider at 2.2:1 against its floor of
+     3 and the muted text at 4.05 against 4.5. 46% is the least that clears every
+     floor on the rendered pixels with 0.05 to spare (45% leaves the yellow cover's slider at
+     3.04, 44% at 3.01): the position slider binds, 0.053 over its 3:1 on desktop over
+     yellow and 0.090 over white, 0.54 on a phone; the muted text keeps 1.55 over its
+     4.5:1, the heading more. A flat stage at 52% put the transport row at 0.24 to 0.30 of
+     the bare backdrop's luminance and this puts it at 0.48 to 0.58. */
+  --player-scrim: rgb(7 13 34 / 28%);
+  --player-scrim-text: rgb(7 13 34 / 46%);
 
   /* The cover behind the expanded view (018 R7): blurred past recognition, and
      kept bright and saturated so the book's own colour is what the listener

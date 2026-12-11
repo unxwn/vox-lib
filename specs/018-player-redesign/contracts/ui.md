@@ -65,12 +65,18 @@ for the ghost. Stage and dock are at most `--player-controls-max` (560px).
 ## 3. The backdrop and the scrim
 
 - Behind the view: the cover, `filter: var(--player-backdrop)`, filling the view. Round 2:
-  `blur(4rem) brightness(0.42) saturate(1.9)`, and the scrim `rgb(7 13 34 / 52%)`: the owner's
-  design asked for 28%, which left the slider at 2.2:1 over a white cover; 52% is the least that
-  passes the pixel spec with a margin (51% passed by 0.01).
+  `blur(4rem) brightness(0.42) saturate(1.9)`, and the scrim `rgb(7 13 34 / 28%)`, the design's own.
+  A flat 28% left the slider at 2.2:1 over a white cover and a flat 52% fixed that by darkening the
+  whole stage (review T067), so the shade is two: the stage keeps 28%, and a plate
+  `--player-scrim-text` (`rgb(7 13 34 / 46%)`, the least that clears every floor with 0.05 to
+  spare) lies under only the heading, the byline, the status, the position slider with its times
+  and the volume row (`border-radius: --radius-md`, `box-shadow: 0 0 --space-3 --space-2` in the
+  same token; no `background-image`, no `z-index: -1`). The transport row and the pill stay on the
+  stage's 28%. The transport row shows 0.48 to 0.58 of the bare backdrop's luminance (0.24 to 0.30
+  under a flat 52%), which `player-contrast.spec.ts` holds at 0.4.
 - `.player__stage`: background `var(--player-scrim)`, radius `--radius-lg`, padding `--space-4`
   (`--space-3` below 45em tall), a soft edge in the same token. Nothing else in the view is
-  translucent.
+  translucent but the plates above.
 - The backdrop's box reaches `--space-12` beyond the view on every side, clipped by the view, so its
   blurred rim is off screen; `aria-hidden`, no pointer events, not selectable.
 - Focus inside the view: the site's ring plus a `--ground` halo under it (R7), so the ring keeps 3:1
@@ -148,7 +154,7 @@ are gone.
   and the swipe are.
 - The expanded view is a swipe target on touch below 60em (and from 30em tall): a pointer drag with
   `pointerType === 'touch'` that starts on the cover, the heading, the byline or the top left control
-  (these have `touch-action: none`) moves `.player__view` with `transform: translateY()` (never
+  (these have `touch-action: pan-down pinch-zoom` while the view is at its top, `data-scrolled` unset, so the pinch and the scroll up stay the browser's; a second finger ends the swipe; the transition and transform written are cleared on every end) moves `.player__view` with `transform: translateY()` (never
   `.player`); let go past 25% of the view's height or faster than 0.5px/ms it collapses, else it
   springs back in 200ms. Under reduced motion the view does not follow and does not spring. Drags that
   start in the list, a slider, a sheet or elsewhere are not the view's.
@@ -162,7 +168,8 @@ are gone.
 
 One `<Toaster>` (Sonner, `components/Notifications.tsx`) beside the footer, outside `#main`, the header
 and the footer, so it is not inert while the view is open and stands above it. Bottom centre, above the
-player's bar when there is one. Region label «Сповіщення», polite. Unstyled by Sonner and drawn by
+player's bar when there is one; top centre while the view is open from 60em (`html[data-player-open]`),
+where it covers no control, and bottom centre on a phone, where it lies over the panel. Region label «Сповіщення», polite. Unstyled by Sonner and drawn by
 `toast.css`: a raised card, `--border-control` edge (an `--danger` edge for errors, besides the warning
 icon), the action in the accent colour with no underline. Reduced motion: no transition; forced colours:
 a `CanvasText` edge.

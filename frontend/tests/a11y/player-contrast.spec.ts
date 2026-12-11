@@ -370,7 +370,65 @@ test.describe('the expanded player over the worst covers', () => {
             expect(mg, 'green keeps the yellow hue').toBeGreaterThanOrEqual(2 * mb)
           }
 
+          // A second bare patch, inside the stage on the transport row, midway between the
+          // stage's left edge and the previous-chapter button: the stage's own shade shows the
+          // cover's colour there too (018 review T067).
+          const stageBox = (await page.locator('.player__stage').boundingBox())!
+          const previous = (await page
+            .locator('.player__transport--large .player__button')
+            .first()
+            .boundingBox())!
+          const inner = {
+            x: (stageBox.x + previous.x) / 2,
+            y: previous.y + previous.height / 2,
+          }
+          let ir = 0
+          let ig = 0
+          let ib = 0
+
+          for (let dy = -4; dy <= 4; dy++) {
+            for (let dx = -4; dx <= 4; dx++) {
+              const [pr, pg, pb] = at(pixels, inner.x + dx, inner.y + dy)
+
+              ir += pr / 81
+              ig += pg / 81
+              ib += pb / 81
+            }
+          }
+
+          const share = luminance(ir, ig, ib) / luminance(mr, mg, mb)
+
+          // The share of the bare backdrop's luminance that reaches the transport row. A flat
+          // stage at 52% measured 0.240 to 0.303 over the three covers at both widths; the
+          // lighter stage with plates only under the text measures 0.483 to 0.583. The floor
+          // sits between, and fails at 52%.
+          expect(
+            share,
+            `018 review T067. The transport row of the stage shows only ${share.toFixed(3)} of ` +
+              `the bare backdrop's luminance over ${fixture.name}: --player-scrim is too heavy, ` +
+              'or the plates have spread over the whole stage.',
+          ).toBeGreaterThanOrEqual(0.4)
+
+          if (process.env.CONTRAST_LOG) {
+            console.log(`SHARE ${viewport.name} ${fixture.name}: ${share.toFixed(3)}`)
+          }
+
+          if (fixture.hue === 'magenta') {
+            expect(ir, 'inside the stage, red keeps the magenta hue').toBeGreaterThanOrEqual(2 * ig)
+            expect(ib, 'inside the stage, blue keeps the magenta hue').toBeGreaterThanOrEqual(
+              2 * ig,
+            )
+          }
+
+          if (fixture.hue === 'yellow') {
+            expect(ir, 'inside the stage, red keeps the yellow hue').toBeGreaterThanOrEqual(2 * ib)
+            expect(ig, 'inside the stage, green keeps the yellow hue').toBeGreaterThanOrEqual(
+              2 * ib,
+            )
+          }
+
           const failures: string[] = []
+          const margins: string[] = []
 
           for (const box of boxes) {
             const drawn = luminanceOf(box.colour)
@@ -389,9 +447,24 @@ test.describe('the expanded player over the worst covers', () => {
               }
             }
 
+            margins.push(
+              `${(worst - box.floor).toFixed(3)} ${box.label} ${worst.toFixed(2)}/${box.floor}`,
+            )
+
             if (worst < box.floor) {
               failures.push(`${box.label} ${box.colour}: ${worst.toFixed(2)} < ${box.floor}`)
             }
+          }
+
+          // CONTRAST_LOG=1 prints the three tightest pairs, to write into the token's comment.
+          if (process.env.CONTRAST_LOG) {
+            console.log(
+              `MARGINS ${viewport.name} ${fixture.name}: ` +
+                margins
+                  .sort((a, b) => parseFloat(a) - parseFloat(b))
+                  .slice(0, 3)
+                  .join(' | '),
+            )
           }
 
           expect(
