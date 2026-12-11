@@ -394,8 +394,10 @@ just added>`, and restart the dev server rather than hunting the CSS. Touching t
   listener dismisses it, follows a link, starts a book or signs out, all through the one place
   `notice` is cleared in `Player.tsx`. Sonner calls a toast's `onDismiss` for a dismissal made by
   script as well as for the ×, so `Player` marks its own (`endedByScript`), and Sonner gives focus
-  back to whatever had it before the toast as soon as focus leaves it, so the focus to the bar's play
-  button is taken after leaving the toast with a `blur()`. The toast is a live region, the provider no
+  back to whatever had it before the toast, on the blur itself, so every path out (the button, the ×,
+  Escape) goes through `leaveToast()` before it focuses anything: a focus given while the toast still
+  holds it is overridden, and a spec that enters the toast from the heading passes by coincidence, so
+  enter it from the last footer link and by Alt+T. The toast is a live region, the provider no
   longer announces the closing, and a toast over the page leaves what lies beneath it incomplete for
   axe (`elmPartiallyObscured`), so a spec waits for a transient toast to go before running axe, parks
   the pointer off the stack (a pointer over it holds the timer), and waits for `opacity: 1`, as it
