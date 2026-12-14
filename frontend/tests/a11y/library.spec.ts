@@ -172,14 +172,14 @@ test.describe('a person with nothing yet', () => {
     await page.goto('/library')
     await waitForHydration(page)
 
-    const loading = page.locator('.state--loading')
+    const loading = page.locator('.skeleton').first()
 
     await expect(loading).toBeVisible()
 
     const liveTexts = () =>
       page.evaluate(() =>
         [...document.querySelectorAll('[role="status"], [role="alert"], [aria-live]')]
-          .filter((element) => !element.classList.contains('state--loading'))
+          .filter((element) => element.closest('.waiting-announcer') === null)
           .map((element) => element.textContent),
       )
 

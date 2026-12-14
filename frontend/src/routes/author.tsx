@@ -2,6 +2,8 @@ import { fetchAuthor, type AuthorDetail } from '../api/catalogue'
 import { authorMeta } from '../catalogue/meta'
 import { BookList } from '../components/BookList'
 import { ErrorState } from '../components/ErrorState'
+import { AUTHOR_WORDS, AuthorFrame } from '../loading/frames'
+import { useFallbackHold } from '../loading/useFallbackWaiting'
 import { NotFound } from './not-found'
 import { SITE_NAME } from '../brand'
 import '../styles/catalogue.css'
@@ -67,6 +69,12 @@ export function meta({ loaderData: data }: { loaderData?: AuthorState }) {
 }
 
 export default function AuthorRoute({ loaderData }: { loaderData: AuthorState }) {
+  const held = useFallbackHold(AUTHOR_WORDS)
+
+  if (held && loaderData.status === 'ok') {
+    return <AuthorFrame view="waiting" />
+  }
+
   if (loaderData.status === 'not-found') {
     return <NotFound what="Автора" />
   }

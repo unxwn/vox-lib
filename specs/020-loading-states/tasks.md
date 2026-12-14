@@ -281,7 +281,7 @@ test**: `loading-states.spec.ts`, describe "skeletons". **Screens**: `Library020
 
 ### Tests first
 
-- [ ] T024 [US2] Create `frontend/tests/a11y/loading-states.spec.ts` with describe "skeletons"
+- [x] T024 [US2] Create `frontend/tests/a11y/loading-states.spec.ts` with describe "skeletons"
   (motion default). For each place of contracts/loading.md section 1 (library; search opened
   directly; `/books/page/2` with `paging-fixture.ts`; a book and an author not prerendered, from
   `sparse-books-fixture.ts` or a seeded row; the player's «Історія» and «Нотатки» on a first read,
@@ -299,14 +299,14 @@ test**: `loading-states.spec.ts`, describe "skeletons". **Screens**: `Library020
   keep the visitor's form in place and no skeleton is ever drawn in them (spec Edge Cases). And one
   failure case: the library's read answering 500 after 1 s shows «Не вдалося завантажити вашу
   бібліотеку.» in the skeleton's place, no earlier than 500 ms after the skeleton appeared (FR-020)
-- [ ] T025 [P] [US2] In `frontend/tests/a11y/library.spec.ts` "says nothing when the lists arrive"
+- [x] T025 [P] [US2] In `frontend/tests/a11y/library.spec.ts` "says nothing when the lists arrive"
   (about line 160): the loading locator becomes `page.locator('.skeleton').first()`; the live-texts
   filter excludes the announcer (`.waiting-announcer`) instead of `.state--loading`; the final
   assertion (no live region in `main`) stays as it is. It fails now
 
 ### Implementation
 
-- [ ] T026 [US2] Create `frontend/src/loading/Skeleton.tsx` with the shapes of research R4
+- [x] T026 [US2] Create `frontend/src/loading/Skeleton.tsx` with the shapes of research R4
   (`CardGridSkeleton`, `SectionSkeleton`, `ListRowsSkeleton`, `LineSkeleton`, `BookHeroSkeleton`),
   every root `aria-hidden="true"`, no text. `CardGridSkeleton` renders the `.book-grid` list
   element with the same classes the real grid has and `count` items with the card's own wrapper
@@ -314,7 +314,7 @@ test**: `loading-states.spec.ts`, describe "skeletons". **Screens**: `Library020
   30 percent. `BookHeroSkeleton` renders inside the hero's own band classes (`.book-hero`,
   `.book-hero__inner`, `.book-hero__body`) so the band, padding and cover size match. Compare every
   shape with its screen
-- [ ] T027 [US2] In `frontend/src/styles/loading.css` add the skeleton section: `.skeleton {
+- [x] T027 [US2] In `frontend/src/styles/loading.css` add the skeleton section: `.skeleton {
   background-color: var(--skeleton); border-radius: var(--radius-md); overflow: hidden; position:
   relative }`; inside a panel (the player's tab panels) `--skeleton-raised`; `--line` height one
   line of `--text-base` (`1lh` or the token the cards use), `--cover` `aspect-ratio: 2 / 3` with
@@ -324,7 +324,7 @@ test**: `loading-states.spec.ts`, describe "skeletons". **Screens**: `Library020
   to `translate: 100% 0`. Under 019's off query `.skeleton::after { display: none }`; under
   `(forced-colors: active)` `.skeleton { border: 1px solid GrayText }`; under `(prefers-contrast:
   more)` `border: 1px solid var(--border-control)`. Compare with `MotionOff020`
-- [ ] T028 [US2] Library: in `frontend/src/routes/library.tsx` make one wait cover the session and
+- [x] T028 [US2] Library: in `frontend/src/routes/library.tsx` make one wait cover the session and
   the lists (research R4, R2): `Library` holds `const [settled, setSettled] = useState(false)`;
   `Signed` gets `onSettled(settled: boolean)` (called with `false` in the effect that starts a read,
   `true` when the answer for the current attempt is in) and `hold: boolean`. `const view =
@@ -335,7 +335,7 @@ test**: `loading-states.spec.ts`, describe "skeletons". **Screens**: `Library020
   `settled` to false when `session.email` changes. Remove both `LoadingState` uses and the import
   if unused. The retry path keeps focusing the heading. The `.arrives` class goes on the two
   sections' wrapper
-- [ ] T029 [US2] Player tabs: in `frontend/src/history/HistoryTab.tsx` and
+- [x] T029 [US2] Player tabs: in `frontend/src/history/HistoryTab.tsx` and
   `frontend/src/notes/NotesTab.tsx` replace the loading `<p className="notes-note">` with: `const
   view = useWaiting(items.length === 0 && status !== 'ready' && status !== 'failed', { announce:
   HISTORY_TEXT.loading })` (notes: «Завантажуємо нотатки…»); `view === 'waiting'` renders
@@ -343,7 +343,7 @@ test**: `loading-states.spec.ts`, describe "skeletons". **Screens**: `Library020
   element of the panel's class, and the failure message keeps its `role="alert"` and renders only
   once the view is `done`. A list already shown is never replaced (the condition is only for an
   empty list). Compare with `PlayerTabs020`
-- [ ] T030 [US2] Pages read in the browser (R5): export `HydrateFallback` from
+- [x] T030 [US2] Pages read in the browser (R5): export `HydrateFallback` from
   `frontend/src/routes/search.tsx` («Пошук аудіокниг» `h1` with the class the route uses, then after
   `useWaiting(true, { announce: 'Шукаємо книжки…' })` is `waiting` a `LineSkeleton` and
   `CardGridSkeleton count={8}`), `frontend/src/routes/catalogue-page.tsx` («Каталог аудіокниг» `h1`,
@@ -353,10 +353,30 @@ test**: `loading-states.spec.ts`, describe "skeletons". **Screens**: `Library020
   not take focus. In `book.tsx` change `handle.fullWidth` to `(data) => data === undefined || (data as
   BookState).status === 'ok'` with a comment (020 R5). Check the search page keeps the term in the
   header field during the fallback
-- [ ] T031 [US2] Run `loading-states.spec.ts` (describe "skeletons"), `library.spec.ts`,
+- [x] T031 [US2] Run `loading-states.spec.ts` (describe "skeletons"), `library.spec.ts`,
   `search.spec.ts`, `catalogue.spec.ts`, `authors.spec.ts`, `notes.spec.ts`,
   `listening-history.spec.ts`, `player-sheets.spec.ts`, `layout-stability.spec.ts`,
   `prerender/prerender.spec.ts` after `pnpm --filter frontend build`: all green
+  - Deviation (T030, found by running it): a route's own `HydrateFallback` is ignored for every
+    address the build did not prerender. Those are served by `__spa-fallback.html`, which hydrates
+    in SPA mode, and React Router honours only the root's fallback there (`routes.js`:
+    `!isSpaMode || route.id === 'root'`; `isSpaMode` is true on `/search`, false on `/books`). R5's
+    premise was wrong. Done instead: `root.tsx` exports `HydrateFallback`, the same `Shell` as `Root`
+    with `PendingPage` (`loading/frames.tsx`) in the page's place, chosen by the pending route's id.
+    It renders nothing until hydrated, so the single page document stays what it was. The route
+    modules draw the same frames again (`useFallbackHold`, `loading/useFallbackWaiting.ts`) for what
+    is left of the minimum when the read answers first, because the fallback goes with its clock the
+    moment the loader answers. The shell is drawn twice (fallback, then `Root`); the session read is
+    shared by `readSession`, so it is not made twice. The fallback sets its own `<title>`, as `<Meta />`
+    has nothing before the data (axe `document-title`). The book's band is asked for by route id
+    (`fullWidth` in `HydrateFallback`), because the route's `handle` is not loaded yet.
+  - Deviation (T026): `BookHeroSkeleton` takes the trail as a prop and the band is always drawn
+    (trail real, body only after the threshold), since the trail does not wait.
+  - T024 measures the begin of a page's wait as the last mounting of `.page-column` and allows
+    250 to 450 ms: the observer sees the commit after the render that began the wait, and a busy
+    machine stretches it. The library, the book and the author are answered by a real book's,
+    author's and page one's response (`route.fetch`) for an address the build never saw, so no
+    database rows are written.
 
 **Checkpoint**: every waiting place draws its shape, quietly for fast reads.
 

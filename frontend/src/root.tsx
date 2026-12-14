@@ -20,7 +20,9 @@ import { HistoryProvider } from './history/HistoryProvider'
 import { NotesProvider } from './notes/NotesProvider'
 import { Player } from './player/Player'
 import { PlayerProvider } from './player/PlayerProvider'
+import { PendingPage } from './loading/frames'
 import { WaitingProvider } from './loading/WaitingProvider'
+import { useHydrated } from './useHydrated'
 
 // tokens.css first: base.css reads every value it sets from it. Imported here
 // rather than per route so that every page, and every prerendered document,
@@ -101,7 +103,13 @@ export function Layout({ children }: { children: React.ReactNode }) {
  * it belongs to the page; putting it in the banner would make it part of the
  * furniture a skip link exists to skip.
  */
-export default function Root() {
+function Shell({
+  children,
+  fullWidth: forced,
+}: {
+  children: React.ReactNode
+  fullWidth?: boolean
+}) {
   const { pathname } = useLocation()
   const matches = useMatches()
 
@@ -126,11 +134,13 @@ export default function Root() {
     A route cannot put a class on an element its parent renders, so the handle
     is how the choice reaches here.
   */
-  const fullWidth = matches.some((match) => {
-    const handle = match.handle as { fullWidth?: (data: unknown) => boolean } | undefined
+  const fullWidth =
+    forced ??
+    matches.some((match) => {
+      const handle = match.handle as { fullWidth?: (data: unknown) => boolean } | undefined
 
-    return handle?.fullWidth?.(match.loaderData) === true
-  })
+      return handle?.fullWidth?.(match.loaderData) === true
+    })
 
   return (
     <SessionProvider>
@@ -176,7 +186,7 @@ export default function Root() {
           */}
                   <div className={fullWidth ? 'page-column page-column--full' : 'page-column'}>
                     {!fullWidth && <Breadcrumbs trail={breadcrumbsFor(pathname, title)} />}
-                    <Outlet />
+                    {children}
                   </div>
                 </main>
 
@@ -198,5 +208,43 @@ export default function Root() {
         </NotesProvider>
       </SavedBooksProvider>
     </SessionProvider>
+  )
+}
+
+export default function Root() {
+  return (
+    <Shell>
+      <Outlet />
+    </Shell>
+  )
+}
+
+/**
+ * Drawn while a route's `clientLoader` runs on a first load: the same shell, and in
+ * the page's place the frame of the page that is coming (020 R5). It is the root's
+ * and not the route's because the single page document, which serves every address
+ * the build did not prerender, hydrates in SPA mode, where a route's own fallback is
+ * ignored and the root's is used. The shell is drawn twice, here and then by `Root`
+ * once the read answers, so nothing in it may depend on state that must survive the
+ * swap: at that point the session read starts over, behind a banner that looks the
+ * same.
+ */
+export function HydrateFallback() {
+  const hydrated = useHydrated()
+  const matches = useMatches()
+
+  // Nothing while the document is being hydrated: the single page document is one file
+  // for every address, drawn for none of them in particular, so what it holds must stay
+  // what it is today and the frame follows the first client render (020 R15.1).
+  if (!hydrated) {
+    return null
+  }
+
+  // The route's module, and so its `handle`, is not loaded yet, so the band of a book
+  // is asked for by name: its trail is the band's, and the column is the full width.
+  return (
+    <Shell fullWidth={matches.at(-1)?.id === 'routes/book'}>
+      <PendingPage />
+    </Shell>
   )
 }
