@@ -625,6 +625,33 @@ async function inSiteToCatalogue(page: Page) {
 }
 
 test.describe('covers', () => {
+  test.describe('in the player', () => {
+    test.describe.configure({ mode: 'serial' })
+
+    const PLAYER_STATE = 'test-results/loading-states-covers.json'
+
+    test.beforeAll(async ({ browser }) => {
+      const context = await browser.newContext({ storageState: undefined })
+
+      await signIn(await context.newPage())
+      await context.storageState({ path: PLAYER_STATE })
+      await context.close()
+    })
+
+    test.use({ storageState: PLAYER_STATE })
+
+    test('a cover that fails leaves the placeholder, in the bar and in the full view', async ({
+      page,
+    }) => {
+      await page.route(COVERS, (route) => route.fulfill({ status: 404, body: '' }))
+      await listenerOnTheBook(page)
+
+      await expect(page.locator('.player__cover--placeholder')).toBeAttached()
+      await expect(page.locator('.player__art--placeholder')).toBeVisible()
+      await expect(page.locator('img.player__cover, img.player__art')).toHaveCount(0)
+    })
+  })
+
   test.describe('with motion', () => {
     test.use({ reducedMotion: 'no-preference' })
 

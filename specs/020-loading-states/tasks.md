@@ -711,7 +711,7 @@ the specs each one names, then `pnpm --filter frontend test:unit`, `pnpm format:
       calc(0.225rem + var(--space-4))`. Test: in "holds the shape for half a second" for the search,
       the author and the library, record the first `.book-grid`'s `getBoundingClientRect().top`
       while the skeleton is drawn and again once the content is in; they are equal within 0.5 px
-- [ ] R005 [US1] `frontend/src/routes/book.tsx:212` with `frontend/src/components/BookPersonalSections.tsx:33-37`:
+- [x] R005 [US1] `frontend/src/routes/book.tsx:212` with `frontend/src/components/BookPersonalSections.tsx:33-37`:
       `released` is component state and `Book` is not keyed, so after one book's sections were
       released, following a link to another book on the same route (a history entry in the
       player's «Історія» for the loaded book links to `/books/<other>#chapter-N`) keeps `released`
@@ -719,7 +719,7 @@ the specs each one names, then `pnpm --filter frontend test:unit`, `pnpm format:
       other, which is the shift the component exists to prevent. Fix: `<BookPersonalSections
       key={book.slug} ... />` in `book.tsx`. No new spec: the path needs a second book
       with notes and history, which no fixture has; verified by reading
-- [ ] R006 [US3] `frontend/src/loading/RevealImg.tsx` and `frontend/src/player/Player.tsx:394`,
+- [x] R006 [US3] `frontend/src/loading/RevealImg.tsx` and `frontend/src/player/Player.tsx:394`,
       `:546`: contract section 5 says a player bar cover and the full player art that fail become
       the placeholder. `RevealImg` has no `onError`, so a failed image stays `data-reveal="waiting"`
       at opacity 0 and the box is empty; tasks.md notes nothing about it. Fix: give `RevealImg` an

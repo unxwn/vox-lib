@@ -394,6 +394,9 @@ export function Player() {
           <RevealImg
             key={smallest.url}
             className="player__cover"
+            fallback={
+              <span className="player__cover player__cover--placeholder" aria-hidden="true" />
+            }
             src={smallest.url}
             srcSet={srcSet}
             sizes="40px"
@@ -546,6 +549,9 @@ export function Player() {
                     <RevealImg
                       key={sources.reduce((a, b) => (a.width >= b.width ? a : b)).url}
                       className="player__art"
+                      fallback={
+                        <span className="player__art player__art--placeholder" aria-hidden="true" />
+                      }
                       src={sources.reduce((a, b) => (a.width >= b.width ? a : b)).url}
                       srcSet={srcSet}
                       sizes="(min-width: 60em) min(16.83vw - 1.39rem, 10.71vw + 4.11rem), 11rem"
