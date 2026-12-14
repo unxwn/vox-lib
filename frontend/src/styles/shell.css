@@ -183,8 +183,11 @@
  * pixel left over. margin-inline-start: auto is what separates the two groups
  * without a divider to draw.
  */
+/* The basis is what the banner reserves before it wraps. With the navigation keeping
+   the place of «Моя бібліотека» for everyone (020 R7.1) it is 10rem, so a 1024px
+   window still holds the visitor's whole row; the field takes what is left. */
 .site-search {
-  flex: 1 1 14rem;
+  flex: 1 1 10rem;
   max-width: 32.5rem;
   margin-inline-start: auto;
   min-width: 0;

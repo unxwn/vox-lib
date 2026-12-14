@@ -1269,3 +1269,26 @@ test.describe('motion off', () => {
     })
   }
 })
+
+/**
+ * 020 R7.1 keeps the place of «Моя бібліотека» in the banner for every visitor, which
+ * made the navigation wider; at 1024px the account then wrapped onto a second row.
+ */
+test('the banner is one row for a visitor at 1024 px', async ({ browser }) => {
+  const context = await browser.newContext({
+    storageState: undefined,
+    viewport: { width: 1024, height: 700 },
+  })
+  const page = await context.newPage()
+
+  await page.goto('/sign-in')
+  await waitForHydration(page)
+
+  const slot = await page.locator('.session-menu__slot').boundingBox()
+  const wordmark = await page.locator('.site-header__wordmark').boundingBox()
+
+  expect(slot!.y, 'the account is on the wordmark’s row').toBeLessThan(
+    wordmark!.y + wordmark!.height,
+  )
+  await context.close()
+})
