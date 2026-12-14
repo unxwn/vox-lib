@@ -493,7 +493,7 @@ buttons". **Screen**: `Buttons020`.
 
 ### Tests first
 
-- [ ] T040 [US5] In `loading-states.spec.ts` add describe "pending buttons": for sign in, register,
+- [x] T040 [US5] In `loading-states.spec.ts` add describe "pending buttons": for sign in, register,
   feedback, a new note and clearing the history (the others are covered by T042's run of their own
   specs), hold the request 2 s, press by keyboard (focus the button, Enter) and assert: the box
   (`boundingBox`) is identical before and during, to the pixel; focus stays on it; `aria-disabled`
@@ -504,7 +504,7 @@ buttons". **Screen**: `Buttons020`.
   ever. A refusal after 1 s (sign in with a wrong password): `data-pending` stays at least 500 ms,
   then the label returns and the refusal is announced as today. axe with zero contrast incompletes
   while pending. It fails now
-- [ ] T041 [P] [US5] In `frontend/tests/a11y/feedback.spec.ts`: lines about 308, 327 and 487,
+- [x] T041 [P] [US5] In `frontend/tests/a11y/feedback.spec.ts`: lines about 308, 327 and 487,
   `toBeDisabled()` becomes `toHaveAttribute('aria-disabled', 'true')`; the test title "the button is
   disabled" becomes "the button refuses a second press"; the status assertion at about 328 stays
   (the words are still in the region, visually hidden); add that the button is focused. Grep the
@@ -514,7 +514,7 @@ buttons". **Screen**: `Buttons020`.
 
 ### Implementation
 
-- [ ] T042 [US5] Create `frontend/src/loading/PendingButton.tsx` per data-model.md section 5 and
+- [x] T042 [US5] Create `frontend/src/loading/PendingButton.tsx` per data-model.md section 5 and
   research R10: `PendingButton` renders `<button {...rest} className={`${className}
   pending-button`} aria-label={children} aria-disabled={pending || undefined}
   data-pending={shown || undefined} data-pending-label={pendingLabel} onClick={pending ?
@@ -524,7 +524,7 @@ buttons". **Screen**: `Buttons020`.
   `undefined` at once if in flight, else begins the clock, awaits `work()`, ends the clock, and if
   the face was shown waits until `shownAt + WAIT_MINIMUM_MS` before clearing `pending` and
   resolving with the value. On unmount, clear the timer and resolve without waiting
-- [ ] T043 [US5] In `frontend/src/styles/loading.css` add the pending section of research R10:
+- [x] T043 [US5] In `frontend/src/styles/loading.css` add the pending section of research R10:
   `.pending-button { display: inline-grid; place-items: center }` (keep each call site's own
   padding and alignment), `.pending-button__label, .pending-button::after { grid-area: 1 / 1 }`,
   `::after { content: attr(data-pending-label); visibility: hidden }`; `[data-pending]
@@ -536,7 +536,7 @@ buttons". **Screen**: `Buttons020`.
   `[aria-disabled='true']` keeps the button's own colours and `cursor: progress`. Check that the
   widest pending words fit: the button must be as wide as the longer of label and words from the
   first paint (both in one cell), so `Buttons020`'s widths are the result
-- [ ] T044 [US5] Account and feedback forms: in `frontend/src/routes/sign-in.tsx`,
+- [x] T044 [US5] Account and feedback forms: in `frontend/src/routes/sign-in.tsx`,
   `register.tsx`, `forgot-password.tsx`, `reset-password.tsx`, `confirm.tsx` (the resend) and
   `feedback.tsx`, and the resend button `sign-in.tsx` shows after an unconfirmed address, replace `busy` state and `disabled={busy}` with `usePendingAction()` and
   `<PendingButton pending shown pendingLabel>` using the words of contracts/loading.md section 4;
@@ -544,16 +544,27 @@ buttons". **Screen**: `Buttons020`.
   progress paragraph becomes `{action.shown && <p className="visually-hidden">Входимо…</p>}` (each
   form's own words). Keep every other message as it is. In `frontend/src/styles/account.css` the
   `:disabled` look of these buttons is no longer used: remove it only if nothing else is disabled
-- [ ] T045 [US5] Player actions: `frontend/src/notes/NoteSheet.tsx` save («Зберігаємо…», and a
+- [x] T045 [US5] Player actions: `frontend/src/notes/NoteSheet.tsx` save («Зберігаємо…», and a
   visually hidden `StatusRegion` inside the sheet that says the words while `shown`, because a live
   region outside a modal dialog is inert: CLAUDE.md), `frontend/src/notes/NoteList.tsx` save a
   change and confirm a deletion («Зберігаємо…», «Видаляємо…», announced with `player.announce` when
   `shown` becomes true), `frontend/src/history/ClearHistory.tsx` confirm («Очищаємо…», same). Keep
   the existing `busy`/`saving` refs or replace them with the action's guard, not both
-- [ ] T046 [US5] Run describe "pending buttons", `feedback.spec.ts`, `account-sign-in.spec.ts`,
+- [x] T046 [US5] Run describe "pending buttons", `feedback.spec.ts`, `account-sign-in.spec.ts`,
   `account-register.spec.ts`, `account-recover.spec.ts`, `account-confirm.spec.ts`, `notes.spec.ts`,
   `note-drafts.spec.ts`, `note-moments.spec.ts`, `listening-history.spec.ts`, `target-size.spec.ts`:
   all green
+  - Notes: the ghost words carry the mark's padding at rest too, or the button grew by the mark's
+    width when the face was drawn (found by the spec). `base.css` gains `.status:has(>
+    .visually-hidden:only-child) { margin: 0 }`, because a region holding only hidden words got the
+    `.status` margin the moment they appeared and moved what lies under it. A sign-in's navigation
+    and the account refresh now happen after `run` resolves, so the button is released with them.
+    `confirm.tsx`'s resend form gets a `StatusRegion` of its own for the words (the page's regions
+    are outside the form); the register page's «Лист не надійшов?» button is not in the contract and
+    is unchanged. `NoteList` has two actions (a change and a deletion), each its own
+    `usePendingAction`. The `:disabled` rule of `.account__actions button` is removed: nothing is
+    disabled any more. `.sheet__button[aria-disabled]` leaves a `.pending-button` alone, which keeps
+    its own colours.
 
 **Checkpoint**: every waiting button keeps its box, its focus and its name.
 

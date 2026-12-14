@@ -305,7 +305,7 @@ test.describe('sending', () => {
       form.requestSubmit()
     })
 
-    await expect(page.getByRole('button', { name: SEND })).toBeDisabled()
+    await expect(page.getByRole('button', { name: SEND })).toHaveAttribute('aria-disabled', 'true')
     await page.waitForTimeout(300)
     release()
 
@@ -315,7 +315,7 @@ test.describe('sending', () => {
     expect(count).toBe(1)
   })
 
-  test('while sending, the button is disabled and the progress is announced politely', async ({
+  test('while sending, the button refuses a second press and the progress is announced politely', async ({
     page,
   }) => {
     const release = await holdSends(page)
@@ -324,7 +324,11 @@ test.describe('sending', () => {
     await page.getByLabel('Ваша ідея чи пропозиція').fill('Додайте таймер сну')
     await press(page, SEND)
 
-    await expect(page.getByRole('button', { name: SEND })).toBeDisabled()
+    const send = page.getByRole('button', { name: SEND })
+
+    await expect(send).toHaveAttribute('aria-disabled', 'true')
+    // Not `disabled`: focus stays on the button that was pressed.
+    await expect(send).toBeFocused()
     await expect(page.locator('main').getByRole('status')).toHaveText('Надсилаємо повідомлення…')
 
     release()
@@ -484,7 +488,7 @@ test.describe('accessibility', () => {
 
     await page.getByLabel('Ваша ідея чи пропозиція').fill('Додайте таймер сну')
     await press(page, SEND)
-    await expect(page.getByRole('button', { name: SEND })).toBeDisabled()
+    await expect(page.getByRole('button', { name: SEND })).toHaveAttribute('aria-disabled', 'true')
     await expectNoBlockingViolations(page, 'the feedback form while sending')
 
     release()

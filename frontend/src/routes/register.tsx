@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { FormField } from '../components/FormField'
 import { StatusRegion } from '../components/StatusRegion'
+import { PendingButton, usePendingAction } from '../loading/PendingButton'
 import { sendAccountRequest, type AccountResult } from '../api/account'
 import { describePolicy, usePasswordPolicy } from '../account/usePasswordPolicy'
 import { useFocusOnChange } from '../account/useFocusOnChange'
@@ -18,7 +19,7 @@ export function meta() {
   ]
 }
 
-type Phase = 'editing' | 'submitting' | 'sent'
+type Phase = 'editing' | 'sent'
 
 export default function RegisterRoute() {
   const policy = usePasswordPolicy()
@@ -29,28 +30,28 @@ export default function RegisterRoute() {
   const [errors, setErrors] = useState<Record<string, string[]>>({})
   const [failure, setFailure] = useState<string>()
   const [resent, setResent] = useState(false)
+  const action = usePendingAction()
 
   const done = useFocusOnChange<HTMLHeadingElement>(phase === 'sent')
 
   async function submit(event: React.FormEvent) {
     event.preventDefault()
 
-    setPhase('submitting')
-    setErrors({})
-    setFailure(undefined)
+    const result: AccountResult<void> | undefined = await action.run(async () => {
+      setErrors({})
+      setFailure(undefined)
 
-    const result: AccountResult<void> = await sendAccountRequest(
-      '/api/account/registrations',
-      'POST',
-      { email, password },
-    )
+      return sendAccountRequest('/api/account/registrations', 'POST', { email, password })
+    })
+
+    if (result === undefined) {
+      return
+    }
 
     if (result.ok) {
       setPhase('sent')
       return
     }
-
-    setPhase('editing')
 
     if (result.reason === 'invalid') {
       setErrors(result.errors)
@@ -148,14 +149,19 @@ export default function RegisterRoute() {
         />
 
         <div className="account__actions">
-          <button type="submit" disabled={phase === 'submitting'}>
+          <PendingButton
+            type="submit"
+            pending={action.pending}
+            shown={action.shown}
+            pendingLabel="Створюємо обліковий запис…"
+          >
             Створити обліковий запис
-          </button>
+          </PendingButton>
         </div>
       </form>
 
       <StatusRegion tone={failure === undefined ? 'status' : 'alert'}>
-        {phase === 'submitting' && <p>Створюємо обліковий запис…</p>}
+        {action.shown && <p className="visually-hidden">Створюємо обліковий запис…</p>}
         {failure !== undefined && <p>{failure}</p>}
       </StatusRegion>
 

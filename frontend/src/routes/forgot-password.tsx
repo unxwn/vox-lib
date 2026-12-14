@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { FormField } from '../components/FormField'
 import { StatusRegion } from '../components/StatusRegion'
+import { PendingButton, usePendingAction } from '../loading/PendingButton'
 import { sendAccountRequest } from '../api/account'
 import { useFocusOnChange } from '../account/useFocusOnChange'
 import { SITE_NAME } from '../brand'
@@ -24,7 +25,7 @@ export function meta() {
  */
 export default function ForgotPasswordRoute() {
   const [email, setEmail] = useState('')
-  const [busy, setBusy] = useState(false)
+  const action = usePendingAction()
   const [sent, setSent] = useState(false)
   const [errors, setErrors] = useState<Record<string, string[]>>({})
   const [failure, setFailure] = useState<string>()
@@ -34,13 +35,16 @@ export default function ForgotPasswordRoute() {
   async function submit(event: React.FormEvent) {
     event.preventDefault()
 
-    setBusy(true)
-    setErrors({})
-    setFailure(undefined)
+    const result = await action.run(async () => {
+      setErrors({})
+      setFailure(undefined)
 
-    const result = await sendAccountRequest('/api/account/recovery-requests', 'POST', { email })
+      return sendAccountRequest('/api/account/recovery-requests', 'POST', { email })
+    })
 
-    setBusy(false)
+    if (result === undefined) {
+      return
+    }
 
     if (result.ok) {
       setSent(true)
@@ -101,14 +105,19 @@ export default function ForgotPasswordRoute() {
         />
 
         <div className="account__actions">
-          <button type="submit" disabled={busy}>
+          <PendingButton
+            type="submit"
+            pending={action.pending}
+            shown={action.shown}
+            pendingLabel="Надсилаємо…"
+          >
             Надіслати посилання
-          </button>
+          </PendingButton>
         </div>
       </form>
 
       <StatusRegion tone={failure === undefined ? 'status' : 'alert'}>
-        {busy && <p>Надсилаємо…</p>}
+        {action.shown && <p className="visually-hidden">Надсилаємо…</p>}
         {failure !== undefined && <p>{failure}</p>}
       </StatusRegion>
 

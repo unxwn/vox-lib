@@ -259,3 +259,66 @@
     forced-color-adjust: none;
   }
 }
+
+/*
+ * A pending button (020 R10). The label and the pending words share one grid cell,
+ * so the button is as wide as the longer of the two from the first paint and does
+ * not change size when the face is drawn. Each call site keeps its own padding,
+ * colours and radius; this adds only the cell, the mark and the words.
+ */
+.pending-button {
+  display: inline-grid;
+  place-items: center;
+}
+
+.pending-button__label,
+.pending-button::after {
+  grid-area: 1 / 1;
+}
+
+.pending-button::after {
+  content: attr(data-pending-label);
+  /* Room for the mark, at rest too: the box is the one the pending face needs. */
+  padding-inline-start: calc(1em + var(--space-2));
+  visibility: hidden;
+}
+
+.pending-button[data-pending] .pending-button__label {
+  visibility: hidden;
+}
+
+/* The words go after the mark, which is at the start of the cell. */
+.pending-button[data-pending]::after {
+  visibility: visible;
+}
+
+/* A ring of the text colour with one open quarter, one turn per --duration-spin. */
+.pending-button[data-pending]::before {
+  content: '';
+  grid-area: 1 / 1;
+  justify-self: start;
+  inline-size: 1em;
+  block-size: 1em;
+  box-sizing: border-box;
+  border: 2px solid currentColor;
+  border-inline-end-color: transparent;
+  border-radius: 50%;
+  animation: pending-turn var(--duration-spin) var(--ease-linear) infinite;
+}
+
+@keyframes pending-turn {
+  to {
+    rotate: 1turn;
+  }
+}
+
+/* It is working, not unavailable: the button keeps its own colours. */
+.pending-button[aria-disabled='true'] {
+  cursor: progress;
+}
+
+@media (prefers-reduced-motion: reduce), (forced-colors: active), (prefers-contrast: more) {
+  .pending-button[data-pending]::before {
+    animation: none;
+  }
+}

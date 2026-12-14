@@ -273,6 +273,12 @@ a {
   margin: 0;
 }
 
+/* The same when all it holds is words for a reader (a pending button's, 020): they
+   are visually hidden and must not open a gap where they are announced. */
+.status:has(> .visually-hidden:only-child) {
+  margin: 0;
+}
+
 .status--alert {
   color: var(--danger);
 }

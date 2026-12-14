@@ -1,5 +1,13 @@
 import AxeBuilder from '@axe-core/playwright'
-import { expect, test, type BrowserContext, type Page } from '@playwright/test'
+import {
+  expect,
+  test,
+  type BrowserContext,
+  type Locator,
+  type Page,
+  type Route,
+} from '@playwright/test'
+import { freshEmail, goodPassword } from './account-support'
 import { LONG_CHAPTER, setPosition } from './library-fixture'
 import { recordWaits, waitsOf } from './layout-shift'
 import { AUTHOR, BOOK, SEARCH_TERM, uncheckedContrast } from './pages'
@@ -804,4 +812,308 @@ test.describe('navigation bar', () => {
     held.release()
     await expect(page).toHaveURL(/\/books\/page\/2$/)
   })
+})
+
+/**
+ * 020 User Story 5: a form's button shows that it is working (FR-026 to FR-029).
+ *
+ * The box is the one thing measured to the pixel: the label and the pending words share
+ * one cell from the first paint, so the button is as wide at rest as it will be.
+ */
+type Pending = {
+  name: string
+  label: string
+  words: string
+  signedIn?: boolean
+  /** What is said when the answer is a refusal, if it is one. */
+  refusal?: string
+  /** Opens the form and fills it, ready for the press; returns the held request's pattern. */
+  prepare: (page: Page) => Promise<{
+    match: RegExp
+    /** What answers once the gate opens. */
+    answer: (route: Route) => Promise<void>
+    /** What is drawn around the button that must not change size. */
+    form: () => Locator
+  }>
+}
+
+const PENDING: readonly Pending[] = [
+  {
+    name: 'sign in',
+    label: 'Увійти',
+    words: 'Входимо…',
+    refusal: 'Не вдалося увійти з цими даними.',
+    prepare: async (page) => {
+      await page.goto('/sign-in')
+      await waitForHydration(page)
+      await page.getByLabel('Адреса електронної пошти').fill(freshEmail('pending'))
+      await page.getByLabel('Пароль').fill('не-той-пароль-2026')
+
+      return {
+        match: /\/api\/account\/session$/,
+        // A refusal, which is what a stranger's password gets, and said as today.
+        answer: (route) =>
+          route.fulfill({ status: 401, json: { detail: 'Не вдалося увійти з цими даними.' } }),
+        form: () => page.locator('main form'),
+      }
+    },
+  },
+  {
+    name: 'register',
+    label: 'Створити обліковий запис',
+    words: 'Створюємо обліковий запис…',
+    prepare: async (page) => {
+      await page.goto('/register')
+      await waitForHydration(page)
+      await page.getByLabel('Адреса електронної пошти').fill(freshEmail('pending'))
+      await page.getByLabel('Пароль').fill(goodPassword)
+
+      return {
+        match: /\/api\/account\/registrations$/,
+        answer: (route) => route.fulfill({ status: 202 }),
+        form: () => page.locator('main form'),
+      }
+    },
+  },
+  {
+    name: 'feedback',
+    label: 'Надіслати повідомлення',
+    words: 'Надсилаємо повідомлення…',
+    prepare: async (page) => {
+      await page.goto('/feedback')
+      await waitForHydration(page)
+      await page.getByLabel('Ваша ідея чи пропозиція').fill('Додайте таймер сну')
+
+      return {
+        match: /\/api\/feedback$/,
+        answer: (route) => route.fulfill({ status: 202 }),
+        form: () => page.locator('main form'),
+      }
+    },
+  },
+  {
+    name: 'a new note',
+    label: 'Зберегти нотатку',
+    words: 'Зберігаємо…',
+    signedIn: true,
+    prepare: async (page) => {
+      await listenerOnTheBook(page)
+      await page
+        .getByRole('group', { name: 'Дії програвача' })
+        .getByRole('button', { name: 'Нотатка', exact: true })
+        .click()
+      await page
+        .getByRole('dialog', { name: 'Нотатка' })
+        .getByRole('textbox')
+        .fill('Нотатка, яку зберігають')
+
+      return {
+        match: /\/api\/account\/notes\//,
+        answer: (route) => route.fulfill({ status: 500, body: '{}' }),
+        form: () => page.getByRole('dialog', { name: 'Нотатка' }),
+      }
+    },
+  },
+  {
+    name: 'clearing the history',
+    label: 'Очистити',
+    words: 'Очищаємо…',
+    signedIn: true,
+    prepare: async (page) => {
+      await listenerOnTheBook(page)
+      await page.getByRole('tab', { name: 'Історія' }).click()
+      await page
+        .getByRole('tabpanel', { name: 'Історія' })
+        .getByRole('button', { name: 'Очистити історію цієї книжки' })
+        .click()
+
+      return {
+        match: /\/api\/account\/listening-history\/[^/]+$/,
+        answer: (route) => route.fulfill({ status: 500, body: '{}' }),
+        form: () => page.getByRole('group', { name: 'Очистити історію цієї книжки?' }),
+      }
+    },
+  },
+]
+
+/** Where an element is on the page, so that a scroll the press caused is not mistaken for a move. */
+async function pageBox(locator: Locator) {
+  return locator.evaluate((element) => {
+    const box = element.getBoundingClientRect()
+
+    return { x: box.x + scrollX, y: box.y + scrollY, width: box.width, height: box.height }
+  })
+}
+
+/** The button is at rest again, or has gone because what it did replaced the form. */
+async function released(button: Locator) {
+  await expect
+    .poll(() =>
+      button.evaluateAll((buttons) =>
+        buttons.every((element) => element.getAttribute('aria-disabled') === null),
+      ),
+    )
+    .toBe(true)
+}
+
+test.describe('pending buttons', () => {
+  test.describe.configure({ mode: 'serial' })
+
+  const PENDING_STATE = 'test-results/loading-states-pending.json'
+
+  test.beforeAll(async ({ browser }) => {
+    const context = await browser.newContext({ storageState: undefined })
+
+    await signIn(await context.newPage())
+    await listener(context)
+    await context.storageState({ path: PENDING_STATE })
+    await context.close()
+  })
+
+  test.use({ storageState: PENDING_STATE })
+
+  /** The live regions' words, as the times each phrase came into one of them. */
+  async function watchWords(page: Page, words: string) {
+    await page.addInitScript((phrase) => {
+      const w = window as unknown as { __risen: number }
+      let had = false
+
+      w.__risen = 0
+      setInterval(() => {
+        const has = [...document.querySelectorAll('[role="status"], [role="alert"]')].some(
+          (region) => (region.textContent ?? '').includes(phrase),
+        )
+
+        if (has && !had) {
+          w.__risen += 1
+        }
+
+        had = has
+      }, 20)
+    }, words)
+  }
+
+  for (const place of PENDING) {
+    test.describe(place.name, () => {
+      test('keeps its box, focus and name, shows its words after 300 ms, and takes no second press', async ({
+        page,
+      }) => {
+        const held = gate()
+        let sent = 0
+
+        await recordWaits(page)
+        await watchWords(page, place.words)
+
+        const { match, answer, form } = await place.prepare(page)
+
+        await page.route(match, async (route) => {
+          sent += 1
+          await held.opened
+          await answer(route)
+        })
+
+        const button = page.getByRole('button', { name: place.label, exact: true })
+        const box = await pageBox(button)
+        const formBox = await pageBox(form())
+
+        await button.focus()
+        await page.keyboard.press('Enter')
+
+        // From the press: refused a second one, and still the button that has focus.
+        await expect(button).toHaveAttribute('aria-disabled', 'true')
+        await expect(button).toBeFocused()
+        await page.keyboard.press('Enter')
+
+        await expect(button).toHaveAttribute('data-pending', 'true')
+
+        const waits = await waitsOf(page)
+        const shown = waits.find((wait) => wait.what === 'pending' && wait.kind === 'added')!
+        const press = waits.filter((wait) => wait.what === 'click' && wait.at <= shown.at).at(-1)!
+
+        expect(shown.at - press.at, 'the face comes after the threshold').toBeGreaterThanOrEqual(
+          250,
+        )
+        expect(shown.at - press.at).toBeLessThanOrEqual(450)
+        expect(await pageBox(button), 'the box is the one it rested in').toEqual(box)
+        expect(await pageBox(form()), 'nothing was added under the form').toEqual(formBox)
+        // The name is the label throughout, and the words are not a text node.
+        await expect(page.getByRole('button', { name: place.label, exact: true })).toBeVisible()
+        expect(await button.evaluate((element) => element.textContent)).toBe(place.label)
+
+        const { incomplete } = await new AxeBuilder({ page }).analyze()
+
+        expect(
+          (await uncheckedContrast(page, incomplete)).filter(
+            (html) => !html.includes('skip-icon__number'),
+          ),
+          'no contrast left unchecked while it works',
+        ).toEqual([])
+
+        await page.waitForTimeout(800)
+        expect(sent, 'one request, however many presses').toBe(1)
+        held.release()
+        await released(button)
+
+        if (place.refusal !== undefined) {
+          await expect(page.getByRole('alert').filter({ hasText: place.refusal })).toBeVisible()
+        }
+
+        expect(
+          await page.evaluate(() => (window as unknown as { __risen: number }).__risen),
+          'the words were said once',
+        ).toBe(1)
+      })
+
+      test('holds its face for half a second once drawn, and is quiet when the answer is quick', async ({
+        page,
+      }) => {
+        const held = gate()
+
+        await recordWaits(page)
+
+        const { match, answer } = await place.prepare(page)
+        let quick = false
+
+        await page.route(match, async (route) => {
+          if (!quick) {
+            await held.opened
+          }
+
+          await answer(route)
+        })
+
+        const button = page.getByRole('button', { name: place.label, exact: true })
+
+        // Answered at the moment the face is drawn: the worst case for a flicker.
+        await button.focus()
+        await page.keyboard.press('Enter')
+        await expect(button).toHaveAttribute('data-pending', 'true')
+        held.release()
+        await released(button)
+
+        const waits = (await waitsOf(page)).filter((wait) => wait.what === 'pending')
+        const first = waits.find((wait) => wait.kind === 'added')!
+        const last = waits.filter((wait) => wait.kind === 'removed').at(-1)!
+
+        expect(last.at - first.at, 'drawn for at least the minimum').toBeGreaterThanOrEqual(495)
+        quick = true
+      })
+
+      test('never draws it for a quick answer', async ({ page }) => {
+        await recordWaits(page)
+
+        const { match, answer } = await place.prepare(page)
+
+        await page.route(match, (route) => answer(route))
+
+        const button = page.getByRole('button', { name: place.label, exact: true })
+
+        await button.focus()
+        await page.keyboard.press('Enter')
+        await page.waitForTimeout(900)
+
+        expect((await waitsOf(page)).filter((wait) => wait.what === 'pending')).toEqual([])
+      })
+    })
+  }
 })

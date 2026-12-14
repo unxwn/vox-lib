@@ -4,6 +4,7 @@ import { FormField } from '../components/FormField'
 import { StatusRegion } from '../components/StatusRegion'
 import { sendAccountRequest, signIn } from '../api/account'
 import { useSession } from '../account/useSession'
+import { PendingButton, usePendingAction } from '../loading/PendingButton'
 import { SITE_NAME } from '../brand'
 import '../styles/account.css'
 
@@ -40,7 +41,8 @@ export default function SignInRoute() {
 
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [busy, setBusy] = useState(false)
+  const action = usePendingAction()
+  const resend = usePendingAction()
   const [errors, setErrors] = useState<Record<string, string[]>>({})
   const [failure, setFailure] = useState<Failure>()
   const [resent, setResent] = useState(false)
@@ -48,12 +50,24 @@ export default function SignInRoute() {
   async function submit(event: React.FormEvent) {
     event.preventDefault()
 
-    setBusy(true)
-    setErrors({})
-    setFailure(undefined)
-    setResent(false)
+    // What follows the request is done once the button is released, not before (020 R10).
+    const answer = await action.run(async () => {
+      setErrors({})
+      setFailure(undefined)
+      setResent(false)
 
-    const result = await signIn(email, password)
+      const result = await signIn(email, password)
+
+      // refresh, not read: see below. Done inside the wait so the button holds until the
+      // banner knows who is signed in.
+      return { result, session: result.ok ? await refresh() : undefined }
+    })
+
+    if (answer === undefined) {
+      return
+    }
+
+    const { result, session } = answer
 
     if (result.ok) {
       // FR-019. The API said yes and set the cookie; if reading the session back
@@ -67,10 +81,7 @@ export default function SignInRoute() {
       // correct password as a browser refusing to keep the session. It also
       // updates the banner, which is the other thing that has to stop saying
       // "Увійти" the moment this succeeds.
-      const session = await refresh()
-
-      if (session.state !== 'signedIn') {
-        setBusy(false)
+      if (session?.state !== 'signedIn') {
         setFailure({ kind: 'sessionNotKept' })
         return
       }
@@ -80,8 +91,6 @@ export default function SignInRoute() {
       await navigate(returnPath(parameters.get('returnTo')), { state: { focus: 'listen' } })
       return
     }
-
-    setBusy(false)
 
     switch (result.reason) {
       case 'invalid':
@@ -103,8 +112,13 @@ export default function SignInRoute() {
   }
 
   async function resendConfirmation() {
-    await sendAccountRequest('/api/account/confirmation-requests', 'POST', { email })
-    setResent(true)
+    const sent = await resend.run(() =>
+      sendAccountRequest('/api/account/confirmation-requests', 'POST', { email }),
+    )
+
+    if (sent !== undefined) {
+      setResent(true)
+    }
   }
 
   return (
@@ -138,16 +152,22 @@ export default function SignInRoute() {
         />
 
         <div className="account__actions">
-          <button type="submit" disabled={busy}>
+          <PendingButton
+            type="submit"
+            pending={action.pending}
+            shown={action.shown}
+            pendingLabel="Входимо…"
+          >
             Увійти
-          </button>
+          </PendingButton>
         </div>
       </form>
 
       {/* An alert rather than a status: the person asked to be let in and was
           not, so this interrupts rather than waiting for a pause. FR-033. */}
       <StatusRegion tone={failure === undefined ? 'status' : 'alert'}>
-        {busy && <p>Входимо…</p>}
+        {action.shown && <p className="visually-hidden">Входимо…</p>}
+        {resend.shown && <p className="visually-hidden">Надсилаємо…</p>}
         {failure?.kind === 'message' && <p>{failure.text}</p>}
         {failure?.kind === 'notConfirmed' && <p>{failure.text}</p>}
         {failure?.kind === 'sessionNotKept' && (
@@ -162,9 +182,15 @@ export default function SignInRoute() {
 
       {failure?.kind === 'notConfirmed' && !resent && (
         <div className="account__actions">
-          <button type="button" onClick={resendConfirmation}>
+          <PendingButton
+            type="button"
+            pending={resend.pending}
+            shown={resend.shown}
+            pendingLabel="Надсилаємо…"
+            onClick={resendConfirmation}
+          >
             Надіслати лист із підтвердженням ще раз
-          </button>
+          </PendingButton>
         </div>
       )}
 

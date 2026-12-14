@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { useSession } from '../account/useSession'
+import { PendingButton, usePendingAction } from '../loading/PendingButton'
 import { usePlayer } from '../player/usePlayer'
 import { useHistoryActions } from './HistoryProvider'
 import { HISTORY_CLEAR } from './messages'
@@ -23,7 +24,7 @@ export function ClearHistory({ slug, onCleared }: { slug: string; onCleared: () 
   const button = useRef<HTMLButtonElement>(null)
   const cancel = useRef<HTMLButtonElement>(null)
   const was = useRef(false)
-  const busy = useRef(false)
+  const action = usePendingAction()
 
   // Moves focus once the control it goes to is on the page.
   useEffect(() => {
@@ -50,16 +51,23 @@ export function ClearHistory({ slug, onCleared }: { slug: string; onCleared: () 
     }
   }
 
+  // The words are said once, by the player's own region, when the face is drawn.
+  useEffect(() => {
+    if (action.shown) {
+      announce('Очищаємо…')
+    }
+  }, [action.shown, announce])
+
   async function confirm() {
-    if (busy.current || session.state !== 'signedIn') {
+    if (session.state !== 'signedIn') {
       return
     }
 
-    busy.current = true
+    const result = await action.run(() => clear(slug, session.email))
 
-    const result = await clear(slug, session.email)
-
-    busy.current = false
+    if (result === undefined) {
+      return
+    }
 
     if (result === 'done') {
       announce(HISTORY_CLEAR.done)
@@ -93,9 +101,16 @@ export function ClearHistory({ slug, onCleared }: { slug: string; onCleared: () 
     >
       <p className="note__question">{HISTORY_CLEAR.question}</p>
       <div className="note__actions">
-        <button type="button" className="sheet__button sheet__button--danger" onClick={confirm}>
+        <PendingButton
+          type="button"
+          className="sheet__button sheet__button--danger"
+          pending={action.pending}
+          shown={action.shown}
+          pendingLabel="Очищаємо…"
+          onClick={confirm}
+        >
           {HISTORY_CLEAR.confirm}
-        </button>
+        </PendingButton>
         <button ref={cancel} type="button" className="sheet__button" onClick={close}>
           {HISTORY_CLEAR.cancel}
         </button>

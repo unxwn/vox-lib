@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { StatusRegion } from '../components/StatusRegion'
+import { PendingButton, usePendingAction } from '../loading/PendingButton'
 import { sendAccountRequest } from '../api/account'
 import { useFocusOnChange } from '../account/useFocusOnChange'
 import { SITE_NAME } from '../brand'
@@ -108,16 +109,18 @@ export default function ConfirmRoute() {
  */
 function ResendForm({ resent, onResent }: { resent: boolean; onResent: () => void }) {
   const [email, setEmail] = useState('')
-  const [sending, setSending] = useState(false)
+  const action = usePendingAction()
 
   async function submit(event: React.FormEvent) {
     event.preventDefault()
-    setSending(true)
 
-    await sendAccountRequest('/api/account/confirmation-requests', 'POST', { email })
+    const sent = await action.run(() =>
+      sendAccountRequest('/api/account/confirmation-requests', 'POST', { email }),
+    )
 
-    setSending(false)
-    onResent()
+    if (sent !== undefined) {
+      onResent()
+    }
   }
 
   if (resent) {
@@ -148,10 +151,18 @@ function ResendForm({ resent, onResent }: { resent: boolean; onResent: () => voi
         required
       />
       <div className="account__actions">
-        <button type="submit" disabled={sending}>
+        <PendingButton
+          type="submit"
+          pending={action.pending}
+          shown={action.shown}
+          pendingLabel="Надсилаємо…"
+        >
           Надіслати новий лист
-        </button>
+        </PendingButton>
       </div>
+      <StatusRegion tone="status">
+        {action.shown && <p className="visually-hidden">Надсилаємо…</p>}
+      </StatusRegion>
     </form>
   )
 }
