@@ -462,10 +462,33 @@ test.describe('skeletons', () => {
         await place.open(page)
 
         await expect(page.locator('.skeleton').first()).toBeVisible()
+
+        // Where the grid starts, in the shape and then in the content: FR-013 asks for the
+        // same grid, so nothing under the heading and the count moves when it is replaced.
+        const gridTop = () =>
+          page.evaluate(
+            () => document.querySelector('.book-grid')?.getBoundingClientRect().top ?? null,
+          )
+        const gridInShape = await gridTop()
+
         // The answer comes the moment the shape is drawn: the worst case for a flicker.
         held.release()
         await expect(page.locator(place.content).first()).toBeVisible()
         await expect(page.locator('.skeleton')).toHaveCount(0)
+
+        if (
+          [
+            'the library',
+            'a search opened directly',
+            'an author the build did not prerender',
+          ].includes(place.name)
+        ) {
+          expect(gridInShape, 'the shape holds a grid').not.toBeNull()
+          expect(
+            Math.abs((await gridTop())! - gridInShape!),
+            'the grid does not move',
+          ).toBeLessThan(0.5)
+        }
 
         const waits = (await waitsOf(page)).filter((wait) => wait.what === 'skeleton')
         const first = waits.find((wait) => wait.kind === 'added')!
@@ -522,6 +545,30 @@ test.describe('skeletons', () => {
 
     expect(errorAt! - first.at, 'the message waits for the minimum').toBeGreaterThanOrEqual(485)
     await expect(page.locator('.skeleton')).toHaveCount(0)
+  })
+
+  test('an author that could not be read says so no sooner than half a second after the shape', async ({
+    page,
+  }) => {
+    await instrument(page, '.catalogue__position')
+    // Answered after the shape was drawn and before its minimum is served, which is the
+    // case a hold has to cover whatever the answer says.
+    await page.route(new RegExp(`/api/authors/${UNLISTED_AUTHOR}$`), async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 450))
+      await route.fulfill({ status: 500, body: '{}' })
+    })
+    await page.goto(`/authors/${UNLISTED_AUTHOR}`)
+
+    await expect(page.getByRole('alert')).toBeVisible()
+
+    const first = (await waitsOf(page)).find(
+      (wait) => wait.what === 'skeleton' && wait.kind === 'added',
+    )!
+    const { errorAt } = await recorded(page)
+
+    expect(errorAt! - first.at, 'the message waits for the minimum').toBeGreaterThanOrEqual(485)
+    await expect(page.locator('.skeleton')).toHaveCount(0)
+    await expect(page.locator('.waiting-announcer [role="status"]')).toHaveText('')
   })
 
   test('a session that never answers leaves the visitor’s book page and banner as they are', async ({

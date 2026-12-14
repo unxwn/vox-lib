@@ -679,7 +679,7 @@ the specs each one names, then `pnpm --filter frontend test:unit`, `pnpm format:
       the query later returns a different node; assert it is false at the end of "draws its shape
       after 300 ms" for every place (the book and the author opened directly are the cases that
       fail today)
-- [ ] R003 [US2] `frontend/src/routes/author.tsx:74` and `frontend/src/routes/book.tsx:97`: the hold
+- [x] R003 [US2] `frontend/src/routes/author.tsx:74` and `frontend/src/routes/book.tsx:97`: the hold
       applies only when `loaderData.status === 'ok'`, so an author or a book that is `unavailable`
       (or `not-found`) replaces the drawn skeleton at once, before the minimum (FR-020, contract
       section 1 "the content (or the place's error state) replaces it in one step" after the
@@ -694,7 +694,7 @@ the specs each one names, then `pnpm --filter frontend test:unit`, `pnpm format:
       `/api/authors/<slug>` read held 1 s and then answered `500`: the error state appears no sooner
       than 485 ms after the first skeleton (`__errorAt` against the first `skeleton` added, as the
       library's failure test does) and the announcer says nothing while the error is shown
-- [ ] R004 [US2] `frontend/src/styles/loading.css:80-111`: the bars that stand for a line of text
+- [x] R004 [US2] `frontend/src/styles/loading.css:80-111`: the bars that stand for a line of text
       are shorter than that line's box, so the card grid under them starts higher in the skeleton
       than in the content and jumps down when the content replaces it (FR-013 "the same grid,
       widths and heights as the content"; research R4 "a heading bar, the `h2` line height").
