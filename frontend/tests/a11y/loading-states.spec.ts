@@ -84,8 +84,12 @@ async function instrument(page: Page, content: string) {
       __columnAt: number[]
       __both: boolean
       __errorAt: number | null
+      __region: Element | null
+      __regionReplaced: boolean
     }
 
+    w.__region = null
+    w.__regionReplaced = false
     w.__said = []
     w.__columnAt = []
     w.__both = false
@@ -93,7 +97,20 @@ async function instrument(page: Page, content: string) {
 
     let last = ''
 
+    // The first region node is kept: a later one that is a different node is a region that
+    // was remounted, which a reader announces afresh whatever it says (020 R2).
+    const watchRegion = () => {
+      const region = document.querySelector('.waiting-announcer [role="status"]')
+
+      if (region === null) return
+
+      if (w.__region === null) w.__region = region
+      else if (w.__region !== region) w.__regionReplaced = true
+    }
+
     setInterval(() => {
+      watchRegion()
+
       const text =
         document.querySelector('.waiting-announcer [role="status"]')?.textContent?.trim() ?? ''
 
@@ -104,6 +121,8 @@ async function instrument(page: Page, content: string) {
     }, 20)
 
     new MutationObserver((records) => {
+      watchRegion()
+
       // Every time the column is mounted: the root's fallback draws the shell first and the
       // page's own tree replaces it, and the wait of a page begins with the one it waits in.
       if (
@@ -147,9 +166,15 @@ async function recorded(page: Page) {
       __columnAt: number[]
       __both: boolean
       __errorAt: number | null
+      __regionReplaced: boolean
     }
 
-    return { columnAt: w.__columnAt, both: w.__both, errorAt: w.__errorAt }
+    return {
+      columnAt: w.__columnAt,
+      both: w.__both,
+      errorAt: w.__errorAt,
+      regionReplaced: w.__regionReplaced,
+    }
   })
 }
 
@@ -421,6 +446,10 @@ test.describe('skeletons', () => {
 
         expect(spoken, 'said once').toEqual([place.words])
         await expect(page.locator('.waiting-announcer [role="status"]')).toHaveText('')
+        expect(
+          (await recorded(page)).regionReplaced,
+          'the region is one node for the whole wait, so a reader hears the words once',
+        ).toBe(false)
       })
 
       test('holds the shape for half a second once drawn, and swaps it in one step', async ({

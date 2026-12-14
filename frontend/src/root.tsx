@@ -84,7 +84,15 @@ export function Layout({ children }: { children: React.ReactNode }) {
           any content element inheriting a decorative background.
         */}
         <Ground />
-        {children}
+        {/*
+          Here and not in `Shell`: React Router renders `<Layout><HydrateFallback /></Layout>` and
+          then `<Layout><Root /></Layout>`, so `Layout` persists across that swap and everything
+          below it is a new tree. The waiting region stands here so it is one node for the whole
+          wait and a reader is not told the same words twice (020 R2). Its region is the last
+          child before the scroll restoration, outside the banner, `main`, the player, the footer
+          and the toasts, so the expanded player never makes it inert.
+        */}
+        <WaitingProvider>{children}</WaitingProvider>
         <ScrollRestoration />
         <Scripts />
       </body>
@@ -163,50 +171,43 @@ function Shell({
         element and never interrupts what is playing (FR-003).
       */}
             <PlayerProvider>
+              {/* Before the banner: a fixed bar, so only its place in the order matters. */}
+              <NavigationProgress />
+
+              <SiteHeader />
+
               {/*
-                Around the banner, the page, the player, the footer and the toasts, so
-                its one live region is the last child: outside everything the expanded
-                player makes inert, and a wait in the player is still heard (020 R3).
-              */}
-              <WaitingProvider>
-                {/* Before the banner: a fixed bar, so only its place in the order matters. */}
-                <NavigationProgress />
-
-                <SiteHeader />
-
-                {/*
           tabIndex={-1} is what makes the skip link work rather than merely exist.
           A fragment link moves focus only to a target that can take it; without
           this the browser scrolls to the content and leaves the keyboard back in
           the banner, which looks correct to a sighted visitor and does nothing at
           all for the person the link is for.
         */}
-                <main id="main" tabIndex={-1}>
-                  {/*
+              <main id="main" tabIndex={-1}>
+                {/*
             The content column: an opaque region filled with the ground, so the
             decoration shows beside it and between it and the header and footer,
             and never behind a line of text (006 FR-044a, contracts/ui.md
             section 1).
           */}
-                  <div className={fullWidth ? 'page-column page-column--full' : 'page-column'}>
-                    {!fullWidth && <Breadcrumbs trail={breadcrumbsFor(pathname, title)} />}
-                    {children}
-                  </div>
-                </main>
+                <div className={fullWidth ? 'page-column page-column--full' : 'page-column'}>
+                  {!fullWidth && <Breadcrumbs trail={breadcrumbsFor(pathname, title)} />}
+                  {children}
+                </div>
+              </main>
 
-                {/*
+              {/*
           After main, so the keyboard reaches the page's content first and the
           skip link keeps working as it did; before the footer, so the footer
           stays last in the landmarks and the tab order, and so the bar sits
           above it when a short viewport puts it in flow (research R13).
         */}
-                <Player />
+              <Player />
 
-                <SiteFooter />
+              <SiteFooter />
 
-                {/* Outside the three things the expanded player makes inert. */}
-                <Notifications />
-              </WaitingProvider>
+              {/* Outside the three things the expanded player makes inert. */}
+              <Notifications />
             </PlayerProvider>
           </HistoryProvider>
         </NotesProvider>

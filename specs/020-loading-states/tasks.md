@@ -644,7 +644,7 @@ the specs each one names, then `pnpm --filter frontend test:unit`, `pnpm format:
 && pnpm build` and the 020 specs (`loading-states.spec.ts`, `layout-stability.spec.ts`,
 `prerender/prerender.spec.ts`) once at the end. Severity: R001 and R002 medium, the rest low.
 
-- [ ] R001 [US2] `frontend/src/loading/waiting.ts:56-61`, `end()`: it calls `tick(clock, now)`
+- [x] R001 [US2] `frontend/src/loading/waiting.ts:56-61`, `end()`: it calls `tick(clock, now)`
       first, so a wait whose data arrives after 300 ms but before the threshold timer has run (the
       timer task is still queued behind the task that delivered the answer) is given `shownAt =
       now` and held for 500 ms although nothing was ever drawn. Confirmed: `end(begin(IDLE, 0),
@@ -659,7 +659,7 @@ the specs each one names, then `pnpm --filter frontend test:unit`, `pnpm format:
       `frontend/tests/unit/waiting.test.ts`: "a wait that ends past the threshold before its face
       was drawn is never drawn": `end(begin(IDLE, 0), 301)` is `IDLE` and `viewAt(..., 301)` is
       `done`. The existing cases keep passing (each draws with `tick` before `end`)
-- [ ] R002 [US2] `frontend/src/root.tsx:171-209` and `frontend/src/loading/useFallbackWaiting.ts:30-35`:
+- [x] R002 [US2] `frontend/src/root.tsx:171-209` and `frontend/src/loading/useFallbackWaiting.ts:30-35`:
       the waiting region is remounted when the root's `HydrateFallback` gives way to `Root`. React
       Router renders `<Layout><HydrateFallback/></Layout>` and then `<Layout><Root/></Layout>`
       (`react-router/dist/development/lib/dom/ssr/routes.js:35-38`), so `Layout` persists and

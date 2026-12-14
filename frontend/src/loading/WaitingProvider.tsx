@@ -12,8 +12,10 @@ const Context = createContext<WaitingContext | null>(null)
 /**
  * The one live region every wait speaks through (020 R3). It is always in the
  * document and only its words change, which is what makes a reader say them; it
- * stands after the footer and the toasts, outside `main`, the banner and the
- * footer, so the expanded player never makes it inert and a wait inside the
+ * stands in the root's `Layout`, which persists when the root's `HydrateFallback`
+ * gives way to the page, so it is one node for the whole wait. It is the last child
+ * before the scroll restoration, outside `main`, the banner, the footer and the
+ * toasts, so the expanded player never makes it inert and a wait inside the
  * player is still heard. Sonner's own region says the toasts; a wait is not one.
  */
 export function WaitingProvider({ children }: { children: ReactNode }) {
