@@ -29,6 +29,13 @@ type Place = {
   path: string
   /** What this page shows only to the listener, besides the avatar. */
   personal?: (page: Page) => Promise<void>
+  /**
+   * What the page waits for by itself, apart from who is looking: a search reads its
+   * own results. When that read is slow the skeleton is drawn and then replaced by
+   * results of another size, which is not what these specs measure, so what moved
+   * before this shows is forgotten.
+   */
+  own?: string
   widths: readonly (readonly [number, number])[]
 }
 
@@ -66,6 +73,7 @@ const PLACES: readonly Place[] = [
     name: 'a search',
     path: `/search?q=${encodeURIComponent(SEARCH_TERM)}`,
     widths: [DESKTOP, PHONE],
+    own: '.catalogue__position',
   },
 ]
 
@@ -77,6 +85,15 @@ async function measure(page: Page, place: Place, listener: boolean) {
 
   await page.goto(place.path)
   await waitForHydration(page)
+
+  if (place.own !== undefined) {
+    await expect(page.locator(place.own).first()).toBeVisible()
+    await page.waitForTimeout(100)
+    await page.evaluate(() => {
+      ;(window as unknown as { __shifts: unknown[] }).__shifts.length = 0
+    })
+  }
+
   await page.waitForTimeout(1500)
   release()
 
