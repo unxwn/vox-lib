@@ -21,6 +21,7 @@ import { NotesProvider } from './notes/NotesProvider'
 import { Player } from './player/Player'
 import { PlayerProvider } from './player/PlayerProvider'
 import { PendingPage } from './loading/frames'
+import { NavigationProgress } from './loading/NavigationProgress'
 import { WaitingProvider } from './loading/WaitingProvider'
 import { useHydrated } from './useHydrated'
 
@@ -168,6 +169,9 @@ function Shell({
                 player makes inert, and a wait in the player is still heard (020 R3).
               */}
               <WaitingProvider>
+                {/* Before the banner: a fixed bar, so only its place in the order matters. */}
+                <NavigationProgress />
+
                 <SiteHeader />
 
                 {/*

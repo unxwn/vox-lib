@@ -626,3 +626,182 @@ test.describe('covers', () => {
     expect(await transitionsRun(page), 'nothing ran').toEqual([])
   })
 })
+
+/**
+ * 020 User Story 4: a thin bar shows that the next page is on its way (FR-022 to
+ * FR-025). The current page is left exactly as it is; only the bar and a sentence
+ * for a reader are added.
+ */
+const DATA = /\.data(\?|$)/
+
+async function followedCard(page: Page) {
+  await page.goto('/books')
+  await waitForHydration(page)
+}
+
+test.describe('navigation bar', () => {
+  test('is drawn after 300 ms, leaves the page alone, says so once and goes when the page is in', async ({
+    page,
+  }) => {
+    const held = gate()
+
+    await instrument(page, 'h1')
+    await page.route(DATA, async (route) => {
+      await held.opened
+      await route.continue().catch(() => {})
+    })
+    await followedCard(page)
+
+    const heading = page.getByRole('heading', { level: 1, name: 'Каталог аудіокниг' })
+    const card = page.locator('.book-card').first()
+    const headingBox = await heading.boundingBox()
+    const cardBox = await card.boundingBox()
+
+    // Nothing is added to the page while it waits.
+    await page.evaluate(() => {
+      const w = window as unknown as { __added: number }
+
+      w.__added = 0
+      new MutationObserver((records) => {
+        for (const record of records) {
+          w.__added += [...record.addedNodes].filter((node) => node instanceof Element).length
+        }
+      }).observe(document.querySelector('main')!, { childList: true, subtree: true })
+    })
+    await card.getByRole('link').first().click()
+
+    const bar = page.locator('.nav-progress')
+
+    await expect(bar).toBeVisible()
+    expect(await heading.boundingBox(), 'the heading did not move').toEqual(headingBox)
+    expect(await card.boundingBox(), 'the first card did not move').toEqual(cardBox)
+    expect(await page.evaluate(() => (window as unknown as { __added: number }).__added)).toBe(0)
+
+    // (b) After the threshold, at the top edge, above the banner.
+    const waits = await waitsOf(page)
+    const press = waits.filter((wait) => wait.what === 'click').at(-1)!
+    const added = waits.find((wait) => wait.what === 'bar' && wait.kind === 'added')!
+
+    expect(added.at - press.at).toBeGreaterThanOrEqual(250)
+    expect(added.at - press.at).toBeLessThanOrEqual(450)
+    await expect(bar).toHaveAttribute('aria-hidden', 'true')
+    expect(
+      await bar.evaluate((element) => {
+        const style = getComputedStyle(element)
+        const header = getComputedStyle(document.querySelector('header')!)
+
+        return {
+          top: element.getBoundingClientRect().top,
+          height: element.getBoundingClientRect().height,
+          fixed: style.position,
+          above: Number(style.zIndex) > Number(header.zIndex === 'auto' ? 0 : header.zIndex),
+        }
+      }),
+    ).toEqual({ top: 0, height: 3, fixed: 'fixed', above: true })
+
+    // (c) One sentence for a reader; (e) and nothing left unchecked by axe while it is drawn.
+    await expect(page.locator('.waiting-announcer [role="status"]')).toHaveText(
+      'Завантажуємо сторінку…',
+    )
+
+    const { incomplete } = await new AxeBuilder({ page }).analyze()
+
+    expect(
+      (await uncheckedContrast(page, incomplete)).filter(
+        (html) => !html.includes('skip-icon__number'),
+      ),
+      'no contrast left unchecked while the bar is drawn',
+    ).toEqual([])
+
+    // A second link while waiting: the same bar goes on.
+    await page.waitForTimeout(600)
+    await page.locator('.book-card').nth(1).getByRole('link').first().click()
+    await page.waitForTimeout(200)
+
+    // (d) The page arrives; the bar had been up for its minimum and goes soon after.
+    const released = await page.evaluate(() => performance.now())
+
+    held.release()
+    await expect(page.locator('.book-hero__title')).toBeFocused()
+    await expect(bar).toHaveCount(0)
+
+    const after = (await waitsOf(page)).filter((wait) => wait.what === 'bar')
+    const gone = after.filter((wait) => wait.kind === 'removed').at(-1)!
+
+    expect(after.filter((wait) => wait.kind === 'added').length, 'one bar throughout').toBe(1)
+    expect(gone.at - added.at, 'drawn for at least the minimum').toBeGreaterThanOrEqual(495)
+    expect(gone.at - released, 'gone soon after the page').toBeLessThanOrEqual(1200)
+    expect((await said(page)).filter((text) => text !== '')).toEqual(['Завантажуємо сторінку…'])
+  })
+
+  test('a quick page never draws it, and neither does a hash or a step back', async ({ page }) => {
+    await recordWaits(page)
+    await page.goto('/')
+    await waitForHydration(page)
+
+    for (let round = 0; round < 5; round += 1) {
+      await page.getByRole('banner').getByRole('link', { name: 'Каталог', exact: true }).click()
+      await expect(page).toHaveURL(/\/books$/)
+      await page.getByRole('banner').getByRole('link', { name: 'Автори', exact: true }).click()
+      await expect(page).toHaveURL(/\/authors$/)
+    }
+
+    await page.getByRole('banner').getByRole('link', { name: 'Каталог', exact: true }).click()
+    await page.locator('.book-card').first().getByRole('link').first().click()
+    await expect(page.locator('.book-hero__title')).toBeVisible()
+
+    // A hash alone is no wait, even where the data would have been slow.
+    await page.route(DATA, async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 2000))
+      await route.continue().catch(() => {})
+    })
+    await page.evaluate(() => {
+      void (
+        window as unknown as {
+          __reactRouterDataRouter: {
+            navigate: (to: string, options?: { replace: boolean }) => Promise<void>
+          }
+        }
+      ).__reactRouterDataRouter.navigate('#chapters', { replace: true })
+    })
+    await page.waitForTimeout(700)
+    await page.unroute(DATA)
+    await page.goBack()
+    await expect(page).toHaveURL(/\/books$/)
+    await page.waitForTimeout(700)
+
+    expect((await waitsOf(page)).filter((wait) => wait.what === 'bar')).toEqual([])
+  })
+
+  // Page two is answered with page one's response, so no row is written to the database
+  // (a second page of the real catalogue does not exist; paging-fixture.ts is shared by
+  // other files that run beside this one).
+  test('the page stays as it is while a later page is read, and nothing is written above the grid', async ({
+    page,
+  }) => {
+    const held = gate()
+
+    await holdReads(
+      page,
+      [{ match: /\/api\/books\?page=2/, answeredBy: '/api/books?page=1' }],
+      held,
+    )
+    await followedCard(page)
+
+    const before = await page.getByRole('main').innerText()
+
+    await page.evaluate(() => {
+      void (
+        window as unknown as {
+          __reactRouterDataRouter: { navigate: (to: string) => Promise<void> }
+        }
+      ).__reactRouterDataRouter.navigate('/books/page/2')
+    })
+    await page.waitForTimeout(900)
+
+    await expect(page.locator('.state--loading')).toHaveCount(0)
+    expect(await page.getByRole('main').innerText(), 'no new text on the page').toBe(before)
+    held.release()
+    await expect(page).toHaveURL(/\/books\/page\/2$/)
+  })
+})

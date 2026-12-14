@@ -438,7 +438,7 @@ bar". **Screen**: `NavBar020`.
 
 ### Tests first
 
-- [ ] T036 [US4] In `loading-states.spec.ts` add describe "navigation bar": delay every
+- [x] T036 [US4] In `loading-states.spec.ts` add describe "navigation bar": delay every
   `**/*.data` request 2 s (the router's per-route data files); from `/books` follow a card's link:
   (a) the current `h1` and the first card keep their boxes while waiting and no element is added to
   `main`; (b) `.nav-progress` appears 300 to 400 ms after the click, `aria-hidden`, at the top edge
@@ -454,14 +454,14 @@ bar". **Screen**: `NavBar020`.
 
 ### Implementation
 
-- [ ] T037 [US4] Create `frontend/src/loading/NavigationProgress.tsx` per research R6: `useNavigation()`
+- [x] T037 [US4] Create `frontend/src/loading/NavigationProgress.tsx` per research R6: `useNavigation()`
   and `useLocation()`; `waiting` is true while `navigation.state !== 'idle'` and the target's
   pathname or search differs from the current one; `useWaiting(waiting, { announce: 'Завантажуємо
   сторінку…' })`; render `<div className="nav-progress" data-state={...} aria-hidden="true" />`
   while the view is `waiting`, then once with `data-state="ending"` until its `transitionend` (or a
   300 ms timeout), then nothing. Render it in `frontend/src/root.tsx` as the first child inside the
   providers, before the banner
-- [ ] T038 [US4] In `frontend/src/styles/loading.css` add the bar: `position: fixed;
+- [x] T038 [US4] In `frontend/src/styles/loading.css` add the bar: `position: fixed;
   inset-block-start: 0; inset-inline: 0; block-size: 3px; z-index` above the banner and the player
   (use the existing z-index tokens or values in `shell.css` and `player.css` and go one above the
   highest; Sonner's toast stack keeps its own, higher one and never meets the bar, research R6); `background-color: var(--action)`; `transform-origin: left`; `scale: 0.08 1` with
@@ -469,11 +469,18 @@ bar". **Screen**: `NavBar020`.
   `[data-state='ending']` `scale: 1 1; opacity: 0` over `var(--duration-progress-end)`;
   `pointer-events: none`. Under 019's off query `scale: 1 1; transition: none`; under
   `forced-colors: active` `background-color: Highlight; forced-color-adjust: none`
-- [ ] T039 [US4] In `frontend/src/routes/catalogue.tsx` remove `isLoading`, `<LoadingState />` and
+- [x] T039 [US4] In `frontend/src/routes/catalogue.tsx` remove `isLoading`, `<LoadingState />` and
   the `useNavigation` import (research R1 row 15). If `LoadingState` has no caller left, delete
   `frontend/src/components/LoadingState.tsx` and its CSS (`.state--loading`) only if nothing else
   uses them. Run describe "navigation bar", `catalogue.spec.ts`, `page-column.spec.ts`, 019's
   `motion.spec.ts`
+  - Deviation (T038): the bar's growth uses `--ease-enter`, not `--ease-exit`. `--ease-exit` is
+    `cubic-bezier(0.3, 0, 0.8, 0.15)`, slow start and fast end, which makes the bar rush at the end
+    of 8 s; R6 says it slows as it goes, which is the other curve.
+  - T036 reads the page-two case through the router (`navigate('/books/page/2')`) with the read
+    answered by page one's response, instead of `paging-fixture.ts`: that fixture is shared with
+    `catalogue.spec.ts` and `search.spec.ts`, which run beside this file, and clearing it here broke
+    them. The `LoadingState` component and its caller are gone (it had no other).
 
 **Checkpoint**: following a link never moves the current page; a slow one shows the bar.
 

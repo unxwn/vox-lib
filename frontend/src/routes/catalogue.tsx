@@ -1,12 +1,11 @@
 import { useEffect, useRef } from 'react'
-import { useLocation, useNavigate, useNavigation } from 'react-router'
+import { useLocation, useNavigate } from 'react-router'
 import type { PagedBooks } from '../api/catalogue'
 import { catalogueMeta } from '../catalogue/meta'
 import { loadCataloguePage, type CatalogueState } from '../catalogue/page'
 import { BookList } from '../components/BookList'
 import { EmptyState } from '../components/EmptyState'
 import { ErrorState } from '../components/ErrorState'
-import { LoadingState } from '../components/LoadingState'
 import { Pagination } from '../components/Pagination'
 import '../styles/catalogue.css'
 
@@ -41,7 +40,6 @@ export default function CatalogueRoute({ loaderData }: { loaderData: CatalogueSt
 let catalogueShownFor: string | null = null
 
 export function Catalogue({ state }: { state: CatalogueState }) {
-  const navigation = useNavigation()
   const navigate = useNavigate()
   const location = useLocation()
   const headingRef = useRef<HTMLHeadingElement>(null)
@@ -62,8 +60,6 @@ export function Catalogue({ state }: { state: CatalogueState }) {
     headingRef.current?.focus()
   }, [location.key])
 
-  const isLoading = navigation.state === 'loading'
-
   return (
     <div className="catalogue catalogue--cards">
       <h1 ref={headingRef} tabIndex={-1} className="catalogue__heading">
@@ -76,12 +72,12 @@ export function Catalogue({ state }: { state: CatalogueState }) {
 
       {state.status === 'no-such-page' && <EmptyState reason="no-such-page" />}
 
-      {state.status === 'ok' && <CatalogueResults page={state.page} isLoading={isLoading} />}
+      {state.status === 'ok' && <CatalogueResults page={state.page} />}
     </div>
   )
 }
 
-function CatalogueResults({ page, isLoading }: { page: PagedBooks; isLoading: boolean }) {
+function CatalogueResults({ page }: { page: PagedBooks }) {
   const first = (page.page - 1) * page.pageSize + 1
   const last = first + page.items.length - 1
 
@@ -98,8 +94,6 @@ function CatalogueResults({ page, isLoading }: { page: PagedBooks; isLoading: bo
           ? 'Наразі жодної книжки'
           : `Сторінка ${page.page} з ${page.pageCount} · книжки ${first}–${last} з ${page.totalCount}`}
       </p>
-
-      {isLoading && <LoadingState />}
 
       {page.items.length === 0 ? (
         <EmptyState reason="catalogue-is-empty" />
