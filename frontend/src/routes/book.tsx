@@ -94,8 +94,16 @@ export default function BookRoute({ loaderData }: { loaderData: BookState }) {
   const navigate = useNavigate()
   const held = useFallbackHold(BOOK_WORDS)
 
-  if (held && loaderData.status === 'ok') {
-    return <BookFrame view="waiting" />
+  if (held) {
+    // The band's frame is for a book that is there: any other answer is drawn in the ordinary
+    // column that `handle.fullWidth` gives it, so the face it waits behind is a heading bar.
+    return loaderData.status === 'ok' ? (
+      <BookFrame view="waiting" />
+    ) : (
+      <div className="catalogue" aria-hidden="true">
+        <span className="skeleton skeleton--heading" />
+      </div>
+    )
   }
 
   if (loaderData.status === 'not-found') {

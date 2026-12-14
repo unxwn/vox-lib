@@ -71,7 +71,7 @@ export function meta({ loaderData: data }: { loaderData?: AuthorState }) {
 export default function AuthorRoute({ loaderData }: { loaderData: AuthorState }) {
   const held = useFallbackHold(AUTHOR_WORDS)
 
-  if (held && loaderData.status === 'ok') {
+  if (held) {
     return <AuthorFrame view="waiting" />
   }
 
