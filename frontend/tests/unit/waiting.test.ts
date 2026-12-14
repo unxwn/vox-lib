@@ -46,6 +46,12 @@ describe('the waiting timeline', () => {
     assert.equal(viewAt(clock, 2000), 'done')
   })
 
+  it('a wait that ends past the threshold before its face was drawn is never drawn', () => {
+    const clock = end(begin(IDLE, 0), 301)
+    assert.equal(clock, IDLE)
+    assert.equal(viewAt(clock, 301), 'done')
+  })
+
   it('says when the view changes next', () => {
     const waiting = begin(IDLE, 0)
     assert.equal(nextChangeAt(waiting, 0), 300)

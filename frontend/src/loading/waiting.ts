@@ -55,9 +55,10 @@ export function tick(clock: WaitClock, now: number): WaitClock {
 /** The clock after the data arrived at `now`. A wait never drawn goes idle, and is never announced. */
 export function end(clock: WaitClock, now: number): WaitClock {
   if (clock.startedAt === null || clock.endedAt !== null) return clock
-  const current = tick(clock, now)
-  if (current.shownAt === null) return IDLE
-  return { ...current, endedAt: now }
+  // Only the threshold timer (`tick`) draws a face: an answer that beats the timer's task
+  // draws nothing, however late it is.
+  if (clock.shownAt === null) return IDLE
+  return { ...clock, endedAt: now }
 }
 
 /** What to draw at `now`. */
