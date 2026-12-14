@@ -217,7 +217,12 @@ function Book({ book }: { book: BookDetail }) {
         {/* One column beside the body: the details, then the listener's own notes and history. */}
         <div className="book__side">
           <BookDetailsPanel book={book} />
-          <BookPersonalSections book={book} restore={editDraft} onRestored={onEditRestored} />
+          <BookPersonalSections
+            key={book.slug}
+            book={book}
+            restore={editDraft}
+            onRestored={onEditRestored}
+          />
         </div>
       </div>
 
