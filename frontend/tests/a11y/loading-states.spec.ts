@@ -1117,3 +1117,155 @@ test.describe('pending buttons', () => {
     })
   }
 })
+
+/**
+ * 020 SC-006: asked for no motion, in any of the three ways, nothing the feature draws
+ * moves while it waits. The suite already runs with `reducedMotion: 'reduce'`; the
+ * other two are set here, and each mode is checked on its own.
+ */
+const MOTION_OFF = [
+  { name: 'reduced motion', media: { reducedMotion: 'reduce' as const } },
+  {
+    name: 'forced colours',
+    media: { reducedMotion: 'no-preference' as const, forcedColors: 'active' as const },
+  },
+  {
+    name: 'more contrast',
+    media: { reducedMotion: 'no-preference' as const, contrast: 'more' as const },
+  },
+]
+
+async function running(page: Page): Promise<string[]> {
+  return page.evaluate(() =>
+    document
+      .getAnimations()
+      .filter((animation) => animation.playState === 'running')
+      .map(
+        (animation) =>
+          animation.constructor.name + ' ' + (animation.effect?.getTiming().duration ?? ''),
+      ),
+  )
+}
+
+test.describe('motion off', () => {
+  test.describe.configure({ mode: 'serial' })
+
+  const MOTION_STATE = 'test-results/loading-states-motion.json'
+
+  test.beforeAll(async ({ browser }) => {
+    const context = await browser.newContext({ storageState: undefined })
+
+    await signIn(await context.newPage())
+    await context.storageState({ path: MOTION_STATE })
+    await context.close()
+  })
+
+  for (const mode of MOTION_OFF) {
+    test.describe(mode.name, () => {
+      test.describe('a skeleton', () => {
+        test.use({ storageState: MOTION_STATE })
+
+        test('is still, and has an edge where the system paints its own colours', async ({
+          page,
+        }) => {
+          const held = gate()
+
+          await page.emulateMedia(mode.media)
+          await holdReads(
+            page,
+            [{ match: /\/api\/account\/(saved-books|listening-positions)(\?|$)/ }],
+            held,
+          )
+          await page.goto('/library')
+          await expect(page.locator('.skeleton').first()).toBeVisible()
+
+          expect(await running(page), 'nothing runs while the shape is drawn').toEqual([])
+
+          const edge = await page
+            .locator('.skeleton')
+            .first()
+            .evaluate((element) => {
+              const style = getComputedStyle(element)
+
+              return { width: parseFloat(style.borderTopWidth), style: style.borderTopStyle }
+            })
+
+          if (mode.media.forcedColors === 'active' || mode.media.contrast === 'more') {
+            expect(edge, 'a visible edge').toEqual({ width: 1, style: 'solid' })
+          }
+
+          held.release()
+          await expect(page.locator('.skeleton')).toHaveCount(0)
+        })
+      })
+
+      test('the bar, a pending button and a cover fade are still', async ({ page }) => {
+        const held = gate()
+        const coversHeld = gate()
+        const answered = gate()
+
+        await page.emulateMedia(mode.media)
+        await watchTransitions(page)
+        await page.route(DATA, async (route) => {
+          await held.opened
+          await route.continue().catch(() => {})
+        })
+        await page.route(COVERS, async (route) => {
+          await coversHeld.opened
+          await route.continue().catch(() => {})
+        })
+        await page.route(/\/api\/account\/session$/, async (route) => {
+          await answered.opened
+          await route.fulfill({ status: 401, json: { detail: 'Не вдалося увійти з цими даними.' } })
+        })
+
+        // The bar: an address that is not the catalogue's own, held at its data.
+        await page.goto('/')
+        await waitForHydration(page)
+        await page.getByRole('banner').getByRole('link', { name: 'Каталог', exact: true }).click()
+
+        const bar = page.locator('.nav-progress')
+
+        await expect(bar).toBeVisible()
+        expect(await running(page), 'the bar does not grow').toEqual([])
+
+        const paint = await bar.evaluate((element) => ({
+          background: getComputedStyle(element).backgroundColor,
+          scale: getComputedStyle(element).scale,
+        }))
+
+        expect(paint.background, 'the bar is painted').not.toBe('rgba(0, 0, 0, 0)')
+        expect(['none', '1', '1 1'], 'and drawn at its full width').toContain(paint.scale)
+
+        // The cover: the page arrives, its pictures are still on their way.
+        held.release()
+        await expect(page).toHaveURL(/\/books$/)
+
+        const image = page.locator('.book-card img.cover-art').first()
+
+        await expect(image).toHaveAttribute('data-reveal', 'waiting')
+        expect(await running(page), 'the plate is still').toEqual([])
+        coversHeld.release()
+        await expect(image).toHaveAttribute('data-reveal', 'shown')
+        await page.waitForTimeout(250)
+        expect(await running(page), 'the picture came in without a fade').toEqual([])
+        expect(await transitionsRun(page)).toEqual([])
+
+        // The pending button.
+        await page.goto('/sign-in')
+        await waitForHydration(page)
+        await page.getByLabel('Адреса електронної пошти').fill(freshEmail('motion'))
+        await page.getByLabel('Пароль').fill('не-той-пароль-2026')
+
+        const button = page.getByRole('button', { name: 'Увійти', exact: true })
+
+        await button.focus()
+        await page.keyboard.press('Enter')
+        await expect(button).toHaveAttribute('data-pending', 'true')
+        expect(await running(page), 'the mark does not turn').toEqual([])
+        answered.release()
+        await released(button)
+      })
+    })
+  }
+})

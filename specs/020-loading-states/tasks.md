@@ -572,22 +572,24 @@ buttons". **Screen**: `Buttons020`.
 
 ## Phase 8: Polish and cross-cutting
 
-- [ ] T047 [P] In `loading-states.spec.ts` add describe "motion off": for each of `reducedMotion:
+- [x] T047 [P] In `loading-states.spec.ts` add describe "motion off": for each of `reducedMotion:
   'reduce'`, `forcedColors: 'active'` and `contrast: 'more'`, draw a skeleton (library held), the
   bar (held `.data`), a pending button (sign in held) and a cover fade (in-site link, cover
   held), and assert `document.getAnimations().filter((a) => a.playState === 'running')` is empty at
   each (SC-006); under forced colours a skeleton block has a visible border and the bar a non
   transparent background
-- [ ] T048 [P] 019's `motion.spec.ts` asks only whether named surfaces animate; confirm it still has
+- [x] T048 [P] 019's `motion.spec.ts` asks only whether named surfaces animate; confirm it still has
   no site-wide "nothing repeats" assertion (if one was added since, exclude `.skeleton`,
   `.nav-progress` and `.pending-button[data-pending]` citing 020 clarification 8). Add a dated note under 019 FR-010 in `specs/019-motion/spec.md` ("2026-12-11,
   020: three further exceptions, the shimmer, the bar, the pending mark"); a dated note under 005
   FR-025 in `specs/005-audio-playback/spec.md` and beside 017's «Зберегти» rule in
   `specs/017-*/spec.md` naming 020 clarification 7 (the hero's new order)
-- [ ] T049 [P] `specs/003-visual-identity/data-model.md`: the two skeleton pairs in prose with
+  - Notes: `motion.spec.ts` has no site-wide "nothing repeats" assertion, so nothing is excluded.
+    There is no `specs/017-*` directory, so the 017 half of the note is in the 005 note's text.
+- [x] T049 [P] `specs/003-visual-identity/data-model.md`: the two skeleton pairs in prose with
   their measured ratios (`--skeleton` on `--ground` 1.21:1, `--skeleton-raised` on `--surface`
   1.31:1, design floors, no standard)
-- [ ] T050 [P] `CLAUDE.md` Gotchas: "A waiting state waits 300 ms and holds 500 ms
+- [x] T050 [P] `CLAUDE.md` Gotchas: "A waiting state waits 300 ms and holds 500 ms
   (`loading/waiting.ts`); a new place that waits for data uses `useWaiting` and a shape from
   `Skeleton.tsx`, announces through `WaitingProvider`, and never adds its own live region"; "Late
   content gets `.arrives` (an animation, so 019's control transitions survive), and only content
@@ -600,6 +602,11 @@ buttons". **Screen**: `Buttons020`.
 - [ ] T051 [P] `docs/BACKLOG.md`: a row for research R15.1 (the shell in `__spa-fallback.html`
   before scripts run, for the library, the account pages, the feedback form and the search), with
   the reason it was left
+  - Not done: `docs/BACKLOG.md` holds the owner's own uncommitted edits, and the standing
+    instruction was never to edit, stage or commit that file. The row is still to be written: R15.1,
+    the shell in `__spa-fallback.html` before scripts run for the library, the account pages, the
+    feedback form and the search; left because the root fallback (research R5, corrected) draws only
+    after hydration and the static document would need a shell per route.
 - [ ] T052 Screenshots (SC-008, the owner wants every page looked at): with a script in the scratch
   directory (not committed), capture every route (`/`, `/books`, `/books/page/2` with the paging
   fixture, a book as a visitor and as a listener, an author, `/authors`, `/about`, `/search?q=…`,

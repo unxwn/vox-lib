@@ -487,6 +487,36 @@ just added>`, and restart the dev server rather than hunting the CSS. Touching t
   navigation, motion on or off) and a press made during it is lost. Do not add one without
   re-measuring that; `docs/BACKLOG.md` has the entry.
 
+- **A waiting state waits 300 ms and holds 500 ms (`frontend/src/loading/waiting.ts`).** A new place
+  that waits for data uses `useWaiting` and a shape from `Skeleton.tsx`, announces through
+  `WaitingProvider`, and never adds a live region of its own. Nothing is drawn for a wait that ends
+  within 300 ms, and a shape once drawn stays at least 500 ms, so a quick answer shows and says
+  nothing. A skeleton holds no text, is `aria-hidden` and has nothing to focus.
+
+- **Late content gets `.arrives`, and only content that is never in a prerendered document.** It is
+  an animation, so 019's control transitions survive, but an animation also runs on a first paint,
+  so a part that the prerendered page already holds must not carry it (`prerender.spec.ts` checks).
+  The same holds for a cover: only a picture mounted after the page (`RevealImg`) waits on its plate.
+
+- **In SPA mode only the root route's `HydrateFallback` is honoured.** A page that is not
+  prerendered (the library, search, the account pages, a later catalogue page, a book or an author
+  the build did not see) is served by `__spa-fallback.html`, and React Router ignores a route-level
+  fallback there. `root.tsx` draws the fallback for every such route from the matched route's id
+  (`PendingPage` in `loading/frames.tsx`) and returns nothing until `useHydrated()`, or the static
+  document and the dev server render it as well. A new route that waits for its first read needs a
+  frame there, and `useFallbackHold` keeps the same face once the read answers first.
+
+- **A pending button is `aria-disabled`, never `disabled`, and its words are generated content.**
+  Chromium drops focus from a button that becomes `disabled`. `PendingButton` keeps focus, refuses a
+  second press itself and draws «Входимо…» and the like through `data-pending-label` and `::after`,
+  so the name stays the label (`label-content-name-mismatch`) and the box is the one it rested in.
+  The words are spoken once through the page's own status region, and a region holding only hidden
+  words takes no margin (`.status:has(> .visually-hidden:only-child)`).
+
+- **The book hero's listening area is a grid with kept places.** The first button alone on row 1,
+  «Зберегти» then «Слухати з початку» on row 2 (020), so a late session answer moves nothing. A new
+  control there needs a place of its own, never a wrap.
+
 ## What this project is
 
 **vox-lib is an audiobook library website.** It is intended to grow into a real,

@@ -128,6 +128,11 @@ case for light text.
 | raised surface vs surface                        | 1.22:1   | 1.15:1     | FR-004, delineation       |
 | grain span, hi vs lo                             | 1.11:1   | 1.35:1 max | FR-002, grain not banding |
 
+Two further pairs belong to 020's skeletons, which hold no text and so have no standard behind
+them: a design floor of 1.15:1 that a block must keep to read as a shape. `--skeleton` on
+`--ground` (the column) measures 1.21:1 and `--skeleton-raised` on `--surface` (a panel) measures
+1.31:1. `check-design-tokens.mjs` recomputes both.
+
 The tightest pair is the control border against a raised surface at 3.33:1. It is the one to
 watch when any of `--border-control`, `--surface-raised` or `--surface` is edited, and it is why
 the script recomputes rather than trusting this table.
