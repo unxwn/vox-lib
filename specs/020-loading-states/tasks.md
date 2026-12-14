@@ -636,6 +636,119 @@ test:a11y` twice in a row with the API restarted before each (the account rate l
 
 ---
 
+## Phase 9: Review fixes
+
+Found by the review of `feature/motion...feature/loading-states` (2026-12-14). Each was verified by
+reading the code; R001 was also confirmed by running `waiting.ts` under Node. Do them in order, run
+the specs each one names, then `pnpm --filter frontend test:unit`, `pnpm format:check && pnpm lint
+&& pnpm build` and the 020 specs (`loading-states.spec.ts`, `layout-stability.spec.ts`,
+`prerender/prerender.spec.ts`) once at the end. Severity: R001 and R002 medium, the rest low.
+
+- [ ] R001 [US2] `frontend/src/loading/waiting.ts:56-61`, `end()`: it calls `tick(clock, now)`
+      first, so a wait whose data arrives after 300 ms but before the threshold timer has run (the
+      timer task is still queued behind the task that delivered the answer) is given `shownAt =
+      now` and held for 500 ms although nothing was ever drawn. Confirmed: `end(begin(IDLE, 0),
+      301)` returns `{ shownAt: 301, endedAt: 301 }`, `viewAt` says `waiting` until 801. Effects: in
+      `PendingButton.tsx:110-120` the timer is cleared, so `shown` never turns true, yet `run`
+      waits 500 ms more with the button `aria-disabled` and the answer (navigation, focus,
+      announcement) held back with no face on screen, against FR-016 ("a press is never held
+      back"); in `useWaiting` a skeleton or the bar is drawn and announced after the content
+      arrived, and the content is held behind it (FR-015). Fix: in `end()`, drop the `tick` call and
+      decide from `shownAt` alone: `if (clock.shownAt === null) return IDLE; return { ...clock,
+      endedAt: now }`. Only the threshold timer (`tick`) may draw a face. Add a case to
+      `frontend/tests/unit/waiting.test.ts`: "a wait that ends past the threshold before its face
+      was drawn is never drawn": `end(begin(IDLE, 0), 301)` is `IDLE` and `viewAt(..., 301)` is
+      `done`. The existing cases keep passing (each draws with `tick` before `end`)
+- [ ] R002 [US2] `frontend/src/root.tsx:171-209` and `frontend/src/loading/useFallbackWaiting.ts:30-35`:
+      the waiting region is remounted when the root's `HydrateFallback` gives way to `Root`. React
+      Router renders `<Layout><HydrateFallback/></Layout>` and then `<Layout><Root/></Layout>`
+      (`react-router/dist/development/lib/dom/ssr/routes.js:35-38`), so `Layout` persists and
+      everything below it, `Shell` and its `WaitingProvider` included, is a new tree. When
+      `useFallbackHold` takes over a drawn face it writes the same words into a fresh, empty
+      `role="status"` node, which a screen reader announces as new: the place's words are said
+      twice (FR-018, SC-004 "announced exactly once"). The comment in `useFallbackHold` ("the region
+      is set to what it already says") is wrong. The skeleton spec cannot see it: `instrument`
+      polls the text of whatever node matches `.waiting-announcer [role="status"]` every 20 ms, and
+      the new node is empty for less than one poll. Fix: render `WaitingProvider` in `Layout`
+      around `{children}` (after `<Ground />`, so its region is the last child before
+      `<ScrollRestoration />`, still outside `main`, the banner, the footer and the toasts) and
+      remove it from `Shell`; update the comments in `WaitingProvider.tsx` (where the region stands)
+      and `useFallbackWaiting.ts`. The region is empty in every prerendered document, which
+      `prerender.spec.ts` allows. Test: in `instrument` (`frontend/tests/a11y/loading-states.spec.ts:79`)
+      keep the first region node in `window.__region` and set `window.__regionReplaced = true` if
+      the query later returns a different node; assert it is false at the end of "draws its shape
+      after 300 ms" for every place (the book and the author opened directly are the cases that
+      fail today)
+- [ ] R003 [US2] `frontend/src/routes/author.tsx:74` and `frontend/src/routes/book.tsx:97`: the hold
+      applies only when `loaderData.status === 'ok'`, so an author or a book that is `unavailable`
+      (or `not-found`) replaces the drawn skeleton at once, before the minimum (FR-020, contract
+      section 1 "the content (or the place's error state) replaces it in one step" after the
+      minimum), while `useFallbackHold` still writes «Завантажуємо автора…» / «Завантажуємо книжку…»
+      into the region for the rest of the 500 ms, over a page that already says the read failed.
+      `catalogue-page.tsx` and `search.tsx` hold whatever the status. Fix: in `author.tsx` hold for
+      every status (`if (held) return <AuthorFrame view="waiting" />`). In `book.tsx` the band frame
+      cannot stand in the ordinary column that `handle.fullWidth` gives a non-`ok` book, so while
+      held render `<BookFrame view="waiting" />` for `ok` and, for any other status, `<div
+      className="catalogue" aria-hidden="true"><span className="skeleton skeleton--heading"
+      /></div>`. Test: in `loading-states.spec.ts` "skeletons", open the unlisted author with its
+      `/api/authors/<slug>` read held 1 s and then answered `500`: the error state appears no sooner
+      than 485 ms after the first skeleton (`__errorAt` against the first `skeleton` added, as the
+      library's failure test does) and the announcer says nothing while the error is shown
+- [ ] R004 [US2] `frontend/src/styles/loading.css:80-111`: the bars that stand for a line of text
+      are shorter than that line's box, so the card grid under them starts higher in the skeleton
+      than in the content and jumps down when the content replaces it (FR-013 "the same grid,
+      widths and heights as the content"; research R4 "a heading bar, the `h2` line height").
+      Measured from the stylesheets: the count line (`LineSkeleton`, search and author) is a 1.25rem
+      block in a `p` whose real counterpart `.catalogue__position` is one body line, 1rem at 1.6 =
+      1.6rem (5.6 px short); the author's heading bar is 2rem against `.catalogue--cards
+      .catalogue__heading` at `--text-2xl` × 1.2 = 2.7rem (11.2 px short; 2.1rem on a phone); the
+      library's section bar is 1.5rem against `.library__heading` at 1.5rem × 1.3 = 1.95rem (7.2 px
+      short per section). Fix without changing the drawn bars: give `.skeleton-line` `display:
+      flex; align-items: center; min-block-size: 1.6rem` (check the computed line height of
+      `.catalogue__position` first); give `.skeleton--heading` `margin-block: 0.35rem calc(0.35rem +
+      var(--space-5))` and, inside the existing `@media (max-width: 39.99em)`, `margin-block: 0.05rem
+      calc(0.05rem + var(--space-5))`; give `.skeleton--section-heading` `margin-block: 0.225rem
+      calc(0.225rem + var(--space-4))`. Test: in "holds the shape for half a second" for the search,
+      the author and the library, record the first `.book-grid`'s `getBoundingClientRect().top`
+      while the skeleton is drawn and again once the content is in; they are equal within 0.5 px
+- [ ] R005 [US1] `frontend/src/routes/book.tsx:212` with `frontend/src/components/BookPersonalSections.tsx:33-37`:
+      `released` is component state and `Book` is not keyed, so after one book's sections were
+      released, following a link to another book on the same route (a history entry in the
+      player's «Історія» for the loaded book links to `/books/<other>#chapter-N`) keeps `released`
+      true, and «Мої нотатки» and «Історія прослуховування» of the new book arrive one after the
+      other, which is the shift the component exists to prevent. Fix: `<BookPersonalSections
+      key={book.slug} ... />` in `book.tsx`. No new spec: the path needs a second book
+      with notes and history, which no fixture has; verified by reading
+- [ ] R006 [US3] `frontend/src/loading/RevealImg.tsx` and `frontend/src/player/Player.tsx:394`,
+      `:546`: contract section 5 says a player bar cover and the full player art that fail become
+      the placeholder. `RevealImg` has no `onError`, so a failed image stays `data-reveal="waiting"`
+      at opacity 0 and the box is empty; tasks.md notes nothing about it. Fix: give `RevealImg` an
+      optional `fallback?: ReactNode` prop and a `failed` state set by `onError`; when failed,
+      return `fallback ?? null`. It is keyed by source at every call site, so the state resets per
+      book. Pass `<span className="player__cover player__cover--placeholder" aria-hidden="true" />`
+      at `:394` and `<span className="player__art player__art--placeholder" aria-hidden="true" />`
+      at `:546`; the backdrop (`:518`) keeps no fallback (contract: nothing). Test: in
+      `loading-states.spec.ts` "covers", with a book loaded in the player and its cover requests
+      answered 404, the bar holds `.player__cover--placeholder` and the expanded view holds
+      `.player__art--placeholder`
+- [ ] R007 [US1] `frontend/src/account/SessionProvider.tsx:102` and the comment at
+      `frontend/src/root.tsx` above `HydrateFallback` ("behind a banner that looks the same"): the
+      same remount as R002 gives `Root` a new `SessionProvider`, which starts at `loading` and only
+      learns the shared answer in its effect. For a listener who opens a book, an author, a search
+      or a later catalogue page directly, and whose session answered before the page's read, the
+      avatar and «Моя бібліотека» vanish for a frame at the swap and fade in again. Fix: keep the
+      settled answer at module level beside `inFlight` (set it when the promise of `readSession`
+      or `refreshSession` resolves) and initialise the state with `useState<Session>(() =>
+      settled ?? { state: 'loading' })`. A prerendered page's hydration still starts at `loading`,
+      because no read has settled before its first render. Correct the `root.tsx` comment
+- [ ] R008 [P] `CLAUDE.md:480-484`, the gotcha "the motion-off query is written in three places": it
+      is now written in five (`tokens.css`, `catalogue.css`, `toast.css`, `loading.css` and
+      `MOTION_OFF_QUERY` in `motion/motion.ts`), as the comments in `tokens.css` and `loading.css`
+      already say. Change the heading to "in five places" and list all five; run `pnpm exec
+      prettier --write CLAUDE.md`
+
+---
+
 ## Dependencies
 
 - Phase 1 before Phase 2; Phase 2 (T003 to T011) before every story.
