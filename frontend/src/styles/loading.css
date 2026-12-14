@@ -185,3 +185,26 @@
     border: 1px solid GrayText;
   }
 }
+
+/*
+ * Covers (020 R9). A picture mounted after the page waits transparent over the
+ * frame's plate and fades in when it has loaded; one that was in the prerendered
+ * document carries no attribute and is never hidden, so a page without scripts shows
+ * every cover. The blurred fills are the frames' and the hero's `::before`, so their
+ * attribute is on the frame and the fade on the pseudo-element.
+ */
+[data-reveal] {
+  transition: opacity var(--duration-reveal) var(--ease-enter);
+}
+
+[data-reveal='waiting'] {
+  opacity: 0;
+}
+
+[data-fill]::before {
+  transition: opacity var(--duration-reveal) var(--ease-enter);
+}
+
+[data-fill='waiting']::before {
+  opacity: 0;
+}

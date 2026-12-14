@@ -4,7 +4,7 @@ import { LONG_CHAPTER, setPosition } from './library-fixture'
 import { recordWaits, waitsOf } from './layout-shift'
 import { AUTHOR, BOOK, SEARCH_TERM, uncheckedContrast } from './pages'
 import { signIn } from './session-fixture'
-import { collapsePlayer, expandPlayer, waitForHydration } from './support'
+import { expandPlayer, waitForHydration } from './support'
 
 /**
  * 020: what a place shows while it waits, and when (FR-013 to FR-021, SC-003).
@@ -496,5 +496,133 @@ test.describe('skeletons', () => {
   })
 })
 
-// Kept so a later describe in this file has it to hand.
-void collapsePlayer
+/**
+ * 020 User Story 3: a cover waits on its plate and fades in (FR-030 to FR-032).
+ *
+ * A transition is seen by the page itself: `transitionrun` on an image is what a fade
+ * that is playing fires, and a zero-length one (the off switch) never does.
+ */
+const COVERS = /\/vox-lib-covers\//
+
+async function watchTransitions(page: Page) {
+  await page.addInitScript(() => {
+    const ran: string[] = []
+
+    ;(window as unknown as { __ran: string[] }).__ran = ran
+    document.addEventListener(
+      'transitionrun',
+      (event) => {
+        if (event.target instanceof HTMLImageElement) {
+          ran.push(event.propertyName)
+        }
+      },
+      true,
+    )
+  })
+}
+
+async function transitionsRun(page: Page): Promise<string[]> {
+  return page.evaluate(() => (window as unknown as { __ran: string[] }).__ran)
+}
+
+async function inSiteToCatalogue(page: Page) {
+  await page.goto('/')
+  await waitForHydration(page)
+  await page.getByRole('banner').getByRole('link', { name: 'Каталог', exact: true }).click()
+  await expect(page).toHaveURL(/\/books$/)
+}
+
+test.describe('covers', () => {
+  test.describe('with motion', () => {
+    test.use({ reducedMotion: 'no-preference' })
+
+    test('wait on the plate and fade in once loaded', async ({ page }) => {
+      const held = gate()
+
+      await watchTransitions(page)
+      await page.route(COVERS, async (route) => {
+        await held.opened
+        await route.continue().catch(() => {})
+      })
+      await inSiteToCatalogue(page)
+
+      const image = page.locator('.book-card img.cover-art').first()
+      const frame = page.locator('.book-card .cover-frame').first()
+
+      await expect(image).toHaveAttribute('data-reveal', 'waiting')
+      await expect(image).toHaveCSS('opacity', '0')
+      // The plate is there: a box of the frame's own fill, not a broken picture.
+      await expect(frame).toBeVisible()
+      expect(await image.evaluate((element: HTMLImageElement) => element.naturalWidth)).toBe(0)
+
+      const box = await frame.boundingBox()
+
+      held.release()
+      await expect(image).toHaveAttribute('data-reveal', 'shown')
+      await expect(image).toHaveCSS('opacity', '1')
+      expect(await transitionsRun(page), 'a fade ran').toContain('opacity')
+      expect(await frame.boundingBox(), 'the frame did not move').toEqual(box)
+    })
+
+    test('a cover that fails leaves the placeholder in a frame that did not move', async ({
+      page,
+    }) => {
+      const held = gate()
+      // Every size of one book's cover, the blurred fill's request included.
+      let failing = ''
+
+      await page.route(COVERS, async (route) => {
+        await held.opened
+
+        if (failing !== '' && route.request().url().includes(failing)) {
+          await route.fulfill({ status: 404, body: '' })
+
+          return
+        }
+
+        await route.continue().catch(() => {})
+      })
+      await inSiteToCatalogue(page)
+
+      const frame = page.locator('.book-card .cover-frame').first()
+
+      await expect(frame).toBeVisible()
+
+      const box = await frame.boundingBox()
+      const source = (await page.locator('.book-card img.cover-art').first().getAttribute('src'))!
+
+      failing = source.replace(/-\d+\.webp$/, '')
+      held.release()
+      await expect(page.locator('.book-card .cover-frame .cover-art--placeholder')).toHaveCount(1)
+      expect(await frame.boundingBox(), 'the frame did not move').toEqual(box)
+    })
+
+    test('a catalogue opened directly never hides a cover', async ({ page }) => {
+      await page.goto('/books')
+      await waitForHydration(page)
+      await page.waitForTimeout(500)
+
+      await expect(page.locator('.book-card img.cover-art')).not.toHaveCount(0)
+      await expect(page.locator('[data-reveal], [data-fill]')).toHaveCount(0)
+    })
+  })
+
+  test('with motion off the picture is shown with no fade', async ({ page }) => {
+    const held = gate()
+
+    await watchTransitions(page)
+    await page.route(COVERS, async (route) => {
+      await held.opened
+      await route.continue().catch(() => {})
+    })
+    await inSiteToCatalogue(page)
+
+    const image = page.locator('.book-card img.cover-art').first()
+
+    await expect(image).toHaveAttribute('data-reveal', 'waiting')
+    held.release()
+    await expect(image).toHaveAttribute('data-reveal', 'shown')
+    await page.waitForTimeout(300)
+    expect(await transitionsRun(page), 'nothing ran').toEqual([])
+  })
+})

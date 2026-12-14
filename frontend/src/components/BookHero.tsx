@@ -6,6 +6,7 @@ import { chaptersInWords, shownLanguage } from '../catalogue/facts'
 import type { BookProgress as Progress } from '../catalogue/progress'
 import { formatRunningTime } from '../catalogue/runningTime'
 import type { SavedPosition } from '../catalogue/useSavedPosition'
+import { useFillReveal } from '../loading/useReveal'
 import { AuthorLinks } from './AuthorLink'
 import { BookProgress } from './BookProgress'
 import { Breadcrumbs } from './Breadcrumbs'
@@ -56,6 +57,7 @@ export function BookHero({ book, saved, progress, headingRef, listenRef }: BookH
   const sources = book.cover?.sources ?? []
   const smallest =
     sources.length > 0 ? sources.reduce((a, b) => (a.width <= b.width ? a : b)) : undefined
+  const fill = useFillReveal(smallest?.url)
 
   return (
     <section className="book-hero">
@@ -64,6 +66,7 @@ export function BookHero({ book, saved, progress, headingRef, listenRef }: BookH
         <div
           className="book-hero__backdrop"
           aria-hidden="true"
+          data-fill={fill}
           style={{ backgroundImage: `url(${JSON.stringify(smallest.url)})` }}
         />
       )}

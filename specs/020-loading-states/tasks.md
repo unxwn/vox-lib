@@ -389,7 +389,7 @@ test**: `loading-states.spec.ts`, describe "skeletons". **Screens**: `Library020
 
 ### Tests first
 
-- [ ] T032 [US3] In `loading-states.spec.ts` add describe "covers" with `test.use({ reducedMotion:
+- [x] T032 [US3] In `loading-states.spec.ts` add describe "covers" with `test.use({ reducedMotion:
   'no-preference' })`: delay `**/covers/**` (the cover bucket's path as `CoverArt` receives it) by
   1 s; follow a link from `/` to `/books` inside the site; while held, a card's `img.cover-art` has
   `data-reveal="waiting"` and computed `opacity` 0 and its `.cover-frame` shows the plate (no
@@ -401,7 +401,7 @@ test**: `loading-states.spec.ts`, describe "skeletons". **Screens**: `Library020
 
 ### Implementation
 
-- [ ] T033 [US3] Create `frontend/src/loading/useReveal.ts`: `useReveal()` returns `{ ref, reveal,
+- [x] T033 [US3] Create `frontend/src/loading/useReveal.ts`: `useReveal()` returns `{ ref, reveal,
   onLoad }` where `reveal` is `undefined` for an element mounted during hydration (`const fades =
   useRef(useHydrated()).current`, research R9) and `'waiting' | 'shown'` otherwise; the ref callback
   marks `shown` at once if the image is already `complete` with a `naturalWidth`; `onLoad` marks
@@ -410,18 +410,22 @@ test**: `loading-states.spec.ts`, describe "skeletons". **Screens**: `Library020
   cover, the backdrop and the art (three `<img>`, research R1 row 20 and R9: the backdrop's image
   inside `.player__backdrop-frame`, the art inside `.player__cluster`; the attribute goes on the
   image, never on the frame that holds the filter)
-- [ ] T034 [US3] Blurred fills: in `frontend/src/components/CoverFrame.tsx` and
+- [x] T034 [US3] Blurred fills: in `frontend/src/components/CoverFrame.tsx` and
   `frontend/src/components/BookHero.tsx` (the backdrop) add a `useFillReveal(url)` (in
   `useReveal.ts`): for an element mounted after hydration, `data-fill="waiting"` until an `Image()`
   of the smallest source loads, then `"shown"`; a failure leaves `"waiting"` (the plate stays). A
   prerendered element never gets the attribute
-- [ ] T035 [US3] In `frontend/src/styles/loading.css` add the covers section: `[data-reveal] {
+- [x] T035 [US3] In `frontend/src/styles/loading.css` add the covers section: `[data-reveal] {
   transition: opacity var(--duration-reveal) var(--ease-enter) }`, `[data-reveal='waiting'] {
   opacity: 0 }`; `[data-fill]::before { transition: opacity var(--duration-reveal)
   var(--ease-enter) }`, `[data-fill='waiting']::before { opacity: 0 }` (check the backdrop's and the
   frame's fill really are their `::before`, catalogue.css about lines 649 to 690 and the hero's
   backdrop rule at about line 844). The frame's own fill is the plate: no change. Run describe "covers",
   `hero-contrast.spec.ts`, `player-contrast.spec.ts`, `book-card-states.spec.ts`, `player.spec.ts`
+  - Done with one addition: the player's three images go through a small `RevealImg`
+    (`loading/RevealImg.tsx`, keyed by source so another book's cover fades in again), because
+    `Player.tsx` cannot call the hook inside its conditional markup. The 404 test fails every
+    size of one book's cover, the blurred fill's own request included.
 
 **Checkpoint**: no empty box, no pop; prerendered covers untouched.
 
