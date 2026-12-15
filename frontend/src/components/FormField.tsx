@@ -1,4 +1,4 @@
-import { useId, useState, type ReactNode, type Ref } from 'react'
+import { useId, useState, type FocusEvent, type ReactNode, type Ref } from 'react'
 import { EyeIcon, EyeOffIcon, WarningIcon } from './icons'
 
 type FormFieldProps = {
@@ -7,6 +7,8 @@ type FormFieldProps = {
   name: string
   value: string
   onChange: (value: string) => void
+  /** Leaving the field, for the checks an account form makes then (021 R3). */
+  onBlur?: (event: FocusEvent) => void
   /**
    * The conventional token for this field, so a password manager fills it and
    * offers to save the result. FR-032.
@@ -52,6 +54,7 @@ export function FormField({
   name,
   value,
   onChange,
+  onBlur,
   autoComplete,
   error,
   hint,
@@ -110,6 +113,7 @@ export function FormField({
           name={name}
           value={value}
           onChange={(event) => onChange(event.target.value)}
+          onBlur={onBlur}
           autoComplete={autoComplete}
           aria-invalid={error !== undefined}
           aria-describedby={describedBy}
@@ -128,6 +132,7 @@ export function FormField({
             type={inputType}
             value={value}
             onChange={(event) => onChange(event.target.value)}
+            onBlur={onBlur}
             autoComplete={autoComplete}
             aria-invalid={error !== undefined}
             aria-describedby={describedBy}

@@ -251,7 +251,7 @@ again), never through the form in a loop, and the API is restarted before a full
 **Goal**: FR-020 to FR-024. **Independent test**: `account-panel.spec.ts` and the updated
 `signed-in.spec.ts` and `nav-drawer.spec.ts`.
 
-- [ ] T030 [US1] Write `frontend/tests/a11y/account-panel.spec.ts` (fails first): at 1440 and at
+- [x] T030 [US1] Write `frontend/tests/a11y/account-panel.spec.ts` (fails first): at 1440 and at
   1024 by 768, the avatar shows `initialsOf(<the fixture's address>)`; the panel's tab order is «Моя бібліотека», «Історія прослуховування», «Мої
   нотатки», «Написати нам», «Вийти»; on `/library/history` «Історія прослуховування» is
   `aria-current="page"` and «Моя бібліотека» is not; the whole panel's box is inside the viewport
@@ -262,12 +262,12 @@ again), never through the form in a loop, and the API is restarted before a full
   («Меню», item, counted as presses) (SC-003); axe with the panel open, with
   `signed-in.spec.ts`'s `elmPartiallyObscuring` allowance and the panel's pairs measured from
   computed style as that spec does
-- [ ] T031 [US1] `AccountLinks` (R7) in `frontend/src/account/AccountLinks.tsx` and CSS in
+- [x] T031 [US1] `AccountLinks` (R7) in `frontend/src/account/AccountLinks.tsx` and CSS in
   `shell.css`: a `<ul>` of «Моя бібліотека» (`NavLink` to `/library`, `end`, `.account-links__primary`,
   full width, `LibraryIcon`), «Історія прослуховування» (`/library/history`, `HistoryIcon`), «Мої
   нотатки» (`/library/notes`, `NoteIcon`) as `.account-links__row`s; current: `--badge-listen` fill,
   `--badge-listen-text`, a 3px inline-start bar in `--action`; prop `onFollow(to)`
-- [ ] T032 [US1] `SessionMenu` (R7, contracts/ui.md §9) in `frontend/src/components/SessionMenu.tsx`:
+- [x] T032 [US1] `SessionMenu` (R7, contracts/ui.md §9) in `frontend/src/components/SessionMenu.tsx`:
   the avatar's letters become `initialsOf(session.email)` (name, size and slot unchanged); inside
   the existing `.session-menu__panel` (keep `id`, `hidden={!open}`, `inert={!open}` and every
   listener) render `.session-menu__who` (avatar copy `aria-hidden`, «Ви увійшли як», the address),
@@ -278,12 +278,12 @@ again), never through the form in a loop, and the API is restarted before a full
   feeds it: US6 replaces it. CSS in `shell.css`: `--avatar-panel` wide, `max-width: calc(100vw -
   2 * var(--space-4))`, `max-height` the viewport less the banner and `--space-4`, `overflow-y:
   auto`, `overflow-wrap: anywhere` on the address. Screen: `Panel021`
-- [ ] T033 [US1] Update `frontend/tests/a11y/signed-in.spec.ts` for the new panel (its order, its
+- [x] T033 [US1] Update `frontend/tests/a11y/signed-in.spec.ts` for the new panel (its order, its
   names, the removed «Ви вийшли» region now asserted by US6's spec) and `motion.spec.ts`'s «fades
   in, and is out of reach at once while it fades out»: tab out by pressing Tab until focus is
   outside `.session-menu__panel`, at most six presses, instead of a fixed three (R16). Change
   selectors and wording only
-- [ ] T034 [US1] `NavDrawer` (R7, contracts/ui.md §10) in `frontend/src/components/NavDrawer.tsx`:
+- [x] T034 [US1] `NavDrawer` (R7, contracts/ui.md §10) in `frontend/src/components/NavDrawer.tsx`:
   move `.nav-drawer__account` directly under `.nav-drawer__top`; signed in, the who row with the
   avatar copy (`initialsOf`) and the address, then `AccountLinks` with `onFollow={follow}`; signed
   out, «Увійдіть, щоб слухати книжки й зберігати, де ви зупинилися.», `Увійти` primary,
@@ -294,7 +294,7 @@ again), never through the form in a loop, and the API is restarted before a full
   its state. CSS in `shell.css`: the account card (`--surface`, `--border-structural`,
   `--radius-lg`), `.nav-drawer__end` (`margin-top: auto`, a rule above). Screens: `PhoneMenu021`,
   `PhoneMenuOut021`
-- [ ] T035 [US1] Update `frontend/tests/a11y/nav-drawer.spec.ts` for the new order (account card
+- [x] T035 [US1] Update `frontend/tests/a11y/nav-drawer.spec.ts` for the new order (account card
   first, «Вийти» last) and assert «Моя бібліотека» is no longer among the sections; run
   `account-panel`, `signed-in`, `nav-drawer`, `motion` and `shell` specs until green
 
@@ -303,7 +303,7 @@ again), never through the form in a loop, and the API is restarted before a full
 **Goal**: FR-001 to FR-015. **Independent test**: `password-field.spec.ts` and the updated
 `account-sign-in` and `account-register` specs.
 
-- [ ] T036 [US3] Write `frontend/tests/a11y/password-field.spec.ts` (fails first) on `/register`
+- [x] T036 [US3] Write `frontend/tests/a11y/password-field.spec.ts` (fails first) on `/register`
   and `/reset-password?account=<guid>&token=x`: «Показати пароль» follows the field in tab order,
   pressing it shows the text and sets `aria-pressed="true"` with focus kept on it; the rule reads
   «ще 12 символів» before typing and «ще 4 символи» after eight characters, and is met at twelve
@@ -312,7 +312,7 @@ again), never through the form in a loop, and the API is restarted before a full
   at once; leaving a short password names it on these two screens and never on `/sign-in`;
   submitting with a rejected field sends nothing (count requests to `/api/account`) and focuses
   it; the password is hidden again after a submit. Use no sign-in (no rate limit spent)
-- [ ] T037 [US3] Sign-in (contracts/ui.md §4) in `frontend/src/routes/sign-in.tsx`:
+- [x] T037 [US3] Sign-in (contracts/ui.md §4) in `frontend/src/routes/sign-in.tsx`:
   `AccountScreen`, the intro chosen by `reason` and `returnTo`, `FormMessage` holding every
   form-level failure with «Надіслати лист ще раз» inside it, `FormField` with `reveal` for the
   password, «Забули пароль?» under it at the end side, the 020 `PendingButton` «Увійти» full width,
@@ -320,13 +320,13 @@ again), never through the form in a loop, and the API is restarted before a full
   address only; the signed-in outcome (R5): while the session is `loading` show the form, switch to
   `Outcome` mark `info` only if the session says `signedIn` before anything was typed; «Увійти з
   іншою адресою» shows the form and focuses the address. Screens: `SignIn021`, `PhoneSignIn021`
-- [ ] T038 [US3] Registration and check mail (contracts/ui.md §5) in
+- [x] T038 [US3] Registration and check mail (contracts/ui.md §5) in
   `frontend/src/routes/register.tsx`: `AccountScreen` with the aside, `FormMessage`, the address
   with checks on leave, the password with `reveal` and `PasswordRule`, the `PendingButton`; the
   sent state as `Outcome` mark `mail` with the «Лист не надійшов?» block, one resend, «Змінити
   адресу» back to the form (address kept, password empty, focus on the address); the signed-in
   outcome as T037. Screens: `Register021`, `PhoneRegister021`, `CheckMail021`
-- [ ] T039 [US3] Update `account-sign-in.spec.ts` and `account-register.spec.ts` for the new words
+- [x] T039 [US3] Update `account-sign-in.spec.ts` and `account-register.spec.ts` for the new words
   and structure (the failure now inside the box, the button full width, «Змінити адресу»); add a
   test for `?reason=expired` and `?returnTo=/library` intro lines and one for the signed-in
   outcome (stored state, no form sign-in). Run them with `password-field.spec.ts` until green
@@ -336,20 +336,20 @@ again), never through the form in a loop, and the API is restarted before a full
 **Goal**: FR-016 to FR-019. **Independent test**: the updated `account-confirm` and
 `account-recover` specs.
 
-- [ ] T040 [US4] Confirmation (contracts/ui.md §6, R6) in `frontend/src/routes/confirm.tsx`: a
+- [x] T040 [US4] Confirmation (contracts/ui.md §6, R6) in `frontend/src/routes/confirm.tsx`: a
   missing or non-GUID `account` or a missing `token` is `incomplete` with no request; every phase
   in `AccountScreen` with `Outcome` by the table; the progress ring for `working`; the resend form
   with `FormField` and a `PendingButton`; «Спробувати ще раз» on `unavailable` bumps an `attempt`
   counter the confirming effect depends on; «Повернутися до каталогу» under each; problem texts in
   an alert region, the others polite, focus to the `h1` on each change (`useFocusOnChange`).
   Screen: `Confirm021`
-- [ ] T041 [US4] Forgot and new password (contracts/ui.md §7) in
+- [x] T041 [US4] Forgot and new password (contracts/ui.md §7) in
   `frontend/src/routes/forgot-password.tsx` and `frontend/src/routes/reset-password.tsx`:
   `AccountScreen`, `FormMessage`, the sent state as `Outcome` mark `mail` with one resend; the new
   password with `reveal`, `PasswordRule` and checks on leave; `incomplete` without a request; the
   outcomes «Пароль змінено» and «Посилання більше не дійсне» / «Посилання неповне». Screen:
   `Recover021`
-- [ ] T042 [US4] Update `account-confirm.spec.ts` and `account-recover.spec.ts` for the new words;
+- [x] T042 [US4] Update `account-confirm.spec.ts` and `account-recover.spec.ts` for the new words;
   add `incomplete` (no request made, read from `page.on('request')`) and the retry on
   `unavailable` (route the confirm call to fail once, then pass). Run until green
 

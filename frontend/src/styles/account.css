@@ -533,3 +533,29 @@
   /* A pill, as every action on the redesigned pages is (006). */
   border-radius: calc(var(--target-min) / 2);
 }
+
+/* A plain link under an outcome or in a card: a 44px line, in the link colour. */
+.account-link,
+.account-screen__forgot,
+.account-screen__change {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-min);
+  font: inherit;
+  font-size: var(--text-sm);
+  color: var(--link);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.account-screen__forgot {
+  align-self: flex-end;
+}
+
+/* The block under a sent outcome: where the letter is, and the ways to get another. */
+.account-screen__after--help h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-base);
+}

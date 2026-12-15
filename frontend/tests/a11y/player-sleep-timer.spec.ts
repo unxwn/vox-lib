@@ -1353,7 +1353,9 @@ test.describe('the sleep timer and signing out', () => {
       // listening starts with the timer off.
       await page.getByRole('banner').getByRole('link', { name: 'Увійти', exact: true }).click()
       await page.getByLabel('Адреса електронної пошти').fill(email)
-      await page.getByLabel('Пароль').fill((await import('./account-support')).goodPassword)
+      await page
+        .getByLabel('Пароль', { exact: true })
+        .fill((await import('./account-support')).goodPassword)
       await page.getByRole('button', { name: 'Увійти' }).click()
       await expect(page.locator('.session-menu__slot[data-session="signedIn"]')).toBeVisible()
 

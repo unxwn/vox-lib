@@ -555,7 +555,7 @@ test.describe('playing a chapter, signed in', () => {
 
     await player(page).getByRole('link', { name: 'Увійти', exact: true }).click()
     await page.getByLabel('Адреса електронної пошти').fill(email)
-    await page.getByLabel('Пароль').fill(goodPassword)
+    await page.getByLabel('Пароль', { exact: true }).fill(goodPassword)
     await page.getByRole('button', { name: 'Увійти', exact: true }).click()
 
     await expect(page).toHaveURL(BOOK_PATH)
@@ -701,7 +701,7 @@ test.describe('the listening area, signed out', () => {
 
     await expect(page).toHaveURL(/\/sign-in\?returnTo=/)
     await page.getByLabel('Адреса електронної пошти').fill(email)
-    await page.getByLabel('Пароль').fill(goodPassword)
+    await page.getByLabel('Пароль', { exact: true }).fill(goodPassword)
     await page.getByRole('button', { name: 'Увійти' }).click()
 
     // FR-009: the same book, with focus on its listening control.

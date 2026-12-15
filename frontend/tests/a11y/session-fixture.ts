@@ -94,10 +94,10 @@ export async function signIn(page: Page): Promise<string> {
   await page.goto('/register')
   await waitForHydration(page)
   await page.getByLabel('Адреса електронної пошти').fill(email)
-  await page.getByLabel('Пароль').fill(goodPassword)
+  await page.getByLabel('Пароль', { exact: true }).fill(goodPassword)
   await page.getByRole('button', { name: 'Створити обліковий запис' }).click()
 
-  await expect(page.getByRole('heading', { level: 1, name: /Перевірте свою пошту/ })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: /Перевірте пошту/ })).toBeVisible()
 
   const id = await awaitMessageFor(page, email)
   await page.goto(await confirmationLink(page, id))
@@ -110,7 +110,7 @@ export async function signIn(page: Page): Promise<string> {
   await page.goto('/sign-in')
   await waitForHydration(page)
   await page.getByLabel('Адреса електронної пошти').fill(email)
-  await page.getByLabel('Пароль').fill(goodPassword)
+  await page.getByLabel('Пароль', { exact: true }).fill(goodPassword)
   await page.getByRole('button', { name: 'Увійти' }).click()
 
   // The banner is what proves it: the account slot resolves to the signed-in

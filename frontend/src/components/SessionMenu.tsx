@@ -1,7 +1,9 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { Link, NavLink, useLocation } from 'react-router'
-import { StatusRegion } from './StatusRegion'
+import { Link, useLocation } from 'react-router'
+import { AccountLinks } from '../account/AccountLinks'
+import { initialsOf } from '../account/initials'
 import { useSession } from '../account/useSession'
+import { MailIcon, SignOutIcon } from './icons'
 import { useSignOut } from '../account/useSignOut'
 
 /**
@@ -34,7 +36,6 @@ import { useSignOut } from '../account/useSignOut'
 export function SessionMenu() {
   const { session } = useSession()
   const endSession = useSignOut()
-  const [signedOut, setSignedOut] = useState(false)
   const [open, setOpen] = useState(false)
   const container = useRef<HTMLElement>(null)
   const avatar = useRef<HTMLButtonElement>(null)
@@ -120,8 +121,6 @@ export function SessionMenu() {
   async function signOut() {
     const ended = await endSession()
 
-    setSignedOut(true)
-
     // Closes after «Вийти» either way. Signed out, the avatar has gone with the
     // session; still signed in, focus goes back to it rather than to the body.
     setOpen(false)
@@ -163,10 +162,9 @@ export function SessionMenu() {
               aria-label={`Обліковий запис: ${session.email}`}
               aria-expanded={open}
               aria-controls={panelId}
+              data-initials={initialsOf(session.email)}
               onClick={() => setOpen((current) => !current)}
-            >
-              {session.email.charAt(0).toLocaleUpperCase('uk')}
-            </button>
+            />
             {/*
               In the document whenever somebody is signed in, so aria-controls
               always points at something; `hidden` while closed, so nothing in
@@ -176,28 +174,46 @@ export function SessionMenu() {
               be reached, focused or read.
             */}
             <div id={panelId} className="session-menu__panel" hidden={!open} inert={!open}>
-              <p className="session-menu__who">{session.email}</p>
+              <div className="session-menu__who">
+                <span className="account-avatar" aria-hidden="true">
+                  {initialsOf(session.email)}
+                </span>
+                <div className="session-menu__identity">
+                  <p className="session-menu__label">Ви увійшли як</p>
+                  <p className="session-menu__address">{session.email}</p>
+                </div>
+              </div>
               {/*
-                A link to the person's own books. Pressing it on the page it
-                names changes no address, so the panel is closed by the press
-                itself and focus goes back to the avatar rather than into the
+                The person's own places (021 R7). Pressing the one that names the
+                page they are on changes no address, so the panel is closed by the
+                press itself and focus goes back to the avatar rather than into the
                 hidden panel.
               */}
-              <p>
-                <NavLink
-                  to="/library"
-                  className="session-menu__link"
-                  onClick={() => {
-                    setOpen(false)
+              <AccountLinks
+                onFollow={(to) => {
+                  setOpen(false)
 
-                    if (pathname === '/library') {
-                      avatar.current?.focus()
-                    }
-                  }}
-                >
-                  Моя бібліотека
-                </NavLink>
-              </p>
+                  if (pathname === to) {
+                    avatar.current?.focus()
+                  }
+                }}
+              />
+              <hr className="session-menu__rule" />
+              <Link
+                to="/feedback"
+                className="session-menu__row"
+                onClick={() => {
+                  setOpen(false)
+
+                  if (pathname === '/feedback') {
+                    avatar.current?.focus()
+                  }
+                }}
+              >
+                <MailIcon size={20} />
+                Написати нам
+              </Link>
+              <hr className="session-menu__rule" />
               {/*
                 A button in a form, never a link. No request that changes state
                 may use a method a browser will follow from a link: a prefetching
@@ -210,7 +226,10 @@ export function SessionMenu() {
                   void signOut()
                 }}
               >
-                <button type="submit">Вийти</button>
+                <button type="submit" className="session-menu__row">
+                  <SignOutIcon size={20} />
+                  Вийти
+                </button>
               </form>
             </div>
           </>
@@ -220,12 +239,6 @@ export function SessionMenu() {
           </Link>
         )}
       </div>
-
-      {/* FR-033: signing out is a change of state a sighted person notices, so
-          it is announced rather than only shown. */}
-      <StatusRegion tone="status">
-        {signedOut && session.state === 'anonymous' && <p>Ви вийшли з облікового запису.</p>}
-      </StatusRegion>
     </nav>
   )
 }

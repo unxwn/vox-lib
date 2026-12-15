@@ -958,7 +958,7 @@ const PENDING: readonly Pending[] = [
       await page.goto('/sign-in')
       await waitForHydration(page)
       await page.getByLabel('Адреса електронної пошти').fill(freshEmail('pending'))
-      await page.getByLabel('Пароль').fill('не-той-пароль-2026')
+      await page.getByLabel('Пароль', { exact: true }).fill('не-той-пароль-2026')
 
       return {
         match: /\/api\/account\/session$/,
@@ -977,7 +977,7 @@ const PENDING: readonly Pending[] = [
       await page.goto('/register')
       await waitForHydration(page)
       await page.getByLabel('Адреса електронної пошти').fill(freshEmail('pending'))
-      await page.getByLabel('Пароль').fill(goodPassword)
+      await page.getByLabel('Пароль', { exact: true }).fill(goodPassword)
 
       return {
         match: /\/api\/account\/registrations$/,
@@ -1366,7 +1366,7 @@ test.describe('motion off', () => {
         await page.goto('/sign-in')
         await waitForHydration(page)
         await page.getByLabel('Адреса електронної пошти').fill(freshEmail('motion'))
-        await page.getByLabel('Пароль').fill('не-той-пароль-2026')
+        await page.getByLabel('Пароль', { exact: true }).fill('не-той-пароль-2026')
 
         const button = page.getByRole('button', { name: 'Увійти', exact: true })
 

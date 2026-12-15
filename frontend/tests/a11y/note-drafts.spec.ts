@@ -92,7 +92,7 @@ async function signInAs(page: Page, address: string) {
   await expect(page).toHaveURL(/\/sign-in\?returnTo=/)
   await waitForHydration(page)
   await page.getByLabel('Адреса електронної пошти').fill(address)
-  await page.getByLabel('Пароль').fill(goodPassword)
+  await page.getByLabel('Пароль', { exact: true }).fill(goodPassword)
   await page.getByRole('button', { name: 'Увійти' }).click()
 }
 

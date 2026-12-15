@@ -329,8 +329,7 @@ a {
     .chip__face,
     .history-entry__play,
     .way-back,
-    .continue__button,
-    .session-menu__panel button
+    .continue__button
   ):active:not([aria-disabled='true']) {
   scale: var(--press-scale);
 }

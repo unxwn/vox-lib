@@ -32,7 +32,7 @@ test.describe('asking for a way back in', () => {
     await page.getByLabel('Адреса електронної пошти').fill('nobody-at-all@example.com')
     await page.getByRole('button', { name: 'Надіслати посилання' }).click()
 
-    const heading = page.getByRole('heading', { level: 1, name: 'Перевірте свою пошту' })
+    const heading = page.getByRole('heading', { level: 1, name: 'Перевірте пошту' })
     await expect(heading).toBeVisible()
     await expect(heading).toBeFocused()
 
@@ -69,7 +69,7 @@ test.describe('setting a new password', () => {
     await page.goto(link)
     await waitForHydration(page)
 
-    await page.getByLabel('Новий пароль').fill('достатньо-довгий-пароль-2026')
+    await page.getByLabel('Новий пароль', { exact: true }).fill('достатньо-довгий-пароль-2026')
     await page.getByRole('button', { name: 'Встановити пароль' }).click()
 
     const heading = page.getByRole('heading', { level: 1, name: 'Посилання більше не дійсне' })

@@ -320,25 +320,38 @@ test.describe('the drawer, signed in', () => {
 
   test.use({ storageState: STATE, viewport: PHONE })
 
-  test('holds «Моя бібліотека» in order, the address and «Вийти»', async ({ page }) => {
+  test('holds the account card first, then the sections, and «Вийти» last', async ({ page }) => {
     await page.goto('/books')
     await waitForHydration(page)
     await expect(menuButton(page)).toBeVisible()
     await openDrawer(page)
 
+    // «Моя бібліотека» is in the account card now (021 R7), not among the sections.
     await expect(
       drawer(page).getByRole('navigation', { name: 'Меню сайту' }).getByRole('link'),
-    ).toHaveText([
-      'Каталог',
-      'Автори',
+    ).toHaveText(['Каталог', 'Автори', 'Про проєкт', 'Написати нам', 'Повідомити про помилку'])
+
+    const card = drawer(page).getByRole('group', { name: 'Ваш обліковий запис' })
+
+    await expect(card.getByText(email)).toBeVisible()
+    await expect(card.getByRole('link')).toHaveText([
       'Моя бібліотека',
-      'Про проєкт',
-      'Написати нам',
-      'Повідомити про помилку',
+      'Історія прослуховування',
+      'Мої нотатки',
     ])
 
-    await expect(drawer(page).getByText(email)).toBeVisible()
-    await expect(drawer(page).getByRole('button', { name: 'Вийти' })).toBeVisible()
+    // The account card comes before the sections and the way out after them, in
+    // the page's order and so in the tab ring's.
+    const order = await drawer(page).evaluate((dialog) =>
+      ['.nav-drawer__top', '.nav-drawer__account', '.nav-drawer__nav', '.nav-drawer__end'].map(
+        (selector) => dialog.querySelector(selector)!.getBoundingClientRect().top,
+      ),
+    )
+
+    expect(order).toEqual([...order].sort((a, b) => a - b))
+    await expect(
+      drawer(page).locator('.nav-drawer__end').getByRole('button', { name: 'Вийти' }),
+    ).toBeVisible()
     await expect(drawer(page).getByRole('link', { name: 'Увійти' })).toHaveCount(0)
   })
 
