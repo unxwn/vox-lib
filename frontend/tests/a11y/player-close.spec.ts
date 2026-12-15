@@ -535,7 +535,9 @@ test.describe('closing the book, signed in', () => {
 
     await closeItem(page).click()
 
-    await expect(page.locator('.toast__title')).toHaveText('Книжку закрито.')
+    await expect(page.locator('.toast--closing .toast__title')).toHaveText('Книжку закрито.')
+    // The session message that the ended session raised is replaced by this one (021 FR-036).
+    await expect(page.locator('.toast--session:not([data-removed="true"])')).toHaveCount(0)
     await expect(page.locator('.toast--closing').getByRole('button')).toHaveCount(1)
     await expect(
       page.locator('.toast--closing').getByRole('button', { name: 'Сховати повідомлення' }),

@@ -450,7 +450,7 @@ test.describe('signing out on the page', () => {
     await expect(page.locator('.book-card')).toHaveCount(0)
     await expect(page.getByRole('main')).toContainText('Тут будуть книжки')
     await expect(page.getByRole('link', { name: 'Увійти' }).first()).toBeVisible()
-    await expect(page.getByRole('navigation', { name: 'Обліковий запис' })).toContainText(
+    await expect(page.locator('.toast--session .toast__title')).toHaveText(
       'Ви вийшли з облікового запису.',
     )
   })

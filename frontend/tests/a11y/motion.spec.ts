@@ -590,9 +590,19 @@ test.describe('menus', () => {
       // Tab out of it.
       await openAccountPanel(page)
       await settle(panel)
-      await page.keyboard.press('Tab')
-      await page.keyboard.press('Tab')
-      await page.keyboard.press('Tab')
+      // The panel holds the person's places, «Написати нам» and «Вийти»: Tab until focus is past it.
+      for (let press = 0; press < 8; press += 1) {
+        await page.keyboard.press('Tab')
+
+        if (
+          await accountAvatar(page).evaluate(
+            (avatar) => avatar.getAttribute('aria-expanded') === 'false',
+          )
+        ) {
+          break
+        }
+      }
+
       await expect(accountAvatar(page)).toHaveAttribute('aria-expanded', 'false')
       expect(await panel.evaluate((element) => element.hasAttribute('inert'))).toBe(true)
       expect(await runningOn(panel)).toBeGreaterThan(0)

@@ -387,7 +387,7 @@ again), never through the form in a loop, and the API is restarted before a full
 
 **Goal**: FR-034 to FR-036. **Independent test**: `site-message.spec.ts`.
 
-- [ ] T047 [US6] Write `frontend/tests/a11y/site-message.spec.ts` (fails first), each test with its
+- [x] T047 [US6] Write `frontend/tests/a11y/site-message.spec.ts` (fails first), each test with its
   own session (`freshSession`): sign out from the panel at 1440 and from the drawer at 390 shows
   one `.toast--session` card «Ви вийшли з облікового запису.» (its `.toast__title`), inside the
   polite toast region (`section[aria-live="polite"]` named «Сповіщення», as `player-close.spec.ts`
@@ -408,10 +408,10 @@ again), never through the form in a loop, and the API is restarted before a full
   «appears without motion when motion is reduced»). Axe once the card's `opacity` is 1, with the
   `elmPartiallyObscured` allowance for `.toast--session` nodes only and its pair measured from
   computed style, as `player-close.spec.ts` does for the closing toast
-- [ ] T048 [US6] Session notice (R9, data-model §2) in `frontend/src/account/SessionProvider.tsx`:
+- [x] T048 [US6] Session notice (R9, data-model §2) in `frontend/src/account/SessionProvider.tsx`:
   `notice`, `dismissNotice`, `refresh({ cause })` with the transition table; in
   `frontend/src/account/useSignOut.ts` pass `cause: 'signOut'`. No timer and no new request
-- [ ] T049 [US6] `SiteMessage` in `frontend/src/components/SiteMessage.tsx`, rendered in
+- [x] T049 [US6] `SiteMessage` in `frontend/src/components/SiteMessage.tsx`, rendered in
   `frontend/src/root.tsx` right after `<Notifications />`; it renders nothing and shows the notice
   as a toast (R9, contracts/ui.md §13) with the closing toast's options: `toast(text, options)`
   with an `id` of `session-` and the time (one per message), `duration: Infinity`, `closeButton:
@@ -425,14 +425,14 @@ again), never through the form in a loop, and the API is restarted before a full
   `focusMainHeading()`. A change of `location.key` after the notice appeared calls `dismissNotice()`
   (compare the key held when it appeared, so a read failing during a navigation keeps its message).
   While a notice stands, `useKeepClearOfToast(true, '.toast--session')`. Screen: `Messages021`
-- [ ] T050 [US6] In `frontend/src/player/Player.tsx`: drop the closing notice when a session notice
+- [x] T050 [US6] In `frontend/src/player/Player.tsx`: drop the closing notice when a session notice
   appears (beside the rule for a book that starts again, which already ends the closing toast
   through the `notice` effect), and in `closeBook` call `dismissNotice()` before `showClosingToast`
   when a session notice stands (spec FR-036). In `frontend/src/styles/toast.css` add the two
   `.toast--session` rules of R9 (the content's basis `14rem`, the link's `margin-inline-start:
   auto`) so the link and the × wrap together; the card, the link and the close button are
   otherwise drawn as they are (no new motion, R16). Screen: `Messages021` (the phone)
-- [ ] T051 [US6] Update the tests that read the old «Ви вийшли» regions: `account-sign-out.spec.ts`
+- [x] T051 [US6] Update the tests that read the old «Ви вийшли» regions: `account-sign-out.spec.ts`
   (the toast replaces the banner's region), `nav-drawer.spec.ts` (about lines 394 and 411,
   `getByRole('status')` filtered by «Ви вийшли» becomes the `.toast--session` card) and
   `library.spec.ts` (about line 449, the sentence was inside the «Обліковий запис» navigation;

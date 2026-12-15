@@ -404,7 +404,7 @@ test.describe('the drawer, signed in', () => {
 
     await expect(drawer(page)).toHaveCount(0)
     expect(asked, 'one request, not one per press').toBe(1)
-    await expect(page.getByRole('status').filter({ hasText: 'Ви вийшли' })).toHaveCount(0)
+    await expect(page.locator('.toast--session')).toHaveCount(0)
 
     // Still signed in.
     await page.unroute('**/api/account/session')
@@ -421,7 +421,9 @@ test.describe('the drawer, signed in', () => {
 
     await drawer(page).getByRole('button', { name: 'Вийти' }).click()
 
-    await expect(page.getByRole('status').filter({ hasText: 'Ви вийшли' })).toBeVisible()
+    await expect(page.locator('.toast--session .toast__title')).toHaveText(
+      'Ви вийшли з облікового запису.',
+    )
     await expect(drawer(page)).toHaveCount(0)
 
     await openDrawer(page)

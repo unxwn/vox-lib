@@ -27,6 +27,7 @@ import { PositionSlider } from './PositionSlider'
 import { SleepTimerControl } from './SleepTimerControl'
 import { SkipButton } from './SkipButton'
 import { SpeedControl } from './SpeedSheet'
+import { useSession } from '../account/useSession'
 import { focusMainHeading, leaveToast } from '../components/focusMainHeading'
 import { useKeepClearOfToast } from '../components/useKeepClearOfToast'
 import { RevealImg } from '../loading/RevealImg'
@@ -67,6 +68,7 @@ import { WayBackControl } from './WayBackControl'
  */
 export function Player() {
   const player = usePlayer()
+  const { notice: sessionNotice, dismissNotice: dismissSessionNotice } = useSession()
   const { state, toggle, skipBack, skipForward, skipIntervals, previous, next } = player
   // The toast's action runs long after the render that made it, so it reads the player as it is.
   const latestPlayer = useRef(player)
@@ -153,6 +155,12 @@ export function Player() {
 
   // A book that starts again ends the message at once.
   if (book !== null && notice !== null) {
+    setNotice(null)
+  }
+
+  // Never two messages at once: the site's own, about the session, replaces this one
+  // (021 FR-036); the toast goes with `notice`, as it does for every other way out.
+  if (sessionNotice !== null && notice !== null) {
     setNotice(null)
   }
 
@@ -355,6 +363,9 @@ export function Player() {
     }
 
     focusPage.current = true
+    // The closing message replaces a session message that is still up (021 FR-036); both
+    // changes land in one render, so this one is not dropped by the rule above.
+    dismissSessionNotice()
     setNotice({ ...outcome, key: Date.now() })
     closingToast.current = true
     showClosingToast(outcome, {

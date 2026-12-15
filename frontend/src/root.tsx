@@ -13,6 +13,7 @@ import { breadcrumbsFor } from './catalogue/breadcrumbs'
 import { Breadcrumbs } from './components/Breadcrumbs'
 import { Ground } from './components/Ground'
 import { Notifications } from './components/Notifications'
+import { SiteMessage } from './components/SiteMessage'
 import { SiteFooter } from './components/SiteFooter'
 import { SiteHeader } from './components/SiteHeader'
 import { SavedBooksProvider } from './library/SavedBooksProvider'
@@ -208,6 +209,7 @@ function Shell({
 
               {/* Outside the three things the expanded player makes inert. */}
               <Notifications />
+              <SiteMessage />
             </PlayerProvider>
           </HistoryProvider>
         </NotesProvider>

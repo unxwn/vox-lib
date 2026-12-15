@@ -75,6 +75,16 @@ body:has(.player:not([data-expanded])) [data-sonner-toaster][data-y-position='bo
   min-width: 0;
 }
 
+.toast--session .toast__content {
+  flex-basis: 14rem;
+}
+
+/* The link and the × go to a second line together, at its end, where the row cannot
+   hold them beside the sentence. */
+.toast--session .toast__link {
+  margin-inline-start: auto;
+}
+
 .toast__title {
   margin: 0;
 }
