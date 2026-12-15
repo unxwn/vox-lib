@@ -72,16 +72,16 @@ test.describe('arriving', () => {
 
     await page.keyboard.press('Tab')
 
-    await expect(page.getByRole('radio', { name: 'Ідея чи пропозиція' })).toBeFocused()
+    await expect(page.getByRole('radio', { name: 'Ідея' })).toBeFocused()
     await expect(page.getByRole('group', { name: 'Про що ви пишете?' })).toBeVisible()
   })
 
   test('an idea is the kind chosen until the person chooses another', async ({ page }) => {
     await openDirect(page)
 
-    await expect(page.getByRole('radio', { name: 'Ідея чи пропозиція' })).toBeChecked()
-    await expect(page.getByRole('radio', { name: 'Хочу цю книжку' })).not.toBeChecked()
-    await expect(page.getByRole('radio', { name: 'Повідомити про помилку' })).not.toBeChecked()
+    await expect(page.getByRole('radio', { name: 'Ідея' })).toBeChecked()
+    await expect(page.getByRole('radio', { name: 'Побажання' })).not.toBeChecked()
+    await expect(page.getByRole('radio', { name: 'Скарга' })).not.toBeChecked()
   })
 
   test('the document is not offered to search engines and has no trail', async ({ page }) => {
@@ -146,12 +146,12 @@ test.describe('the kinds', () => {
   }) => {
     await openDirect(page)
 
-    const idea = page.getByRole('radio', { name: 'Ідея чи пропозиція' })
-    const book = page.getByRole('radio', { name: 'Хочу цю книжку' })
-    const bug = page.getByRole('radio', { name: 'Повідомити про помилку' })
+    const idea = page.getByRole('radio', { name: 'Ідея' })
+    const book = page.getByRole('radio', { name: 'Побажання' })
+    const bug = page.getByRole('radio', { name: 'Скарга' })
 
     await expect(page.getByLabel('Ваша ідея чи пропозиція')).toBeVisible()
-    await expect(page.getByLabel('Назва книжки')).toHaveCount(0)
+    await expect(page.getByLabel('Яку книжку ви хочете почути?')).toHaveCount(0)
 
     await page.getByLabel('Ваша ідея чи пропозиція').fill('Додайте таймер сну')
     await page.getByLabel('Адреса для відповіді (необов’язково)').fill('reader@example.com')
@@ -159,18 +159,18 @@ test.describe('the kinds', () => {
     await book.focus()
     await page.keyboard.press('Space')
     await expect(book).toBeFocused()
-    await expect(page.getByLabel('Назва книжки')).toBeVisible()
+    await expect(page.getByLabel('Яку книжку ви хочете почути?')).toBeVisible()
     await expect(page.getByLabel('Автор (необов’язково)')).toBeVisible()
     await expect(page.getByLabel('Коментар (необов’язково)')).toBeVisible()
     await expect(page.getByLabel('Ваша ідея чи пропозиція')).toHaveCount(0)
-    await page.getByLabel('Назва книжки').fill('Чорна рада')
+    await page.getByLabel('Яку книжку ви хочете почути?').fill('Чорна рада')
 
     await bug.focus()
     await page.keyboard.press('Space')
     await expect(bug).toBeFocused()
     await expect(page.getByLabel('Що сталося?')).toBeVisible()
     await expect(page.getByLabel('Сторінка, де це сталося (необов’язково)')).toBeVisible()
-    await expect(page.getByLabel('Назва книжки')).toHaveCount(0)
+    await expect(page.getByLabel('Яку книжку ви хочете почути?')).toHaveCount(0)
 
     // Back again: nothing typed was lost, and the reply address is common to all.
     await idea.focus()
@@ -182,7 +182,7 @@ test.describe('the kinds', () => {
 
     await book.focus()
     await page.keyboard.press('Space')
-    await expect(page.getByLabel('Назва книжки')).toHaveValue('Чорна рада')
+    await expect(page.getByLabel('Яку книжку ви хочете почути?')).toHaveValue('Чорна рада')
   })
 })
 
@@ -215,8 +215,8 @@ test.describe('sending', () => {
     const bodies = await acceptSends(page)
     await openDirect(page)
 
-    await page.getByRole('radio', { name: 'Хочу цю книжку' }).check()
-    await page.getByLabel('Назва книжки').fill('Чорна рада')
+    await page.getByRole('radio', { name: 'Побажання' }).check()
+    await page.getByLabel('Яку книжку ви хочете почути?').fill('Чорна рада')
     await page.getByLabel('Автор (необов’язково)').fill('Пантелеймон Куліш')
     await page.getByLabel('Адреса для відповіді (необов’язково)').fill('reader@example.com')
     await press(page, SEND)
@@ -224,9 +224,7 @@ test.describe('sending', () => {
     await expect(
       page.getByRole('heading', { level: 1, name: 'Дякуємо! Повідомлення надіслано' }),
     ).toBeFocused()
-    await expect(page.locator('main')).toContainText(
-      'Ми записали ваше прохання додати книжку „Чорна рада“.',
-    )
+    await expect(page.locator('main')).toContainText('Ми записали ваше побажання: „Чорна рада“.')
     await expect(page.locator('main')).toContainText(
       'Якщо знадобиться відповідь, ми напишемо на адресу reader@example.com.',
     )
@@ -248,10 +246,10 @@ test.describe('sending', () => {
     await openDirect(page)
 
     // Typed under another kind first, to prove it is not sent.
-    await page.getByRole('radio', { name: 'Хочу цю книжку' }).check()
-    await page.getByLabel('Назва книжки').fill('Лишнє')
+    await page.getByRole('radio', { name: 'Побажання' }).check()
+    await page.getByLabel('Яку книжку ви хочете почути?').fill('Лишнє')
 
-    await page.getByRole('radio', { name: 'Повідомити про помилку' }).check()
+    await page.getByRole('radio', { name: 'Скарга' }).check()
     await page.getByLabel('Що сталося?').fill('Звук пропав')
     await page.getByLabel('Сторінка, де це сталося (необов’язково)').fill('/books/x')
     await press(page, SEND)
@@ -269,15 +267,15 @@ test.describe('sending', () => {
     await acceptSends(page)
     await openDirect(page)
 
-    await page.getByRole('radio', { name: 'Хочу цю книжку' }).check()
-    await page.getByLabel('Назва книжки').fill('Чорна рада')
+    await page.getByRole('radio', { name: 'Побажання' }).check()
+    await page.getByLabel('Яку книжку ви хочете почути?').fill('Чорна рада')
     await press(page, SEND)
     await expect(page.getByRole('button', { name: 'Написати ще одне повідомлення' })).toBeVisible()
 
     await page.getByRole('button', { name: 'Написати ще одне повідомлення' }).click()
 
     await expect(page.getByRole('heading', { level: 1, name: HEADING })).toBeFocused()
-    await expect(page.getByRole('radio', { name: 'Ідея чи пропозиція' })).toBeChecked()
+    await expect(page.getByRole('radio', { name: 'Ідея' })).toBeChecked()
     await expect(page.getByLabel('Ваша ідея чи пропозиція')).toHaveValue('')
   })
 
@@ -353,12 +351,12 @@ test.describe('refusals', () => {
   test('the first failing field is the first in source order', async ({ page }) => {
     await openDirect(page)
 
-    await page.getByRole('radio', { name: 'Хочу цю книжку' }).check()
+    await page.getByRole('radio', { name: 'Побажання' }).check()
     await page.getByLabel('Адреса для відповіді (необов’язково)').fill('не адреса')
     await press(page, SEND)
 
-    await expect(page.getByLabel('Назва книжки')).toBeFocused()
-    await expect(page.getByLabel('Назва книжки')).toHaveAccessibleDescription(
+    await expect(page.getByLabel('Яку книжку ви хочете почути?')).toBeFocused()
+    await expect(page.getByLabel('Яку книжку ви хочете почути?')).toHaveAccessibleDescription(
       /Вкажіть назву книжки\./,
     )
     await expect(page.getByLabel('Адреса для відповіді (необов’язково)')).toHaveAttribute(
@@ -453,19 +451,22 @@ test.describe('width', () => {
 
     expect(await overflow(), 'editing').toBeLessThanOrEqual(0)
 
-    for (const kind of ['Хочу цю книжку', 'Повідомити про помилку', 'Ідея чи пропозиція']) {
+    for (const kind of ['Побажання', 'Скарга', 'Ідея']) {
       await page.getByRole('radio', { name: kind }).check()
       expect(await overflow(), kind).toBeLessThanOrEqual(0)
     }
 
     // Every error shown at once, with a long reply address that cannot wrap.
-    await page.getByRole('radio', { name: 'Хочу цю книжку' }).check()
+    await page.getByRole('radio', { name: 'Побажання' }).check()
     await page.getByLabel('Адреса для відповіді (необов’язково)').fill('x'.repeat(300))
     await press(page, SEND)
-    await expect(page.getByLabel('Назва книжки')).toHaveAttribute('aria-invalid', 'true')
+    await expect(page.getByLabel('Яку книжку ви хочете почути?')).toHaveAttribute(
+      'aria-invalid',
+      'true',
+    )
     expect(await overflow(), 'with every error shown').toBeLessThanOrEqual(0)
 
-    await page.getByLabel('Назва книжки').fill('Чорна рада')
+    await page.getByLabel('Яку книжку ви хочете почути?').fill('Чорна рада')
     await page.getByLabel('Адреса для відповіді (необов’язково)').fill('reader@example.com')
     await press(page, SEND)
     await expect(page.getByRole('heading', { level: 1, name: /Дякуємо/ })).toBeVisible()
@@ -509,5 +510,52 @@ test.describe('accessibility', () => {
     await press(page, SEND)
     await expect(page.getByRole('heading', { level: 1, name: /Дякуємо/ })).toBeVisible()
     await expectNoBlockingViolations(page, 'the confirmation, signed in')
+  })
+})
+
+test.describe('the kind chips (021 FR-029)', () => {
+  test('the arrow keys move the choice and the line under the chips follows it', async ({
+    page,
+  }) => {
+    await openDirect(page)
+
+    const description = page.locator('.feedback__description')
+
+    await expect(description).toHaveText('Як зробити бібліотеку кращою.')
+    await expect(
+      page.getByRole('group', { name: 'Про що ви пишете?' }),
+    ).toHaveAccessibleDescription('Як зробити бібліотеку кращою.')
+
+    await page.getByRole('radio', { name: 'Ідея' }).focus()
+    await page.keyboard.press('ArrowRight')
+
+    await expect(page.getByRole('radio', { name: 'Побажання' })).toBeChecked()
+    await expect(description).toHaveText('Книжка, яку ви хочете тут почути.')
+
+    await page.keyboard.press('ArrowRight')
+
+    await expect(page.getByRole('radio', { name: 'Скарга' })).toBeChecked()
+    await expect(description).toHaveText('Щось не працює або працює не так.')
+  })
+
+  test('at 360 the three chips share one row, and at 320 none is cut short', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 800 })
+    await openDirect(page)
+
+    const tops = await page
+      .locator('.feedback__option')
+      .evaluateAll((labels) => labels.map((label) => Math.round(label.getBoundingClientRect().top)))
+
+    expect(new Set(tops).size, 'one row at 360').toBe(1)
+
+    await page.setViewportSize({ width: 320, height: 800 })
+
+    const cut = await page
+      .locator('.feedback__option')
+      .evaluateAll(
+        (labels) => labels.filter((label) => label.scrollWidth > label.clientWidth).length,
+      )
+
+    expect(cut, 'chips cut short at 320').toBe(0)
   })
 })

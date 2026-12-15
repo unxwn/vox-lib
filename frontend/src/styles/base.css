@@ -308,7 +308,7 @@ a {
  * (019 FR-024). `scale` is the independent property, so a press never overwrites
  * a `transform` a component already uses.
  */
-:where(button, a, summary, label.chip, [role='tab']) {
+:where(button, a, summary, label.chip, label.feedback__option, [role='tab']) {
   transition-property: color, background-color, border-color, box-shadow, filter, scale;
   transition-duration: var(--duration-state);
   transition-timing-function: var(--ease-state);

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 import {
   EMPTY_DRAFT,
+  KINDS,
   LIMITS,
   check,
   readPrefill,
@@ -155,6 +156,19 @@ describe('toRequest', () => {
     assert.equal(toRequest(bug('x'), '').kind, 'bug')
     assert.equal(toRequest(book('Т'), '').kind, 'bookRequest')
     assert.equal(toRequest(idea('x'), '').kind, 'idea')
+  })
+})
+
+describe('KINDS', () => {
+  test('say Ідея, Побажання and Скарга, each with the line that explains it (021 FR-029)', () => {
+    assert.deepEqual(
+      KINDS.map(({ kind, label, description }) => [kind, label, description]),
+      [
+        ['idea', 'Ідея', 'Як зробити бібліотеку кращою.'],
+        ['book', 'Побажання', 'Книжка, яку ви хочете тут почути.'],
+        ['bug', 'Скарга', 'Щось не працює або працює не так.'],
+      ],
+    )
   })
 })
 

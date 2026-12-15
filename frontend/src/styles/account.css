@@ -343,6 +343,21 @@
   max-inline-size: var(--feedback-card);
 }
 
+/* The feedback card's three chips have to share one row at 360, which the phone
+   padding of the other cards leaves too little room for (contracts/ui.md section 12). */
+@media (max-width: 39.99em) {
+  .account-screen--wide .account-screen__card {
+    padding: var(--space-4);
+  }
+}
+
+/* The pending button is a grid so its label and its words share one cell; the
+   pill's own flex layout would put them side by side. */
+.account-primary.pending-button,
+.account-secondary.pending-button {
+  display: inline-grid;
+}
+
 @media (min-width: 40em) {
   .account-screen__card {
     padding: var(--space-6);

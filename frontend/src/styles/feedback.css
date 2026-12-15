@@ -30,16 +30,27 @@
   color: var(--text);
 }
 
-/* The whole row is the target and the native radio is laid over all of it,
-   unpainted, as the player's settings choices do: it keeps the keyboard, the
-   announcement «1 of 3» and the hit area, and the mark beside it draws the
-   state. A radio of the browser's own size would be 20px, below the minimum. */
+/* Three pills in a row, wrapping rather than truncating on a narrow screen. */
+.feedback__options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* The whole pill is the target and the native radio is laid over all of it,
+   unpainted, as the player's settings choices do: it keeps the arrow keys, the
+   announcement «1 of 3» and the hit area, and the label draws the state. */
 .feedback__option {
   position: relative;
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-2);
   min-height: var(--target-min);
+  padding-inline: var(--space-3);
+  box-sizing: border-box;
+  border: 1px solid var(--border-control);
+  border-radius: 1.5rem;
+  background-color: var(--surface-sunk);
   color: var(--text);
   cursor: pointer;
 }
@@ -54,34 +65,41 @@
   cursor: pointer;
 }
 
-.feedback__mark {
+/* The check is drawn only when chosen, so the choice is told by shape as well
+   as by colour; an unchosen pill takes no room for it. */
+.feedback__check {
+  display: none;
   flex: none;
-  inline-size: 1.25rem;
-  block-size: 1.25rem;
-  box-sizing: border-box;
-  border: 2px solid var(--border-control);
-  border-radius: 50%;
 }
 
-/* A ring with a dot in it, so the checked option is told by shape and not by
-   colour alone. */
-.feedback__radio:checked + .feedback__mark {
+.feedback__option:has(:checked) {
   background-color: var(--action);
   border-color: var(--action);
-  box-shadow: inset 0 0 0 3px var(--surface);
+  color: var(--on-action);
+  padding-inline-start: var(--space-2);
 }
 
-/* The radio has no paint of its own, so its focus ring goes on the mark. */
-.feedback__radio:focus-visible + .feedback__mark {
+.feedback__option:has(:checked) .feedback__check {
+  display: block;
+}
+
+/* The radio has no paint of its own, so its focus ring goes on the pill. */
+.feedback__option:has(:focus-visible) {
   outline: var(--focus-width) solid var(--focus);
   outline-offset: var(--focus-offset);
 }
 
+.feedback__description {
+  margin: var(--space-2) 0 0;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
 @media (forced-colors: active) {
-  /* Fills and shadows are dropped here, so the checked option is a thick edge
-     in the system's highlight. */
-  .feedback__radio:checked + .feedback__mark {
-    border: 6px solid Highlight;
+  .feedback__option:has(:checked) {
+    background-color: Highlight;
+    border-color: Highlight;
+    color: HighlightText;
   }
 }
 

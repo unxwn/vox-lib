@@ -357,11 +357,11 @@ again), never through the form in a loop, and the API is restarted before a full
 
 **Goal**: FR-029 to FR-033. **Independent test**: the updated `feedback` specs.
 
-- [ ] T043 [US5] Update `frontend/tests/unit/feedbackDraft.test.ts` for `KINDS` labels «Ідея»,
+- [x] T043 [US5] Update `frontend/tests/unit/feedbackDraft.test.ts` for `KINDS` labels «Ідея»,
   «Побажання», «Скарга» and their `description`s (fails first), then change `KINDS` in
   `frontend/src/feedback/draft.ts` (data-model's table). `WIRE_KIND`, URL tokens, fields and limits
   unchanged
-- [ ] T044 [US5] Feedback form (contracts/ui.md §12, R11) in `frontend/src/routes/feedback.tsx` and
+- [x] T044 [US5] Feedback form (contracts/ui.md §12, R11) in `frontend/src/routes/feedback.tsx` and
   `frontend/src/styles/feedback.css`: the card at `--feedback-card` (an `AccountScreen` variant or a
   `.feedback-screen` with the same rules), the intro of §12; the fieldset «Про що ви пишете?» with
   `aria-describedby` the description line; each `label.feedback__option` a pill over its native
@@ -372,12 +372,12 @@ again), never through the form in a loop, and the API is restarted before a full
   full width below 40em. In `frontend/src/styles/base.css` add `label.feedback__option` to 019's
   `:where(button, a, summary, label.chip, [role='tab'])` list (R16), nothing else. Screens:
   `Feedback021`, `PhoneFeedback021`
-- [ ] T045 [US5] Sent state (FR-032) in `feedback.tsx`: `Outcome` mark `success`, `h1` «Дякуємо!
+- [x] T045 [US5] Sent state (FR-032) in `feedback.tsx`: `Outcome` mark `success`, `h1` «Дякуємо!
   Повідомлення надіслано» focused, the kind's sentence («Ми отримали вашу ідею.», «Ми записали ваше
   побажання: „<назва>“.», «Ми отримали вашу скаргу й розберемося.»), today's reply sentence, primary
   «Написати ще одне повідомлення», secondary «Повернутися до каталогу», inside the existing
   `StatusRegion` as today. Screen: `PhoneFeedbackSent021`
-- [ ] T046 [US5] Update `feedback.spec.ts` and `feedback-entry.spec.ts` (labels, sentences); add:
+- [x] T046 [US5] Update `feedback.spec.ts` and `feedback-entry.spec.ts` (labels, sentences); add:
   arrow keys move the choice and the description changes; at 360 the three chips share one top and
   at 320 they wrap without truncation (compare `scrollWidth` and `clientWidth` of each label);
   `?kind=book&title=…` still opens «Побажання» with the title filled. Run the three feedback specs
