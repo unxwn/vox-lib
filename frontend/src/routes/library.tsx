@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, useLocation, useNavigationType } from 'react-router'
+import { Link } from 'react-router'
 import { useSession } from '../account/useSession'
 import type { ListeningPositionEntry } from '../api/listening'
 import { readListeningPositions, readSavedBooks, type SavedBook } from '../api/library'
@@ -7,6 +7,7 @@ import { SITE_NAME } from '../brand'
 import { BookList } from '../components/BookList'
 import { ErrorState } from '../components/ErrorState'
 import { ContinueListening } from '../library/ContinueListening'
+import { LibraryFrame } from '../library/LibraryFrame'
 import { SectionSkeleton } from '../loading/Skeleton'
 import { useWaiting } from '../loading/useWaiting'
 import '../styles/catalogue.css'
@@ -37,8 +38,6 @@ type Lists =
  */
 export default function LibraryRoute() {
   const { session } = useSession()
-  const navigationType = useNavigationType()
-  const location = useLocation()
   const headingRef = useRef<HTMLHeadingElement>(null)
   // The address whose two lists have answered. Kept as the address, not as a flag, so a
   // different person signing in is never taken for the one whose lists these were.
@@ -52,21 +51,8 @@ export default function LibraryRoute() {
     { announce: 'Завантажуємо вашу бібліотеку…' },
   )
 
-  // Only on PUSH, a link followed inside the application, as the catalogue and
-  // the book page do. A first load, back and forward have not moved anything,
-  // and the lists arriving later never move focus.
-  useEffect(() => {
-    if (navigationType === 'PUSH') {
-      headingRef.current?.focus()
-    }
-  }, [navigationType, location.key])
-
   return (
-    <div className="catalogue catalogue--cards library">
-      <h1 ref={headingRef} tabIndex={-1} className="catalogue__heading">
-        Моя бібліотека
-      </h1>
-
+    <LibraryFrame headingRef={headingRef}>
       {view === 'waiting' && (
         <>
           <SectionSkeleton count={4} />
@@ -87,7 +73,7 @@ export default function LibraryRoute() {
           onRetried={() => headingRef.current?.focus()}
         />
       )}
-    </div>
+    </LibraryFrame>
   )
 }
 

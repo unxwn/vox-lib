@@ -34,6 +34,9 @@ export default [
   // The personal library (008) is the same kind of page: one person's own
   // books, not prerendered, served by the single-page fallback.
   route('library', 'routes/library.tsx'),
+  // 021: the library's two other views, the history and the notes across books.
+  route('library/history', 'routes/library-history.tsx'),
+  route('library/notes', 'routes/library-notes.tsx'),
   // The feedback form (007) is the same kind of page: a task rather than a
   // place, not prerendered and absent from the sitemap, served by the
   // single-page fallback.

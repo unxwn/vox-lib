@@ -196,7 +196,7 @@ again), never through the form in a loop, and the API is restarted before a full
 **Goal**: «Моя бібліотека» has three views (FR-025 to FR-028). **Independent test**:
 `library-views.spec.ts`.
 
-- [ ] T024 [US2] Write `frontend/tests/a11y/library-views.spec.ts` (fails first), signed in through
+- [x] T024 [US2] Write `frontend/tests/a11y/library-views.spec.ts` (fails first), signed in through
   `session-fixture.ts`, with history and notes seeded by the API (record events and create notes on
   two books through the same calls `listening-history.spec.ts` and `notes.spec.ts` use): the nav
   «Розділи бібліотеки» with «Книжки», «Історія», «Нотатки» and the current one `aria-current="page"`;
@@ -211,17 +211,17 @@ again), never through the form in a loop, and the API is restarted before a full
   sideways scroll at 320; and, with both reads routed to a two-page answer (the first with `next`
   or `hasMore: true`), «Показати ще» appends the second page and focuses its first new entry, and is
   gone when nothing is left
-- [ ] T025 [US2] Routes in `frontend/src/routes.ts`: `route('library/history',
+- [x] T025 [US2] Routes in `frontend/src/routes.ts`: `route('library/history',
   'routes/library-history.tsx')` and `route('library/notes', 'routes/library-notes.tsx')` beside
   `library` (not prerendered: leave `frontend/scripts/catalogue-paths.mjs` alone). Trails in
   `frontend/src/catalogue/breadcrumbs.ts`: «Головна › Моя бібліотека › Історія» and «… › Нотатки»
-- [ ] T026 [US2] `LibraryNav` in `frontend/src/library/LibraryNav.tsx` and CSS in `catalogue.css`
+- [x] T026 [US2] `LibraryNav` in `frontend/src/library/LibraryNav.tsx` and CSS in `catalogue.css`
   (contracts/ui.md §11): a `nav` «Розділи бібліотеки» of three `NavLink`s (`end` on `/library`)
   with `LibraryIcon`, `HistoryIcon`, `NoteIcon`; the segmented look (`--surface-sunk` track, the
   current one `--surface-raised` with `--heading` text, a `Highlight` outline under forced
   colours); render it under the `h1` in `frontend/src/routes/library.tsx`. Screens: `Panel021`,
   `LibraryNotes021`, `PhoneLibraryHistory021`
-- [ ] T027 [US2] History view: `frontend/src/history/AllHistory.tsx` and
+- [x] T027 [US2] History view: `frontend/src/history/AllHistory.tsx` and
   `frontend/src/routes/library-history.tsx` (R10, contracts/ui.md §11): the shared `h1` «Моя
   бібліотека» with the library's focus-on-arrival, `LibraryNav`, then the list read by
   `readAllHistory`; `groupByDay` and `entryParts`/`whenLine` from `history/text.ts` with each
@@ -234,7 +234,7 @@ again), never through the form in a loop, and the API is restarted before a full
   020 `PendingButton` («Завантажуємо…») that appends and focuses the first new entry. Empty,
   signed-out and failed states through `StatePanel` with the words of contracts/ui.md §11. A
   `signedOut` read calls `refresh()`. Screens: `Panel021`, `PhoneLibraryHistory021`, `States021`
-- [ ] T028 [US2] Notes view: `frontend/src/notes/AllNotes.tsx` and
+- [x] T028 [US2] Notes view: `frontend/src/notes/AllNotes.tsx` and
   `frontend/src/routes/library-notes.tsx` (R10, contracts/ui.md §11): a `section` per book
   (`aria-labelledby` its `h2`), the `h2` a link to `/books/<slug>#notes` holding the title only,
   the `.count` badge `aria-hidden` and a visually hidden «, нотаток: N» outside the link (never an
@@ -243,7 +243,7 @@ again), never through the form in a loop, and the API is restarted before a full
   skeleton, pending «Показати ще» (20 more books) and states as T027. In
   `frontend/src/notes/BookNotes.tsx` give the section `id="notes"` and `tabIndex={-1}`. Screen:
   `LibraryNotes021`
-- [ ] T029 [US2] Document titles and `meta` for both routes (contracts/ui.md §11, read `loaderData`
+- [x] T029 [US2] Document titles and `meta` for both routes (contracts/ui.md §11, read `loaderData`
   never `data` per the gotcha), then run `library-views.spec.ts` and `library.spec.ts` until green
 
 ## Phase 5: User Story 1, the avatar opens the person's own corner (Priority: P1)

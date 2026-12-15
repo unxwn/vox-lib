@@ -8,10 +8,7 @@ describe('checkAddress', () => {
   })
 
   test('an address with nothing after the at sign is refused with its reason', () => {
-    assert.equal(
-      checkAddress('a@'),
-      'Перевірте адресу: вона має виглядати як name@example.com.',
-    )
+    assert.equal(checkAddress('a@'), 'Перевірте адресу: вона має виглядати як name@example.com.')
   })
 
   test('the plain rule of the feedback form accepts what it accepts', () => {

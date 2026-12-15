@@ -144,11 +144,14 @@ test.describe('a person with nothing yet', () => {
       const alert = page.getByRole('alert')
 
       await expect(alert).toContainText('Не вдалося завантажити вашу бібліотеку.')
-      await expect(page.getByRole('heading', { level: 2 })).toHaveCount(0)
+      await expect(
+        page.getByRole('heading', { level: 2, name: 'Не вдалося завантажити вашу бібліотеку.' }),
+      ).toBeVisible()
+      await expect(page.locator('.library__heading')).toHaveCount(0)
       await expectClean(page, `on the library when ${failing} fails`)
 
       await page.unroute(address)
-      await alert.getByRole('button', { name: 'Спробувати ще раз' }).click()
+      await page.getByRole('button', { name: 'Спробувати ще раз' }).click()
 
       await expect(page.getByRole('heading', { level: 2 })).toHaveText([STARTED, SAVED])
       await expect(page.getByRole('alert')).toHaveCount(0)
