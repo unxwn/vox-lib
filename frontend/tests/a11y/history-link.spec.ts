@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type BrowserContext, type Locator, type Page } from '@playwright/test'
 import { BOOK, uncheckedContrast } from './pages'
 import { signIn } from './session-fixture'
-import { collapsePlayer, expandPlayer, waitForHydration } from './support'
+import { collapsePlayer, expandPlayer, waitForHydration, collapseButton } from './support'
 
 /**
  * 016 US3: a history entry leads to its chapter on the book page. The entry is
@@ -303,9 +303,7 @@ test.describe('a history entry leads to its chapter', () => {
     const other = await opened
 
     expect(other.url()).toMatch(/#chapter-3$/)
-    await expect(
-      player(page).getByRole('button', { name: 'Розгорнути програвач', exact: true }),
-    ).toHaveAttribute('aria-expanded', 'true')
+    await expect(collapseButton(page)).toBeVisible()
     await other.close()
   })
 
@@ -499,6 +497,11 @@ test.describe('a history entry leads to its chapter', () => {
         ).toEqual([])
       }
 
+      // The panel scrolls by itself (018): a day's heading half scrolled out of it cannot be
+      // measured by axe (elmPartiallyObscured), so it is measured from the top of the list.
+      await page
+        .locator('[role="tabpanel"]:not([hidden])')
+        .evaluate((panel) => panel.scrollTo({ top: 0 }))
       await checked()
       await link.click()
       await expectArrived(page)

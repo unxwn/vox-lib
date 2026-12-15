@@ -1,8 +1,8 @@
 import { useId, useRef, useState, type KeyboardEvent } from 'react'
 import { MinusIcon, MoonIcon, PlusIcon } from '../components/icons'
 import { readCustomMinutes, writeCustomMinutes } from './customSleepMinutes'
-import { DockItem } from './DockItem'
-import { ChoiceChip, PlayerSheet } from './PlayerSheet'
+import { DockSlot } from './DockItem'
+import { ChoiceChip, openedByOf, PlayerSheet, type SheetOpening } from './PlayerSheet'
 import {
   CUSTOM_STEP,
   DEFAULT_CUSTOM_MINUTES,
@@ -15,6 +15,7 @@ import {
   presetsWith,
 } from './sleepTimer'
 import { elapsedInWords } from './timeInWords'
+import { ANNOUNCEMENTS } from './PlayerProvider'
 import { usePlayer, useSleepTimer } from './usePlayer'
 
 /**
@@ -47,7 +48,8 @@ import { usePlayer, useSleepTimer } from './usePlayer'
  */
 export function SleepTimerControl() {
   const { choice, face, name } = useSleepTimer()
-  const [open, setOpen] = useState(false)
+  const { setSleepTimer, announce } = usePlayer()
+  const [opening, setOpening] = useState<SheetOpening | null>(null)
   const opener = useRef<HTMLButtonElement>(null)
 
   const running = choice !== 'off'
@@ -57,7 +59,7 @@ export function SleepTimerControl() {
 
   return (
     <>
-      <DockItem
+      <DockSlot
         buttonRef={opener}
         icon={<MoonIcon size={22} className="dock-item__icon" />}
         word={
@@ -71,11 +73,24 @@ export function SleepTimerControl() {
         name={name}
         on={running}
         opens
-        expanded={open}
-        onClick={() => setOpen(true)}
+        expanded={opening !== null}
+        onClick={(event) => setOpening(openedByOf(event))}
+        reset={
+          running
+            ? {
+                name: 'Вимкнути таймер сну',
+                onReset: () => {
+                  setSleepTimer('off')
+                  announce(ANNOUNCEMENTS.sleepTimerOff)
+                },
+              }
+            : undefined
+        }
       />
 
-      {open && <TimerSheet opener={opener} onClose={() => setOpen(false)} />}
+      {opening !== null && (
+        <TimerSheet opener={opener} openedBy={opening} onClose={() => setOpening(null)} />
+      )}
     </>
   )
 }
@@ -86,9 +101,11 @@ const RANGE_NOTE = 'Від 1 хвилини до 8 годин.'
 
 function TimerSheet({
   opener,
+  openedBy,
   onClose,
 }: {
   opener: React.RefObject<HTMLElement | null>
+  openedBy: SheetOpening
   onClose: () => void
 }) {
   const { state, setSleepTimer, extendSleepTimer } = usePlayer()
@@ -127,7 +144,13 @@ function TimerSheet({
   }
 
   return (
-    <PlayerSheet title="Таймер сну" opener={opener} onClose={onClose} initialFocus={initialFocus}>
+    <PlayerSheet
+      title="Таймер сну"
+      opener={opener}
+      onClose={onClose}
+      initialFocus={initialFocus}
+      openedBy={openedBy}
+    >
       {running && (
         <div className="sheet__status">
           <div>
@@ -239,8 +262,13 @@ function TimerSheet({
 /**
  * «Свій час» (014 FR-002, research R2): an APG spinbutton between «−» and «+»,
  * and «Запустити». Digits only, read as minutes; the arrows and the buttons
- * move to the next multiple of 5. Not live: the field's own value text and
- * description are read when it has focus.
+ * move to the next multiple of 5. Not live: the field's own value text, which
+ * says the value in words, is read when it has focus.
+ *
+ * The box is one label around the digits and «хв», both centred in it as a
+ * unit (018 FR-028, research R13), so a press anywhere in the box focuses the
+ * field. Under it, only while the value is out of range, the reason, which is
+ * then the field's description (FR-029); a value that is fine has no line.
  */
 function CustomRow({ initial, onStart }: { initial: number; onStart: (minutes: number) => void }) {
   const legendId = useId()
@@ -316,7 +344,7 @@ function CustomRow({ initial, onStart }: { initial: number; onStart: (minutes: n
           <MinusIcon size={20} className="player__icon" />
         </button>
 
-        <div className="timer-custom__field">
+        <label className="timer-custom__field">
           <input
             ref={field}
             type="text"
@@ -324,9 +352,10 @@ function CustomRow({ initial, onStart }: { initial: number; onStart: (minutes: n
             autoComplete="off"
             role="spinbutton"
             className="timer-custom__input"
+            size={Math.max(2, text.length)}
             value={text}
             aria-labelledby={legendId}
-            aria-describedby={readoutId}
+            aria-describedby={parsed.ok ? undefined : readoutId}
             aria-valuemin={MIN_MINUTES}
             aria-valuemax={MAX_MINUTES}
             aria-valuenow={parsed.ok ? parsed.minutes : undefined}
@@ -338,7 +367,7 @@ function CustomRow({ initial, onStart }: { initial: number; onStart: (minutes: n
           <span className="timer-custom__unit" aria-hidden="true">
             хв
           </span>
-        </div>
+        </label>
 
         <button
           type="button"
@@ -358,16 +387,11 @@ function CustomRow({ initial, onStart }: { initial: number; onStart: (minutes: n
           Запустити
         </button>
       </div>
-      <p
-        id={readoutId}
-        className={
-          parsed.ok
-            ? 'timer-custom__readout'
-            : 'timer-custom__readout timer-custom__readout--invalid'
-        }
-      >
-        {parsed.ok ? durationLabel(parsed.minutes) : RANGE_NOTE}
-      </p>
+      {!parsed.ok && (
+        <p id={readoutId} className="timer-custom__readout">
+          {RANGE_NOTE}
+        </p>
+      )}
     </fieldset>
   )
 }

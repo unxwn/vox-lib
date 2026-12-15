@@ -4,7 +4,7 @@ import { elapsedInWords, positionInWords } from '../../src/player/timeInWords'
 import { BOOK } from './pages'
 import { signIn } from './session-fixture'
 import { clearSingleChapterBook, seedSingleChapterBook } from './single-chapter-fixture'
-import { waitForHydration } from './support'
+import { waitForHydration, expandPlayer, collapsePlayer } from './support'
 
 /**
  * 013: choosing a note's moment (US1 to US3). The moment is a button in the
@@ -87,11 +87,7 @@ async function listenAndExpand(page: Page, chapter: string) {
     .click()
   await expect.poll(() => paused(page), { timeout: 10_000 }).toBe(false)
 
-  const toggle = player(page).getByRole('button', { name: 'Розгорнути програвач' })
-
-  if ((await toggle.getAttribute('aria-expanded')) !== 'true') {
-    await toggle.click()
-  }
+  await expandPlayer(page)
 
   await expect(dockNote(page)).toBeVisible()
 }
@@ -111,16 +107,26 @@ async function playFrom(page: Page, at: number) {
 }
 
 /** Chapter 2 at about 1:40, the note sheet open and the book paused behind it. */
+/**
+ * Presses a control that opens a sheet with the keyboard, which is the path that
+ * puts focus on the sheet's first control; a click leaves it on the title (018
+ * FR-025), and the specs here are about what the sheet does from there.
+ */
+async function pressWithKey(page: Page, control: Locator) {
+  await control.focus()
+  await page.keyboard.press('Enter')
+}
+
 async function openSheet(page: Page) {
   await listenAndExpand(page, SECOND_CHAPTER)
   await playFrom(page, 100)
-  await dockNote(page).click()
+  await pressWithKey(page, dockNote(page))
   await expect(composer(page)).toBeVisible()
   await expect.poll(() => paused(page)).toBe(true)
 }
 
 async function openEditor(page: Page) {
-  await momentButton(page).click()
+  await pressWithKey(page, momentButton(page))
   await expect(editor(page)).toBeVisible()
 }
 
@@ -207,7 +213,9 @@ test.describe('the moment editor in the note sheet', () => {
 
     const at = await sheetMoment(page)
 
-    await button.click()
+    // By the keyboard: a click leaves focus on the editor's title (018 FR-025).
+    await button.focus()
+    await page.keyboard.press('Enter')
 
     await expect(editor(page)).toBeVisible()
     await expect(button).toHaveAttribute('aria-expanded', 'true')
@@ -598,7 +606,7 @@ test.describe('moving a note to another chapter', () => {
     await expect(panel.locator('.note__text')).toHaveText([moved, stays])
     await expect(panel.locator('.note__where').first()).toHaveText('Вступ')
 
-    await player(page).getByRole('button', { name: 'Розгорнути програвач' }).click()
+    await collapsePlayer(page)
 
     const section = page.getByRole('region', { name: 'Мої нотатки' })
 
@@ -696,7 +704,7 @@ test.describe('changing the moment of a saved note', () => {
       'Змінити момент: 0:50 Частина 1, розділ 1',
     )
 
-    await section.getByRole('button', { name: /^Змінити момент:/ }).click()
+    await pressWithKey(page, section.getByRole('button', { name: /^Змінити момент:/ }))
     await editor(page).getByRole('textbox', { name: 'Час у розділі' }).fill('5:00')
     await page.keyboard.press('Enter')
     await editor(page).getByRole('button', { name: 'Готово' }).click()
@@ -727,7 +735,7 @@ test.describe('changing the moment of a saved note', () => {
 
     await editButton(section, '3:20').click()
     await section.getByRole('textbox', { name: 'Текст нотатки' }).fill('Нове слово і новий момент')
-    await section.getByRole('button', { name: /^Змінити момент:/ }).click()
+    await pressWithKey(page, section.getByRole('button', { name: /^Змінити момент:/ }))
     await editor(page).getByRole('button', { name: '−15 с' }).click()
     await editor(page).getByRole('button', { name: 'Готово' }).click()
     await section.getByRole('button', { name: 'Зберегти', exact: true }).click()
@@ -748,7 +756,7 @@ test.describe('changing the moment of a saved note', () => {
     const section = bookNotes(page)
 
     await editButton(section, '0:50').click()
-    await section.getByRole('button', { name: /^Змінити момент:/ }).click()
+    await pressWithKey(page, section.getByRole('button', { name: /^Змінити момент:/ }))
     await editor(page).getByRole('button', { name: '+15 с' }).click()
     await editor(page).getByRole('button', { name: 'Готово' }).click()
     await section.getByRole('button', { name: 'Скасувати' }).click()
@@ -772,7 +780,7 @@ test.describe('changing the moment of a saved note', () => {
     const panel = player(page).getByRole('tabpanel')
 
     await editButton(panel, '0:50').click()
-    await panel.getByRole('button', { name: /^Змінити момент:/ }).click()
+    await pressWithKey(page, panel.getByRole('button', { name: /^Змінити момент:/ }))
     await editor(page).getByRole('button', { name: '+5 с' }).click()
     await editor(page).getByRole('button', { name: 'Готово' }).click()
     await panel.getByRole('button', { name: 'Зберегти', exact: true }).click()
@@ -849,7 +857,7 @@ test.describe('changing the moment of a saved note', () => {
       const section = bookNotes(page)
 
       await editButton(section, '0:50').click()
-      await section.getByRole('button', { name: /^Змінити момент:/ }).click()
+      await pressWithKey(page, section.getByRole('button', { name: /^Змінити момент:/ }))
 
       await editor(page).getByRole('button', { name: 'Прослухати' }).click()
       await expect.poll(() => paused(page)).toBe(true)
@@ -893,7 +901,7 @@ test.describe('changing the moment of a saved note', () => {
       const section = bookNotes(page)
 
       await editButton(section, '0:30').click()
-      await section.getByRole('button', { name: /^Змінити момент:/ }).click()
+      await pressWithKey(page, section.getByRole('button', { name: /^Змінити момент:/ }))
 
       const chapter = editor(page).getByRole('combobox', { name: 'Розділ' })
 

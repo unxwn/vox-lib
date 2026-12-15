@@ -13,6 +13,7 @@ import {
   remainingText,
   RESTORED,
 } from './messages'
+import { openedByOf, type SheetOpening } from '../player/PlayerSheet'
 import { MomentButton } from './MomentButton'
 import { MomentEditor, type Moment } from './MomentEditor'
 import { dropDraft, keepDraft, type NoteDraft } from './noteDraft'
@@ -118,7 +119,7 @@ function NoteItem({
   })
   // The moment editor opened from this edit, and the chapters it offers: the
   // book's, replaced when a save finds one has gone.
-  const [choosing, setChoosing] = useState(false)
+  const [choosing, setChoosing] = useState<SheetOpening | null>(null)
   const [chapters, setChapters] = useState<readonly Chapter[]>(book.chapters)
   const momentButton = useRef<HTMLButtonElement>(null)
   const [problem, setProblem] = useState('')
@@ -157,7 +158,7 @@ function NoteItem({
     setMoment({ chapterPosition: note.chapterPosition, offsetSeconds: note.offsetSeconds })
     setProblem('')
     setRestoredLine('')
-    setChoosing(false)
+    setChoosing(null)
     setMode('editing')
   }
 
@@ -213,7 +214,7 @@ function NoteItem({
     setProblem('')
     setRestoredLine('')
     setEnded(0)
-    setChoosing(false)
+    setChoosing(null)
     // After the controls are back.
     queueMicrotask(() => control.current?.focus())
   }
@@ -368,8 +369,8 @@ function NoteItem({
               chapters={chapters}
               chapterPosition={moment.chapterPosition}
               offsetSeconds={moment.offsetSeconds}
-              expanded={choosing}
-              onPress={() => setChoosing(true)}
+              expanded={choosing !== null}
+              onPress={(event) => setChoosing(openedByOf(event))}
               buttonRef={momentButton}
             />
           </div>
@@ -419,17 +420,18 @@ function NoteItem({
             </button>
           </div>
 
-          {choosing && (
+          {choosing !== null && (
             <MomentEditor
               book={book}
               chapters={chapters}
               initial={moment}
               opener={momentButton}
+              openedBy={choosing}
               onDone={(next) => {
                 setMoment(next)
-                setChoosing(false)
+                setChoosing(null)
               }}
-              onCancel={() => setChoosing(false)}
+              onCancel={() => setChoosing(null)}
             />
           )}
         </div>

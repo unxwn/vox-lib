@@ -4,6 +4,7 @@ import { NoteIcon } from '../components/icons'
 import { HistoryTab } from '../history/HistoryTab'
 import { HISTORY_TEXT } from '../history/messages'
 import { PlayerChapterList } from '../player/PlayerChapterList'
+import { openedByOf } from '../player/PlayerSheet'
 import { clockTime } from '../player/timeInWords'
 import { useProgress } from '../player/usePlayer'
 import { NOTE_PROBLEMS } from './messages'
@@ -225,7 +226,7 @@ function NotesTab({ book }: { book: BookDetail }) {
               ref={add}
               type="button"
               className="sheet__button sheet__button--primary"
-              onClick={() => compose(add)}
+              onClick={(event) => compose(add, undefined, openedByOf(event))}
             >
               Записати нотатку
             </button>
@@ -235,7 +236,12 @@ function NotesTab({ book }: { book: BookDetail }) {
       ) : (
         <>
           <div className="notes-add">
-            <button ref={add} type="button" className="sheet__button" onClick={() => compose(add)}>
+            <button
+              ref={add}
+              type="button"
+              className="sheet__button"
+              onClick={(event) => compose(add, undefined, openedByOf(event))}
+            >
               <NoteIcon size={18} />
               Записати нотатку
             </button>

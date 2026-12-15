@@ -193,7 +193,7 @@ function tokenHeight(page: Page) {
  * when `sheetOpen` is set; the closed states measure the same text, and every
  * item in the sheet is still measured, with no exemption of its own.
  */
-async function contrastInRegion(page: Page, sheetOpen = false) {
+async function contrastInRegion(page: Page, sheetOpen = false, expanded = false) {
   const { violations, incomplete } = await new AxeBuilder({ page })
     .include(REGION)
     .withRules(['color-contrast'])
@@ -221,6 +221,18 @@ async function contrastInRegion(page: Page, sheetOpen = false) {
         nodes.map((node) => String(node.target[0])),
       )
     : nodes.map(() => false)
+  // The stage is on a scrim over the backdrop, which axe cannot read (018 R7): it is the one
+  // place in the region excused, and only while the view is open. player-contrast.spec.ts
+  // measures it on the rendered pixels. Everything else in the region still has to be computed.
+  const inStage = expanded
+    ? await page.evaluate(
+        (targets) =>
+          targets.map(
+            (target) => document.querySelector(target)?.closest('.player__stage') != null,
+          ),
+        nodes.map((node) => String(node.target[0])),
+      )
+    : nodes.map(() => false)
   const inSvg = (node: (typeof nodes)[number]) =>
     String(node.target.at(-1)).includes('.skip-icon__number') &&
     node.any.some((check) => ['imgNode', 'bgOverlap'].includes(check.data?.messageKey))
@@ -230,6 +242,7 @@ async function contrastInRegion(page: Page, sheetOpen = false) {
     incomplete: nodes
       .filter(
         (node, index) =>
+          !inStage[index] &&
           !inSvg(node) &&
           !(
             coveredBySheet[index] &&
@@ -305,8 +318,23 @@ test.describe('the player region', () => {
       const small = await page.evaluate(
         ({ region, selector, minimum }) =>
           [...document.querySelector(region)!.querySelectorAll(selector)]
-            .map((element) => ({ element, box: element.getBoundingClientRect() }))
-            .filter(({ box }) => box.width < minimum || box.height < minimum)
+            // «Свій час»'s field is sized to its digits and sits in a label that is
+            // the whole bordered box: a press anywhere in the box focuses it, so the
+            // box is the target (018 R13).
+            .map((element) => ({
+              element,
+              box: (element.closest('.timer-custom__field') ?? element).getBoundingClientRect(),
+            }))
+            // Not drawn: the bar's controls while the view is open (018 FR-001).
+            .filter(({ box }) => box.width > 0 || box.height > 0)
+            // The dock's reset badges are the one exception (018 FR-019): 24 by
+            // 24, WCAG 2.5.8's minimum, over an item that keeps its own 44 by
+            // 44 rectangle; player-reset.spec.ts measures that.
+            .filter(({ element, box }) => {
+              const floor = element.classList.contains('dock-reset') ? 24 : minimum
+
+              return box.width < floor || box.height < floor
+            })
             .map(
               ({ element, box }) =>
                 `${element.tagName.toLowerCase()} "${element.getAttribute('aria-label') ?? element.textContent}" ` +
@@ -324,7 +352,7 @@ test.describe('the player region', () => {
       // Zero incompletes as well as zero violations: a translucent bar over the
       // decorated ground would turn every result here into an incomplete, and a
       // count of violations alone would stay green while checking nothing.
-      expect(await contrastInRegion(page, timer === 'sheet')).toEqual({
+      expect(await contrastInRegion(page, timer === 'sheet', expanded)).toEqual({
         violations: [],
         incomplete: [],
         skipNumbers: [],
@@ -358,7 +386,8 @@ test.describe('the player region', () => {
         const button = buttons.nth(index)
         const icon = button.locator('svg')
 
-        if ((await icon.count()) === 0) {
+        // Not drawn: the bar's own while the view is open (018 FR-001).
+        if ((await icon.count()) === 0 || !(await button.isVisible())) {
           continue
         }
 
@@ -399,7 +428,7 @@ test.describe('the player region', () => {
 
       // Contrast is proved where axe and the browser agree on the colours.
       await page.emulateMedia({ forcedColors: 'none', contrast: 'more' })
-      expect(await contrastInRegion(page, timer === 'sheet')).toEqual({
+      expect(await contrastInRegion(page, timer === 'sheet', expanded)).toEqual({
         violations: [],
         incomplete: [],
         skipNumbers: [],
@@ -449,14 +478,16 @@ test.describe('the player region', () => {
     })
   }
 
-  // SC-001, as 015 clarification 1 amends it: the dock is equal items with
-  // whole words at every width the site is designed for, whatever its items
-  // say, in one row from 40em and in rows of three below it. Measured with the
-  // timer's longest word and again with the book saved, whose «Збережено» is
-  // the widest word the row ever holds.
-  for (const width of [320, 390, 768, 1024, 1440]) {
+  // SC-001, as 015 clarification 1 and 018 R6 amend it: the dock is equal items
+  // with whole words at every width the site is designed for, whatever its items
+  // say, in one row where the controls' column has the 31.25rem six whole words
+  // need and in rows of three where it has not: on a phone, and in the
+  // three-column view at 1280, where the column is about 400px. Measured with
+  // the timer's longest word and again with the book saved, whose «Збережено»
+  // is the widest word the row ever holds.
+  for (const width of [320, 390, 600, 768, 1024, 1280, 1440]) {
     for (const saved of [false, true]) {
-      test(`keeps the dock to equal items with whole words, one row from 40em and rows of three on phones and in the narrow two-column view, at ${width} pixels${saved ? ' with the book saved' : ''}`, async ({
+      test(`keeps the dock to equal items with whole words, one row where the column has room and rows of three where it has not, at ${width} pixels${saved ? ' with the book saved' : ''}`, async ({
         page,
       }) => {
         await page.setViewportSize({ width, height: 900 })
@@ -513,9 +544,9 @@ test.describe('the player region', () => {
 
         expect(dock.count).toBe(6)
 
-        // Rows of three on a phone, and where the view is two columns and the
-        // panel is narrower than six items need (60em to 70em).
-        if (width >= 640 && !(width >= 960 && width < 1120)) {
+        // Rows of three on a phone. From 500 the controls' column has room for one row (018
+        // round 2: the three columns at 1280 are gone, the cluster has two).
+        if (width >= 500) {
           expect(dock.tops, 'one row').toBe(1)
         } else {
           expect(dock.tops, 'two rows').toBe(2)
@@ -554,9 +585,6 @@ test.describe('the player region', () => {
           region: getComputedStyle(document.querySelector(region)!).position,
           view: getComputedStyle(view).position,
           viewTop: view.getBoundingClientRect().top + window.scrollY,
-          barBottom:
-            document.querySelector(`${region} .player__bar`)!.getBoundingClientRect().bottom +
-            window.scrollY,
           mainBottom:
             document.getElementById('main')!.getBoundingClientRect().bottom + window.scrollY,
           inert: [...document.querySelectorAll<HTMLElement>('[inert]')].map(
@@ -568,59 +596,13 @@ test.describe('the player region', () => {
       expect(layout.region).toBe('static')
       expect(layout.view).not.toBe('fixed')
       expect(layout.view).not.toBe('absolute')
-      // After the bar, which is after main: it covers nothing.
-      expect(layout.viewTop).toBeGreaterThanOrEqual(layout.barBottom - 1)
+      // After main: it covers nothing. The bar is hidden while it is open (018 FR-009), so
+      // the view takes the bar's place in the flow, and the page is not locked.
       expect(layout.viewTop).toBeGreaterThanOrEqual(layout.mainBottom)
       expect(layout.inert).toEqual([])
+      await expect(page.locator(`${REGION} .player__bar`)).toBeHidden()
+      await expect(page.locator('html')).not.toHaveAttribute('data-player-open', /.*/)
       expect(await page.evaluate(() => getComputedStyle(document.body).paddingBottom)).toBe('0px')
-    })
-
-    test(`covers the viewport above the bar and scrolls inside itself at 375 by 667 on ${name}`, async ({
-      page,
-    }) => {
-      await page.setViewportSize({ width: 375, height: 667 })
-      await startPlayback(page, path, true)
-
-      const box = await page.evaluate((region) => {
-        const view = document.querySelector(`${region} .player__view`)!.getBoundingClientRect()
-        const bar = document.querySelector(`${region} .player__bar`)!.getBoundingClientRect()
-        const scroller = document.querySelector(`${region} .player__scroller`)!
-
-        return {
-          top: view.top,
-          bottom: view.bottom,
-          barTop: bar.top,
-          overflowY: getComputedStyle(scroller).overflowY,
-          scrollHeight: scroller.scrollHeight,
-          clientHeight: scroller.clientHeight,
-        }
-      }, REGION)
-
-      // From the top of the viewport down to the bar, which stays below it.
-      expect(Math.abs(box.top)).toBeLessThanOrEqual(1)
-      expect(Math.abs(box.bottom - box.barTop)).toBeLessThanOrEqual(1)
-      expect(box.overflowY).toBe('auto')
-      // A phone's height does not hold the controls and eight chapters, so the
-      // view has somewhere to scroll to.
-      expect(box.scrollHeight).toBeGreaterThan(box.clientHeight)
-
-      // The wheel over the view moves the view and leaves the page where it is.
-      const pageBefore = await page.evaluate(() => window.scrollY)
-      await page.mouse.move(187, 200)
-      await page.mouse.wheel(0, 4000)
-
-      await expect
-        .poll(() =>
-          page.locator(`${REGION} .player__scroller`).evaluate((element) => element.scrollTop),
-        )
-        .toBeGreaterThan(0)
-      expect(await page.evaluate(() => window.scrollY)).toBe(pageBefore)
-
-      // And its last chapter can be scrolled into sight above the bar.
-      const last = page.locator(`${REGION} .player__chapter-list button`).last()
-      await last.scrollIntoViewIfNeeded()
-      const lastBox = await last.boundingBox()
-      expect(lastBox!.y + lastBox!.height).toBeLessThanOrEqual(box.barTop + 1)
     })
 
     test(`keeps only cover, titles, skip back, play/pause and the toggle in the bar at 375 pixels on ${name}`, async ({
@@ -832,7 +814,9 @@ test.describe('the player region', () => {
     await expand(page)
 
     const layout = await page.evaluate((region) => {
-      const control = document.querySelector(`${region} .way-back`)!.getBoundingClientRect()
+      const control = document
+        .querySelector(`${region} .player__view .way-back`)!
+        .getBoundingClientRect()
       const play = document
         .querySelector(`${region} .player__transport--large .player__button--play`)!
         .getBoundingClientRect()
@@ -852,7 +836,7 @@ test.describe('the player region', () => {
     expect(layout.controlBottom).toBeLessThanOrEqual(layout.dockTop + 1)
     // Centred under the transport, as the play button is.
     expect(Math.abs(layout.centre - layout.playCentre)).toBeLessThanOrEqual(2)
-    // The bar renders none of its transport meanwhile: the control exists once.
-    await expect(page.locator('.way-back')).toHaveCount(1)
+    // The bar is hidden meanwhile: the control is drawn once.
+    await expect(page.locator('.way-back:visible')).toHaveCount(1)
   })
 })

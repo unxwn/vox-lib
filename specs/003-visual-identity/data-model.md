@@ -20,17 +20,17 @@ changing one means editing one line.
 
 Five kinds, distinguished by prefix so the lint script can tell them apart:
 
-| Kind | Prefix | Example | Constrained by |
-| --- | --- | --- | --- |
-| Colour role | none | `--surface` | The contrast matrix below |
-| Spacing step | `--space-` | `--space-4` | The scale below |
-| Type size | `--text-` | `--text-lg` | The scale below |
-| Corner radius | `--radius-` | `--radius-md` | Nothing measurable |
-| Elevation | `--shadow-` | `--shadow-raised` | Nothing measurable |
+| Kind          | Prefix      | Example           | Constrained by            |
+| ------------- | ----------- | ----------------- | ------------------------- |
+| Colour role   | none        | `--surface`       | The contrast matrix below |
+| Spacing step  | `--space-`  | `--space-4`       | The scale below           |
+| Type size     | `--text-`   | `--text-lg`       | The scale below           |
+| Corner radius | `--radius-` | `--radius-md`     | Nothing measurable        |
+| Elevation     | `--shadow-` | `--shadow-raised` | Nothing measurable        |
 
 ### Colour role
 
-What a colour is *for*, never what it is. A role names the job so the value can change without
+What a colour is _for_, never what it is. A role names the job so the value can change without
 every call site changing meaning. Thirteen roles, listed with their values below.
 
 Two roles exist that a smaller palette would merge, and the split is deliberate. `--ground` and
@@ -99,28 +99,29 @@ Floors come from FR-006 (4.5:1 body, 3:1 large), FR-007 (3:1 meaningful non-text
 against `--ground-grain-hi`, the lightest point the grain may reach, because that is the worst
 case for light text.
 
-| Pair | Measured | Floor | Source |
-| --- | --- | --- | --- |
-| body text on surface | 11.86:1 | 4.5:1 | FR-006 |
-| body text on raised surface | 9.72:1 | 4.5:1 | FR-006 |
-| muted text on surface | 7.39:1 | 4.5:1 | FR-006 |
-| muted text on raised surface | 6.06:1 | 4.5:1 | FR-006 |
-| heading on surface | 13.06:1 | 3:1 | FR-006, large text |
-| link on surface | 8.30:1 | 4.5:1 | FR-006 |
-| link on raised surface | 6.80:1 | 4.5:1 | FR-006 |
-| link on ground, the arrival bar on a chapter row | 11.04:1 | 3:1 | 016 FR-019 |
-| link on the stopped row's tint, the same bar | 8.92:1 | 3:1 | 016 FR-019 |
-| error text on surface | 7.20:1 | 4.5:1 | FR-006, FR-021 |
-| body text on ground, worst case | 14.68:1 | 4.5:1 | FR-006 |
-| muted text on ground, worst case | 9.15:1 | 4.5:1 | FR-006 |
-| focus vs surface | 9.42:1 | 3:1 | FR-011 |
-| focus vs raised surface | 7.72:1 | 3:1 | FR-011 |
-| focus vs ground, worst case | 11.66:1 | 3:1 | FR-011 |
-| control border vs surface | 4.06:1 | 3:1 | FR-007 |
-| control border vs raised surface | 3.33:1 | 3:1 | FR-007 |
-| surface vs ground | 1.33:1 | 1.3:1 | FR-004, delineation |
-| raised surface vs surface | 1.22:1 | 1.15:1 | FR-004, delineation |
-| grain span, hi vs lo | 1.11:1 | 1.35:1 max | FR-002, grain not banding |
+| Pair                                             | Measured | Floor      | Source                    |
+| ------------------------------------------------ | -------- | ---------- | ------------------------- |
+| body text on surface                             | 11.86:1  | 4.5:1      | FR-006                    |
+| body text on raised surface                      | 9.72:1   | 4.5:1      | FR-006                    |
+| muted text on surface                            | 7.39:1   | 4.5:1      | FR-006                    |
+| muted text on raised surface                     | 6.06:1   | 4.5:1      | FR-006                    |
+| heading on surface                               | 13.06:1  | 3:1        | FR-006, large text        |
+| link on surface                                  | 8.30:1   | 4.5:1      | FR-006                    |
+| link on raised surface                           | 6.80:1   | 4.5:1      | FR-006                    |
+| link on ground, the arrival bar on a chapter row | 11.04:1  | 3:1        | 016 FR-019                |
+| link on the stopped row's tint, the same bar     | 8.92:1   | 3:1        | 016 FR-019                |
+| reset badge glyph (ground) on the badge's fill   | 10.86:1  | 3:1        | 018 FR-023                |
+| error text on surface                            | 7.20:1   | 4.5:1      | FR-006, FR-021            |
+| body text on ground, worst case                  | 14.68:1  | 4.5:1      | FR-006                    |
+| muted text on ground, worst case                 | 9.15:1   | 4.5:1      | FR-006                    |
+| focus vs surface                                 | 9.42:1   | 3:1        | FR-011                    |
+| focus vs raised surface                          | 7.72:1   | 3:1        | FR-011                    |
+| focus vs ground, worst case                      | 11.66:1  | 3:1        | FR-011                    |
+| control border vs surface                        | 4.06:1   | 3:1        | FR-007                    |
+| control border vs raised surface                 | 3.33:1   | 3:1        | FR-007                    |
+| surface vs ground                                | 1.33:1   | 1.3:1      | FR-004, delineation       |
+| raised surface vs surface                        | 1.22:1   | 1.15:1     | FR-004, delineation       |
+| grain span, hi vs lo                             | 1.11:1   | 1.35:1 max | FR-002, grain not banding |
 
 The tightest pair is the control border against a raised surface at 3.33:1. It is the one to
 watch when any of `--border-control`, `--surface-raised` or `--surface` is edited, and it is why

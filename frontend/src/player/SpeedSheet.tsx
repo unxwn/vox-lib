@@ -1,7 +1,7 @@
 import { useId, useRef, useState } from 'react'
 import { InfoIcon, SpeedIcon } from '../components/icons'
-import { DockItem } from './DockItem'
-import { ChoiceChip, PlayerSheet } from './PlayerSheet'
+import { DockSlot } from './DockItem'
+import { ChoiceChip, openedByOf, PlayerSheet, type SheetOpening } from './PlayerSheet'
 import { DEFAULT_RATE, PLAYBACK_RATES, rateLabel } from './playbackRate'
 import { usePlayer } from './usePlayer'
 
@@ -17,8 +17,8 @@ import { usePlayer } from './usePlayer'
  * remembered on this device by the provider, as it always was.
  */
 export function SpeedControl({ variant }: { variant: 'dock' | 'bar' }) {
-  const { state } = usePlayer()
-  const [open, setOpen] = useState(false)
+  const { state, setRate, announce } = usePlayer()
+  const [opening, setOpening] = useState<SheetOpening | null>(null)
   const opener = useRef<HTMLButtonElement>(null)
   const label = rateLabel(state.rate)
   const name = `Швидкість: ${label}`
@@ -26,15 +26,26 @@ export function SpeedControl({ variant }: { variant: 'dock' | 'bar' }) {
   return (
     <>
       {variant === 'dock' ? (
-        <DockItem
+        <DockSlot
           buttonRef={opener}
           icon={<SpeedIcon size={22} className="dock-item__icon" />}
           word={<span className="dock-item__word">{label}</span>}
           name={name}
           on={state.rate !== 1}
           opens
-          expanded={open}
-          onClick={() => setOpen(true)}
+          expanded={opening !== null}
+          onClick={(event) => setOpening(openedByOf(event))}
+          reset={
+            state.rate === DEFAULT_RATE
+              ? undefined
+              : {
+                  name: 'Скинути швидкість до 1×',
+                  onReset: () => {
+                    setRate(DEFAULT_RATE)
+                    announce(`Швидкість: ${rateLabel(DEFAULT_RATE)}.`)
+                  },
+                }
+          }
         />
       ) : (
         // The bar's own button: the gauge and the rate on a pill, named by the
@@ -46,24 +57,28 @@ export function SpeedControl({ variant }: { variant: 'dock' | 'bar' }) {
           className="player__pill player__rate player__wide-only"
           aria-label={name}
           aria-haspopup="dialog"
-          aria-expanded={open}
-          onClick={() => setOpen(true)}
+          aria-expanded={opening !== null}
+          onClick={(event) => setOpening(openedByOf(event))}
         >
           <SpeedIcon size={22} className="player__icon" />
           {label}
         </button>
       )}
 
-      {open && <SpeedSheet opener={opener} onClose={() => setOpen(false)} />}
+      {opening !== null && (
+        <SpeedSheet opener={opener} openedBy={opening} onClose={() => setOpening(null)} />
+      )}
     </>
   )
 }
 
 function SpeedSheet({
   opener,
+  openedBy,
   onClose,
 }: {
   opener: React.RefObject<HTMLElement | null>
+  openedBy: SheetOpening
   onClose: () => void
 }) {
   const { state, setRate } = usePlayer()
@@ -76,6 +91,7 @@ function SpeedSheet({
       opener={opener}
       onClose={onClose}
       initialFocus={checked}
+      openedBy={openedBy}
       className="speed-sheet"
     >
       <fieldset className="sheet__group">

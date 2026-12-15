@@ -49,14 +49,9 @@ function bar(page: Page) {
   return page.locator(`${REGION} .player__bar`)
 }
 
-/** The element the toggle's `aria-controls` names. */
+/** The expanded view. The bar's toggle names it with `aria-controls`, but is hidden while it is open. */
 async function view(page: Page): Promise<Locator> {
-  const id = await page
-    .getByRole('region', { name: 'Програвач' })
-    .getByRole('button', { name: 'Розгорнути програвач', exact: true })
-    .getAttribute('aria-controls')
-
-  return page.locator(`[id="${id}"]`)
+  return page.locator(`${REGION} .player__view`)
 }
 
 /** Reaches `level` from the end: End, then arrows left, five per press. */

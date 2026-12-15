@@ -11,6 +11,7 @@ import { SessionProvider } from './account/SessionProvider'
 import { breadcrumbsFor } from './catalogue/breadcrumbs'
 import { Breadcrumbs } from './components/Breadcrumbs'
 import { Ground } from './components/Ground'
+import { Notifications } from './components/Notifications'
 import { SiteFooter } from './components/SiteFooter'
 import { SiteHeader } from './components/SiteHeader'
 import { SavedBooksProvider } from './library/SavedBooksProvider'
@@ -27,6 +28,7 @@ import './styles/base.css'
 import './styles/ground.css'
 import './styles/shell.css'
 import './styles/player.css'
+import './styles/toast.css'
 
 /**
  * The document every page is served inside. The language is declared here, on
@@ -154,6 +156,9 @@ export default function Root() {
               <Player />
 
               <SiteFooter />
+
+              {/* Outside the three things the expanded player makes inert. */}
+              <Notifications />
             </PlayerProvider>
           </HistoryProvider>
         </NotesProvider>

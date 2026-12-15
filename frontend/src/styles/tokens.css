@@ -246,18 +246,70 @@
   --player-play: 3rem;
   --player-play-large: 4.5rem;
 
-  /* The cover in the expanded view: 256px when wide, 192px when narrow, the
-     sizes the view's srcset tells the browser about. */
-  --player-art: 16rem;
-  --player-art-narrow: 12rem;
+  /* The expanded view's cover where the view is one column (018 R6): it takes the
+     height the other rows leave, between a floor, under which the view scrolls
+     inside itself, and a greatest height. From 60em it is the cluster's cover. */
+  --player-art-floor: 5rem;
+  --player-art-max: 16.5rem;
 
-  /* The column the chapter list takes beside the cover when the view is wide. */
-  --player-chapters: 26rem;
+  /* The expanded view from 60em is one centred cluster, not columns across the
+     screen (018 round 2, «Редизайн 2»): a box, a gap, a panel and a cover, each
+     scaled with the width through two straight lines whose lower one wins, so
+     the design's three boards are met exactly (1024, 1440 and 2560) and 1280 and
+     1920 lie on the lines between. The panel is 340, 420 and 480px; the box 960,
+     1200 and 1440; the gap 32, 56 and 72; the cover 150, 220 and 340 wide. */
+  --player-cluster-max: min(57.7vw + 23.06rem, 21.43vw + 55.71rem);
+  --player-cluster-panel: min(19.23vw + 8.94rem, 5.357vw + 21.43rem);
+  --player-cluster-gap: min(5.77vw - 1.69rem, 1.429vw + 2.21rem);
+  --player-cluster-art: min(16.83vw - 1.39rem, 10.71vw + 4.11rem);
+  /* The most the stage and the dock under it are wide: 560px in every board. */
+  --player-controls-max: 35rem;
+  /* The toasts (018 round 2, T058): the stack's width, and the narrowest card. */
+  --toast-width: 32.5rem;
+  --toast-width-min: 22.5rem;
 
-  /* The cover behind the expanded view: blurred past recognition and darkened
-     so it reads as a tint of the ground. Never under text without an opaque
-     panel between (player.css). */
-  --player-backdrop: blur(3rem) brightness(35%) saturate(130%);
+  /* The ghost «Згорнути» at the view's bottom right (T054): 48px, and the room
+     the panel leaves under its list so nothing is read under it. */
+  --player-ghost: 3rem;
+  --ghost-icon: rgb(240 243 252 / 70%);
+  --ghost-fill: rgb(13 21 52 / 35%);
+  --ghost-edge: rgb(118 132 198 / 45%);
+
+  /* The least height the panel has on a phone (018 R6): its tab list with the
+     gap under it, one chapter row at the target size, and its padding above
+     and border, so the list is always seen to be there. It runs to the screen's
+     edge, so it has no padding or border below. */
+  --player-panel-peek: calc(
+    var(--target-min) + 2 * var(--space-1) + 2px + var(--space-3) + var(--target-min) +
+      var(--space-4) + 1px
+  );
+
+  /* The reset badge over a dock item's upper right corner (018 R9, round 2):
+     24px, the least WCAG 2.5.8 asks of a target, the one exception to the
+     site's 44px. */
+  --dock-reset: 1.5rem;
+
+  /* The card under the expanded view's controls (018 R7, round 3): its layer is this grey
+     blended with `mix-blend-mode: luminosity`, so the card keeps the backdrop's hue and
+     saturation and takes this one lightness. Every cover gets a card in its own colour at
+     the same depth: a light cover's comes down, a dark one's comes up a little. It replaced
+     a 50% darkening, which turned a dark cover's card black, and before that a 28% navy
+     stage with soft 46% plates, which showed as separate dark patches on a light cover.
+     player-contrast.spec.ts decides it on the rendered pixels: the sliders bind, 3.17 against
+     their 3:1 over magenta (whose lightness the blend's weights underrate), 3.70 over yellow
+     and 3.87 over white; 48 leaves magenta at 2.89. The edge is a hairline. */
+  --player-glass: rgb(44 44 44);
+  --player-glass-edge: rgb(255 255 255 / 10%);
+
+  /* The cover behind the expanded view (018 R7): blurred past recognition, and
+     kept bright and saturated so the book's own colour is what the listener
+     sees, not a near black. Nothing with text sits on it directly: the stage's
+     text is on --player-glass, and every other block of text is on an opaque
+     surface. player-contrast.spec.ts decides the values, on rendered pixels, over
+     white, yellow and magenta covers; the floors are never lowered to fit them.
+     At these values the bare backdrop is still brighter than the ground and in
+     the cover's hue, which the spec asserts. */
+  --player-backdrop: blur(4rem) brightness(0.42) saturate(1.9);
 
   /* The cover's own copy filling the rest of its 2:3 frame (006, research
      R5): blurred and darkened enough to read as the cover's colour rather

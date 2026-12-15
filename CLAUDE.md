@@ -230,11 +230,13 @@ a:focus-visible)`).
   `high-contrast.spec.ts` disables `color-contrast` in that mode only, and proves the
   contrast obligation under `prefers-contrast: more`, where the two agree.
 
-- **The book hero is the one place axe may report `color-contrast` incomplete.** Its text sits over
-  a blurred cover, which axe cannot read. The allowance is `uncheckedContrast()` in
-  `frontend/tests/a11y/pages.ts`, by the `.book-hero` selector and nothing else, and
-  `hero-contrast.spec.ts` replaces the check by sampling pixels under the text over white, yellow
-  and magenta covers. Do not widen the selector; move new text out of the hero or measure it.
+- **The book hero and the expanded player's stage are the two places axe may report `color-contrast`
+  incomplete.** Their text sits over a blurred cover, which axe cannot read. The allowance is
+  `uncheckedContrast()` in `frontend/tests/a11y/pages.ts`, by the `.book-hero` and `.player__stage`
+  selectors and nothing else, and each is replaced by a pixel spec (`hero-contrast.spec.ts`,
+  `player-contrast.spec.ts`) that samples under the text over white, yellow and magenta covers. Do
+  not widen the selectors; move new text out of them or measure it. Everything else in the player
+  view is on an opaque surface and stays axe's.
 
 - **axe decides what lies under text from unclipped boxes and from `z-index`, so a decorative layer
   can turn real text incomplete (`bgOverlap`) while looking fine.** A child scaled or positioned
@@ -359,13 +361,16 @@ just added>`, and restart the dev server rather than hunting the CSS. Touching t
 
 - **A start control opens the full player and makes the page inert, so a spec that clicks on
   afterwards must collapse it first.** «Слухати», «Продовжити» on a book page and a chapter row call
-  `openFullPlayer`, and the expanded view lifts focus to its heading and marks the page `inert`. Specs
-  call `collapsePlayer` (or `expandPlayer` to be idempotent) from `frontend/tests/a11y/support.ts`, and
-  a focus assertion straight after a press is on the heading, not the button. Under a paused
-  `page.clock` clicks hang on rAF waits: focus the control and press Enter. A card's press does not
-  open the view (014 FR-008). Also, `PositionSlider` holds its value while focused and used to clamp it
-  to the end it had when the press happened, so a browser that refined the length mid-press left the
-  total stale; the held value is now clamped at display time only.
+  `openFullPlayer`, and the expanded view lifts focus to its heading (every opening does, 018) and
+  marks the page `inert`. The bar and its toggle are `display: none` while the view is open, so a spec
+  never reads the toggle's `aria-expanded`: it reads the region's `data-expanded` or «Згорнути
+  програвач» through `expandPlayer`, `collapsePlayer`, `collapseButton` and `isExpanded` in
+  `frontend/tests/a11y/support.ts`, and a focus assertion straight after a press is on the heading,
+  not the button. Under a paused `page.clock` clicks hang on rAF waits: focus the control and press
+  Enter. A card's press does not open the view (014 FR-008). Also, `PositionSlider` holds its value
+  while focused and used to clamp it to the end it had when the press happened, so a browser that
+  refined the length mid-press left the total stale; the held value is now clamped at display time
+  only.
 
 - **The site writes `HTMLMediaElement.volume` in two places only, `applyVolume` and the sleep
   timer's fade, both from `chosenGain()`.** The volume control is offered only for a hovering fine
@@ -383,11 +388,37 @@ just added>`, and restart the dev server rather than hunting the CSS. Touching t
   badge prefer it over any read until the book plays again (`switchTo`) or the listener signs out
   (`clear()`). A spec that wants it must navigate in-site (`__reactRouterDataRouter.navigate`), since
   a `goto` ends the visit and with it the closed place. The dock has six items, «Закрити» last, in
-  one row from 40em and in rows of three below it and from 60em to 70em, where the panel is too
-  narrow for six. The closing message, `.player-closed`, comes back from axe as
-  `elmPartiallyObscured` where page text lies beneath it, as the avatar panel does;
-  `player-close.spec.ts` allows that one reason for that one node and measures its pair from
+  one row where the controls' column is at least 31.25rem wide and in rows of three where it is
+  not (a container query, 018 R6). The closing message is a Sonner toast (`.toast--closing`, 018 round 2), with no timer: it holds the
+  sentence, «Продовжити слухати» and the close button «Сховати повідомлення», and goes when the
+  listener dismisses it, follows a link, starts a book or signs out, all through the one place
+  `notice` is cleared in `Player.tsx`. Sonner calls a toast's `onDismiss` for a dismissal made by
+  script as well as for the ×, so `Player` marks its own (`endedByScript`), and Sonner gives focus
+  back to whatever had it before the toast, on the blur itself, so every path out (the button, the ×,
+  Escape) goes through `leaveToast()` before it focuses anything: a focus given while the toast still
+  holds it is overridden, and a spec that enters the toast from the heading passes by coincidence, so
+  enter it from the last footer link and by Alt+T. The toast is a live region, the provider no
+  longer announces the closing, and a toast over the page leaves what lies beneath it incomplete for
+  axe (`elmPartiallyObscured`), so while the view is open on a screen of 60em or more the stack
+  stands at the top (`Notifications.tsx` watches `html[data-player-open]`), clear of the dock, the
+  volume row and «Згорнути»; a spec still waits for `opacity: 1`, as a toast fades in, and a pointer
+  resting over the stack holds its timer. `player-close.spec.ts` allows that one reason for the toast and measures its pair from
   computed style.
+
+- **A sheet's initial focus follows `click.detail`, and the view's page is locked.** Enter and Space
+  fire `click` with `detail` 0 and put focus on the first option (the checked chip, the note's
+  field, the editor's slider); every pointer, a finger and a phone screen reader's double tap fire it
+  with 1 or more and put focus on the sheet's title, with no ring: a pointer path focuses with
+  `focusFor` in `PlayerSheet.tsx` (`{ focusVisible: false }` after a blur), because after a key the
+  browser's own guess rings a pointer's focus too. So Playwright's `click()` on a
+  dock item lands on the `h2` and `press('Enter')` lands on the first option: a spec about the
+  keyboard path focuses the opener and presses Enter. `<html data-player-open>` locks the page with
+  `overflow: hidden`, so never call `scrollIntoView` from inside the view (it scrolls the locked
+  page; `PlayerChapterList` sets `scrollTop` instead), and never put a `transform` or `filter` on
+  `.player`, or the fixed view takes the region as its containing block (the backdrop's `filter` is
+  on its own frame for that reason). The lock compensates the scrollbar's width as the body's
+  `padding-inline-end` and does not reserve `scrollbar-gutter`, which would leave a strip of the
+  page's ground down the view's right edge.
 
 - **A chapter is named only through `frontend/src/player/chapterNames.ts`, and a place is drawn with
   « · » and heard with «, ».** The module owns the title, the words for a chapter that has gone

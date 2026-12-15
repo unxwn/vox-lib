@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { BOOK } from './pages'
 import { signIn } from './session-fixture'
-import { expandPlayer, waitForHydration } from './support'
+import { expandPlayer, waitForHydration, collapsePlayer, collapseButton } from './support'
 
 /**
  * User Story 1 of 011: the dock of actions in the expanded player and the one
@@ -189,8 +189,8 @@ test.describe('the dock and its sheets, signed in', () => {
     await expect(opener).toBeFocused()
 
     // Collapsed, the bar's own button opens the same sheet, above itself.
+    await collapsePlayer(page)
     const toggle = player(page).getByRole('button', { name: 'Розгорнути програвач' })
-    await toggle.click()
     await expect(toggle).toHaveAttribute('aria-expanded', 'false')
 
     const barButton = player(page).locator('.player__bar .player__rate')
@@ -270,7 +270,8 @@ test.describe('the dock and its sheets, signed in', () => {
       .toMatch(/^"(14|15):\d\d"$/)
 
     // Open again: the running timer is shown, and «Вимкнути» stops it.
-    await opener.click()
+    await opener.focus()
+    await page.keyboard.press('Enter')
     await expect(sheet.getByText('Зупиниться через')).toBeVisible()
     await expect(sheet.getByRole('radio', { name: '15 хв', exact: true })).toBeFocused()
     await sheet.getByRole('button', { name: 'Вимкнути', exact: true }).click()
@@ -329,7 +330,8 @@ test.describe('the dock and its sheets, signed in', () => {
       const field = sheet.getByRole('spinbutton', { name: 'Свій час' })
 
       await field.fill('95')
-      await expect(field).toHaveAccessibleDescription('1 год 35 хв')
+      // The value in words is the field's value text; no line repeats it (018 FR-029).
+      await expect(field).toHaveAccessibleDescription('')
       await expect(field).toHaveAttribute('aria-valuetext', '1 година 35 хвилин')
       await expect(field).toHaveAttribute('aria-valuenow', '95')
 
@@ -653,9 +655,7 @@ test.describe('the dock and its sheets, signed in', () => {
       await page.keyboard.press('Escape')
       await expect(sheet).toHaveCount(0)
       await expect(opener).toBeFocused()
-      await expect(
-        player(page).getByRole('button', { name: 'Розгорнути програвач' }),
-      ).toHaveAttribute('aria-expanded', 'true')
+      await expect(collapseButton(page)).toBeVisible()
 
       // The close button.
       await opener.click()
@@ -763,6 +763,56 @@ test.describe('the dock and its sheets, signed in', () => {
     }
   })
 
+  // 018 round 2, T061: «Крок перемотки» is as wide as its content from 40em, over its opener, and
+  // the other sheets keep the widths they had.
+  test('skip step: as wide as its content, over its item; the other sheets are as they were', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await startAndExpand(page)
+
+    const widths: Record<string, number> = {}
+
+    for (const [which, title] of [
+      ['skip', 'Крок перемотки'],
+      ['timer', 'Таймер сну'],
+      ['speed', 'Швидкість'],
+    ] as const) {
+      const opener = item(page, which)
+
+      await opener.focus()
+      await page.keyboard.press('Enter')
+
+      const sheet = page.getByRole('dialog', { name: title })
+
+      await expect(sheet).toBeVisible()
+      widths[which] = (await box(sheet)).width
+
+      if (which === 'skip') {
+        const sheetBox = await box(sheet)
+        const itemBox = await box(opener)
+
+        expect(
+          Math.abs(sheetBox.x + sheetBox.width / 2 - (itemBox.x + itemBox.width / 2)),
+          'centred over its item',
+        ).toBeLessThanOrEqual(2)
+        expect(sheetBox.y + sheetBox.height, 'above its item').toBeLessThanOrEqual(itemBox.y)
+        expect(
+          await sheet.evaluate((element) => element.scrollWidth <= element.clientWidth),
+          'nothing scrolls sideways',
+        ).toBe(true)
+      }
+
+      await page.keyboard.press('Escape')
+      await expect(sheet).toHaveCount(0)
+    }
+
+    expect(widths.timer, 'the timer sheet keeps 23rem').toBe(368)
+    expect(widths.speed, 'the speed sheet keeps 33rem').toBe(528)
+    expect(widths.skip, 'the skip sheet fits its content').toBeLessThan(widths.timer - 40)
+    expect(widths.skip).toBeGreaterThan(200)
+  })
+
   test('a checked chip is told by a heavier edge in forced colours, and by its mark', async ({
     page,
   }) => {
@@ -779,5 +829,144 @@ test.describe('the dock and its sheets, signed in', () => {
       )
 
     expect(edges).toEqual([1, 1, 3, 1, 1, 1, 1])
+  })
+
+  // 018 US5: a sheet asked for by a pointer is calm, one asked for by a key is not.
+  const OPENERS = {
+    speed: { dialog: 'Швидкість', first: /^1×/ },
+    timer: { dialog: 'Таймер сну', first: /^10 хв/ },
+    skip: { dialog: 'Крок перемотки', first: /^10 с/ },
+    note: { dialog: 'Нотатка', first: null },
+  } as const
+
+  function opener(page: Page, which: keyof typeof OPENERS) {
+    return which === 'note'
+      ? dock(page).getByRole('button', { name: 'Нотатка' })
+      : item(page, which)
+  }
+
+  const focusState = (page: Page) =>
+    page.evaluate(() => ({
+      tag: document.activeElement?.tagName ?? '',
+      inDialog: document.activeElement?.closest('dialog') !== null,
+      isTitle: document.activeElement?.classList.contains('sheet__title') ?? false,
+      visible: document.activeElement?.matches(':focus-visible') ?? false,
+    }))
+
+  for (const which of Object.keys(OPENERS) as (keyof typeof OPENERS)[]) {
+    test(`${which}: a click puts focus on the title with no ring, and Tab reaches the first control with one`, async ({
+      page,
+    }) => {
+      await startAndExpand(page)
+      await opener(page, which).click()
+      const sheet = page.getByRole('dialog', { name: OPENERS[which].dialog })
+
+      await expect(sheet).toBeVisible()
+      await expect(sheet.getByRole('heading', { level: 2 })).toBeFocused()
+      expect(await focusState(page)).toMatchObject({ isTitle: true, visible: false })
+
+      await page.keyboard.press('Tab')
+      expect(await focusState(page)).toMatchObject({
+        inDialog: true,
+        isTitle: false,
+        visible: true,
+      })
+    })
+
+    test(`${which}: a click after the keyboard used the opener leaves the title with no ring`, async ({
+      page,
+    }) => {
+      await startAndExpand(page)
+      await opener(page, which).focus()
+      await page.keyboard.press('Enter')
+      const sheet = page.getByRole('dialog', { name: OPENERS[which].dialog })
+
+      await expect(sheet).toBeVisible()
+      await page.keyboard.press('Escape')
+      await expect(sheet).toHaveCount(0)
+      await expect(opener(page, which)).toBeFocused()
+
+      await opener(page, which).click()
+      await expect(sheet).toBeVisible()
+      await expect(sheet.getByRole('heading', { level: 2 })).toBeFocused()
+      expect(await focusState(page)).toMatchObject({ isTitle: true, visible: false })
+    })
+
+    test(`${which}: Enter on the opener puts focus where it did before, with a ring`, async ({
+      page,
+    }) => {
+      await startAndExpand(page)
+      await opener(page, which).focus()
+      await page.keyboard.press('Enter')
+      const sheet = page.getByRole('dialog', { name: OPENERS[which].dialog })
+
+      await expect(sheet).toBeVisible()
+
+      const state = await focusState(page)
+
+      expect(state).toMatchObject({ inDialog: true, isTitle: false, visible: true })
+
+      if (which === 'note') {
+        expect(state.tag).toBe('TEXTAREA')
+      } else {
+        await expect(sheet.locator(':focus')).toHaveAccessibleName(OPENERS[which].first)
+      }
+    })
+  }
+
+  test('speed: Space on the opener is the keyboard opening too', async ({ page }) => {
+    await startAndExpand(page)
+    await item(page, 'speed').focus()
+    await page.keyboard.press('Space')
+
+    await expect(page.getByRole('dialog', { name: 'Швидкість' })).toBeVisible()
+    expect(await focusState(page)).toMatchObject({ isTitle: false, visible: true })
+  })
+
+  test('«Свій час»: the digits and «хв» are centred in one box, and a line shows only out of range', async ({
+    page,
+  }) => {
+    await startAndExpand(page)
+    await item(page, 'timer').click()
+    const sheet = page.getByRole('dialog', { name: 'Таймер сну' })
+    const field = sheet.getByRole('spinbutton', { name: 'Свій час' })
+    const box = sheet.locator('.timer-custom__field')
+
+    await expect(field).toHaveValue('25')
+    await expect(sheet.locator('.timer-custom__readout')).toHaveCount(0)
+    await expect(field).not.toHaveAttribute('aria-describedby')
+    await expect(field).toHaveAttribute('aria-valuetext', '25 хвилин')
+
+    const centre = async () =>
+      page.evaluate(() => {
+        const outer = document.querySelector('.timer-custom__field')!.getBoundingClientRect()
+        const digits = document.querySelector('.timer-custom__input')!.getBoundingClientRect()
+        const unit = document.querySelector('.timer-custom__unit')!.getBoundingClientRect()
+        const left = Math.min(digits.left, unit.left)
+        const right = Math.max(digits.right, unit.right)
+
+        return { group: (left + right) / 2, box: outer.left + outer.width / 2 }
+      })
+
+    for (const text of ['25', '7', '480']) {
+      await field.fill(text)
+      const { group, box: middle } = await centre()
+
+      expect(Math.abs(group - middle), `at ${text}`).toBeLessThanOrEqual(2)
+    }
+
+    await field.fill('0')
+    const note = sheet.getByText('Від 1 хвилини до 8 годин.')
+
+    await expect(note).toBeVisible()
+    await expect(field).toHaveAccessibleDescription('Від 1 хвилини до 8 годин.')
+    expect((await note.boundingBox())!.y).toBeGreaterThanOrEqual(
+      (await box.boundingBox())!.y + (await box.boundingBox())!.height,
+    )
+    await expect(box).toHaveCSS('border-top-color', 'rgb(255, 154, 168)')
+
+    await field.fill('25')
+    await expect(sheet.locator('.timer-custom__readout')).toHaveCount(0)
+    await expect(field).not.toHaveAttribute('aria-describedby')
   })
 })

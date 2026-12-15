@@ -4,13 +4,14 @@ import { luminanceOf } from './colour'
 import { setPosition } from './library-fixture'
 import { BOOK, uncheckedContrast } from './pages'
 import { goodPassword } from './account-support'
-import { signIn } from './session-fixture'
+import { pressSignOut, signIn } from './session-fixture'
 import {
   collapsePlayer,
   endSessionUnderPage,
   expandPlayer,
   expectListenName,
   waitForHydration,
+  collapseButton,
 } from './support'
 
 /**
@@ -43,6 +44,8 @@ function closeItem(page: Page) {
 }
 
 /** Presses the book page's first listening button and waits for the sound. */
+const LIVE = '.toast--closing:not([data-removed="true"])'
+
 async function listen(page: Page) {
   await page.getByRole('main').locator('.listen__button').first().click()
   await expect
@@ -176,13 +179,17 @@ test.describe('closing the book, signed in', () => {
 
     await closeItem(page).click()
 
-    await expect.poll(said).toHaveLength(1)
-    expect((await said())[0]).toMatch(PLACE_SAID)
-
-    const message = page.locator('.player-closed')
+    const message = page.locator('.toast--closing')
 
     await expect(message).toBeVisible()
-    await expect(message).toHaveText(PLACE_SAID)
+    await expect(message.locator('.toast__title')).toHaveText(PLACE_SAID)
+    // Said once, by the toast region, which is the polite one; the provider's own does not
+    // say it a second time (018 round 2, T060).
+    await expect(message.locator('xpath=ancestor::section[@aria-live="polite"]')).toHaveAttribute(
+      'aria-label',
+      'Сповіщення',
+    )
+    expect(await said()).toEqual([])
 
     const heading = page.locator('#main h1').first()
 
@@ -201,10 +208,194 @@ test.describe('closing the book, signed in', () => {
         messageBox!.y + messageBox!.height <= headingBox!.y,
       'the message does not cover the heading',
     ).toBe(true)
+  })
 
-    await page.waitForTimeout(4500)
+  test('stays on screen after a minute, with its two buttons, in the one polite region', async ({
+    page,
+  }) => {
+    await page.clock.install()
+    await start(page)
+    await playTo(page, 2)
+    await pauseAt(page, 2)
+    await closeItem(page).click()
+
+    const message = page.locator('.toast--closing')
+
+    await expect(message.locator('.toast__title')).toHaveText(
+      /^Книжку закрито\. Місце збережено: Вступ, 0:0[2-3]\.$/,
+    )
+    await expect(message.getByRole('button', { name: 'Продовжити слухати' })).toBeVisible()
+    await expect(message.getByRole('button', { name: 'Сховати повідомлення' })).toBeVisible()
+    await expect(message.locator('svg').first()).toBeVisible()
+
+    for (let step = 0; step < 2; step += 1) {
+      await page.clock.runFor(60_000)
+    }
+
     await expect(message).toBeVisible()
-    await expect(message).toHaveCount(0, { timeout: 8000 })
+  })
+
+  test('continues from the closed place with «Продовжити слухати», and focus goes to the bar', async ({
+    page,
+  }) => {
+    await start(page)
+    await playTo(page, 65)
+    await pauseAt(page, 65)
+    await closeItem(page).click()
+
+    const message = page.locator('.toast--closing')
+
+    await message.getByRole('button', { name: 'Продовжити слухати' }).click()
+
+    await expect(message).toHaveCount(0)
+    await expect(region(page)).toBeVisible()
+    await expect(region(page)).not.toHaveAttribute('data-expanded')
+    await expect
+      .poll(() => page.evaluate(() => document.querySelector('audio')!.paused), { timeout: 10_000 })
+      .toBe(false)
+    await expect
+      .poll(() => page.evaluate(() => document.querySelector('audio')!.currentTime), {
+        timeout: 10_000,
+      })
+      .toBeGreaterThanOrEqual(63)
+    expect(
+      await page.evaluate(() => document.querySelector('audio')!.currentTime),
+    ).toBeLessThanOrEqual(70)
+    await expect(region(page).locator('.player__chapter')).toHaveText('Вступ')
+    await expect(
+      region(page).locator('.player__bar').getByRole('button', { name: 'Пауза', exact: true }),
+    ).toBeFocused()
+    // No way back is offered after continuing (018 clarification 12).
+    await expect(page.locator(`${REGION} .way-back`)).toHaveCount(0)
+    await expect(region(page)).not.toHaveAttribute('data-way-back')
+  })
+
+  test('offers a finished book «Слухати знову з початку», which starts the first chapter over', async ({
+    page,
+  }) => {
+    await start(page)
+    await page.locator('[role="tabpanel"]:not([hidden]) li').last().getByRole('button').click()
+    await expect
+      .poll(() => page.evaluate(() => document.querySelector('audio')?.paused), { timeout: 10_000 })
+      .toBe(false)
+    await expect(region(page).locator('.player__chapter')).not.toHaveText('Вступ')
+    await expect
+      .poll(() => page.evaluate(() => Number.isFinite(document.querySelector('audio')!.duration)))
+      .toBe(true)
+    await page.evaluate(() => {
+      const element = document.querySelector('audio')!
+
+      element.currentTime = element.duration - 1
+    })
+    await expect
+      .poll(() => page.evaluate(() => document.querySelector('audio')!.ended), { timeout: 15_000 })
+      .toBe(true)
+    await closeItem(page).click()
+
+    const message = page.locator('.toast--closing')
+
+    await expect(message.getByRole('button', { name: 'Продовжити слухати' })).toHaveCount(0)
+    await message.getByRole('button', { name: 'Слухати знову з початку' }).click()
+
+    await expect(message).toHaveCount(0)
+    await expect(region(page).locator('.player__chapter')).toHaveText('Вступ')
+    await expect
+      .poll(() => page.evaluate(() => document.querySelector('audio')!.currentTime), {
+        timeout: 10_000,
+      })
+      .toBeLessThan(5)
+  })
+
+  test('is dismissed by × and by Escape, and focus goes to the page heading', async ({ page }) => {
+    await start(page)
+    await pauseAt(page, 65)
+    await closeItem(page).click()
+
+    const message = page.locator('.toast--closing')
+    const heading = page.locator('#main h1').first()
+
+    await message.getByRole('button', { name: 'Сховати повідомлення' }).click()
+    await expect(message).toHaveCount(0)
+    await expect(heading).toBeFocused()
+
+    await start(page)
+    await pauseAt(page, 65)
+    await closeItem(page).click()
+    await expect(message).toBeVisible()
+    await message.getByRole('button', { name: 'Продовжити слухати' }).focus()
+    await page.keyboard.press('Escape')
+    await expect(message).toHaveCount(0)
+    await expect(heading).toBeFocused()
+  })
+
+  // 018 round 2 review, T064: Sonner gives focus back to whatever had it before the toast was
+  // entered, so a test that enters it from the heading passes by coincidence. Enter it from
+  // elsewhere, by Tab from the last footer link and by Alt+T from the first control of the page.
+  for (const entry of ['Tab from the last footer link', 'Alt+T']) {
+    for (const leave of ['× by Enter', 'Escape']) {
+      test(`focus goes to the page heading after ${leave}, the toast entered by ${entry}`, async ({
+        page,
+      }) => {
+        await start(page)
+        await pauseAt(page, 65)
+        await closeItem(page).click()
+
+        const message = page.locator('.toast--closing')
+        const heading = page.locator('#main h1').first()
+
+        await expect(message).toBeVisible()
+
+        if (entry === 'Alt+T') {
+          await page.getByRole('link', { name: 'Каталог' }).first().focus()
+          await page.keyboard.press('Alt+KeyT')
+        } else {
+          await page.locator('footer a').last().focus()
+          await page.keyboard.press('Tab')
+        }
+
+        await expect
+          .poll(() =>
+            page.evaluate(
+              () => !!document.activeElement?.closest('[data-sonner-toast], [data-sonner-toaster]'),
+            ),
+          )
+          .toBe(true)
+
+        const close = message.getByRole('button', { name: 'Сховати повідомлення' })
+
+        await close.focus()
+
+        if (leave === 'Escape') {
+          await page.keyboard.press('Escape')
+        } else {
+          await page.keyboard.press('Enter')
+        }
+
+        await expect(message).toHaveCount(0)
+        await expect(heading).toBeFocused()
+      })
+    }
+  }
+
+  test('goes when a link is followed, a book starts again, or the session ends', async ({
+    page,
+  }) => {
+    const message = page.locator('.toast--closing')
+
+    await start(page)
+    await pauseAt(page, 65)
+    await closeItem(page).click()
+    await expect(message).toBeVisible()
+    await page.getByRole('banner').getByRole('link', { name: 'AUDIO library', exact: true }).click()
+    await expect(message).toHaveCount(0)
+
+    await start(page)
+    await pauseAt(page, 65)
+    await closeItem(page).click()
+    await expect(message).toBeVisible()
+    await page.getByRole('main').locator('.listen__button').first().click()
+    await expect(message).toHaveCount(0)
+    await expect(region(page)).toBeVisible()
   })
 
   test('offers the closed place at once, even before the save arrives', async ({ page }) => {
@@ -258,9 +449,7 @@ test.describe('closing the book, signed in', () => {
       })
       .toBeGreaterThanOrEqual(64)
     // The book page's start control opens the full player (014).
-    await expect(
-      region(page).getByRole('button', { name: 'Розгорнути програвач', exact: true }),
-    ).toHaveAttribute('aria-expanded', 'true')
+    await expect(collapseButton(page)).toBeVisible()
   })
 
   test('the continue card on the front page continues from it', async ({ page }) => {
@@ -305,14 +494,14 @@ test.describe('closing the book, signed in', () => {
     await expect(pill).not.toHaveAccessibleName('Таймер сну: вимкнено')
 
     await region(page).getByRole('button', { name: 'Частина 2, розділ 4', exact: true }).click()
-    await expect(page.locator(`${REGION} .way-back`)).toBeVisible()
+    await expect(page.locator(`${REGION} .way-back:visible`)).toBeVisible()
 
     await closeItem(page).click()
     await expect(page.locator(REGION)).toHaveCount(0)
 
     await listen(page)
     await expect(pill).toHaveAccessibleName('Таймер сну: вимкнено')
-    await expect(page.locator(`${REGION} .way-back`)).toHaveCount(0)
+    await expect(page.locator(`${REGION} .way-back:visible`)).toHaveCount(0)
   })
 
   test('closes the same when the session has ended, and says only that', async ({ page }) => {
@@ -346,8 +535,13 @@ test.describe('closing the book, signed in', () => {
 
     await closeItem(page).click()
 
-    await expect(page.locator('.player-closed')).toHaveText('Книжку закрито.')
-    await expect.poll(said).toEqual(['Книжку закрито.'])
+    await expect(page.locator('.toast__title')).toHaveText('Книжку закрито.')
+    await expect(page.locator('.toast--closing').getByRole('button')).toHaveCount(1)
+    await expect(
+      page.locator('.toast--closing').getByRole('button', { name: 'Сховати повідомлення' }),
+    ).toBeVisible()
+    // Said by the toast region and not by the provider's.
+    expect(await said()).toEqual([])
     await page.waitForTimeout(500)
     expect(saves).toEqual([])
   })
@@ -399,9 +593,11 @@ test.describe('closing the book, signed in', () => {
       await start(page)
       await closeItem(page).click()
 
-      const message = page.locator('.player-closed')
+      const message = page.locator('.toast--closing')
 
       await expect(message).toBeVisible()
+      // Sonner fades a toast in, and axe blends what it reads with the page behind.
+      await expect(message).toHaveCSS('opacity', '1')
 
       const { violations, incomplete } = await new AxeBuilder({ page })
         .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
@@ -418,14 +614,14 @@ test.describe('closing the book, signed in', () => {
       const messageReasons = incomplete
         .filter((result) => result.id === 'color-contrast')
         .flatMap((result) => result.nodes)
-        .filter((node) => node.html.includes('player-closed'))
+        .filter((node) => node.html.includes('toast'))
         .flatMap((node) => node.any.map((check) => check.data?.messageKey))
 
       expect(
         messageReasons.filter((reason) => reason !== 'elmPartiallyObscured'),
         'axe left the message unchecked for another reason',
       ).toEqual([])
-      expect(unchecked.filter((html) => !html.includes('player-closed'))).toEqual([])
+      expect(unchecked.filter((html) => !html.includes('toast'))).toEqual([])
 
       const pair = await message.evaluate((element) => ({
         colour: getComputedStyle(element).color,
@@ -442,7 +638,7 @@ test.describe('closing the book, signed in', () => {
       await page.locator('.site-footer a').last().focus()
 
       const geometry = await page.evaluate(() => {
-        const notice = document.querySelector('.player-closed')
+        const notice = document.querySelector('.toast--closing')
 
         if (notice === null) {
           return null
@@ -471,20 +667,20 @@ test.describe('closing the book, signed in', () => {
   test('appears without motion when motion is reduced', async ({ page }) => {
     await start(page)
     await closeItem(page).click()
-    await expect(page.locator('.player-closed')).toBeVisible()
+    await expect(page.locator(LIVE)).toBeVisible()
     expect(
-      await page
-        .locator('.player-closed')
-        .evaluate((element) => getComputedStyle(element).animationName),
-    ).not.toBe('none')
+      await page.locator(LIVE).evaluate((element) => getComputedStyle(element).transitionDuration),
+    ).not.toBe('0s')
 
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await listen(page)
+    // The first message is still leaving for a moment, and a second stands beside it.
     await closeItem(page).click()
-    await expect(page.locator('.player-closed')).toBeVisible()
+    await expect(page.locator(LIVE)).toBeVisible()
     expect(
-      await page.locator('.player-closed').evaluate((element) => element.getAnimations().length),
-    ).toBe(0)
+      await page.locator(LIVE).evaluate((element) => getComputedStyle(element).transitionDuration),
+    ).toBe('0s')
+    expect(await page.locator(LIVE).evaluate((element) => element.getAnimations().length)).toBe(0)
   })
 
   test('remembers nothing after a reload', async ({ page }) => {
@@ -498,7 +694,7 @@ test.describe('closing the book, signed in', () => {
     await expect(page.locator('.session-menu__slot[data-session="signedIn"]')).toBeAttached()
 
     await expect(page.locator(REGION)).toHaveCount(0)
-    await expect(page.locator('.player-closed')).toHaveCount(0)
+    await expect(page.locator('.toast--closing')).toHaveCount(0)
     await expect(page.getByRole('main').locator('.listen__button').first()).toHaveText(
       /^Продовжити: /,
     )
@@ -516,7 +712,6 @@ test.describe('closing the book, signed in', () => {
       await new Promise((resolve) => setTimeout(resolve, 3000))
       await route.continue()
     })
-    const said = await recordAnnouncements(page)
 
     await page
       .getByRole('main')
@@ -525,7 +720,9 @@ test.describe('closing the book, signed in', () => {
     await expandPlayer(page)
     await closeItem(page).click()
 
-    await expect.poll(said).toContain('Книжку закрито. Місце збережено: Вступ, 1:05.')
+    await expect(page.locator('.toast--closing .toast__title')).toHaveText(
+      'Книжку закрито. Місце збережено: Вступ, 1:05.',
+    )
     await page.waitForTimeout(500)
 
     const saved = (await (await page.request.get(POSITION_PATH)).json()) as {
@@ -556,6 +753,18 @@ test.describe('closing the book, signed in', () => {
       })
       .toBeGreaterThanOrEqual(64)
     await collapsePlayer(page)
+  })
+
+  // Last: signing out ends the session the whole file shares.
+  test('goes when the listener signs out, with the place it offered', async ({ page }) => {
+    const message = page.locator('.toast--closing')
+
+    await start(page)
+    await pauseAt(page, 65)
+    await closeItem(page).click()
+    await expect(message).toBeVisible()
+    await pressSignOut(page)
+    await expect(message).toHaveCount(0)
   })
 })
 

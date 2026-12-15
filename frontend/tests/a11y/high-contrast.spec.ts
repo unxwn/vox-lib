@@ -1,7 +1,8 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
-import { PAGES_IN_SCOPE, showWholePage, awaitSessionMenu } from './pages'
-import { waitForHydration } from './support'
+import { BOOK, PAGES_IN_SCOPE, showWholePage, awaitSessionMenu } from './pages'
+import { signIn } from './session-fixture'
+import { collapseButton, waitForHydration } from './support'
 
 /**
  * The three ways the decoration can be absent, and the one shape they all have
@@ -194,3 +195,78 @@ for (const mode of [{ name: 'normal contrast', media: {}, contrastIsMeasurable: 
     }
   }
 }
+
+/**
+ * 018 FR-015: the expanded player, with more contrast or forced colours, has no
+ * cover behind it, only the plain ground, so the scrim under its stage sits on
+ * a colour axe can read and nothing excuses the stage there. The player
+ * region is measured whole, with no allowance (the one in pages.ts is for the
+ * default look, which player-contrast.spec.ts proves on pixels).
+ */
+test.describe('the expanded player under increased contrast and forced colours', () => {
+  test.describe.configure({ mode: 'serial' })
+
+  const STATE = 'test-results/high-contrast-player-state.json'
+
+  test.beforeAll(async ({ browser }) => {
+    const context = await browser.newContext({ storageState: undefined })
+    await signIn(await context.newPage())
+    await context.storageState({ path: STATE })
+    await context.close()
+  })
+
+  test.use({ storageState: STATE })
+
+  for (const mode of MODES) {
+    test(`has no backdrop under ${mode.name}`, async ({ page }) => {
+      await page.emulateMedia(mode.media)
+      await page.setViewportSize({ width: 1440, height: 900 })
+      await page.goto(`/books/${BOOK}`)
+      await waitForHydration(page)
+      await expect(page.locator('.session-menu__slot[data-session="signedIn"]')).toBeAttached()
+      await page.getByRole('main').locator('.listen__button').click()
+      await expect(collapseButton(page)).toBeVisible()
+
+      // Not drawn: the backdrop's image and the frame that clips it.
+      await expect(page.locator('.player__backdrop')).toBeHidden()
+      await expect(page.locator('.player__backdrop-frame')).toBeHidden()
+
+      if (mode.contrastIsMeasurable) {
+        const ground = await page.evaluate(() => {
+          const probe = document.createElement('div')
+          probe.style.backgroundColor = 'var(--ground)'
+          document.body.append(probe)
+          const colour = getComputedStyle(probe).backgroundColor
+          probe.remove()
+
+          return colour
+        })
+
+        expect(
+          await page
+            .locator('.player__view')
+            .evaluate((view) => getComputedStyle(view).backgroundColor),
+          'the view is the plain ground',
+        ).toBe(ground)
+
+        // No excuse for the stage here: its scrim is on a colour axe can read.
+        const { violations, incomplete } = await new AxeBuilder({ page })
+          .include('section[aria-label="Програвач"]')
+          .withRules(['color-contrast'])
+          .analyze()
+
+        expect(
+          violations.flatMap((result) => result.nodes.map((node) => node.html.slice(0, 100))),
+        ).toEqual([])
+        // The skip buttons' numbers are SVG text, which axe never measures (CLAUDE.md);
+        // player-layout.spec.ts measures them.
+        expect(
+          incomplete
+            .flatMap((result) => result.nodes.map((node) => node.html))
+            .filter((html) => !html.includes('skip-icon__number'))
+            .map((html) => html.slice(0, 100)),
+        ).toEqual([])
+      }
+    })
+  }
+})
