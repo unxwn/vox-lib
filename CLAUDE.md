@@ -477,12 +477,12 @@ just added>`, and restart the dev server rather than hunting the CSS. Touching t
   would cut the exit off. Reopening during an exit has to call `showModal()` again. A hidden panel
   that fades out also needs `inert` beside `hidden`, or its controls stay reachable while it fades.
 
-- **Every duration and easing is a token, and the motion-off query is written in three places.**
+- **Every duration and easing is a token, and the motion-off query is written in five places.**
   `check-design-tokens.mjs` (check 7) rejects a time literal or a timing function anywhere outside
   `tokens.css`. The query `(prefers-reduced-motion: reduce), (forced-colors: active),
 (prefers-contrast: more)` is in `tokens.css` (which zeroes the durations), in `catalogue.css`
-  (the arrival's still bar) and as `MOTION_OFF_QUERY` in `frontend/src/motion/motion.ts`; they have
-  to agree. Pages do not cross-fade, on purpose: a `<ViewTransition>` was built and dropped, because Chromium
+  (the arrival's still bar), in `toast.css`, in `loading.css` and as `MOTION_OFF_QUERY` in
+  `frontend/src/motion/motion.ts`; they have to agree. Pages do not cross-fade, on purpose: a `<ViewTransition>` was built and dropped, because Chromium
   sends no pointer input to the page for the whole of a view transition (350 to 800 ms per
   navigation, motion on or off) and a press made during it is lost. Do not add one without
   re-measuring that; `docs/BACKLOG.md` has the entry.

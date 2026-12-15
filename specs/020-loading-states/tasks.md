@@ -731,7 +731,7 @@ the specs each one names, then `pnpm --filter frontend test:unit`, `pnpm format:
       `loading-states.spec.ts` "covers", with a book loaded in the player and its cover requests
       answered 404, the bar holds `.player__cover--placeholder` and the expanded view holds
       `.player__art--placeholder`
-- [ ] R007 [US1] `frontend/src/account/SessionProvider.tsx:102` and the comment at
+- [x] R007 [US1] `frontend/src/account/SessionProvider.tsx:102` and the comment at
       `frontend/src/root.tsx` above `HydrateFallback` ("behind a banner that looks the same"): the
       same remount as R002 gives `Root` a new `SessionProvider`, which starts at `loading` and only
       learns the shared answer in its effect. For a listener who opens a book, an author, a search
@@ -741,7 +741,7 @@ the specs each one names, then `pnpm --filter frontend test:unit`, `pnpm format:
       or `refreshSession` resolves) and initialise the state with `useState<Session>(() =>
       settled ?? { state: 'loading' })`. A prerendered page's hydration still starts at `loading`,
       because no read has settled before its first render. Correct the `root.tsx` comment
-- [ ] R008 [P] `CLAUDE.md:480-484`, the gotcha "the motion-off query is written in three places": it
+- [x] R008 [P] `CLAUDE.md:480-484`, the gotcha "the motion-off query is written in three places": it
       is now written in five (`tokens.css`, `catalogue.css`, `toast.css`, `loading.css` and
       `MOTION_OFF_QUERY` in `motion/motion.ts`), as the comments in `tokens.css` and `loading.css`
       already say. Change the heading to "in five places" and list all five; run `pnpm exec
