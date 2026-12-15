@@ -22,19 +22,11 @@ export function NotFound({ what = 'Сторінку' }: { what?: string }) {
     <div className="page-state">
       <div className="state state--empty not-found">
         {/*
-          Decoration: inline SVG and not an image, so the page's own webfont draws it, and
-          `aria-hidden`, so the heading below is what is read (021 FR-037).
+          Decoration, drawn by the page's own font as generated content: `aria-hidden`, so the
+          heading below is what is read, and no text node, since axe cannot measure one in an
+          SVG and would leave the page's contrast unchecked (021 FR-037).
         */}
-        <svg
-          className="not-found__numeral"
-          viewBox="0 0 240 128"
-          aria-hidden="true"
-          focusable="false"
-        >
-          <text x="120" y="64" textAnchor="middle" dominantBaseline="central">
-            404
-          </text>
-        </svg>
+        <span className="not-found__numeral" aria-hidden="true" data-numeral="404" />
         <h1 className="state__title" tabIndex={-1}>
           {what} не знайдено
         </h1>

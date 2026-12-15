@@ -80,10 +80,10 @@ test.describe('an address that matches nothing', () => {
     ).toBeVisible()
     await expect(main).toContainText('Можливо, посилання застаріло або сторінку перенесли.')
 
-    const numeral = main.locator('svg.not-found__numeral')
+    const numeral = main.locator('.not-found__numeral')
 
     await expect(numeral).toHaveAttribute('aria-hidden', 'true')
-    await expect(numeral.locator('text')).toHaveText('404')
+    await expect(numeral).toHaveAttribute('data-numeral', '404')
     await expect(main.getByRole('link', { name: 'До каталогу' })).toHaveAttribute('href', '/books')
     await expect(main.getByRole('link', { name: 'На головну' })).toHaveAttribute('href', '/')
     await expect(main.getByRole('heading', { level: 2, name: 'Спробуйте пошукати' })).toBeVisible()

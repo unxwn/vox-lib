@@ -618,7 +618,13 @@ test.describe('playing a chapter, signed in', () => {
       })),
     ).toEqual({ state: 'none', metadata: null })
 
-    // The room the bar took at the end of the page goes with it.
+    // The room the bar took at the end of the page goes with it. The session message that
+    // signing out raised keeps room of its own (021), so it is dismissed first.
+    await page
+      .locator('.toast--session')
+      .getByRole('button', { name: 'Сховати повідомлення' })
+      .click()
+    await expect(page.locator('.toast--session')).toHaveCount(0)
     expect(await page.evaluate(() => getComputedStyle(document.body).paddingBottom)).toBe('0px')
   })
 })

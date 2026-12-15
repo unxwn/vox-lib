@@ -508,7 +508,7 @@ updated `addresses`, `library`, `search`, `catalogue` specs.
   stand together"; one for "every route sits under the pathless
   `routes/page.tsx`, whose `ErrorBoundary` keeps the shell; a root `ErrorBoundary` would replace
   it". Run `pnpm exec prettier --write CLAUDE.md`
-- [ ] T061 Full checks: `dotnet format backend/VoxLib.slnx --verify-no-changes`, `dotnet test
+- [x] T061 Full checks: `dotnet format backend/VoxLib.slnx --verify-no-changes`, `dotnet test
   backend/VoxLib.slnx`, `pnpm format:check && pnpm lint && pnpm build`, `pnpm --filter frontend
   test:unit`, then `pnpm --filter frontend test:a11y` once with the API restarted before it: green
   apart from the baseline of T002 (SC-008)

@@ -727,16 +727,15 @@
 }
 
 .not-found__numeral {
-  inline-size: 15rem;
-  max-inline-size: 100%;
-  block-size: auto;
-}
-
-.not-found__numeral text {
-  fill: var(--action);
+  color: var(--action);
   font-family: var(--font-display);
   font-size: var(--text-numeral);
   font-weight: 700;
+  line-height: 1;
+}
+
+.not-found__numeral::before {
+  content: attr(data-numeral);
 }
 
 .state__body {

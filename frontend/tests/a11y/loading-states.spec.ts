@@ -957,7 +957,18 @@ const PENDING: readonly Pending[] = [
     prepare: async (page) => {
       await page.goto('/sign-in')
       await waitForHydration(page)
-      await page.getByLabel('Адреса електронної пошти').fill(freshEmail('pending'))
+
+      // A session the file holds is told so (021 FR-013); the form is one press away.
+      const other = page.getByRole('button', { name: 'Увійти з іншою адресою' })
+      const field = page.getByLabel('Адреса електронної пошти')
+
+      await field.or(other).first().waitFor()
+
+      if (await other.isVisible()) {
+        await other.click()
+      }
+
+      await field.fill(freshEmail('pending'))
       await page.getByLabel('Пароль', { exact: true }).fill('не-той-пароль-2026')
 
       return {
@@ -976,7 +987,18 @@ const PENDING: readonly Pending[] = [
     prepare: async (page) => {
       await page.goto('/register')
       await waitForHydration(page)
-      await page.getByLabel('Адреса електронної пошти').fill(freshEmail('pending'))
+
+      // A session the file holds is told so (021 FR-015); the form is one press away.
+      const other = page.getByRole('button', { name: 'Увійти з іншою адресою' })
+      const field = page.getByLabel('Адреса електронної пошти')
+
+      await field.or(other).first().waitFor()
+
+      if (await other.isVisible()) {
+        await other.click()
+      }
+
+      await field.fill(freshEmail('pending'))
       await page.getByLabel('Пароль', { exact: true }).fill(goodPassword)
 
       return {
