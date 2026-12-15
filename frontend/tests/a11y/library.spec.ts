@@ -63,8 +63,11 @@ test.describe('signed out', () => {
 
     const main = page.getByRole('main')
 
+    await expect(
+      main.getByRole('heading', { level: 2, name: 'Увійдіть, щоб побачити свою бібліотеку' }),
+    ).toBeVisible()
     await expect(main).toContainText(
-      'Тут будуть книжки, які ви почали слухати або зберегли. Щоб побачити свою бібліотеку, увійдіть або створіть обліковий запис.',
+      'Тут будуть книжки, які ви почали слухати або зберегли, історія прослуховування і ваші нотатки.',
     )
     await expect(main.getByRole('link', { name: 'Увійти' })).toHaveAttribute(
       'href',
@@ -72,7 +75,8 @@ test.describe('signed out', () => {
     )
     await expect(main.getByRole('link', { name: 'Створити обліковий запис' })).toBeVisible()
     await expect(page.locator('.book-card')).toHaveCount(0)
-    await expect(page.getByRole('heading', { level: 2 })).toHaveCount(0)
+    // The signed-out panel's own title.
+    await expect(page.getByRole('heading', { level: 2 })).toHaveCount(1)
 
     await expectClean(page, 'on the signed-out library')
   })
@@ -116,7 +120,13 @@ test.describe('a person with nothing yet', () => {
   test('sees both empty sentences, each with a way to the catalogue', async ({ page }) => {
     await openLibrary(page)
 
-    await expect(page.getByRole('heading', { level: 2 })).toHaveText([STARTED, SAVED])
+    // Each section's empty state is a titled panel of its own (021 FR-038).
+    await expect(page.getByRole('heading', { level: 2 })).toHaveText([
+      STARTED,
+      'Поки порожньо',
+      SAVED,
+      'Поки порожньо',
+    ])
     await expect(section(page, STARTED)).toContainText('Ви ще не почали слухати жодної книжки.')
     await expect(section(page, SAVED)).toContainText(
       'Ви ще не зберегли жодної книжки. Натисніть «Зберегти» на сторінці книжки, і вона з’явиться тут.',
@@ -153,7 +163,13 @@ test.describe('a person with nothing yet', () => {
       await page.unroute(address)
       await page.getByRole('button', { name: 'Спробувати ще раз' }).click()
 
-      await expect(page.getByRole('heading', { level: 2 })).toHaveText([STARTED, SAVED])
+      // Each section's empty state is a titled panel of its own (021 FR-038).
+      await expect(page.getByRole('heading', { level: 2 })).toHaveText([
+        STARTED,
+        'Поки порожньо',
+        SAVED,
+        'Поки порожньо',
+      ])
       await expect(page.getByRole('alert')).toHaveCount(0)
       // The button that was pressed is gone, so focus goes to the page's heading
       // rather than to nothing.
@@ -189,7 +205,7 @@ test.describe('a person with nothing yet', () => {
     const before = await liveTexts()
 
     release()
-    await expect(page.getByRole('heading', { level: 2 })).toHaveCount(2)
+    await expect(page.getByRole('heading', { level: 2 })).toHaveCount(4)
     await expect(loading).toHaveCount(0)
 
     expect(await liveTexts(), 'no live region changed').toEqual(before)

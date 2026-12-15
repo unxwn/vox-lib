@@ -227,6 +227,23 @@ export default function Root() {
 }
 
 /**
+ * A failure in the shell itself, which no route's boundary can catch (021 R13). Plain
+ * HTML with the same words as `RouteError`: nothing here may depend on a provider, a
+ * stylesheet's component or a router link, because any of them may be what broke.
+ */
+export function ErrorBoundary() {
+  return (
+    <div className="state state--error">
+      <h1 className="state__title">Щось пішло не так</h1>
+      <p>Сторінка не відкрилася через помилку на нашому боці. Спробуйте оновити її.</p>
+      <p>
+        <a href="/">На головну</a>
+      </p>
+    </div>
+  )
+}
+
+/**
  * Drawn while a route's `clientLoader` runs on a first load: the same shell, and in
  * the page's place the frame of the page that is coming (020 R5). It is the root's
  * and not the route's because the single page document, which serves every address

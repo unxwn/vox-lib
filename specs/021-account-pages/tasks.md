@@ -444,14 +444,14 @@ again), never through the form in a loop, and the API is restarted before a full
 **Goal**: FR-037 to FR-039 and research R12. **Independent test**: `error-page.spec.ts` and the
 updated `addresses`, `library`, `search`, `catalogue` specs.
 
-- [ ] T052 [US7] Write `frontend/tests/a11y/error-page.spec.ts` (fails first): a route made to throw
+- [x] T052 [US7] Write `frontend/tests/a11y/error-page.spec.ts` (fails first): a route made to throw
   with no product code, by `page.route` answering the dev server's request for one route module
   (`**/src/routes/about.tsx*`) with a module whose default export throws while rendering, then
   navigating to `/about` inside the site, shows the banner, the footer, `h1` «Щось
   пішло не так», «Оновити сторінку», «На головну» and «Повідомити про помилку» leading to
   `/feedback?kind=bug&page=…`; axe clean; and `/no-such-page` shows the 404 of contracts/ui.md §14
   with the numeral `aria-hidden` inside an `<svg>`
-- [ ] T053 [US7] Error page (R13): `frontend/src/routes/page.tsx` (a pathless layout rendering
+- [x] T053 [US7] Error page (R13): `frontend/src/routes/page.tsx` (a pathless layout rendering
   `<Outlet />`, exporting `ErrorBoundary` that renders `NotFound` for a 404 response and
   `RouteError` otherwise); wrap every route in
   `frontend/src/routes.ts` in `layout('routes/page.tsx', [...])`, the catch-all included;
@@ -460,19 +460,19 @@ updated `addresses`, `library`, `search`, `catalogue` specs.
   `ErrorBoundary` in `frontend/src/root.tsx` with plain HTML and the same words. Check the
   prerender still emits every page (`pnpm build`, compare the list of emitted documents with
   before) and that `useMatches` users ignore the new match. Screen: `States021` (1)
-- [ ] T054 [US7] Not found (FR-037) in `frontend/src/routes/not-found.tsx`: the inline SVG «404»
+- [x] T054 [US7] Not found (FR-037) in `frontend/src/routes/not-found.tsx`: the inline SVG «404»
   (`aria-hidden`, `<text>` in `--font-display`, `--action` fill, `--text-numeral`), `h1` «<what> не знайдено», «Можливо, посилання застаріло або
   сторінку перенесли.», primary «До каталогу» (`CatalogueIcon`), secondary «На головну», then
   today's `SearchSuggestions` (each suggestion a secondary pill). `book.tsx` and `author.tsx` keep
   passing `what`. Screen: `NotFound021`
-- [ ] T055 [US7] The states of research R12 through `StatePanel`, words unchanged except the titles
+- [x] T055 [US7] The states of research R12 through `StatePanel`, words unchanged except the titles
   of contracts/ui.md §14: `routes/catalogue.tsx` (error, page that does not exist, empty),
   `routes/book.tsx`, `routes/authors.tsx`, `routes/author.tsx`, `routes/search.tsx` (error, page
   that does not exist, no results with «Переглянути каталог» and «Попросіть її додати»),
   `routes/library.tsx` (signed out with mark `account`, «Увійти» to `/sign-in?returnTo=/library`
   and «Створити обліковий запис»; section empty; error). Retry buttons stay buttons. Screen:
   `States021`
-- [ ] T056 [US7] Update `addresses.spec.ts`, `library.spec.ts`, `search.spec.ts`,
+- [x] T056 [US7] Update `addresses.spec.ts`, `library.spec.ts`, `search.spec.ts`,
   `catalogue.spec.ts`, `authors.spec.ts` and `book.spec.ts` for changed titles and structure only;
   run them with `error-page.spec.ts` until green
 

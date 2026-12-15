@@ -1,3 +1,4 @@
+import '../styles/account.css'
 import type { ReactNode } from 'react'
 import { Mark, type MarkKind } from '../account/Outcome'
 

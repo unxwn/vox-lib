@@ -6,6 +6,8 @@ import { readListeningPositions, readSavedBooks, type SavedBook } from '../api/l
 import { SITE_NAME } from '../brand'
 import { BookList } from '../components/BookList'
 import { ErrorState } from '../components/ErrorState'
+import { StatePanel } from '../components/StatePanel'
+import { SignedOutPanel } from '../library/LibraryStates'
 import { ContinueListening } from '../library/ContinueListening'
 import { LibraryFrame } from '../library/LibraryFrame'
 import { SectionSkeleton } from '../loading/Skeleton'
@@ -79,15 +81,8 @@ export default function LibraryRoute() {
 
 function SignedOut() {
   return (
-    <div className="state state--empty arrives">
-      <p>
-        Тут будуть книжки, які ви почали слухати або зберегли. Щоб побачити свою бібліотеку,
-        увійдіть або створіть обліковий запис.
-      </p>
-      <p className="library__links">
-        <Link to="/sign-in?returnTo=/library">Увійти</Link>
-        <Link to="/register">Створити обліковий запис</Link>
-      </p>
+    <div className="arrives">
+      <SignedOutPanel returnTo="/library" />
     </div>
   )
 }
@@ -207,11 +202,16 @@ function Signed({
 
 function Nothing({ children }: { children: string }) {
   return (
-    <div className="state state--empty">
+    <StatePanel
+      mark="empty"
+      title="Поки порожньо"
+      actions={
+        <Link className="account-secondary" to="/books">
+          Перейти до каталогу
+        </Link>
+      }
+    >
       <p>{children}</p>
-      <p>
-        <Link to="/books">Перейти до каталогу</Link>
-      </p>
-    </div>
+    </StatePanel>
   )
 }

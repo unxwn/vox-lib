@@ -166,7 +166,7 @@ test.describe('search', () => {
     await page.goto('/search?q=щосьчогонемає')
 
     await expect(page.locator('main').getByRole('status')).toContainText('нічого не знайдено')
-    await expect(page.getByRole('link', { name: /Переглянути весь каталог/ })).toBeVisible()
+    await expect(page.getByRole('link', { name: /Переглянути каталог/ })).toBeVisible()
   })
 
   test('an author name finds every book they are credited on', async ({ page }) => {
