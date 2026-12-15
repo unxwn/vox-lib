@@ -276,7 +276,7 @@ just added>`, and restart the dev server rather than hunting the CSS. Touching t
 
 - **`pnpm test:a11y:built` is the fast, stable way to run the browser suite, and its target is the
   production build.** `frontend/scripts/test-built.mjs` builds the frontend, starts its own Development
-  API on localhost:5090 (never 5080) with `Site:Root` on the build, runs Playwright at 8 workers
+  API on localhost:5090 (never 5080) with `Site:Root` on the build, runs Playwright at 6 workers (8 and 10 are no faster and flake the timing specs)
   (`VOXLIB_WORKERS`, or `--workers`; extra arguments such as a file list pass through) and stops the API
   again. It refuses any origin but localhost or 127.0.0.1. `VOXLIB_REUSE_BUILD=1` skips the build. A spec
   tells the two targets apart with `onBuiltSite` in `support.ts`. Because the pages are fixed at build

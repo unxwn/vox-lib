@@ -8,7 +8,7 @@
 // what visitors get, and it takes a parallel run. The dev servers on 5080 and 5173
 // are left alone: this starts its own API on another port and stops it again.
 //
-// VOXLIB_WORKERS sets the worker count (default 8); an explicit workers option on the command line wins.
+// VOXLIB_WORKERS sets the worker count (default 6); an explicit workers option on the command line wins.
 // VOXLIB_REUSE_BUILD=1 skips the build and runs on the one already in build/client,
 // which holds the origin of the run that made it (port 5090 unless that was busy).
 
@@ -146,7 +146,7 @@ async function main() {
   const extra = process.argv.slice(2)
   const workers = extra.some((argument) => argument.startsWith('--workers'))
     ? []
-    : [`--workers=${process.env.VOXLIB_WORKERS ?? 8}`]
+    : [`--workers=${process.env.VOXLIB_WORKERS ?? 6}`]
 
   const tests = spawn('pnpm', ['exec', 'playwright', 'test', ...workers, ...extra], {
     cwd: frontend,
