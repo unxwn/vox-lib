@@ -27,11 +27,14 @@ export default defineConfig({
 
   // Reuses an already running dev server locally, and starts one in CI. The API
   // has to be up separately: the catalogue reads it, and the dev server only
-  // proxies through to it.
-  webServer: {
-    command: 'pnpm dev',
-    url: 'http://localhost:5173',
-    reuseExistingServer: !process.env.CI,
-    timeout: 120_000,
-  },
+  // proxies through to it. With VOXLIB_WEB_ORIGIN set the site is somebody else's
+  // to start (`pnpm test:a11y:built` serves the build from its own API).
+  webServer: process.env.VOXLIB_WEB_ORIGIN
+    ? undefined
+    : {
+        command: 'pnpm dev',
+        url: 'http://localhost:5173',
+        reuseExistingServer: !process.env.CI,
+        timeout: 120_000,
+      },
 })

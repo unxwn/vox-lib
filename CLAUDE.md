@@ -22,6 +22,7 @@ pnpm api      # dotnet watch, http://localhost:5080
 pnpm web      # vite, http://localhost:5173
 pnpm build    # dotnet build + vite build
 pnpm lint     # oxlint
+pnpm test:a11y:built  # browser suite against the built site, in about 6 minutes
 ```
 
 ## Conventions
@@ -272,6 +273,18 @@ just added>`, and restart the dev server rather than hunting the CSS. Touching t
 - **Vite HMR can load a second copy of a module imported by two routes** (the same path with a
   `?t=` query). Module-level state then splits in two, and route-focus specs fail for no reason in
   the code. Restart `pnpm dev`.
+
+- **`pnpm test:a11y:built` is the fast, stable way to run the browser suite, and its target is the
+  production build.** `frontend/scripts/test-built.mjs` builds the frontend, starts its own Development
+  API on localhost:5090 (never 5080) with `Site:Root` on the build, runs Playwright at 8 workers
+  (`VOXLIB_WORKERS`, or `--workers`; extra arguments such as a file list pass through) and stops the API
+  again. It refuses any origin but localhost or 127.0.0.1. `VOXLIB_REUSE_BUILD=1` skips the build. A spec
+  tells the two targets apart with `onBuiltSite` in `support.ts`. Because the pages are fixed at build
+  time, a book a fixture seeds never reaches the catalogue there, so a spec that needs it opens the book by
+  address (`navigateInSite`), and `tests/prerender` ignores `-fixture-` slugs. Specs that cannot run on the
+  build are skipped with their reason; the open ones are a layout shift between the search and author
+  skeletons and the real page (the fallback document draws the shape before the route stylesheet applies)
+  and a missing pause entry in `history-devices.spec.ts`.
 
 - **Run a subset of Playwright specs with
   `pnpm --filter frontend exec playwright test <files>`.** The obvious
