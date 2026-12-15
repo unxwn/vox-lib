@@ -6,6 +6,7 @@ import { chaptersInWords, shownLanguage } from '../catalogue/facts'
 import type { BookProgress as Progress } from '../catalogue/progress'
 import { formatRunningTime } from '../catalogue/runningTime'
 import type { SavedPosition } from '../catalogue/useSavedPosition'
+import { useFillReveal } from '../loading/useReveal'
 import { AuthorLinks } from './AuthorLink'
 import { BookProgress } from './BookProgress'
 import { Breadcrumbs } from './Breadcrumbs'
@@ -56,6 +57,7 @@ export function BookHero({ book, saved, progress, headingRef, listenRef }: BookH
   const sources = book.cover?.sources ?? []
   const smallest =
     sources.length > 0 ? sources.reduce((a, b) => (a.width <= b.width ? a : b)) : undefined
+  const fill = useFillReveal(smallest?.url)
 
   return (
     <section className="book-hero">
@@ -64,6 +66,7 @@ export function BookHero({ book, saved, progress, headingRef, listenRef }: BookH
         <div
           className="book-hero__backdrop"
           aria-hidden="true"
+          data-fill={fill}
           style={{ backgroundImage: `url(${JSON.stringify(smallest.url)})` }}
         />
       )}
@@ -103,11 +106,16 @@ export function BookHero({ book, saved, progress, headingRef, listenRef }: BookH
               «Слухати» disclosure, which is what an unknown session shows.
             */}
             <div className="book-hero__actions">
-              <ListenControl book={book} saved={saved} buttonRef={listenRef} />
-
-              {/* On every book, with a recording or not: a book whose audio
-                  is coming can be kept and found when it arrives (008 FR-001). */}
-              <SaveToggle slug={book.slug} variant="hero" />
+              {/* «Зберегти» is on every book, with a recording or not: a book whose
+                  audio is coming can be kept and found when it arrives (008 FR-001).
+                  It is passed in so it stands on the second line, between the first
+                  button and «Слухати з початку» (020 clarification 7). */}
+              <ListenControl
+                book={book}
+                saved={saved}
+                buttonRef={listenRef}
+                beside={<SaveToggle slug={book.slug} variant="hero" />}
+              />
             </div>
 
             {book.hasRecording && <BookProgress progress={progress} />}

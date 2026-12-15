@@ -110,6 +110,17 @@ const CONTRAST_FLOORS = [
   ['--heading', '--arrival-light', 4.5, "019 FR-019, the arrival's light"],
   ['--badge-listen-text', '--arrival-light', 4.5, "019 FR-019, the arrival's light"],
   ['--link', '--arrival-light', 3, "019 FR-019, the arrival's light"],
+
+  // 020: a skeleton block reading as a shape on the column and on a panel. Like the
+  // region floors above, a design floor with no standard behind it: a skeleton is
+  // decoration and holds no text.
+  [
+    '--skeleton',
+    '--ground',
+    1.15,
+    '020, a skeleton block reads as a shape on the column (design, no standard)',
+  ],
+  ['--skeleton-raised', '--surface', 1.15, '020, the same on a panel (design, no standard)'],
 ]
 
 /**

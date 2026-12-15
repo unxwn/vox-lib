@@ -4,6 +4,8 @@ import { BookList } from '../components/BookList'
 import { ErrorState } from '../components/ErrorState'
 import { Pagination } from '../components/Pagination'
 import { loadSearch, searchHref, type SearchState } from '../catalogue/search'
+import { SEARCH_WORDS, SearchFrame } from '../loading/frames'
+import { useFallbackHold } from '../loading/useFallbackWaiting'
 import { SITE_NAME } from '../brand'
 import '../styles/catalogue.css'
 
@@ -31,6 +33,12 @@ export function meta() {
 }
 
 export default function SearchRoute({ loaderData }: { loaderData: SearchState }) {
+  const held = useFallbackHold(SEARCH_WORDS)
+
+  if (held) {
+    return <SearchFrame view="waiting" />
+  }
+
   return (
     <div className="catalogue catalogue--cards">
       <h1 className="catalogue__heading">Пошук аудіокниг</h1>

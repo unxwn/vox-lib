@@ -1,4 +1,5 @@
 import {
+  type LinksFunction,
   Links,
   Meta,
   Outlet,
@@ -19,6 +20,10 @@ import { HistoryProvider } from './history/HistoryProvider'
 import { NotesProvider } from './notes/NotesProvider'
 import { Player } from './player/Player'
 import { PlayerProvider } from './player/PlayerProvider'
+import { PendingPage } from './loading/frames'
+import { NavigationProgress } from './loading/NavigationProgress'
+import { WaitingProvider } from './loading/WaitingProvider'
+import { useHydrated } from './useHydrated'
 
 // tokens.css first: base.css reads every value it sets from it. Imported here
 // rather than per route so that every page, and every prerendered document,
@@ -29,6 +34,31 @@ import './styles/ground.css'
 import './styles/shell.css'
 import './styles/player.css'
 import './styles/toast.css'
+import './styles/loading.css'
+
+/**
+ * The two typefaces, requested with the document and not when the stylesheet has
+ * been parsed (020 R11): both are used on the first screen of every page, and the
+ * later their request starts the later the text swaps from the fallback face, which
+ * can rewrap a line. A preload with `crossOrigin` because fonts are always fetched
+ * in CORS mode, and without it the preloaded copy is not the one the page uses.
+ */
+export const links: LinksFunction = () => [
+  {
+    rel: 'preload',
+    href: '/fonts/fixel-text.woff2',
+    as: 'font',
+    type: 'font/woff2',
+    crossOrigin: 'anonymous',
+  },
+  {
+    rel: 'preload',
+    href: '/fonts/fixel-display.woff2',
+    as: 'font',
+    type: 'font/woff2',
+    crossOrigin: 'anonymous',
+  },
+]
 
 /**
  * The document every page is served inside. The language is declared here, on
@@ -54,7 +84,15 @@ export function Layout({ children }: { children: React.ReactNode }) {
           any content element inheriting a decorative background.
         */}
         <Ground />
-        {children}
+        {/*
+          Here and not in `Shell`: React Router renders `<Layout><HydrateFallback /></Layout>` and
+          then `<Layout><Root /></Layout>`, so `Layout` persists across that swap and everything
+          below it is a new tree. The waiting region stands here so it is one node for the whole
+          wait and a reader is not told the same words twice (020 R2). Its region is the last
+          child before the scroll restoration, outside the banner, `main`, the player, the footer
+          and the toasts, so the expanded player never makes it inert.
+        */}
+        <WaitingProvider>{children}</WaitingProvider>
         <ScrollRestoration />
         <Scripts />
       </body>
@@ -74,7 +112,13 @@ export function Layout({ children }: { children: React.ReactNode }) {
  * it belongs to the page; putting it in the banner would make it part of the
  * furniture a skip link exists to skip.
  */
-export default function Root() {
+function Shell({
+  children,
+  fullWidth: forced,
+}: {
+  children: React.ReactNode
+  fullWidth?: boolean
+}) {
   const { pathname } = useLocation()
   const matches = useMatches()
 
@@ -99,11 +143,13 @@ export default function Root() {
     A route cannot put a class on an element its parent renders, so the handle
     is how the choice reaches here.
   */
-  const fullWidth = matches.some((match) => {
-    const handle = match.handle as { fullWidth?: (data: unknown) => boolean } | undefined
+  const fullWidth =
+    forced ??
+    matches.some((match) => {
+      const handle = match.handle as { fullWidth?: (data: unknown) => boolean } | undefined
 
-    return handle?.fullWidth?.(match.loaderData) === true
-  })
+      return handle?.fullWidth?.(match.loaderData) === true
+    })
 
   return (
     <SessionProvider>
@@ -125,6 +171,9 @@ export default function Root() {
         element and never interrupts what is playing (FR-003).
       */}
             <PlayerProvider>
+              {/* Before the banner: a fixed bar, so only its place in the order matters. */}
+              <NavigationProgress />
+
               <SiteHeader />
 
               {/*
@@ -143,7 +192,7 @@ export default function Root() {
           */}
                 <div className={fullWidth ? 'page-column page-column--full' : 'page-column'}>
                   {!fullWidth && <Breadcrumbs trail={breadcrumbsFor(pathname, title)} />}
-                  <Outlet />
+                  {children}
                 </div>
               </main>
 
@@ -164,5 +213,44 @@ export default function Root() {
         </NotesProvider>
       </SavedBooksProvider>
     </SessionProvider>
+  )
+}
+
+export default function Root() {
+  return (
+    <Shell>
+      <Outlet />
+    </Shell>
+  )
+}
+
+/**
+ * Drawn while a route's `clientLoader` runs on a first load: the same shell, and in
+ * the page's place the frame of the page that is coming (020 R5). It is the root's
+ * and not the route's because the single page document, which serves every address
+ * the build did not prerender, hydrates in SPA mode, where a route's own fallback is
+ * ignored and the root's is used. The shell is drawn twice, here and then by `Root`
+ * once the read answers, so nothing in it may depend on state that must survive the
+ * swap, apart from what lives above `Shell` (the waiting region, in `Layout`) or at
+ * module level (the session's settled answer, which `SessionProvider` starts from, so
+ * the banner does not blank for a frame).
+ */
+export function HydrateFallback() {
+  const hydrated = useHydrated()
+  const matches = useMatches()
+
+  // Nothing while the document is being hydrated: the single page document is one file
+  // for every address, drawn for none of them in particular, so what it holds must stay
+  // what it is today and the frame follows the first client render (020 R15.1).
+  if (!hydrated) {
+    return null
+  }
+
+  // The route's module, and so its `handle`, is not loaded yet, so the band of a book
+  // is asked for by name: its trail is the band's, and the column is the full width.
+  return (
+    <Shell fullWidth={matches.at(-1)?.id === 'routes/book'}>
+      <PendingPage />
+    </Shell>
   )
 }

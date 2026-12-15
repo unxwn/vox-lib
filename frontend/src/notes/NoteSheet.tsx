@@ -2,6 +2,8 @@ import { useEffect, useId, useRef, useState, type RefObject } from 'react'
 import { useSession } from '../account/useSession'
 import { fetchBook, type BookDetail, type Chapter } from '../api/catalogue'
 import { NoteIcon } from '../components/icons'
+import { StatusRegion } from '../components/StatusRegion'
+import { PendingButton, usePendingAction } from '../loading/PendingButton'
 import { Leaving } from '../motion/presence'
 import { DockItem } from '../player/DockItem'
 import { openedByOf, PlayerSheet, type SheetOpening } from '../player/PlayerSheet'
@@ -228,7 +230,7 @@ function NoteSheet({
   // bound to it, whoever the store belongs to by the time it is rewritten.
   const owner = useRef<string | null>(null)
   const momentButton = useRef<HTMLButtonElement>(null)
-  const saving = useRef(false)
+  const action = usePendingAction()
 
   // A session that ends while this is open must not take it, and the text, away.
   useKeepNotes(true)
@@ -264,22 +266,22 @@ function NoteSheet({
   }
 
   async function save() {
-    if (saving.current) {
-      return
-    }
-
     if (text.trim() === '') {
       setProblem(NOTE_PROBLEMS.empty)
       field.current?.focus()
       return
     }
 
-    saving.current = true
-    setProblem('')
+    // A second press while the first is on its way sends nothing: the action refuses it.
+    const written = await action.run(async () => {
+      setProblem('')
 
-    const written = await create({ ...moment, text })
+      return create({ ...moment, text })
+    })
 
-    saving.current = false
+    if (written === undefined) {
+      return
+    }
 
     switch (written.result) {
       case 'done':
@@ -382,10 +384,22 @@ function NoteSheet({
           {hold.wasPlaying && 'Поки ви пишете, книжка стоїть на паузі.'}
         </p>
 
+        {/* Inside the dialog: a live region outside a modal dialog is inert while it is open. */}
+        <StatusRegion tone="status">
+          {action.shown && <span className="visually-hidden">Зберігаємо…</span>}
+        </StatusRegion>
+
         <div className="sheet__actions">
-          <button type="button" className="sheet__button sheet__button--primary" onClick={save}>
+          <PendingButton
+            type="button"
+            className="sheet__button sheet__button--primary"
+            pending={action.pending}
+            shown={action.shown}
+            pendingLabel="Зберігаємо…"
+            onClick={save}
+          >
             Зберегти нотатку
-          </button>
+          </PendingButton>
           <button type="button" className="sheet__button" onClick={cancel}>
             Скасувати
           </button>

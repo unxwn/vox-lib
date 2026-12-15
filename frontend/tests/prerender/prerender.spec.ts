@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 
 /**
@@ -129,5 +129,45 @@ test.describe('the documents the build emits for readers', () => {
 
   test('the search results are not emitted, because they depend on a query', () => {
     expect(existsSync(`${build}/search/index.html`)).toBe(false)
+  })
+
+  test('no prerendered document contains a waiting state (020 FR-019)', () => {
+    // A skeleton, the navigation bar, a hidden image, a pending button and an
+    // arrival's fade are all drawn in the browser. One of them in a document would
+    // show on every first paint and to every visitor without scripts, and an
+    // animation also runs on a first paint, so `arrives` must never be there.
+    // Matched as a class or an attribute, not as a word: a book's description may
+    // use the word.
+    const waiting = /class="[^"]*\b(skeleton|nav-progress|arrives)\b|\bdata-(reveal|fill|pending)\b/
+
+    function documents(directory: string): string[] {
+      return readdirSync(directory).flatMap((name) => {
+        const path = `${directory}/${name}`
+
+        if (statSync(path).isDirectory()) {
+          return documents(path)
+        }
+
+        return name === 'index.html' ? [path] : []
+      })
+    }
+
+    const found = documents(build)
+
+    expect(found.length).toBeGreaterThan(1)
+
+    for (const path of found) {
+      expect(readFileSync(path, 'utf8'), path).not.toMatch(waiting)
+    }
+  })
+
+  test('both typefaces are preloaded in the landing page (020 R11)', () => {
+    const document = readFileSync(`${build}/index.html`, 'utf8')
+
+    for (const face of ['fixel-text', 'fixel-display']) {
+      expect(document).toMatch(
+        new RegExp(`<link[^>]*rel="preload"[^>]*href="/fonts/${face}\\.woff2"`),
+      )
+    }
   })
 })

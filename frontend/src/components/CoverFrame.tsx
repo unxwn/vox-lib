@@ -1,4 +1,5 @@
 import type { Cover } from '../api/catalogue'
+import { useFillReveal } from '../loading/useReveal'
 import { CoverArt } from './CoverArt'
 
 type CoverFrameProps = {
@@ -33,9 +34,12 @@ export function CoverFrame({ cover, width }: CoverFrameProps) {
   const smallest =
     sources.length > 0 ? sources.reduce((a, b) => (a.width <= b.width ? a : b)) : undefined
 
+  const fill = useFillReveal(smallest?.url)
+
   return (
     <div
       className="cover-frame"
+      data-fill={fill}
       style={
         smallest === undefined
           ? undefined

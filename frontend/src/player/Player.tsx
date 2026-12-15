@@ -27,6 +27,7 @@ import { PositionSlider } from './PositionSlider'
 import { SleepTimerControl } from './SleepTimerControl'
 import { SkipButton } from './SkipButton'
 import { SpeedControl } from './SpeedSheet'
+import { RevealImg } from '../loading/RevealImg'
 import { clockTime } from './timeInWords'
 import { usePlayer, useProgress, useWayBack } from './usePlayer'
 import { useSwipeToCollapse } from './useSwipeToCollapse'
@@ -390,8 +391,12 @@ export function Player() {
           <span className="player__cover player__cover--placeholder" aria-hidden="true" />
         ) : (
           // Decorative: the text beside it names the book.
-          <img
+          <RevealImg
+            key={smallest.url}
             className="player__cover"
+            fallback={
+              <span className="player__cover player__cover--placeholder" aria-hidden="true" />
+            }
             src={smallest.url}
             srcSet={srcSet}
             sizes="40px"
@@ -513,7 +518,13 @@ export function Player() {
             */}
             {smallest !== undefined && (
               <div className="player__backdrop-frame" aria-hidden="true">
-                <img className="player__backdrop" src={smallest.url} alt="" aria-hidden="true" />
+                <RevealImg
+                  key={smallest.url}
+                  className="player__backdrop"
+                  src={smallest.url}
+                  alt=""
+                  aria-hidden="true"
+                />
               </div>
             )}
 
@@ -535,8 +546,12 @@ export function Player() {
                   {sources.length === 0 ? (
                     <span className="player__art player__art--placeholder" aria-hidden="true" />
                   ) : (
-                    <img
+                    <RevealImg
+                      key={sources.reduce((a, b) => (a.width >= b.width ? a : b)).url}
                       className="player__art"
+                      fallback={
+                        <span className="player__art player__art--placeholder" aria-hidden="true" />
+                      }
                       src={sources.reduce((a, b) => (a.width >= b.width ? a : b)).url}
                       srcSet={srcSet}
                       sizes="(min-width: 60em) min(16.83vw - 1.39rem, 10.71vw + 4.11rem), 11rem"

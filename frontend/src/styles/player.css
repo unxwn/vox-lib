@@ -1706,8 +1706,9 @@
   background-color: var(--surface-sunk);
 }
 
-/* Nothing to do now: still focusable and named, and quieter. */
-.sheet__button[aria-disabled='true'] {
+/* Nothing to do now: still focusable and named, and quieter. A button at work
+   (`PendingButton`, 020) is not quieter: it keeps its own colours. */
+.sheet__button[aria-disabled='true']:not(.pending-button) {
   color: var(--text-muted);
   cursor: default;
 }

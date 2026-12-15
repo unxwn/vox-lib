@@ -340,6 +340,9 @@ page.
   open, half closed, or still in the page after leaving.
 - **FR-010**: Nothing that moves MUST flash, and no motion MUST repeat by itself, except the playing
   indicator the catalogue already has.
+  _2026-12-14, 020 (clarification 8): three further exceptions, the skeleton's shimmer, the
+  navigation bar and the pending button's turning mark. All are decoration, none is faster than one
+  pass a second, and all are still where this feature turns motion off._
 - **FR-011**: The browser accessibility suite MUST keep checking the site with motion turned off, so
   that no check measures an element half way through a motion, and a separate set of checks MUST
   run with motion on and prove that each entrance and exit happens and ends in the right state.

@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { Link, useLocation, useNavigationType, useSearchParams } from 'react-router'
 import { FormField } from '../components/FormField'
 import { StatusRegion } from '../components/StatusRegion'
+import { PendingButton, usePendingAction } from '../loading/PendingButton'
 import { sendFeedback } from '../api/feedback'
 import { useFocusOnChange } from '../account/useFocusOnChange'
 import { useSession } from '../account/useSession'
@@ -31,7 +32,7 @@ export function meta() {
   ]
 }
 
-type Phase = 'editing' | 'submitting' | 'sent'
+type Phase = 'editing' | 'sent'
 
 /** What the confirmation says about what was sent. */
 type Sent = { bookTitle?: string; replyEmail?: string }
@@ -69,10 +70,10 @@ export default function FeedbackRoute() {
   const extraId = useId()
   const controls = useRef<Partial<Record<DraftField, Control | null>>>({})
 
-  // Set before the request starts and cleared when it ends, because the button
-  // is only disabled once the next render lands, and a second activation can
-  // arrive before that (FR-010).
-  const inFlight = useRef(false)
+  // Its guard is set before the request starts, because the button's state only
+  // changes once the next render lands, and a second activation can arrive before
+  // that (FR-010).
+  const action = usePendingAction()
 
   // Whether the person has typed in or cleared the reply field. Until then the
   // account address may be put there, and never again after, so a field they
@@ -188,10 +189,6 @@ export default function FeedbackRoute() {
   async function submit(event: React.FormEvent) {
     event.preventDefault()
 
-    if (inFlight.current) {
-      return
-    }
-
     const found = check(draft)
 
     if (Object.keys(found).length > 0) {
@@ -201,14 +198,17 @@ export default function FeedbackRoute() {
       return
     }
 
-    inFlight.current = true
-    setPhase('submitting')
-    setErrors({})
-    setFailure(undefined)
+    const result = await action.run(async () => {
+      setErrors({})
+      setFailure(undefined)
 
-    const result = await sendFeedback(toRequest(draft, extra.current?.value ?? ''))
+      return sendFeedback(toRequest(draft, extra.current?.value ?? ''))
+    })
 
-    inFlight.current = false
+    // A second press while the first is on its way sends nothing.
+    if (result === undefined) {
+      return
+    }
 
     if (result.ok) {
       setSent({
@@ -218,8 +218,6 @@ export default function FeedbackRoute() {
       setPhase('sent')
       return
     }
-
-    setPhase('editing')
 
     if (result.reason === 'invalid') {
       // The API's own sentences, for the fields this kind shows. An answer with
@@ -453,14 +451,20 @@ export default function FeedbackRoute() {
         </p>
 
         <div className="account__actions">
-          <button type="submit" ref={sendButton} disabled={phase === 'submitting'}>
+          <PendingButton
+            type="submit"
+            ref={sendButton}
+            pending={action.pending}
+            shown={action.shown}
+            pendingLabel="Надсилаємо повідомлення…"
+          >
             Надіслати повідомлення
-          </button>
+          </PendingButton>
         </div>
       </form>
 
       <StatusRegion tone={failure === undefined ? 'status' : 'alert'}>
-        {phase === 'submitting' && <p>Надсилаємо повідомлення…</p>}
+        {action.shown && <p className="visually-hidden">Надсилаємо повідомлення…</p>}
         {failure !== undefined && <p>{failure}</p>}
       </StatusRegion>
     </div>

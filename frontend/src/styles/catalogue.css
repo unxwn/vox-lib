@@ -968,41 +968,137 @@
   color: var(--text-muted);
 }
 
-/* The listen buttons and «Зберегти» share one wrapping row. The row carries the
-   gap above it that the listen area used to carry for itself. */
+/*
+ * The listening area (020 R7.3, clarification 7). A column: the sentence a book
+ * with no recording has, above «Зберегти», or the grid below. The row carries the
+ * gap above it that the listen area used to carry for itself.
+ */
 .book-hero__actions {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
   align-items: flex-start;
+  /* The text column's full width from the first paint, not the width of what is in
+     it: the grid inside is as wide as the column however long the offer's words are. */
+  align-self: stretch;
   gap: var(--space-3);
   margin-top: var(--space-3);
 }
 
 /*
- * «Зберегти» always directly after the last listen button (017). The two
- * controls' wrappers give their children to this row, so the buttons line up
- * as one group and every line of words takes a line of its own: below the row
- * for the explanations a visitor opens and for a save's message, above it for
- * the sentence a book with no recording has. Before, the listen area's
- * explanation made it as wide as a paragraph and «Зберегти» stood far off to
- * its right, or followed that sentence in the middle of a line. Tab order is
- * the document's, unchanged: each explanation's links still follow the button
- * that opened it (005 FR-008).
+ * A grid in which each control has its kept place, so what arrives moves nothing
+ * (020 FR-007). Row 1 is the first listening button alone: the offer that replaces
+ * «Слухати» is far wider, and on a line shared with «Зберегти» it would push it
+ * along. Row 2 is «Зберегти» at the start, then «Слухати з початку», the one
+ * control that arrives late, at the end of the last line where nothing follows it.
+ * The explanations take a row each below, placed by class so that a hidden one,
+ * which is not an item, takes no row until it is opened (as 017's `order` did).
+ * The controls' wrappers give their children to this grid; Tab order is the
+ * document's: the first button, its explanation, «Зберегти» (with its explanation),
+ * «Слухати з початку».
  */
-.book-hero__actions .listen:not(.listen--absent),
-.book-hero__actions .save {
+.book-hero__actions .listen:not(.listen--absent) {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  column-gap: var(--space-3);
+  row-gap: var(--space-3);
+  align-items: start;
+  align-self: stretch;
+}
+
+.book-hero__actions .listen:not(.listen--absent) .save {
   display: contents;
+}
+
+.book-hero__actions .listen__button {
+  grid-row: 1;
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+
+.book-hero__actions .save__button {
+  grid-row: 2;
+  grid-column: 1;
+}
+
+.book-hero__actions .listen__secondary {
+  grid-row: 2;
+  grid-column: 2;
+}
+
+/* Each as wide as its own words, never stretched to a column it shares with another
+   button: the column «Зберегти» is in is as wide as the wider of the two on a phone,
+   and «Зберегти» would grow when «Слухати з початку» arrives. */
+.book-hero__actions .save__button,
+.book-hero__actions .listen__secondary {
+  justify-self: start;
 }
 
 .book-hero__actions .listen__explanation,
 .book-hero__actions .save__explanation {
-  order: 1;
-  flex: 1 0 100%;
+  grid-column: 1 / -1;
 }
 
-.book-hero__actions .listen--absent {
-  order: -1;
-  flex: 1 0 100%;
+.book-hero__actions .listen__explanation {
+  grid-row: 3;
+}
+
+.book-hero__actions .save__explanation {
+  grid-row: 4;
+}
+
+/* The two buttons of row 2 and their gap measure about 22rem in Fixel, and more in
+   the fallback face. They never wrap: where the column cannot hold them they move
+   to rows of their own (below), not to two lines each. */
+.book-hero__actions .save__button,
+.book-hero__actions .listen__secondary {
+  white-space: nowrap;
+}
+
+/* The text column is the container the rule below asks about. */
+.book-hero__text {
+  container: hero-text / inline-size;
+}
+
+/*
+ * Where the column cannot hold «Зберегти» and «Слухати з початку» side by side (every
+ * phone, and the narrow band where the cover still stands beside the text), the
+ * second goes to a row of its own, and that row is a track of kept height, so the
+ * button appears on every book that can be heard without moving anything. The
+ * explanations then start one row lower. 24rem keeps the threshold above the
+ * measured pair, with room to spare.
+ */
+@container hero-text (max-width: 24rem) {
+  .book-hero__actions .listen:not(.listen--absent) {
+    grid-template-rows: auto auto 3.5rem;
+  }
+
+  .book-hero__actions .listen__secondary {
+    grid-row: 3;
+    grid-column: 1;
+    justify-self: start;
+  }
+
+  .book-hero__actions .listen__explanation {
+    grid-row: 4;
+  }
+
+  .book-hero__actions .save__explanation {
+    grid-row: 5;
+  }
+}
+
+/*
+ * A phone: the first button fills the line and is two lines tall from the first
+ * paint, because «Продовжити: Частина 1, розділ 1, 1 година 6 хвилин» wraps and the
+ * button is one element in every state (020 R7.3).
+ */
+@media (max-width: 39.99em) {
+  .book-hero__actions .listen__button {
+    justify-self: stretch;
+    min-block-size: calc(2lh + 2 * var(--space-2) + 2px);
+    white-space: normal;
+    text-align: start;
+  }
 }
 
 /*
@@ -1416,6 +1512,22 @@
   grid-area: duration;
 }
 
+/*
+ * The chapter's number, in the first column of a book that can be heard, until a
+ * listener's play button takes its place (020 R7.4). The same 44px box as the
+ * button, so the column and every title beside it are the same size either way.
+ */
+.chapters__number {
+  grid-area: play;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--target-min);
+  block-size: var(--target-min);
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
 /* Where the person stopped: tinted, and «Ви зупинилися тут» in words under
    the title, so it is never told by the tint alone. Text on this tint is in
    the token matrix (--heading, --text, --text-muted, --badge-listen-text). */
@@ -1501,6 +1613,24 @@
   overflow-wrap: anywhere;
 }
 
+/*
+ * The progress cell: «Ви зупинилися тут» or «Зараз грає», then the bar, in a column
+ * on a wide row (about 26px, inside the row's 44px) and in one line on a phone. On a
+ * book that can be heard it is as high as the row's content on every row, so a row
+ * with the words is no taller than one without (020 R7.5).
+ */
+.chapters__progress {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  justify-content: center;
+  min-width: 0;
+}
+
+.chapters__list--listen .chapters__progress {
+  min-block-size: var(--target-min);
+}
+
 .chapters__stopped {
   font-size: var(--text-xs);
   font-weight: 600;
@@ -1564,6 +1694,20 @@
     grid-template-areas:
       'play name name'
       'play progress duration';
+  }
+
+  /* The words, then the bar beside them, on the line under the title (020 R7.5). */
+  .chapters__progress,
+  .chapters__list--listen .chapters__progress {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--space-2);
+    min-block-size: 0;
+  }
+
+  .chapters__progress-track {
+    flex: 1 1 0;
+    min-width: var(--space-6);
   }
 }
 

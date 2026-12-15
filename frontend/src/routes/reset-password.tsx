@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { FormField } from '../components/FormField'
 import { StatusRegion } from '../components/StatusRegion'
+import { PendingButton, usePendingAction } from '../loading/PendingButton'
 import { sendAccountRequest } from '../api/account'
 import { describePolicy, usePasswordPolicy } from '../account/usePasswordPolicy'
 import { useFocusOnChange } from '../account/useFocusOnChange'
@@ -15,7 +16,7 @@ export function meta() {
   ]
 }
 
-type Phase = 'editing' | 'submitting' | 'done' | 'expired'
+type Phase = 'editing' | 'done' | 'expired'
 
 /**
  * The screen the recovery link points at.
@@ -31,6 +32,7 @@ export default function ResetPasswordRoute() {
 
   const [password, setPassword] = useState('')
   const [phase, setPhase] = useState<Phase>('editing')
+  const action = usePendingAction()
   const [errors, setErrors] = useState<Record<string, string[]>>({})
   const [failure, setFailure] = useState<string>()
 
@@ -42,15 +44,20 @@ export default function ResetPasswordRoute() {
   async function submit(event: React.FormEvent) {
     event.preventDefault()
 
-    setPhase('submitting')
-    setErrors({})
-    setFailure(undefined)
+    const result = await action.run(async () => {
+      setErrors({})
+      setFailure(undefined)
 
-    const result = await sendAccountRequest('/api/account/recoveries', 'POST', {
-      accountId,
-      token,
-      password,
+      return sendAccountRequest('/api/account/recoveries', 'POST', {
+        accountId,
+        token,
+        password,
+      })
     })
+
+    if (result === undefined) {
+      return
+    }
 
     if (result.ok) {
       setPhase('done')
@@ -61,8 +68,6 @@ export default function ResetPasswordRoute() {
       setPhase('expired')
       return
     }
-
-    setPhase('editing')
 
     if (result.reason === 'invalid') {
       setErrors(result.errors)
@@ -126,14 +131,19 @@ export default function ResetPasswordRoute() {
         />
 
         <div className="account__actions">
-          <button type="submit" disabled={phase === 'submitting'}>
+          <PendingButton
+            type="submit"
+            pending={action.pending}
+            shown={action.shown}
+            pendingLabel="Зберігаємо новий пароль…"
+          >
             Встановити пароль
-          </button>
+          </PendingButton>
         </div>
       </form>
 
       <StatusRegion tone={failure === undefined ? 'status' : 'alert'}>
-        {phase === 'submitting' && <p>Зберігаємо новий пароль…</p>}
+        {action.shown && <p className="visually-hidden">Зберігаємо новий пароль…</p>}
         {failure !== undefined && <p>{failure}</p>}
       </StatusRegion>
     </div>
