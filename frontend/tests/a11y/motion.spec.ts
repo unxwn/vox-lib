@@ -41,17 +41,24 @@ async function runningOn(locator: Locator): Promise<number> {
   )
 }
 
-/** Waits for every animation that targets the element to end, ignoring one that is cancelled. */
+/**
+ * Waits for every animation that targets the element to end, ignoring one that is
+ * cancelled. An element whose exit has already ended is gone, and there is nothing to
+ * wait for: `evaluateAll` answers at once for no element, where `evaluate` would wait
+ * for one to appear until the test times out.
+ */
 async function settle(locator: Locator): Promise<void> {
-  await locator.evaluate(async (element) => {
+  await locator.evaluateAll(async (elements) => {
     await Promise.allSettled(
-      element
-        .getAnimations({ subtree: true })
-        .filter(
-          (animation) =>
-            animation.effect instanceof KeyframeEffect && animation.effect.target === element,
-        )
-        .map((animation) => animation.finished),
+      elements.flatMap((element) =>
+        element
+          .getAnimations({ subtree: true })
+          .filter(
+            (animation) =>
+              animation.effect instanceof KeyframeEffect && animation.effect.target === element,
+          )
+          .map((animation) => animation.finished),
+      ),
     )
   })
 }

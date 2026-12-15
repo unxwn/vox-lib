@@ -756,6 +756,10 @@ const DATA = /\.data(\?|$)/
 async function followedCard(page: Page) {
   await page.goto('/books')
   await waitForHydration(page)
+  // The router is ready before React has committed the hydrated cards, whose badge
+  // becomes a button only then (`useHydrated`, for a fine pointer). Counting what the
+  // wait adds starts after that, or the cards' own late button is counted as the wait's.
+  await page.locator('.book-card__button').first().waitFor({ state: 'attached' })
 }
 
 test.describe('navigation bar', () => {
