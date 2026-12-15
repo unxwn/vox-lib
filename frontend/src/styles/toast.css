@@ -76,7 +76,7 @@ body:has(.player:not([data-expanded])) [data-sonner-toaster][data-y-position='bo
 }
 
 .toast--session .toast__content {
-  flex-basis: 14rem;
+  flex-basis: 12rem;
 }
 
 /* The link and the × go to a second line together, at its end, where the row cannot

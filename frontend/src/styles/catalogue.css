@@ -40,6 +40,12 @@
   box-shadow: var(--shadow-region);
 }
 
+/* The wrapper of a page that is one state card (the 404, the error page): no panel of
+   its own, so the card is not drawn inside another. */
+.page-state {
+  margin: var(--space-5) var(--space-4);
+}
+
 /* The panel's padding is its whole frame; the last block's own margin would
    add an empty band under it. */
 .catalogue > :last-child {

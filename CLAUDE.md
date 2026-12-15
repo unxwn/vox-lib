@@ -517,6 +517,25 @@ just added>`, and restart the dev server rather than hunting the CSS. Touching t
   «Зберегти» then «Слухати з початку» on row 2 (020), so a late session answer moves nothing. A new
   control there needs a place of its own, never a wrap.
 
+- **The session notice is derived from `refresh()`'s transition, and the session messages are toasts
+  built like the closing one.** `SessionProvider` sets `notice` (`signedOut` or `expired`) when a
+  read finds `signedIn` turned into `anonymous`, and `useSignOut` passes `cause: 'signOut'`, so a
+  new personal read that gets a 401 only has to call `refresh()`. `SiteMessage` shows it through the
+  one Sonner `Toaster` with the options of `showClosingToast` (no timer, close button, the same
+  `onDismiss` marking), so a change to one is a change to both, and they never stand together:
+  `Player` drops its closing notice when a session notice appears, `closeBook` dismisses the
+  session one, and `useSavedBook` does not show its own «Сеанс завершився» beside it. Deleting the
+  session cookie in a spec races the page's own reads, each of which may be answered with a renewed
+  cookie, so repeat the deletion until it holds (`endSession` in `site-message.spec.ts`).
+
+- **Every route sits under the pathless `routes/page.tsx`, whose `ErrorBoundary` keeps the shell.** In
+  React Router 8 the root's `ErrorBoundary` replaces the root component, which is the shell, so a
+  boundary that should keep the banner and the footer has to be below it; the root's own is plain
+  HTML for a failure in the shell itself. A new route goes inside the `layout()` in `routes.ts`.
+  `.account-primary` and `.account-secondary` live in `account.css`, which a route that does not
+  import it never loads in the production build: any shared component that uses them imports it
+  (`StatePanel` does).
+
 ## What this project is
 
 **vox-lib is an audiobook library website.** It is intended to grow into a real,

@@ -22,7 +22,7 @@ export function RouteError({ error }: { error: unknown }) {
   }, [error])
 
   return (
-    <div className="catalogue">
+    <div className="page-state">
       <title>{`Щось пішло не так · ${SITE_NAME}`}</title>
       <StatePanel
         mark="problem"

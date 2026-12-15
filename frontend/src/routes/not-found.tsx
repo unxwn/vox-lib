@@ -19,7 +19,7 @@ export function meta() {
  */
 export function NotFound({ what = 'Сторінку' }: { what?: string }) {
   return (
-    <div className="catalogue">
+    <div className="page-state">
       <div className="state state--empty not-found">
         {/*
           Decoration: inline SVG and not an image, so the page's own webfont draws it, and

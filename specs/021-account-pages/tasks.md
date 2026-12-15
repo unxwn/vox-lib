@@ -488,7 +488,7 @@ updated `addresses`, `library`, `search`, `catalogue` specs.
   chip, the current panel row, the met rule and the session toast (`.toast--session`, its edge
   `CanvasText` as `toast.css` draws every toast) under `forced-colors: active` (each drawn with a
   system colour edge or fill) and `prefers-contrast: more`
-- [ ] T059 Screenshots, and look at each one (the owner wants every page looked at). With motion
+- [x] T059 Screenshots, and look at each one (the owner wants every page looked at). With motion
   off, take full-page screenshots at 1440, 1024 and 390 of: `/sign-in` (plain, with
   `?reason=expired`, with the not-confirmed box), `/register` (empty, with an address error and the
   rule unmet, after submit), `/confirm` (each of the six outcomes, by routed responses),
@@ -501,7 +501,7 @@ updated `addresses`, `library`, `search`, `catalogue` specs.
   check the banner, the footer, the column's edges, wrapping, overlaps, the 44px targets and that
   nothing scrolls sideways at 320. Fix every difference, then take them again. Keep the images out
   of the repository
-- [ ] T060 [P] `CLAUDE.md` Gotchas, only what this feature taught: one entry for "the session
+- [x] T060 [P] `CLAUDE.md` Gotchas, only what this feature taught: one entry for "the session
   notice is derived from `refresh()`'s transition, so a new personal read that gets a 401 only has
   to call `refresh()`; the session messages are toasts shown by `SiteMessage` with the closing
   toast's options (`showClosingToast`), so a change to one is a change to both, and they never
