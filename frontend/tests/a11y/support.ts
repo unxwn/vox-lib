@@ -145,3 +145,20 @@ export async function heardTexts(locator: Locator): Promise<string[]> {
     }),
   )
 }
+
+/**
+ * True when the suite runs against the built site (`pnpm test:a11y:built`), whose
+ * pages and catalogue are fixed at build time, rather than against the dev server.
+ */
+export const onBuiltSite = process.env.VOXLIB_BUILT === '1'
+
+/** A client-side navigation, as a followed link makes it: the page and the player stay. */
+export async function navigateInSite(page: Page, to: string) {
+  await page.evaluate(
+    (address) =>
+      (
+        window as unknown as { __reactRouterDataRouter: { navigate: (to: string) => void } }
+      ).__reactRouterDataRouter.navigate(address),
+    to,
+  )
+}

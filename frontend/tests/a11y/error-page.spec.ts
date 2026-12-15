@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
-import { waitForHydration } from './support'
+import { onBuiltSite, waitForHydration } from './support'
 
 /**
  * 021 US7, FR-037 and FR-039: a page that throws while it is drawn still has the site
@@ -18,6 +18,11 @@ async function breakAbout(page: Page) {
 }
 
 test.describe('a route that throws', () => {
+  test.skip(
+    onBuiltSite,
+    'Breaks the route by answering its dev-server module address, which the built site does not have.',
+  )
+
   test.beforeEach(async ({ page }) => {
     await breakAbout(page)
     await page.goto('/books')

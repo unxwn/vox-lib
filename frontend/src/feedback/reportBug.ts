@@ -7,7 +7,11 @@
  * Shared by the footer and the navigation drawer, which offer the same link.
  */
 export function reportBugHref(pathname: string): string {
-  return pathname === '/feedback'
+  // The build prerenders a page at "/books/" and the browser holds it at "/books",
+  // and hydration does not repair an attribute that differs, so the two must agree.
+  const path = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname
+
+  return path === '/feedback'
     ? '/feedback?kind=bug'
-    : `/feedback?kind=bug&from=${encodeURIComponent(pathname)}`
+    : `/feedback?kind=bug&from=${encodeURIComponent(path)}`
 }

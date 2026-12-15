@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
+import { withoutFixtures } from './catalogue-read'
 
 /**
  * Assertions about what the build emitted, rather than about a running browser.
@@ -93,7 +94,7 @@ test.describe('the documents the build emits for readers', () => {
 
     expect(page.items.length, 'the catalogue holds books to check').toBeGreaterThan(0)
 
-    for (const book of page.items) {
+    for (const book of withoutFixtures(page.items)) {
       const file = `${build}/books/${book.slug}/index.html`
 
       expect(existsSync(file), `${book.slug} is emitted as a document`).toBe(true)
@@ -108,7 +109,7 @@ test.describe('the documents the build emits for readers', () => {
     expect(index.items.length, 'the catalogue credits somebody').toBeGreaterThan(0)
     expect(existsSync(`${build}/authors/index.html`), 'the author index is emitted').toBe(true)
 
-    for (const author of index.items) {
+    for (const author of withoutFixtures(index.items)) {
       const file = `${build}/authors/${author.slug}/index.html`
 
       expect(existsSync(file), `${author.slug} is emitted as a document`).toBe(true)
