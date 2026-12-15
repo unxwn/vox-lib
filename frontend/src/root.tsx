@@ -231,8 +231,9 @@ export default function Root() {
  * the build did not prerender, hydrates in SPA mode, where a route's own fallback is
  * ignored and the root's is used. The shell is drawn twice, here and then by `Root`
  * once the read answers, so nothing in it may depend on state that must survive the
- * swap: at that point the session read starts over, behind a banner that looks the
- * same.
+ * swap, apart from what lives above `Shell` (the waiting region, in `Layout`) or at
+ * module level (the session's settled answer, which `SessionProvider` starts from, so
+ * the banner does not blank for a frame).
  */
 export function HydrateFallback() {
   const hydrated = useHydrated()

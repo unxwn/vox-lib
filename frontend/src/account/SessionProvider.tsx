@@ -33,6 +33,15 @@ export const SessionContext = createContext<SessionContextValue | null>(null)
 let inFlight: Promise<Session> | null = null
 
 /**
+ * The answer the last read settled on, kept beside the promise so a provider that
+ * mounts afterwards starts from it. The root's `HydrateFallback` gives way to the page
+ * as a new tree (020 R7), and a provider that began at `loading` again would take
+ * the avatar and «Моя бібліотека» away for a frame. A page being hydrated reaches
+ * its first render before any read has settled, so it still starts at `loading`.
+ */
+let settled: Session | null = null
+
+/**
  * One read of the session, at most once per page view.
  *
  * An unreachable API is reported as anonymous rather than as an error: every
@@ -49,9 +58,15 @@ export function readSession(): Promise<Session> {
       await renewAntiforgeryToken()
     }
 
+    // Not if a refresh has replaced this read meanwhile: its answer is the newer one.
+    if (inFlight === read) {
+      settled = session
+    }
+
     return session
   })
-  return inFlight
+  const read = inFlight
+  return read
 }
 
 /**
@@ -60,8 +75,16 @@ export function readSession(): Promise<Session> {
  * shared answer, so the next read is a real one.
  */
 export function refreshSession(): Promise<Session> {
-  inFlight = fetchSession()
-  return inFlight
+  settled = null
+  const read: Promise<Session> = fetchSession().then((session) => {
+    if (inFlight === read) {
+      settled = session
+    }
+
+    return session
+  })
+  inFlight = read
+  return read
 }
 
 async function fetchSession(): Promise<Session> {
@@ -99,7 +122,7 @@ async function fetchSession(): Promise<Session> {
  * by this site, so it is same-site even when the person arrived from elsewhere.
  */
 export function SessionProvider({ children }: { children: ReactNode }) {
-  const [session, setSession] = useState<Session>({ state: 'loading' })
+  const [session, setSession] = useState<Session>(() => settled ?? { state: 'loading' })
 
   useEffect(() => {
     let cancelled = false
