@@ -1,4 +1,4 @@
-import { createContext, useCallback, useEffect, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { renewAntiforgeryToken } from '../api/account'
 
 export type Session =
@@ -6,9 +6,15 @@ export type Session =
   | { state: 'anonymous' }
   | { state: 'signedIn'; email: string; isVerifiedBeneficiary: boolean }
 
+/** What the site says when the session changed under the person (021 R9). */
+export type SessionNotice = 'signedOut' | 'expired'
+
 export type SessionContextValue = {
   session: Session
-  refresh: () => Promise<Session>
+  /** `cause: 'signOut'` says the person ended it, so the notice is not «expired». */
+  refresh: (options?: { cause?: 'signOut' }) => Promise<Session>
+  notice: SessionNotice | null
+  dismissNotice: () => void
 }
 
 type SessionBody = {
@@ -33,6 +39,15 @@ export const SessionContext = createContext<SessionContextValue | null>(null)
 let inFlight: Promise<Session> | null = null
 
 /**
+ * The answer the last read settled on, kept beside the promise so a provider that
+ * mounts afterwards starts from it. The root's `HydrateFallback` gives way to the page
+ * as a new tree (020 R7), and a provider that began at `loading` again would take
+ * the avatar and «Моя бібліотека» away for a frame. A page being hydrated reaches
+ * its first render before any read has settled, so it still starts at `loading`.
+ */
+let settled: Session | null = null
+
+/**
  * One read of the session, at most once per page view.
  *
  * An unreachable API is reported as anonymous rather than as an error: every
@@ -49,9 +64,15 @@ export function readSession(): Promise<Session> {
       await renewAntiforgeryToken()
     }
 
+    // Not if a refresh has replaced this read meanwhile: its answer is the newer one.
+    if (inFlight === read) {
+      settled = session
+    }
+
     return session
   })
-  return inFlight
+  const read = inFlight
+  return read
 }
 
 /**
@@ -60,8 +81,16 @@ export function readSession(): Promise<Session> {
  * shared answer, so the next read is a real one.
  */
 export function refreshSession(): Promise<Session> {
-  inFlight = fetchSession()
-  return inFlight
+  settled = null
+  const read: Promise<Session> = fetchSession().then((session) => {
+    if (inFlight === read) {
+      settled = session
+    }
+
+    return session
+  })
+  inFlight = read
+  return read
 }
 
 async function fetchSession(): Promise<Session> {
@@ -99,27 +128,57 @@ async function fetchSession(): Promise<Session> {
  * by this site, so it is same-site even when the person arrived from elsewhere.
  */
 export function SessionProvider({ children }: { children: ReactNode }) {
-  const [session, setSession] = useState<Session>({ state: 'loading' })
+  const [session, setSession] = useState<Session>(() => settled ?? { state: 'loading' })
+  const [notice, setNotice] = useState<SessionNotice | null>(null)
+  // The state the page last held, which a read's answer is compared with. Kept beside
+  // the state and set where it is, so two answers arriving together each see the other.
+  const held = useRef<Session>(session)
+
+  // The notice follows a change from signed in to nobody (data-model section 2): the
+  // person's own sign-out says so, anything else is a session that ended. Any signed-in
+  // answer clears it, and an answer that changes nothing leaves it as it is.
+  const apply = useCallback((next: Session, cause?: 'signOut') => {
+    const before = held.current
+
+    held.current = next
+    setSession(next)
+    setNotice((current) =>
+      next.state === 'signedIn'
+        ? null
+        : before.state === 'signedIn' && next.state === 'anonymous'
+          ? cause === 'signOut'
+            ? 'signedOut'
+            : 'expired'
+          : current,
+    )
+  }, [])
 
   useEffect(() => {
     let cancelled = false
 
     void readSession().then((next) => {
       if (!cancelled) {
-        setSession(next)
+        apply(next)
       }
     })
 
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [apply])
 
-  const refresh = useCallback(async () => {
-    const next = await refreshSession()
-    setSession(next)
-    return next
-  }, [])
+  const refresh = useCallback(
+    async (options?: { cause?: 'signOut' }) => {
+      const next = await refreshSession()
+      apply(next, options?.cause)
+      return next
+    },
+    [apply],
+  )
 
-  return <SessionContext value={{ session, refresh }}>{children}</SessionContext>
+  const dismissNotice = useCallback(() => setNotice(null), [])
+
+  return (
+    <SessionContext value={{ session, refresh, notice, dismissNotice }}>{children}</SessionContext>
+  )
 }

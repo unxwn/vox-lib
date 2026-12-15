@@ -93,6 +93,10 @@ export interface paths {
     /** Remove one book from the caller's library */
     delete: operations['DeleteSavedBook']
   }
+  '/api/account/notes': {
+    /** List the caller's notes grouped by book, the book changed last first */
+    get: operations['ListNotesAcrossBooks']
+  }
   '/api/account/notes/{bookSlug}': {
     /** List the caller's notes on one book, in book order */
     get: operations['ListBookNotes']
@@ -104,6 +108,10 @@ export interface paths {
     put: operations['ChangeBookNote']
     /** Remove one of the caller's notes */
     delete: operations['DeleteBookNote']
+  }
+  '/api/account/listening-history': {
+    /** List the caller's listening history across books, newest first, a page at a time */
+    get: operations['ListListeningHistoryAcrossBooks']
   }
   '/api/account/listening-history/{bookSlug}': {
     /** List the caller's listening history on one book, newest first */
@@ -269,6 +277,15 @@ export interface components {
     ListeningHistory: {
       items: components['schemas']['ListeningEvent'][]
     }
+    ListeningHistoryAcrossBooks: {
+      items: components['schemas']['ListeningHistoryAcrossBooksItem'][]
+      books: components['schemas']['BookDetail'][]
+      next: null | string
+    }
+    ListeningHistoryAcrossBooksItem: {
+      bookSlug: string
+      event: components['schemas']['ListeningEvent']
+    }
     ListeningPosition: {
       /** Format: int32 */
       chapterPosition: number
@@ -313,6 +330,18 @@ export interface components {
     }
     Notes: {
       items: components['schemas']['Note'][]
+    }
+    NotesAcrossBooks: {
+      items: components['schemas']['NotesOfBook'][]
+      hasMore: boolean
+    }
+    NotesOfBook: {
+      book: components['schemas']['BookDetail']
+      /** Format: date-time */
+      latestChange: string
+      /** Format: int32 */
+      count: number
+      notes: components['schemas']['Note'][]
     }
     PagedBooks: {
       items: components['schemas']['BookSummary'][]
@@ -964,6 +993,32 @@ export interface operations {
       }
     }
   }
+  /** List the caller's notes grouped by book, the book changed last first */
+  ListNotesAcrossBooks: {
+    parameters: {
+      query?: {
+        page?: number
+      }
+    }
+    responses: {
+      /** @description OK */
+      200: {
+        content: {
+          'application/json': components['schemas']['NotesAcrossBooks']
+        }
+      }
+      /** @description Bad Request */
+      400: {
+        content: {
+          'application/problem+json': components['schemas']['HttpValidationProblemDetails']
+        }
+      }
+      /** @description Unauthorized */
+      401: {
+        content: never
+      }
+    }
+  }
   /** List the caller's notes on one book, in book order */
   ListBookNotes: {
     parameters: {
@@ -1083,6 +1138,32 @@ export interface operations {
       /** @description No Content */
       204: {
         content: never
+      }
+      /** @description Bad Request */
+      400: {
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails']
+        }
+      }
+      /** @description Unauthorized */
+      401: {
+        content: never
+      }
+    }
+  }
+  /** List the caller's listening history across books, newest first, a page at a time */
+  ListListeningHistoryAcrossBooks: {
+    parameters: {
+      query?: {
+        cursor?: string
+      }
+    }
+    responses: {
+      /** @description OK */
+      200: {
+        content: {
+          'application/json': components['schemas']['ListeningHistoryAcrossBooks']
+        }
       }
       /** @description Bad Request */
       400: {

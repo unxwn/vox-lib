@@ -3,7 +3,7 @@
  * Enforces the token contract in `specs/003-visual-identity/contracts/design-tokens.md`.
  * Runs from `pnpm lint`, so every one of these is checked on every pull request.
  *
- * Six checks, and four of them exist to catch something that is invisible in
+ * Seven checks, and five of them exist to catch something that is invisible in
  * review:
  *
  *   1. a colour literal in any stylesheet other than tokens.css
@@ -12,6 +12,8 @@
  *   4. the grain band spanning further than it may
  *   5. a var(--name) that tokens.css does not define
  *   6. outline: none, anywhere, in any state
+ *   7. a duration or an easing written out in any stylesheet other than
+ *      tokens.css, so the motion set stays the only source (019 R2)
  *
  * The contrast matrix below is the enforced copy. data-model.md records the same
  * pairs in prose with their measured ratios; adding a constrained pair means
@@ -79,6 +81,7 @@ const CONTRAST_FLOORS = [
   ['--border-control', '--surface-sunk', 3, 'FR-007, a field boundary on its own fill'],
   ['--badge-listen-text', '--badge-listen', 4.5, '006 FR-006, the «Можна слухати» mark'],
   ['--badge-listen-text', '--ground', 4.5, '006, «Ви зупинилися тут» in the content column'],
+  ['--ground', '--badge-listen-text', 3, '018 FR-023, the reset badge glyph'],
   ['--text-muted', '--badge-soon', 4.5, '006 FR-006, the «Аудіо незабаром» mark'],
   ['--heading', '--badge-listen', 4.5, '006 FR-008, a card title on the hover tint'],
   ['--text', '--badge-listen', 4.5, '006 FR-008, body text on the hover tint'],
@@ -99,6 +102,25 @@ const CONTRAST_FLOORS = [
   // --surface-raised is already enforced at 4.5 above.
   ['--link', '--ground', 3, '016 FR-019, the arrival bar on a chapter row'],
   ['--link', '--badge-listen', 3, '016 FR-019, the arrival bar on the stopped row'],
+
+  // 019: the light that passes over an arrived-at chapter row, so a row's text is
+  // measured while it is lit, and the bar drawn in --link on that light.
+  ['--text', '--arrival-light', 4.5, "019 FR-019, the arrival's light"],
+  ['--text-muted', '--arrival-light', 4.5, "019 FR-019, the arrival's light"],
+  ['--heading', '--arrival-light', 4.5, "019 FR-019, the arrival's light"],
+  ['--badge-listen-text', '--arrival-light', 4.5, "019 FR-019, the arrival's light"],
+  ['--link', '--arrival-light', 3, "019 FR-019, the arrival's light"],
+
+  // 020: a skeleton block reading as a shape on the column and on a panel. Like the
+  // region floors above, a design floor with no standard behind it: a skeleton is
+  // decoration and holds no text.
+  [
+    '--skeleton',
+    '--ground',
+    1.15,
+    '020, a skeleton block reads as a shape on the column (design, no standard)',
+  ],
+  ['--skeleton-raised', '--surface', 1.15, '020, the same on a panel (design, no standard)'],
 ]
 
 /**
@@ -377,6 +399,44 @@ for (const sheet of sheets) {
         sheet.name,
         `line ${line}: ${property}: ${value} removes a focus indicator. ` +
           'FR-011 has no exception, and the failure is invisible in review',
+      )
+    }
+  }
+}
+
+// --- Check 7: no duration or easing outside tokens.css ---------------------
+
+const MOTION_PROPERTIES = new Set([
+  'transition',
+  'transition-duration',
+  'transition-delay',
+  'transition-timing-function',
+  'animation',
+  'animation-duration',
+  'animation-delay',
+  'animation-timing-function',
+])
+const TIME_LITERAL = /(^|[^\w-])-?\d+(\.\d+)?m?s\b/
+const TIMING_FUNCTION =
+  /(^|[^\w-])(ease|ease-in|ease-out|ease-in-out|linear|steps|cubic-bezier)(?![\w-])/
+
+for (const sheet of sheets) {
+  if (sheet.name === tokensFile) {
+    continue
+  }
+
+  for (const { property, value, line } of declarations(sheet.code)) {
+    if (!MOTION_PROPERTIES.has(property)) {
+      continue
+    }
+
+    const literal = TIME_LITERAL.exec(value)?.[0].trim() ?? TIMING_FUNCTION.exec(value)?.[2]
+
+    if (literal !== undefined) {
+      fail(
+        sheet.name,
+        `line ${line}: ${property} writes ${literal} itself. ` +
+          `Durations and easings are named in ${tokensFile} (019 R2)`,
       )
     }
   }

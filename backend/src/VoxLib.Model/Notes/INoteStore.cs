@@ -12,6 +12,27 @@ public interface INoteStore
     /// </summary>
     Task<IReadOnlyList<BookNote>> ListAsync(Guid accountId, Guid bookId, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// The published books on which this account holds notes, the book whose
+    /// newest note changed last first and then by book id, skipping
+    /// <paramref name="skip"/> and taking at most <paramref name="take"/>
+    /// (021 R8).
+    /// </summary>
+    Task<IReadOnlyList<BookWithNotes>> ListBooksWithNotesAsync(
+        Guid accountId,
+        int skip,
+        int take,
+        CancellationToken cancellationToken);
+
+    /// <summary>
+    /// This account's notes on these books, each book's in the order
+    /// <see cref="ListAsync"/> gives for one book.
+    /// </summary>
+    Task<IReadOnlyList<BookNote>> ListForBooksAsync(
+        Guid accountId,
+        IReadOnlyCollection<Guid> bookIds,
+        CancellationToken cancellationToken);
+
     /// <summary>This account's note with this id, or null when there is none.</summary>
     Task<BookNote?> FindAsync(Guid accountId, Guid noteId, CancellationToken cancellationToken);
 

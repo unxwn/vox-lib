@@ -31,8 +31,8 @@ test('a book request reaches the mailbox with the visitor as the reply address',
   await page.goto('/feedback')
   await waitForHydration(page)
 
-  await page.getByRole('radio', { name: 'Хочу цю книжку' }).check()
-  await page.getByLabel('Назва книжки').fill(`Чорна рада ${token}`)
+  await page.getByRole('radio', { name: 'Побажання' }).check()
+  await page.getByLabel('Яку книжку ви хочете почути?').fill(`Чорна рада ${token}`)
   await page.getByLabel('Автор (необов’язково)').fill('Пантелеймон Куліш')
   await page.getByLabel('Адреса для відповіді (необов’язково)').fill(reply)
   await page.getByRole('button', { name: 'Надіслати повідомлення' }).click()

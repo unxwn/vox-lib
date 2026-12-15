@@ -3,7 +3,7 @@ import { expect, test, type BrowserContext, type Page } from '@playwright/test'
 import { goodPassword } from './account-support'
 import { BOOK } from './pages'
 import { freshSession, signIn } from './session-fixture'
-import { endSessionUnderPage, waitForHydration } from './support'
+import { endSessionUnderPage, waitForHydration, expandPlayer } from './support'
 
 /**
  * 013 US4: a note survives the end of a session. A save that finds the session
@@ -65,11 +65,7 @@ async function openSheet(page: Page) {
     .click()
   await expect.poll(() => paused(page), { timeout: 10_000 }).toBe(false)
 
-  const toggle = player(page).getByRole('button', { name: 'Розгорнути програвач' })
-
-  if ((await toggle.getAttribute('aria-expanded')) !== 'true') {
-    await toggle.click()
-  }
+  await expandPlayer(page)
 
   await dockNote(page).click()
   await expect(composer(page)).toBeVisible()
@@ -96,7 +92,7 @@ async function signInAs(page: Page, address: string) {
   await expect(page).toHaveURL(/\/sign-in\?returnTo=/)
   await waitForHydration(page)
   await page.getByLabel('Адреса електронної пошти').fill(address)
-  await page.getByLabel('Пароль').fill(goodPassword)
+  await page.getByLabel('Пароль', { exact: true }).fill(goodPassword)
   await page.getByRole('button', { name: 'Увійти' }).click()
 }
 

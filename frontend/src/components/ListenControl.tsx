@@ -1,4 +1,12 @@
-import { useCallback, useId, useRef, useState, type MouseEvent, type Ref } from 'react'
+import {
+  useCallback,
+  useId,
+  useRef,
+  useState,
+  type MouseEvent,
+  type ReactNode,
+  type Ref,
+} from 'react'
 import { Link } from 'react-router'
 import type { BookDetail } from '../api/catalogue'
 import type { ListeningPosition, PositionResult } from '../api/listening'
@@ -6,6 +14,7 @@ import { readSession, useSession } from '../account/useSession'
 import type { SavedPosition } from '../catalogue/useSavedPosition'
 import { namesChapter } from '../player/chapterNames'
 import { elapsedInWords } from '../player/timeInWords'
+import { openedByOf, type SheetOpening } from '../player/PlayerSheet'
 import { usePlayer } from '../player/usePlayer'
 import { PauseIcon, PlayIcon } from './icons'
 
@@ -18,6 +27,13 @@ type ListenControlProps = {
   saved: SavedPosition
   /** The area's first button, for the book page to focus on arriving from sign-in. */
   buttonRef?: Ref<HTMLButtonElement>
+  /**
+   * What stands on the second line, after the first button and its explanation
+   * and before «Слухати з початку» (020 clarification 7). The book page passes
+   * «Зберегти», so the control that arrives last, «Слухати з початку», is at
+   * the end of the last line and nothing has to move for it.
+   */
+  beside?: ReactNode
 }
 
 /** What the saved position offers: contracts/player.md sections 1 and 7. */
@@ -109,7 +125,7 @@ function assign(ref: Ref<HTMLButtonElement> | undefined, element: HTMLButtonElem
  * FR-031 for these presses only: focus stays on this button when nothing else
  * has asked for the view.
  */
-export function ListenControl({ book, saved, buttonRef }: ListenControlProps) {
+export function ListenControl({ book, saved, buttonRef, beside }: ListenControlProps) {
   const { session } = useSession()
   const player = usePlayer()
   const [open, setOpen] = useState(false)
@@ -130,7 +146,12 @@ export function ListenControl({ book, saved, buttonRef }: ListenControlProps) {
   // FR-007: no control at all, for anyone. Not a disabled one either, which
   // would invite a listener to hunt for a way to enable it.
   if (!book.hasRecording) {
-    return <p className="listen listen--absent">Аудіо для цієї книжки незабаром.</p>
+    return (
+      <>
+        <p className="listen listen--absent">Аудіо для цієї книжки незабаром.</p>
+        {beside}
+      </>
+    )
   }
 
   // Until it has been read, when it cannot be, and for anybody not signed in,
@@ -178,7 +199,7 @@ export function ListenControl({ book, saved, buttonRef }: ListenControlProps) {
     }
   }
 
-  async function activate() {
+  async function activate(openedBy: SheetOpening) {
     if (loadedHere) {
       // «Пауза» pauses and opens nothing; «Відтворити» and «Слухати знову з
       // початку» play on, and open the view.
@@ -187,7 +208,7 @@ export function ListenControl({ book, saved, buttonRef }: ListenControlProps) {
       player.toggle()
 
       if (plays) {
-        player.openFullPlayer(firstButton.current)
+        player.openFullPlayer(firstButton.current, openedBy)
       }
 
       return
@@ -200,7 +221,7 @@ export function ListenControl({ book, saved, buttonRef }: ListenControlProps) {
     if (signedIn) {
       player.unlock()
       act(offerOf(book, await saved.read()))
-      player.openFullPlayer(firstButton.current)
+      player.openFullPlayer(firstButton.current, openedBy)
       return
     }
 
@@ -214,7 +235,7 @@ export function ListenControl({ book, saved, buttonRef }: ListenControlProps) {
 
       if ((await readSession()).state === 'signedIn') {
         act(offerOf(book, await saved.read()))
-        player.openFullPlayer(firstButton.current)
+        player.openFullPlayer(firstButton.current, openedBy)
         return
       }
     }
@@ -229,7 +250,7 @@ export function ListenControl({ book, saved, buttonRef }: ListenControlProps) {
 
     player.unlock()
     startFromBeginning()
-    player.openFullPlayer(firstButton.current)
+    player.openFullPlayer(firstButton.current, openedByOf(event))
 
     if (hadFocus) {
       firstButton.current?.focus()
@@ -237,6 +258,9 @@ export function ListenControl({ book, saved, buttonRef }: ListenControlProps) {
   }
 
   const disclosure = !signedIn && !loadedHere
+  // Only the saved offer's words fade: «Слухати» is in the prerendered document,
+  // and a press's change («Пауза», «Відтворити») happens at the press.
+  const fades = !loadedHere && offer.kind !== 'start'
   const startText = 'Слухати з початку'
 
   return (
@@ -249,7 +273,7 @@ export function ListenControl({ book, saved, buttonRef }: ListenControlProps) {
         aria-label={nameWithBook(text, book)}
         aria-expanded={disclosure ? open : undefined}
         aria-controls={disclosure ? explanationId : undefined}
-        onClick={() => void activate()}
+        onClick={(event) => void activate(openedByOf(event))}
       >
         {/* Decorative: the text beside it says what it does. */}
         {text === 'Пауза' ? (
@@ -257,20 +281,16 @@ export function ListenControl({ book, saved, buttonRef }: ListenControlProps) {
         ) : (
           <PlayIcon size={20} className="listen__icon" />
         )}
-        {text}
+        {/*
+          Keyed by the words, so a new offer remounts the span and fades it in while
+          the button itself stays the one element, and with it the focus (020 R8).
+          Nothing is faded on a first paint: the span is only keyed, and `arrives`
+          would also run there, so it goes on only once the words are the person's.
+        */}
+        <span key={text} className={fades ? 'listen__words arrives' : 'listen__words'}>
+          {text}
+        </span>
       </button>
-
-      {/* FR-025: the other choice, right after the offer to continue. */}
-      {!loadedHere && offer.kind === 'continue' && (
-        <button
-          type="button"
-          className="listen__secondary"
-          aria-label={nameWithBook(startText, book)}
-          onClick={startAgain}
-        >
-          {startText}
-        </button>
-      )}
 
       {/* Directly after the button, so the next Tab reaches its links (FR-008). */}
       <div id={explanationId} className="listen__explanation" hidden={!disclosure || !open}>
@@ -280,6 +300,21 @@ export function ListenControl({ book, saved, buttonRef }: ListenControlProps) {
           <Link to="/register">Створити обліковий запис</Link>
         </p>
       </div>
+
+      {beside}
+
+      {/* The other choice, after «Зберегти» (005 FR-025 as 020 clarification 7 amended
+          it): the one control that arrives late stands where nothing follows it. */}
+      {!loadedHere && offer.kind === 'continue' && (
+        <button
+          type="button"
+          className="listen__secondary arrives"
+          aria-label={nameWithBook(startText, book)}
+          onClick={startAgain}
+        >
+          {startText}
+        </button>
+      )}
     </div>
   )
 }

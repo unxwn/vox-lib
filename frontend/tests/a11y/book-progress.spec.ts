@@ -174,7 +174,13 @@ test.describe('the book page for somebody listening', () => {
       `, прослухано ${percent(754, CHAPTER_TWO)}%`,
     )
     await expect(stopped.getByText('Ви зупинилися тут')).toBeVisible()
-    await expect(stopped.locator('.chapters__progress')).toHaveAttribute('aria-hidden', 'true')
+    // The words are in the progress cell now, so the cell is read and only its bar is
+    // hidden (020 R7.5).
+    await expect(stopped.locator('.chapters__progress')).toContainText('Ви зупинилися тут')
+    await expect(stopped.locator('.chapters__progress-track')).toHaveAttribute(
+      'aria-hidden',
+      'true',
+    )
     await expect(page.getByText('Ви зупинилися тут')).toHaveCount(1)
 
     // Chapters 3 to 8: nothing.

@@ -555,7 +555,7 @@ test.describe('playing a chapter, signed in', () => {
 
     await player(page).getByRole('link', { name: 'Увійти', exact: true }).click()
     await page.getByLabel('Адреса електронної пошти').fill(email)
-    await page.getByLabel('Пароль').fill(goodPassword)
+    await page.getByLabel('Пароль', { exact: true }).fill(goodPassword)
     await page.getByRole('button', { name: 'Увійти', exact: true }).click()
 
     await expect(page).toHaveURL(BOOK_PATH)
@@ -618,7 +618,13 @@ test.describe('playing a chapter, signed in', () => {
       })),
     ).toEqual({ state: 'none', metadata: null })
 
-    // The room the bar took at the end of the page goes with it.
+    // The room the bar took at the end of the page goes with it. The session message that
+    // signing out raised keeps room of its own (021), so it is dismissed first.
+    await page
+      .locator('.toast--session')
+      .getByRole('button', { name: 'Сховати повідомлення' })
+      .click()
+    await expect(page.locator('.toast--session')).toHaveCount(0)
     expect(await page.evaluate(() => getComputedStyle(document.body).paddingBottom)).toBe('0px')
   })
 })
@@ -701,7 +707,7 @@ test.describe('the listening area, signed out', () => {
 
     await expect(page).toHaveURL(/\/sign-in\?returnTo=/)
     await page.getByLabel('Адреса електронної пошти').fill(email)
-    await page.getByLabel('Пароль').fill(goodPassword)
+    await page.getByLabel('Пароль', { exact: true }).fill(goodPassword)
     await page.getByRole('button', { name: 'Увійти' }).click()
 
     // FR-009: the same book, with focus on its listening control.

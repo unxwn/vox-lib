@@ -4,6 +4,7 @@ import { useSession } from '../account/useSession'
 import { chapterAnchorId, chapterFromHash } from '../catalogue/chapterAnchor'
 import type { BookProgress, ChapterProgress } from '../catalogue/progress'
 import { formatRunningTime } from '../catalogue/runningTime'
+import { openedByOf } from '../player/PlayerSheet'
 import { usePlayer } from '../player/usePlayer'
 import { useHydrated } from '../useHydrated'
 import { ChapterPlayIcon } from './icons'
@@ -44,10 +45,12 @@ function heardPercent(state: ChapterProgress | undefined): number | null {
  * **An even table.** Each row is the start button first, then the title, the
  * progress and the duration, in columns that do not move: the button is an icon
  * with its name in `aria-label`, so no visible label of varying length pushes
- * the title along, and «Зараз грає» goes under the title rather than beside
- * it. There is no number column (016 FR-011): the list already gives each item
- * its position to a screen reader, and titles such as «Частина 1, розділ 2»
- * carry numbers of their own.
+ * the title along. The first column exists for every book that can be heard and
+ * holds the chapter's number until a listener's play button takes its place
+ * (020 R7.4, which supersedes 016 FR-011's "no number column": the column is
+ * there for the sake of keeping the titles still). «Зараз грає» and «Ви
+ * зупинилися тут» stand in the progress cell, not under the title, so a row is
+ * the same height whatever marks it carries (020 R7.5).
  *
  * **Arriving from the history** (016 FR-014, FR-018, FR-019). Every row has an
  * address of its own, `chapter-<position>`, and focusable by script, so a
@@ -60,8 +63,8 @@ function heardPercent(state: ChapterProgress | undefined): number | null {
  * A chapter heard to the end and the one the person stopped in each carry a
  * bar, hidden from assistive technology, and the same fact as text inside the
  * row, visually hidden: «прослухано», «прослухано 18%». The stopped chapter
- * also says «Ви зупинилися тут» where everyone can see it, and its row is
- * tinted. A chapter not reached carries nothing, and nor does any row when
+ * also says «Ви зупинилися тут» where everyone can see it, in the progress
+ * cell, and its row is tinted. A chapter not reached carries nothing, and nor does any row when
  * there is no progress to show.
  */
 export function ChapterList({ book, progress }: ChapterListProps) {
@@ -91,10 +94,10 @@ export function ChapterList({ book, progress }: ChapterListProps) {
     // role="list" because the list draws no markers, and WebKit drops the list
     // role from a list with none.
     <ol
-      className={canListen ? 'chapters__list chapters__list--listen' : 'chapters__list'}
+      className={book.hasRecording ? 'chapters__list chapters__list--listen' : 'chapters__list'}
       role="list"
     >
-      {chapters.map((chapter) => {
+      {chapters.map((chapter, index) => {
         const current = canListen && chapter.position === loaded
         const heard = heardPercent(marks?.get(chapter.position))
         const stoppedHere = chapter.position === stopped
@@ -117,17 +120,27 @@ export function ChapterList({ book, progress }: ChapterListProps) {
             {canListen && (
               <button
                 type="button"
-                className="chapters__play"
+                className="chapters__play arrives"
                 aria-label={`Слухати розділ ${chapter.title}`}
                 onClick={(event) => {
                   player.unlock()
                   player.start(book, chapter.position, { cause: 'chapter' })
                   // The full player opens, and focus comes back to this button (014 FR-006).
-                  player.openFullPlayer(event.currentTarget)
+                  player.openFullPlayer(event.currentTarget, openedByOf(event))
                 }}
               >
                 <ChapterPlayIcon size={18} />
               </button>
+            )}
+            {/* The column is there for every book that can be heard, so the titles
+                are as wide for a visitor as for a listener and nothing rewraps when
+                the session says signed in (020 R7.4). The number is the row's place
+                in the list as shown, hidden from assistive technology: the list
+                already says the position, and the titles carry numbers of their own. */}
+            {book.hasRecording && !canListen && (
+              <span className="chapters__number" aria-hidden="true">
+                {index + 1}
+              </span>
             )}
             <span className="chapters__name">
               <span className="chapters__title" lang={language}>
@@ -138,16 +151,21 @@ export function ChapterList({ book, progress }: ChapterListProps) {
                   {heard === 100 ? ', прослухано' : `, прослухано ${heard}%`}
                 </span>
               )}
-              {/* The chapter loaded in the player says «Зараз грає» instead: it is
-                  where the player is, not where the person left off. */}
+            </span>
+            {/* The words and the bar share this cell, which has the same height on
+                every row, so a row with them is no taller than one without (020
+                R7.5). The cell is read, after the title and its hidden share and
+                before the duration, exactly where the words were read before; only
+                the bar is hidden. The chapter loaded in the player says «Зараз
+                грає» instead: it is where the player is, not where the person left
+                off. */}
+            <span className="chapters__progress">
               {stoppedHere && !current && (
-                <span className="chapters__stopped">Ви зупинилися тут</span>
+                <span className="chapters__stopped arrives">Ви зупинилися тут</span>
               )}
               {current && <span className="chapters__now">Зараз грає</span>}
-            </span>
-            <span className="chapters__progress" aria-hidden="true">
               {heard !== null && (
-                <span className="chapters__progress-track">
+                <span className="chapters__progress-track arrives" aria-hidden="true">
                   <span className="chapters__progress-fill" style={{ width: `${heard}%` }} />
                 </span>
               )}

@@ -9,6 +9,9 @@ public static class HistoryLimits
     /// <summary>Events one account keeps on one book; the oldest go first.</summary>
     public const int MaxPerBook = 500;
 
+    /// <summary>Events in one page of the history across books (021 R8).</summary>
+    public const int PageAcrossBooks = 50;
+
     /// <summary>Events in one request.</summary>
     public const int MaxPerBatch = 100;
 

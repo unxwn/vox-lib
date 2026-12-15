@@ -49,7 +49,7 @@ function Started() {
   }
 
   return (
-    <section className="landing__continue">
+    <section className="landing__continue arrives">
       {/* The way to the rest beside the heading it continues, as a button-shaped
           link, so it reads as the next step and not as a footnote (2026-12-08). */}
       <div className="landing__continue-head">

@@ -44,3 +44,51 @@ export const TITLE = 'Стратегія і тактика лідерства'
 
 /** Chapter 2 of that book, where the specs say the person stopped. */
 export const LONG_CHAPTER = { position: 2, title: 'Частина 1, розділ 1' }
+
+/** The same header for any state-changing call the signed-in context makes. */
+export async function forgeryHeaders(context: BrowserContext) {
+  return antiforgery(context)
+}
+
+/**
+ * Records one pause in a book's history, as if a device had paused there at `endedAt`
+ * (021: the cross-book views need entries without playing anything).
+ */
+export async function recordPause(
+  context: BrowserContext,
+  slug: string,
+  place: { chapterPosition: number; offsetSeconds: number },
+  occurredAt: Date,
+) {
+  const response = await context.request.post(`/api/account/listening-history/${slug}/events`, {
+    headers: await antiforgery(context),
+    data: {
+      deviceId: crypto.randomUUID(),
+      events: [
+        {
+          id: crypto.randomUUID(),
+          kind: 'pause',
+          to: place,
+          occurredAt: occurredAt.toISOString(),
+          revision: 0,
+        },
+      ],
+    },
+  })
+
+  expect(response.status(), `the API accepts a pause in ${slug}`).toBe(200)
+}
+
+/** Writes one note on a book. */
+export async function writeNote(
+  context: BrowserContext,
+  slug: string,
+  note: { chapterPosition: number; offsetSeconds: number; text: string },
+) {
+  const response = await context.request.post(`/api/account/notes/${slug}`, {
+    headers: await antiforgery(context),
+    data: note,
+  })
+
+  expect(response.status(), `the API accepts a note on ${slug}`).toBe(201)
+}

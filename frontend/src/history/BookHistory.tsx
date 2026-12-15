@@ -32,7 +32,7 @@ export function BookHistory({ book }: { book: BookDetail }) {
   const shown = all ? items : items.slice(0, LATEST)
 
   return (
-    <section className="book-history" aria-labelledby={headingId}>
+    <section className="book-history arrives" aria-labelledby={headingId}>
       <div className="book-notes__head">
         <h2 id={headingId} className="book-notes__heading">
           {HISTORY_TEXT.sectionHeading}

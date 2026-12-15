@@ -37,6 +37,15 @@ export function breadcrumbsFor(pathname: string, title?: string): readonly Crumb
 
   const [first, second, third] = segments
 
+  // 021: the library's other views sit one step below it.
+  if (first === 'library' && segments.length === 2) {
+    const view = LIBRARY_VIEWS[second]
+
+    return view === undefined
+      ? []
+      : [HOME, { label: 'Моя бібліотека', href: '/library' }, { label: view }]
+  }
+
   if (first === 'books') {
     // /books
     if (second === undefined) {
@@ -81,6 +90,11 @@ export function breadcrumbsFor(pathname: string, title?: string): readonly Crumb
  * to and leaves again, as they do the catalogue, so it has a trail and the way
  * up it offers (008 ui section 8).
  */
+const LIBRARY_VIEWS: Record<string, string> = {
+  history: 'Історія',
+  notes: 'Нотатки',
+}
+
 const TOP_LEVEL: Record<string, string> = {
   search: 'Пошук',
   about: 'Про проєкт',

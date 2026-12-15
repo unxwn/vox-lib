@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using VoxLib.Dal.Persistence;
+using VoxLib.Model.Book;
 using VoxLib.Model.History;
 
 namespace VoxLib.Dal.History;
@@ -24,6 +25,41 @@ public sealed class ListeningHistoryStore(VoxLibDbContext database, TimeProvider
             .OrderByDescending(row => row.EndedAt)
             .ThenByDescending(row => row.Id)
             .Take(HistoryLimits.MaxPerBook)
+            .ToListAsync(cancellationToken);
+
+        return [.. rows.Select(ToDomain)];
+    }
+
+    public async Task<IReadOnlyList<ListeningEvent>> ListAcrossBooksAsync(
+        Guid accountId,
+        DateTimeOffset since,
+        HistoryCursor? before,
+        int take,
+        CancellationToken cancellationToken)
+    {
+        var cutoff = since.ToUniversalTime();
+
+        // Only published books count, so a withdrawn book's rows stay stored and
+        // are not listed (021 contracts/api.md).
+        var query = database.ListeningEvents
+            .AsNoTracking()
+            .Where(row => row.AccountId == accountId && row.EndedAt >= cutoff)
+            .Where(row => database.Books.Any(book =>
+                book.Id == row.BookId && book.PublicationState == PublicationState.Published));
+
+        if (before is not null)
+        {
+            // timestamptz accepts only UTC values from Npgsql.
+            var endedAt = before.EndedAt.ToUniversalTime();
+            var id = before.Id;
+
+            query = query.Where(row => row.EndedAt < endedAt || (row.EndedAt == endedAt && row.Id.CompareTo(id) < 0));
+        }
+
+        var rows = await query
+            .OrderByDescending(row => row.EndedAt)
+            .ThenByDescending(row => row.Id)
+            .Take(take)
             .ToListAsync(cancellationToken);
 
         return [.. rows.Select(ToDomain)];

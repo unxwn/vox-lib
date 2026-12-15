@@ -143,10 +143,10 @@ test.describe('while signed in', () => {
     const slot = page.locator('.session-menu__slot[data-session="signedIn"]')
     await expect(slot).toBeVisible()
 
-    // 006 FR-035. One letter on screen; the whole address in the name, so a
+    // 006 FR-035, 021. Up to two letters on screen; the whole address in the name, so a
     // person on a shared device hears who is signed in without opening anything.
     const avatar = accountAvatar(page)
-    await expect(avatar).toHaveText(email.charAt(0).toUpperCase())
+    await expect(avatar).toHaveAttribute('data-initials', 'SI')
     await expect(avatar).toHaveAccessibleName(`Обліковий запис: ${email}`)
 
     // A disclosure, not a menu: it says whether it is open and what it opens.
@@ -186,14 +186,20 @@ test.describe('while signed in', () => {
     await page.keyboard.press('Space')
     await expect(avatar).toHaveAttribute('aria-expanded', 'true')
 
-    // «Моя бібліотека» is the next stop (008), and «Вийти» the one after it, so
-    // the way out is two Tabs from the avatar.
-    await page.keyboard.press('Tab')
-    await expect(
-      page
-        .getByRole('navigation', { name: 'Обліковий запис' })
-        .getByRole('link', { name: 'Моя бібліотека' }),
-    ).toBeFocused()
+    // The three places, «Написати нам» and then «Вийти» (021 R7): the way out is
+    // five Tabs from the avatar, and each stop is the one the panel draws.
+    const panel = page.getByRole('navigation', { name: 'Обліковий запис' })
+
+    for (const name of [
+      'Моя бібліотека',
+      'Історія прослуховування',
+      'Мої нотатки',
+      'Написати нам',
+    ]) {
+      await page.keyboard.press('Tab')
+      await expect(panel.getByRole('link', { name })).toBeFocused()
+    }
+
     await page.keyboard.press('Tab')
     await expect(page.getByRole('button', { name: 'Вийти' })).toBeFocused()
 
@@ -307,8 +313,11 @@ test.describe('while signed in', () => {
       }
 
       return [
-        panel.querySelector('.session-menu__who'),
-        panel.querySelector('.session-menu__link'),
+        panel.querySelector('.session-menu__label'),
+        panel.querySelector('.session-menu__address'),
+        panel.querySelector('.account-links__primary'),
+        panel.querySelector('.account-links__row:not(.account-links__primary)'),
+        panel.querySelector('.session-menu__row:not(.account-links__row)'),
         panel.querySelector('button'),
       ].map((element) => ({
         text: element?.textContent?.trim() ?? '',
@@ -382,7 +391,7 @@ test.describe('while signed in', () => {
     expect(await measure(), 'the three links did not move or resize').toEqual(before)
   })
 
-  test('the panel offers «Моя бібліотека» between the address and «Вийти», and closes on following it', async ({
+  test('the panel offers the three places between the address and «Вийти», and closes on following one', async ({
     page,
   }) => {
     await page.goto('/books')
@@ -393,10 +402,15 @@ test.describe('while signed in', () => {
 
     await avatar.click()
 
-    // In reading order: the address, the link, then the way out.
-    await expect(panel.locator('.session-menu__who, .session-menu__link, button')).toHaveText([
+    // In reading order (021 R7): the address, the three places, «Написати нам», the way out.
+    await expect(
+      panel.locator('.session-menu__address, .account-links__row, .session-menu__row'),
+    ).toHaveText([
       email,
       'Моя бібліотека',
+      'Історія прослуховування',
+      'Мої нотатки',
+      'Написати нам',
       'Вийти',
     ])
 

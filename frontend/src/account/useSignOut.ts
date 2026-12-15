@@ -41,7 +41,7 @@ export function useSignOut(): () => Promise<boolean> {
       toggle()
     }
 
-    await refresh()
+    await refresh({ cause: 'signOut' })
 
     return ended.ok
   }

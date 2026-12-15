@@ -314,6 +314,11 @@ abruptly mid-playback and confirm the position survives.
 - **FR-025**: A book page MUST offer a signed-in person who has started that book to continue from
   the saved chapter and point, naming both, and MUST also offer to start from the beginning,
   except while that book is loaded in the player, when FR-040 applies instead.
+  _2026-12-14, 020 (clarification 7): on the book page's hero «Слухати з початку» no longer follows
+  the offer at once. The first listening button has the first line to itself, «Зберегти» starts the
+  second and «Слухати з початку» comes after it, so nothing moves when the offers change; the tab
+  order follows what is seen. 017's «Зберегти» beside «Слухати» is replaced the same way, for the
+  book page's hero only._
 - **FR-040**: While a book is loaded in the player, its book page MUST reflect the player's live
   state: the main control pauses and resumes the player, and the chapter list marks the loaded
   chapter as current.

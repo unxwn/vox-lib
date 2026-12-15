@@ -63,8 +63,11 @@ test.describe('signed out', () => {
 
     const main = page.getByRole('main')
 
+    await expect(
+      main.getByRole('heading', { level: 2, name: 'Увійдіть, щоб побачити свою бібліотеку' }),
+    ).toBeVisible()
     await expect(main).toContainText(
-      'Тут будуть книжки, які ви почали слухати або зберегли. Щоб побачити свою бібліотеку, увійдіть або створіть обліковий запис.',
+      'Тут будуть книжки, які ви почали слухати або зберегли, історія прослуховування і ваші нотатки.',
     )
     await expect(main.getByRole('link', { name: 'Увійти' })).toHaveAttribute(
       'href',
@@ -72,7 +75,8 @@ test.describe('signed out', () => {
     )
     await expect(main.getByRole('link', { name: 'Створити обліковий запис' })).toBeVisible()
     await expect(page.locator('.book-card')).toHaveCount(0)
-    await expect(page.getByRole('heading', { level: 2 })).toHaveCount(0)
+    // The signed-out panel's own title.
+    await expect(page.getByRole('heading', { level: 2 })).toHaveCount(1)
 
     await expectClean(page, 'on the signed-out library')
   })
@@ -116,7 +120,9 @@ test.describe('a person with nothing yet', () => {
   test('sees both empty sentences, each with a way to the catalogue', async ({ page }) => {
     await openLibrary(page)
 
+    // Two sections, and under each its empty state, a panel one level down (021 FR-038).
     await expect(page.getByRole('heading', { level: 2 })).toHaveText([STARTED, SAVED])
+    await expect(page.getByRole('heading', { level: 3, name: 'Поки порожньо' })).toHaveCount(2)
     await expect(section(page, STARTED)).toContainText('Ви ще не почали слухати жодної книжки.')
     await expect(section(page, SAVED)).toContainText(
       'Ви ще не зберегли жодної книжки. Натисніть «Зберегти» на сторінці книжки, і вона з’явиться тут.',
@@ -144,13 +150,17 @@ test.describe('a person with nothing yet', () => {
       const alert = page.getByRole('alert')
 
       await expect(alert).toContainText('Не вдалося завантажити вашу бібліотеку.')
-      await expect(page.getByRole('heading', { level: 2 })).toHaveCount(0)
+      await expect(
+        page.getByRole('heading', { level: 2, name: 'Не вдалося завантажити вашу бібліотеку.' }),
+      ).toBeVisible()
+      await expect(page.locator('.library__heading')).toHaveCount(0)
       await expectClean(page, `on the library when ${failing} fails`)
 
       await page.unroute(address)
-      await alert.getByRole('button', { name: 'Спробувати ще раз' }).click()
+      await page.getByRole('button', { name: 'Спробувати ще раз' }).click()
 
       await expect(page.getByRole('heading', { level: 2 })).toHaveText([STARTED, SAVED])
+      await expect(page.getByRole('heading', { level: 3, name: 'Поки порожньо' })).toHaveCount(2)
       await expect(page.getByRole('alert')).toHaveCount(0)
       // The button that was pressed is gone, so focus goes to the page's heading
       // rather than to nothing.
@@ -172,14 +182,14 @@ test.describe('a person with nothing yet', () => {
     await page.goto('/library')
     await waitForHydration(page)
 
-    const loading = page.locator('.state--loading')
+    const loading = page.locator('.skeleton').first()
 
     await expect(loading).toBeVisible()
 
     const liveTexts = () =>
       page.evaluate(() =>
         [...document.querySelectorAll('[role="status"], [role="alert"], [aria-live]')]
-          .filter((element) => !element.classList.contains('state--loading'))
+          .filter((element) => element.closest('.waiting-announcer') === null)
           .map((element) => element.textContent),
       )
 
@@ -447,7 +457,7 @@ test.describe('signing out on the page', () => {
     await expect(page.locator('.book-card')).toHaveCount(0)
     await expect(page.getByRole('main')).toContainText('Тут будуть книжки')
     await expect(page.getByRole('link', { name: 'Увійти' }).first()).toBeVisible()
-    await expect(page.getByRole('navigation', { name: 'Обліковий запис' })).toContainText(
+    await expect(page.locator('.toast--session .toast__title')).toHaveText(
       'Ви вийшли з облікового запису.',
     )
   })

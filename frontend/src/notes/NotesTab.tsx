@@ -3,7 +3,10 @@ import type { BookDetail } from '../api/catalogue'
 import { NoteIcon } from '../components/icons'
 import { HistoryTab } from '../history/HistoryTab'
 import { HISTORY_TEXT } from '../history/messages'
+import { ListRowsSkeleton } from '../loading/Skeleton'
+import { useWaiting } from '../loading/useWaiting'
 import { PlayerChapterList } from '../player/PlayerChapterList'
+import { openedByOf } from '../player/PlayerSheet'
 import { clockTime } from '../player/timeInWords'
 import { useProgress } from '../player/usePlayer'
 import { NOTE_PROBLEMS } from './messages'
@@ -202,11 +205,23 @@ function NotesTab({ book }: { book: BookDetail }) {
   const add = useRef<HTMLButtonElement>(null)
   const panel = useRef<HTMLDivElement>(null)
   const { compose, sheet } = useNoteComposer(book)
+  // Only an empty list waits: one already shown is never replaced by a shape (020 FR-014).
+  const view = useWaiting(notes.length === 0 && status !== 'ready' && status !== 'failed', {
+    announce: 'Завантажуємо нотатки…',
+  })
+
+  if (view === 'waiting') {
+    return <ListRowsSkeleton variant="note" count={3} />
+  }
+
+  if (view === 'blank') {
+    return <div className="notes-tab" />
+  }
 
   if (notes.length === 0 && status !== 'ready') {
     return (
-      <p className="notes-note" role={status === 'failed' ? 'alert' : undefined}>
-        {status === 'failed' ? NOTE_PROBLEMS.loadFailed : 'Завантажуємо нотатки…'}
+      <p className="notes-note" role="alert">
+        {NOTE_PROBLEMS.loadFailed}
       </p>
     )
   }
@@ -225,7 +240,7 @@ function NotesTab({ book }: { book: BookDetail }) {
               ref={add}
               type="button"
               className="sheet__button sheet__button--primary"
-              onClick={() => compose(add)}
+              onClick={(event) => compose(add, undefined, openedByOf(event))}
             >
               Записати нотатку
             </button>
@@ -235,7 +250,12 @@ function NotesTab({ book }: { book: BookDetail }) {
       ) : (
         <>
           <div className="notes-add">
-            <button ref={add} type="button" className="sheet__button" onClick={() => compose(add)}>
+            <button
+              ref={add}
+              type="button"
+              className="sheet__button"
+              onClick={(event) => compose(add, undefined, openedByOf(event))}
+            >
               <NoteIcon size={18} />
               Записати нотатку
             </button>

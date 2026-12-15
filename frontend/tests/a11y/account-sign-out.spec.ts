@@ -32,7 +32,7 @@ test.describe('the account menu', () => {
     await expect(menu).toBeVisible()
   })
 
-  test('carries a live region so a change of state is announced, not only shown', async ({
+  test('has no live region of its own: the toast region says a change of state once', async ({
     page,
   }) => {
     await page.goto('/')
@@ -40,10 +40,9 @@ test.describe('the account menu', () => {
 
     const menu = page.getByRole('navigation', { name: 'Обліковий запис' })
 
-    // FR-033. The region is present before it has anything to say: a live region
-    // added at the moment it speaks is frequently missed, because the reader has
-    // nothing to compare it against.
-    await expect(menu.locator('[aria-live="polite"]')).toHaveCount(1)
+    // 021 R9. A second region would say «Ви вийшли» twice; the site's one polite
+    // region, which the toast is in, says it.
+    await expect(menu.locator('[aria-live]')).toHaveCount(0)
   })
 
   test('is reachable by keyboard without hunting through the page', async ({ page }) => {
@@ -105,7 +104,9 @@ test('signs out from the page that signed in, without reloading', async ({ page 
 
   expect((await signOut).status(), 'the sign-out request was accepted').toBe(204)
   await expect(page.locator('.session-menu__slot[data-session="anonymous"]')).toBeVisible()
-  await expect(page.getByText('Ви вийшли з облікового запису.')).toBeAttached()
+  await expect(page.locator('.toast--session .toast__title')).toHaveText(
+    'Ви вийшли з облікового запису.',
+  )
 
   // The avatar and its panel go with the session; the single way in is back.
   await expect(accountAvatar(page)).toHaveCount(0)

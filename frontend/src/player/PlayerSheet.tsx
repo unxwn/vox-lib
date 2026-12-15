@@ -1,6 +1,8 @@
 import {
+  useCallback,
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   type KeyboardEvent,
   type MouseEvent,
@@ -9,6 +11,37 @@ import {
   type RefObject,
 } from 'react'
 import { CheckIcon, CloseIcon } from '../components/icons'
+import { topLayerExitSupported } from '../motion/motion'
+import { useLeaving } from '../motion/presence'
+
+/** How a sheet was asked for: see `PlayerSheet`. */
+export type SheetOpening = 'keyboard' | 'pointer'
+
+/** Enter and Space fire `click` with `detail` 0; any pointer, a touch included, with 1 or more. */
+export function openedByOf(event: { detail: number }): SheetOpening {
+  return event.detail === 0 ? 'keyboard' : 'pointer'
+}
+
+/**
+ * Gives `element` focus, and after a pointer asks the browser not to draw the ring
+ * (`focusVisible: false`, 018 FR-003). The browser's own heuristic is not enough: a
+ * click on an element that already has focus keeps the keyboard's modality, and script
+ * focus then inherits it, so a press after the keyboard was used would ring.
+ */
+export function focusFor(element: HTMLElement | null | undefined, opening: SheetOpening): void {
+  if (opening === 'keyboard') {
+    element?.focus()
+    return
+  }
+
+  // Blurred first: in Chromium focus that moves on from an element drawn with a ring
+  // (the dialog's own first focus) keeps the ring whatever `focusVisible` says.
+  if (document.activeElement instanceof HTMLElement) {
+    document.activeElement.blur()
+  }
+
+  element?.focus({ focusVisible: false })
+}
 
 /**
  * The one sheet every player action opens: speed, sleep timer, skip step and,
@@ -21,12 +54,21 @@ import { CheckIcon, CloseIcon } from '../components/icons'
  * hand-written trapping. It is rendered only while open: a caller mounts it
  * and unmounts it, so nothing in it is counted or reached while it is shut.
  *
- * **Closing, whichever way it happens, ends in the same place.** Escape, the
- * close button, a press on the backdrop and a caller that simply stops
- * rendering the sheet (a choice that applies and closes) all unmount it, and
- * the unmount gives focus back to `opener`. That is done in a passive effect's
- * cleanup, which runs after the dialog has left the document: focusing while
- * the dialog is still the modal one would be refused, the opener being inert.
+ * **Closing, whichever way it happens, ends in the same place, at once.**
+ * Escape, the close button, a press on the backdrop and a caller that simply
+ * stops rendering the sheet (a choice that applies and closes) all end the
+ * sheet, and `opener` gets focus back in that same moment, with the page
+ * reachable again. Under a `<Leaving>` the dialog is closed (`close()`), made
+ * `inert` and given `data-leaving` when its caller stops asking for it, and
+ * stays mounted only so its picture can leave: the stylesheet keeps the closed
+ * dialog in the top layer for its exit (`overlay`), and nothing in it can be
+ * reached, focused or read meanwhile (019 FR-002, FR-003, FR-017, R5). Where
+ * the browser cannot keep a closed dialog in the top layer the sheet has no
+ * exit and unmounts at once. Rendered without a `<Leaving>` it unmounts at once
+ * and the same hand-back runs in a passive effect's cleanup, after the dialog
+ * has left the document: focusing while it is still the modal one would be
+ * refused, the opener being inert. A sheet asked for again while it leaves is
+ * shown again, on the same element.
  *
  * **Placement.** From 40em the sheet stands above its opener, centred on it
  * and kept inside the viewport by CSS, which is given only the two numbers it
@@ -39,6 +81,14 @@ import { CheckIcon, CloseIcon } from '../components/icons'
  * taller sheet is centred and not scrolled; a sheet that knows better passes
  * `room`.
  *
+ * **Where focus lands depends on how the sheet was asked for** (018 FR-025 to
+ * FR-027). A keyboard opening (Enter or Space, a `click` with `detail` 0) goes
+ * to `initialFocus`, as before, with the ring the browser draws for keyboard
+ * focus. A pointer opening (a mouse, a pen, a finger, and a phone screen
+ * reader's double tap, all `detail` 1 or more) goes to the sheet's title,
+ * which holds focus without a ring, so a touch does not leave a chip or a field
+ * outlined that nobody asked for; the first Tab then reaches the first control.
+ *
  * The dialog is opaque (`--surface`), as every region that holds text must be
  * (CLAUDE.md, axe stops at the first background it cannot read).
  */
@@ -47,6 +97,7 @@ export function PlayerSheet({
   opener,
   onClose,
   initialFocus,
+  openedBy = 'keyboard',
   className,
   room,
   children,
@@ -61,6 +112,8 @@ export function PlayerSheet({
    * browser's own choice stands: the first focusable element, the close button.
    */
   initialFocus?: RefObject<HTMLElement | null>
+  /** How the sheet was asked for; a pointer opening focuses the title instead of `initialFocus`. */
+  openedBy?: SheetOpening
   /** An extra class, for a sheet that sets its own width. */
   className?: string
   /**
@@ -71,43 +124,123 @@ export function PlayerSheet({
   room?: number
   children: ReactNode
 }) {
-  const dialog = useRef<HTMLDialogElement>(null)
+  const dialog = useRef<HTMLDialogElement | null>(null)
+  const { leaving, exitRef } = useLeaving()
+  const exits = topLayerExitSupported()
+  // The exit waits for the dialog's own animations (019 R4), where it can have one.
+  const attach = useCallback(
+    (node: HTMLDialogElement | null) => {
+      dialog.current = node
+
+      if (exits) {
+        exitRef(node)
+      }
+    },
+    [exitRef, exits],
+  )
   const titleId = useId()
+  const heading = useRef<HTMLHeadingElement>(null)
   // The press that started on the backdrop, so a drag that began inside the
   // sheet (selecting text in the note's field) and ended outside it is not
   // taken for a press on the backdrop.
   const pressedBackdrop = useRef(false)
+  // The last input inside the sheet, which is how it closes whatever way that is
+  // (a chip commits by unmounting the sheet): the opener gets focus back with a
+  // ring after a key and without one after a pointer.
+  const lastInput = useRef<SheetOpening>(openedBy)
 
   // Shown here and not with `open`, and focused here and not with `autoFocus`:
   // React focuses an `autoFocus` element itself, while the dialog is not yet
   // shown and nothing inside it can take focus (CLAUDE.md).
-  useEffect(() => {
+  const givenBack = useRef(false)
+
+  function show() {
     const element = dialog.current
 
     if (element === null) {
       return
     }
 
-    element.showModal()
-    initialFocus?.current?.focus()
+    if (!element.open) {
+      element.showModal()
+    }
+
+    if (openedBy === 'pointer') {
+      focusFor(heading.current, 'pointer')
+    } else {
+      initialFocus?.current?.focus()
+    }
+  }
+
+  useEffect(() => {
+    // Strict mode runs this effect's cleanup once at mount, which hands focus back;
+    // the sheet is only now really shown, so that does not count.
+    givenBack.current = false
+    show()
+
     // The initial focus is a one-time choice for this mount.
     // oxlint-disable-next-line react/exhaustive-deps
   }, [])
 
-  // Hand focus back once the dialog is gone, however it went (see above). The
-  // opener is read when the sheet goes and not when it came: the note's button
-  // on the empty tab is replaced by another as the first note is saved, and the
-  // ref then names the one that is on the page.
-  useEffect(
-    () => () => {
-      const anchor = opener.current
+  // Hand focus back to the opener, once. The opener is read when the sheet goes
+  // and not when it came: the note's button on the empty tab is replaced by
+  // another as the first note is saved, and the ref then names the one that is
+  // on the page.
+  function giveBack() {
+    if (givenBack.current) {
+      return
+    }
 
-      if (anchor?.isConnected) {
-        anchor.focus()
+    givenBack.current = true
+
+    const anchor = opener.current
+
+    if (anchor?.isConnected) {
+      focusFor(anchor, lastInput.current)
+    }
+  }
+
+  const handBack = useRef(giveBack)
+
+  handBack.current = giveBack
+
+  // However the sheet goes, focus is back by the time it is gone: here for a
+  // sheet that unmounts at once, and already done, below, for one that left.
+  useEffect(() => () => handBack.current(), [])
+
+  // Asked to leave: close the dialog now, which ends its modality, and give the
+  // opener focus in this same task. A layout effect, so it runs before the
+  // presence hook's, which then finds the exit transitions to wait for. Asked
+  // for again before the exit ended: shown again, which is the reverse of this.
+  const wasLeaving = useRef(false)
+
+  useLayoutEffect(() => {
+    const element = dialog.current
+
+    if (element === null) {
+      return
+    }
+
+    if (leaving) {
+      wasLeaving.current = true
+
+      if (element.open) {
+        element.close()
       }
-    },
-    [opener],
-  )
+
+      giveBack()
+      return
+    }
+
+    if (wasLeaving.current) {
+      wasLeaving.current = false
+      givenBack.current = false
+      lastInput.current = openedBy
+      show()
+    }
+    // Only a change of `leaving` is a close or a reopening.
+    // oxlint-disable-next-line react/exhaustive-deps
+  }, [leaving])
 
   // Where the opener is, for the wide placement.
   useEffect(() => {
@@ -146,6 +279,8 @@ export function PlayerSheet({
   // also collapses the expanded view on Escape, and must not see this one, or
   // a single key would close the sheet and the view behind it together.
   function onKeyDown(event: KeyboardEvent<HTMLDialogElement>) {
+    lastInput.current = 'keyboard'
+
     if (event.key === 'Escape') {
       event.stopPropagation()
     }
@@ -167,9 +302,11 @@ export function PlayerSheet({
 
   return (
     <dialog
-      ref={dialog}
+      ref={attach}
       className={className === undefined ? 'sheet' : `sheet ${className}`}
       aria-labelledby={titleId}
+      inert={leaving}
+      data-leaving={leaving ? 'true' : undefined}
       onKeyDown={onKeyDown}
       onCancel={(event) => {
         // Closed by unmounting, so the element is not closed twice.
@@ -180,6 +317,8 @@ export function PlayerSheet({
         pressedBackdrop.current = outside(event)
       }}
       onClick={(event) => {
+        lastInput.current = openedByOf(event)
+
         if (pressedBackdrop.current && outside(event)) {
           onClose()
         }
@@ -191,7 +330,7 @@ export function PlayerSheet({
       <span className="sheet__grabber" aria-hidden="true" />
 
       <div className="sheet__header">
-        <h2 id={titleId} className="sheet__title">
+        <h2 ref={heading} id={titleId} className="sheet__title" tabIndex={-1}>
           {title}
         </h2>
         <button type="button" className="player__button" aria-label="Закрити" onClick={onClose}>

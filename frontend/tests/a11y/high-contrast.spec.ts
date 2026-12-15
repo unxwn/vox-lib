@@ -1,7 +1,8 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
-import { PAGES_IN_SCOPE, showWholePage, awaitSessionMenu } from './pages'
-import { waitForHydration } from './support'
+import { BOOK, PAGES_IN_SCOPE, showWholePage, awaitSessionMenu } from './pages'
+import { pressSignOut, signIn } from './session-fixture'
+import { collapseButton, waitForHydration } from './support'
 
 /**
  * The three ways the decoration can be absent, and the one shape they all have
@@ -193,4 +194,145 @@ for (const mode of [{ name: 'normal contrast', media: {}, contrastIsMeasurable: 
       })
     }
   }
+}
+
+/**
+ * 018 FR-015: the expanded player, with more contrast or forced colours, has no
+ * cover behind it, only the plain ground, so the scrim under its stage sits on
+ * a colour axe can read and nothing excuses the stage there. The player
+ * region is measured whole, with no allowance (the one in pages.ts is for the
+ * default look, which player-contrast.spec.ts proves on pixels).
+ */
+test.describe('the expanded player under increased contrast and forced colours', () => {
+  test.describe.configure({ mode: 'serial' })
+
+  const STATE = 'test-results/high-contrast-player-state.json'
+
+  test.beforeAll(async ({ browser }) => {
+    const context = await browser.newContext({ storageState: undefined })
+    await signIn(await context.newPage())
+    await context.storageState({ path: STATE })
+    await context.close()
+  })
+
+  test.use({ storageState: STATE })
+
+  for (const mode of MODES) {
+    test(`has no backdrop under ${mode.name}`, async ({ page }) => {
+      await page.emulateMedia(mode.media)
+      await page.setViewportSize({ width: 1440, height: 900 })
+      await page.goto(`/books/${BOOK}`)
+      await waitForHydration(page)
+      await expect(page.locator('.session-menu__slot[data-session="signedIn"]')).toBeAttached()
+      await page.getByRole('main').locator('.listen__button').click()
+      await expect(collapseButton(page)).toBeVisible()
+
+      // Not drawn: the backdrop's image and the frame that clips it.
+      await expect(page.locator('.player__backdrop')).toBeHidden()
+      await expect(page.locator('.player__backdrop-frame')).toBeHidden()
+
+      if (mode.contrastIsMeasurable) {
+        const ground = await page.evaluate(() => {
+          const probe = document.createElement('div')
+          probe.style.backgroundColor = 'var(--ground)'
+          document.body.append(probe)
+          const colour = getComputedStyle(probe).backgroundColor
+          probe.remove()
+
+          return colour
+        })
+
+        expect(
+          await page
+            .locator('.player__view')
+            .evaluate((view) => getComputedStyle(view).backgroundColor),
+          'the view is the plain ground',
+        ).toBe(ground)
+
+        // No excuse for the stage here: its scrim is on a colour axe can read.
+        const { violations, incomplete } = await new AxeBuilder({ page })
+          .include('section[aria-label="Програвач"]')
+          .withRules(['color-contrast'])
+          .analyze()
+
+        expect(
+          violations.flatMap((result) => result.nodes.map((node) => node.html.slice(0, 100))),
+        ).toEqual([])
+        // The skip buttons' numbers are SVG text, which axe never measures (CLAUDE.md);
+        // player-layout.spec.ts measures them.
+        expect(
+          incomplete
+            .flatMap((result) => result.nodes.map((node) => node.html))
+            .filter((html) => !html.includes('skip-icon__number'))
+            .map((html) => html.slice(0, 100)),
+        ).toEqual([])
+      }
+    })
+  }
+})
+
+/**
+ * 021 FR-043: the screens' own signs of state still read when the author's colours are
+ * replaced (forced colours) or sharpened (increased contrast): the chosen feedback chip,
+ * and the session message's edge.
+ */
+for (const mode of MODES) {
+  test.describe(`021's new state signs under ${mode.name}`, () => {
+    test('the chosen feedback chip is told from the others by more than its words', async ({
+      page,
+    }) => {
+      await page.emulateMedia(mode.media)
+      await page.goto('/feedback')
+      await waitForHydration(page)
+
+      const look = (name: string) =>
+        page.locator('.feedback__option', { hasText: name }).evaluate((element) => {
+          const style = getComputedStyle(element)
+
+          return {
+            fill: style.backgroundColor,
+            edge: style.borderTopColor,
+            check:
+              element.querySelector('.feedback__check') !== null &&
+              getComputedStyle(element.querySelector('.feedback__check')!).display !== 'none',
+          }
+        })
+
+      const chosen = await look('Ідея')
+      const other = await look('Побажання')
+
+      // A check mark is drawn for the chosen one only: shape, not colour.
+      expect(chosen.check).toBe(true)
+      expect(other.check).toBe(false)
+      // And its fill or edge differs from an unchosen one's.
+      expect(`${chosen.fill}|${chosen.edge}`).not.toBe(`${other.fill}|${other.edge}`)
+    })
+
+    test('the session message has an edge of its own', async ({ browser }) => {
+      const context = await browser.newContext({ storageState: undefined })
+      const page = await context.newPage()
+
+      await signIn(page)
+      await page.emulateMedia(mode.media)
+      await page.goto('/books')
+      await waitForHydration(page)
+      await awaitSessionMenu(page)
+      await pressSignOut(page)
+
+      const message = page.locator('.toast--session')
+
+      await expect(message).toBeVisible()
+
+      const edge = await message.evaluate((element) => {
+        const style = getComputedStyle(element)
+
+        return { width: parseFloat(style.borderTopWidth), colour: style.borderTopColor }
+      })
+
+      expect(edge.width).toBeGreaterThan(0)
+      expect(edge.colour).not.toBe('rgba(0, 0, 0, 0)')
+
+      await context.close()
+    })
+  })
 }

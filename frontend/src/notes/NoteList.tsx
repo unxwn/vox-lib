@@ -1,4 +1,6 @@
 import { useEffect, useId, useRef, useState, type RefObject } from 'react'
+import { PendingButton, usePendingAction } from '../loading/PendingButton'
+import { Leaving } from '../motion/presence'
 import { fetchBook, type BookDetail, type Chapter } from '../api/catalogue'
 import type { Note } from '../api/notes'
 import { EditIcon, PlaySmallIcon, TrashIcon } from '../components/icons'
@@ -13,6 +15,7 @@ import {
   remainingText,
   RESTORED,
 } from './messages'
+import { openedByOf, type SheetOpening } from '../player/PlayerSheet'
 import { MomentButton } from './MomentButton'
 import { MomentEditor, type Moment } from './MomentEditor'
 import { dropDraft, keepDraft, type NoteDraft } from './noteDraft'
@@ -118,7 +121,7 @@ function NoteItem({
   })
   // The moment editor opened from this edit, and the chapters it offers: the
   // book's, replaced when a save finds one has gone.
-  const [choosing, setChoosing] = useState(false)
+  const [choosing, setChoosing] = useState<SheetOpening | null>(null)
   const [chapters, setChapters] = useState<readonly Chapter[]>(book.chapters)
   const momentButton = useRef<HTMLButtonElement>(null)
   const [problem, setProblem] = useState('')
@@ -129,7 +132,8 @@ function NoteItem({
   const [ended, setEnded] = useState(0)
   const owner = useRef<string | null>(null)
   const restoredOnce = useRef(false)
-  const busy = useRef(false)
+  const saving = usePendingAction()
+  const removing = usePendingAction()
   const message = useRef<HTMLDivElement>(null)
   const field = useRef<HTMLTextAreaElement>(null)
   const edit = useRef<HTMLButtonElement>(null)
@@ -157,7 +161,7 @@ function NoteItem({
     setMoment({ chapterPosition: note.chapterPosition, offsetSeconds: note.offsetSeconds })
     setProblem('')
     setRestoredLine('')
-    setChoosing(false)
+    setChoosing(null)
     setMode('editing')
   }
 
@@ -213,25 +217,37 @@ function NoteItem({
     setProblem('')
     setRestoredLine('')
     setEnded(0)
-    setChoosing(false)
+    setChoosing(null)
     // After the controls are back.
     queueMicrotask(() => control.current?.focus())
   }
 
-  async function save() {
-    if (busy.current) {
-      return
+  // The words are said once, by the player's own region, when the face is drawn.
+  useEffect(() => {
+    if (saving.shown) {
+      announce('Зберігаємо…')
     }
+  }, [saving.shown, announce])
 
+  useEffect(() => {
+    if (removing.shown) {
+      announce('Видаляємо…')
+    }
+  }, [removing.shown, announce])
+
+  async function save() {
     if (draft.trim() === '') {
       setProblem(NOTE_PROBLEMS.empty)
       field.current?.focus()
       return
     }
 
-    busy.current = true
-    const written = await change(note.id, { ...moment, text: draft })
-    busy.current = false
+    // A second press while the first is on its way sends nothing: the action refuses it.
+    const written = await saving.run(() => change(note.id, { ...moment, text: draft }))
+
+    if (written === undefined) {
+      return
+    }
 
     switch (written.result) {
       case 'done':
@@ -295,13 +311,11 @@ function NoteItem({
   }
 
   async function confirmRemoval() {
-    if (busy.current) {
+    const removal = await removing.run(() => remove(note.id))
+
+    if (removal === undefined) {
       return
     }
-
-    busy.current = true
-    const removal = await remove(note.id)
-    busy.current = false
 
     if (removal === 'done') {
       onRemoved()
@@ -368,8 +382,8 @@ function NoteItem({
               chapters={chapters}
               chapterPosition={moment.chapterPosition}
               offsetSeconds={moment.offsetSeconds}
-              expanded={choosing}
-              onPress={() => setChoosing(true)}
+              expanded={choosing !== null}
+              onPress={(event) => setChoosing(openedByOf(event))}
               buttonRef={momentButton}
             />
           </div>
@@ -411,27 +425,35 @@ function NoteItem({
             {remaining < REMAINING_HINT_BELOW && remainingText(remaining)}
           </p>
           <div className="note__actions">
-            <button type="button" className="sheet__button sheet__button--primary" onClick={save}>
+            <PendingButton
+              type="button"
+              className="sheet__button sheet__button--primary"
+              pending={saving.pending}
+              shown={saving.shown}
+              pendingLabel="Зберігаємо…"
+              onClick={save}
+            >
               Зберегти
-            </button>
+            </PendingButton>
             <button type="button" className="sheet__button" onClick={cancelEdit}>
               Скасувати
             </button>
           </div>
 
-          {choosing && (
+          <Leaving open={choosing !== null}>
             <MomentEditor
               book={book}
               chapters={chapters}
               initial={moment}
               opener={momentButton}
+              openedBy={choosing ?? 'keyboard'}
               onDone={(next) => {
                 setMoment(next)
-                setChoosing(false)
+                setChoosing(null)
               }}
-              onCancel={() => setChoosing(false)}
+              onCancel={() => setChoosing(null)}
             />
-          )}
+          </Leaving>
         </div>
       ) : (
         <>
@@ -441,13 +463,16 @@ function NoteItem({
             <div className="note__confirm" role="group" aria-label="Видалити нотатку?">
               <p className="note__question">Видалити нотатку?</p>
               <div className="note__actions">
-                <button
+                <PendingButton
                   type="button"
                   className="sheet__button sheet__button--danger"
+                  pending={removing.pending}
+                  shown={removing.shown}
+                  pendingLabel="Видаляємо…"
                   onClick={confirmRemoval}
                 >
                   Видалити
-                </button>
+                </PendingButton>
                 <button
                   ref={cancelRemoval}
                   type="button"

@@ -1,9 +1,10 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type BrowserContext, type Page } from '@playwright/test'
+import { luminanceOf } from './colour'
 import { BOOK } from './pages'
 import { pressSignOut, signIn } from './session-fixture'
 import { clearSingleChapterBook, seedSingleChapterBook } from './single-chapter-fixture'
-import { collapsePlayer, heardText, waitForHydration } from './support'
+import { collapsePlayer, heardText, waitForHydration, expandPlayer } from './support'
 
 /**
  * User Story 1 of 012: a way back after a jump (FR-001 to FR-007, research R1 to
@@ -93,24 +94,12 @@ async function playFrom(page: Page, seconds: number) {
 }
 
 async function expand(page: Page) {
-  const toggle = player(page).getByRole('button', { name: 'Розгорнути програвач' })
-
-  if ((await toggle.getAttribute('aria-expanded')) !== 'true') {
-    await toggle.click()
-  }
-
-  await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  await expandPlayer(page)
   await expect(player(page).getByRole('slider', { name: 'Позиція в розділі' })).toBeVisible()
 }
 
 async function collapse(page: Page) {
-  const toggle = player(page).getByRole('button', { name: 'Розгорнути програвач' })
-
-  if ((await toggle.getAttribute('aria-expanded')) === 'true') {
-    await toggle.click()
-  }
-
-  await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  await collapsePlayer(page)
 }
 
 /** «Повернутися до 1:02:03, Частина 1, розділ 3» as seconds and a chapter title, or null for no chapter. */
@@ -196,16 +185,38 @@ async function seriousViolations(page: Page) {
     .map((violation) => `${violation.id}: ${violation.help}`)
 }
 
-/** Zero violations and zero incompletes of the contrast rule inside the control. */
+/**
+ * Zero violations and zero incompletes of the contrast rule inside the control, but
+ * for one reason axe gives in the expanded view. There the control sits in the stage,
+ * whose card is an absolutely positioned `::before`, and axe refuses any text with
+ * such an ancestor ("pseudoContent") whatever lies between, although the control has
+ * an opaque fill of its own. That reason alone is allowed, and only because the
+ * control's pair is then measured from computed style, so nothing goes unchecked.
+ */
 async function contrastOfTheControl(page: Page) {
   const { violations, incomplete } = await new AxeBuilder({ page })
     .include('.way-back')
     .withRules(['color-contrast'])
     .analyze()
 
+  const control = page.locator('.way-back:visible')
+  const { colour, fill } = await control.evaluate((element) => ({
+    colour: getComputedStyle(element).color,
+    fill: getComputedStyle(element).backgroundColor,
+  }))
+
+  expect(fill, 'the control has an opaque fill of its own').toMatch(/^rgb\(/)
+
+  const [high, low] = [luminanceOf(colour), luminanceOf(fill)].sort((a, b) => b - a)
+
+  expect((high + 0.05) / (low + 0.05), `${colour} on ${fill}`).toBeGreaterThanOrEqual(4.5)
+
   return {
     violations: violations.flatMap((result) => result.nodes.map((node) => node.html.slice(0, 80))),
-    incomplete: incomplete.flatMap((result) => result.nodes.map((node) => node.html.slice(0, 80))),
+    incomplete: incomplete
+      .flatMap((result) => result.nodes)
+      .filter((node) => !node.any.some((check) => check.data?.messageKey === 'pseudoContent'))
+      .map((node) => node.html.slice(0, 80)),
   }
 }
 

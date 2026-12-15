@@ -1,10 +1,14 @@
 using VoxLib.Api.Account;
+using VoxLib.Api.Book;
 using VoxLib.Api.History.Contracts.Requests;
 using VoxLib.Api.Listening;
 using VoxLib.Model.Account;
 using VoxLib.Model.History;
+using VoxLib.Model.Storage;
 using VoxLib.Orchestrator.History;
 using ListeningEventResponse = VoxLib.Api.History.Contracts.Responses.ListeningEvent;
+using ListeningHistoryAcrossBooksItem = VoxLib.Api.History.Contracts.Responses.ListeningHistoryAcrossBooksItem;
+using ListeningHistoryAcrossBooksResponse = VoxLib.Api.History.Contracts.Responses.ListeningHistoryAcrossBooks;
 using ListeningHistoryResponse = VoxLib.Api.History.Contracts.Responses.ListeningHistory;
 using PlaceResponse = VoxLib.Api.History.Contracts.Responses.Place;
 using RecordEventsResult = VoxLib.Api.History.Contracts.Responses.RecordEventsResult;
@@ -27,6 +31,57 @@ public static class ListeningHistoryEndpoints
 {
     public static IEndpointRouteBuilder MapListeningHistoryEndpoints(this IEndpointRouteBuilder routes)
     {
+        // The caller's history across books (021 R8): the same rules as the
+        // per-book group, without a book in the address.
+        routes
+            .MapGroup("/api/account/listening-history")
+            .RequireAuthorization(AccountDefaults.SignedInPolicy)
+            .AddEndpointFilter<NoStoreFilter>()
+            .MapGet(
+                "",
+                async (
+                    string? cursor,
+                    ListeningHistory listening,
+                    IAccountSession session,
+                    ICoverStorage covers,
+                    CancellationToken cancellationToken) =>
+                {
+                    HistoryCursor? after = null;
+
+                    if (cursor is not null && !HistoryCursorText.TryParse(cursor, out after))
+                    {
+                        return Results.Problem(
+                            type: "invalid-cursor",
+                            title: "Invalid cursor",
+                            detail: "The cursor is not one this API issued.",
+                            statusCode: StatusCodes.Status400BadRequest);
+                    }
+
+                    var outcome = await listening.ListAcrossBooksAsync(session.Current, after, cancellationToken);
+
+                    if (outcome is not ListHistoryAcrossBooksOutcome.Listed listed)
+                    {
+                        return Results.Unauthorized();
+                    }
+
+                    var slugs = listed.Books.ToDictionary(book => book.Id, book => book.Slug);
+
+                    return Results.Ok(
+                        new ListeningHistoryAcrossBooksResponse(
+                            [
+                                .. listed.Events.Select(item => new ListeningHistoryAcrossBooksItem(
+                                    slugs[item.BookId],
+                                    ToResponse(item))),
+                            ],
+                            [.. listed.Books.Select(book => BookEndpoints.ToDetail(book, covers))],
+                            listed.Next is { } next ? HistoryCursorText.Encode(next) : null));
+                })
+            .WithName("ListListeningHistoryAcrossBooks")
+            .WithSummary("List the caller's listening history across books, newest first, a page at a time")
+            .Produces<ListeningHistoryAcrossBooksResponse>()
+            .Produces(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status400BadRequest);
+
         var history = routes
             .MapGroup("/api/account/listening-history/{bookSlug}")
             .RequireAuthorization(AccountDefaults.SignedInPolicy)

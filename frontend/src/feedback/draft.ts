@@ -13,10 +13,10 @@
 /** The short tokens a link carries; the API's names are in `WIRE_KIND`. */
 export type Kind = 'idea' | 'book' | 'bug'
 
-export const KINDS: readonly { kind: Kind; label: string }[] = [
-  { kind: 'idea', label: 'Ідея чи пропозиція' },
-  { kind: 'book', label: 'Хочу цю книжку' },
-  { kind: 'bug', label: 'Повідомити про помилку' },
+export const KINDS: readonly { kind: Kind; label: string; description: string }[] = [
+  { kind: 'idea', label: 'Ідея', description: 'Як зробити бібліотеку кращою.' },
+  { kind: 'book', label: 'Побажання', description: 'Книжка, яку ви хочете тут почути.' },
+  { kind: 'bug', label: 'Скарга', description: 'Щось не працює або працює не так.' },
 ]
 
 export const WIRE_KIND: Record<Kind, 'idea' | 'bookRequest' | 'bug'> = {
@@ -74,7 +74,7 @@ const CONTROL = /\p{Cc}/u
 const CONTROL_OTHER_THAN_BREAK_AND_TAB = /[^\P{Cc}\n\t]/u
 
 /** A deliberately plain test; the API's parser has the last word. */
-const ADDRESS = /^[^\s@<>]+@[^\s@<>]+$/
+export const ADDRESS = /^[^\s@<>]+@[^\s@<>]+$/
 
 function note(errors: Errors, field: DraftField, sentence: string | undefined) {
   if (sentence !== undefined) {

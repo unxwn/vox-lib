@@ -69,7 +69,7 @@ test.describe('creating an account', () => {
     await waitForHydration(page)
 
     await page.getByLabel('Адреса електронної пошти').fill(freshEmail())
-    await page.getByLabel('Пароль').fill('закоротко')
+    await page.getByLabel('Пароль', { exact: true }).fill('закоротко')
     await page.getByRole('button', { name: 'Створити обліковий запис' }).click()
 
     const password = page.locator('input[type="password"]')
@@ -79,7 +79,8 @@ test.describe('creating an account', () => {
     await expect(password).toHaveAttribute('aria-invalid', 'true')
 
     const description = await describedBy(page, 'input[type="password"]')
-    expect(description).toContain('12')
+    // The page's own sentence names what is missing; the API's names the 12, if the policy was not read yet.
+    expect(description).toMatch(/ще 3 символи|12/)
 
     // And the address, which was fine, is not marked.
     await expect(page.locator('input[type="email"]')).toHaveAttribute('aria-invalid', 'false')
@@ -102,13 +103,13 @@ test.describe('creating an account', () => {
     await waitForHydration(page)
 
     await page.getByLabel('Адреса електронної пошти').fill(freshEmail())
-    await page.getByLabel('Пароль').fill(goodPassword)
+    await page.getByLabel('Пароль', { exact: true }).fill(goodPassword)
     await page.getByRole('button', { name: 'Створити обліковий запис' }).click()
 
     // FR-033: a sighted person sees the page change, so a screen reader user is
     // told, and focus moves to the new heading rather than being left on a form
     // that is no longer there.
-    const heading = page.getByRole('heading', { level: 1, name: 'Перевірте свою пошту' })
+    const heading = page.getByRole('heading', { level: 1, name: 'Перевірте пошту' })
     await expect(heading).toBeVisible()
     await expect(heading).toBeFocused()
 
@@ -117,9 +118,7 @@ test.describe('creating an account', () => {
     // Delivery is outside this system's control, so the person is offered
     // another message from here rather than being left with nothing to do if it
     // never arrives.
-    await expect(
-      page.getByRole('button', { name: 'Лист не надійшов? Надіслати ще раз' }),
-    ).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Надіслати ще раз' })).toBeVisible()
   })
 
   test('the screen is not offered to search engines', async ({ page }) => {
@@ -128,5 +127,45 @@ test.describe('creating an account', () => {
     // FR-028. The page is also never prerendered, so this covers a crawler that
     // arrives through the single-page fallback.
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/)
+  })
+})
+
+test.describe('after the letter was sent (021 FR-015)', () => {
+  test('a change of address returns to the form with the address kept and the password empty', async ({
+    page,
+  }) => {
+    const address = freshEmail()
+
+    await page.goto('/register')
+    await waitForHydration(page)
+    await page.getByLabel('Адреса електронної пошти').fill(address)
+    await page.getByLabel('Пароль', { exact: true }).fill(goodPassword)
+    await page.getByRole('button', { name: 'Створити обліковий запис' }).click()
+
+    await expect(page.getByRole('heading', { level: 1, name: 'Перевірте пошту' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 2, name: 'Лист не надійшов?' })).toBeVisible()
+
+    await page.getByRole('button', { name: 'Змінити адресу' }).click()
+
+    await expect(page.getByLabel('Адреса електронної пошти')).toHaveValue(address)
+    await expect(page.getByLabel('Пароль', { exact: true })).toHaveValue('')
+    await expect(page.getByLabel('Адреса електронної пошти')).toBeFocused()
+  })
+
+  test('the benefits stand beside the form at 1440 and after it at 390', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto('/register')
+
+    const card = (await page.locator('.account-screen__card').boundingBox())!
+    const aside = (await page.locator('.account-screen__aside').boundingBox())!
+
+    expect(aside.x, 'beside').toBeGreaterThan(card.x + card.width - 1)
+
+    await page.setViewportSize({ width: 390, height: 900 })
+
+    const narrowCard = (await page.locator('.account-screen__card').boundingBox())!
+    const narrowAside = (await page.locator('.account-screen__aside').boundingBox())!
+
+    expect(narrowAside.y, 'after').toBeGreaterThan(narrowCard.y + narrowCard.height - 1)
   })
 })
