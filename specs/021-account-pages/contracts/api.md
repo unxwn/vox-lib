@@ -74,7 +74,7 @@ Query:
   notes) descending, then by book id; each with every note the caller holds on it (at most 500,
   013's limit) in book order: chapter position, moment, time written. `Note` is exactly 013's.
 - `hasMore`: whether page `page + 1` holds any book.
-- A page past the end is `200` with `items: []` and `hasMore: false`.
+- A page past the end is `200` with `items: []` and `hasMore: false`, including one too large for an offset (above `int.MaxValue / 20`), which is answered without reading.
 
 ## Tests that prove it
 

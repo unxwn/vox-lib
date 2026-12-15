@@ -20,7 +20,9 @@ type Group = NotesAcrossBooks['items'][number]
  * book changed last first, each with its notes in book order and the moment of each
  * as a link to its chapter. A snapshot read on arrival and 20 more books on
  * «Показати ще», which appends and moves focus to the first new book. It does not
- * subscribe to `NotesProvider`: a note written a moment ago shows on the next visit.
+ * subscribe to `NotesProvider`: a note written a moment ago shows on the next visit, and
+ * a book that a note elsewhere moved to the front between two pages is drawn once, where
+ * it was first seen.
  */
 export function AllNotes({ onRetried }: { onRetried: () => void }) {
   const { session } = useSession()
@@ -37,7 +39,13 @@ export function AllNotes({ onRetried }: { onRetried: () => void }) {
   const focusFrom = useRef<number | null>(null)
   const retried = useRef(false)
 
-  const groups: Group[] = paged.pages.flatMap((page) => page.items)
+  // Paged by offset over an order that moves when a note is written elsewhere, so a later
+  // page can repeat a book. The first sight of a book wins: the view is a snapshot, and a
+  // book that moved to the front shows in its new place on the next visit.
+  const seen = new Set<string>()
+  const groups: Group[] = paged.pages
+    .flatMap((page) => page.items)
+    .filter((group) => !seen.has(group.book.slug) && seen.add(group.book.slug))
 
   // After «Показати ще» the first book that came with it takes focus.
   useEffect(() => {
@@ -48,7 +56,7 @@ export function AllNotes({ onRetried }: { onRetried: () => void }) {
   }, [groups.length])
 
   useEffect(() => {
-    if (retried.current && paged.status === 'ready') {
+    if (retried.current && paged.status !== 'loading') {
       retried.current = false
       onRetried()
     }

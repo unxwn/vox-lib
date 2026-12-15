@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { Link, useLocation } from 'react-router'
+import { Link, NavLink, useLocation } from 'react-router'
 import { AccountLinks } from '../account/AccountLinks'
 import { initialsOf } from '../account/initials'
 import { useSession } from '../account/useSession'
@@ -199,7 +199,7 @@ export function SessionMenu() {
                 }}
               />
               <hr className="session-menu__rule" />
-              <Link
+              <NavLink
                 to="/feedback"
                 className="session-menu__row"
                 onClick={() => {
@@ -212,7 +212,7 @@ export function SessionMenu() {
               >
                 <MailIcon size={20} />
                 Написати нам
-              </Link>
+              </NavLink>
               <hr className="session-menu__rule" />
               {/*
                 A button in a form, never a link. No request that changes state

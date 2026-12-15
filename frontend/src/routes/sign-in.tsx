@@ -70,6 +70,8 @@ export default function SignInRoute() {
 
   async function submit(event: React.FormEvent) {
     event.preventDefault()
+    // FR-005: hidden again at the start of every submit, one the page refuses included.
+    fields.hide()
 
     if (!fields.validate()) {
       return
@@ -78,7 +80,6 @@ export default function SignInRoute() {
     // What follows the request is done once the button is released, not before (020 R10).
     const answer = await action.run(async () => {
       fields.clearErrors()
-      fields.hide()
       setFailure(undefined)
       setResent(false)
 

@@ -107,6 +107,20 @@ test.describe('the avatar panel', () => {
     )
   })
 
+  test('marks the feedback row on the feedback page, and nothing else', async ({ page }) => {
+    await page.goto('/feedback')
+    await waitForHydration(page)
+    await openAccountPanel(page)
+
+    const panel = panelOf(page)
+
+    await expect(panel.getByRole('link', { name: 'Написати нам' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    )
+    await expect(panel.locator('[aria-current="page"]')).toHaveCount(1)
+  })
+
   test('wraps a long address inside the panel and does not scroll sideways at 320', async ({
     page,
   }) => {

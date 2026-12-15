@@ -40,6 +40,32 @@ test.describe('asking for a way back in', () => {
     // wording, not only the status code.
     await expect(page.locator('main').getByRole('status')).toContainText('Якщо для адреси')
   })
+
+  test('a second letter that could not be asked for says so, and can be asked for again', async ({
+    page,
+  }) => {
+    let asked = 0
+
+    await page.route('**/api/account/recovery-requests', (route) => {
+      asked += 1
+
+      return asked === 1 ? route.fallback() : route.fulfill({ status: 500, body: '' })
+    })
+    await page.goto('/forgot-password')
+    await waitForHydration(page)
+
+    await page.getByLabel('Адреса електронної пошти').fill('nobody-at-all@example.com')
+    await page.getByRole('button', { name: 'Надіслати посилання' }).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Перевірте пошту' })).toBeVisible()
+
+    await page.getByRole('button', { name: 'Надіслати ще раз' }).click()
+
+    await expect(page.locator('main').getByRole('alert')).toHaveText(
+      'Не вдалося надіслати лист ще раз. Перевірте з’єднання та спробуйте ще раз.',
+    )
+    await expect(page.getByRole('button', { name: 'Надіслати ще раз' })).toBeVisible()
+    await expect(page.locator('main')).not.toContainText('Ми надіслали лист ще раз.')
+  })
 })
 
 test.describe('setting a new password', () => {

@@ -120,13 +120,9 @@ test.describe('a person with nothing yet', () => {
   test('sees both empty sentences, each with a way to the catalogue', async ({ page }) => {
     await openLibrary(page)
 
-    // Each section's empty state is a titled panel of its own (021 FR-038).
-    await expect(page.getByRole('heading', { level: 2 })).toHaveText([
-      STARTED,
-      'Поки порожньо',
-      SAVED,
-      'Поки порожньо',
-    ])
+    // Two sections, and under each its empty state, a panel one level down (021 FR-038).
+    await expect(page.getByRole('heading', { level: 2 })).toHaveText([STARTED, SAVED])
+    await expect(page.getByRole('heading', { level: 3, name: 'Поки порожньо' })).toHaveCount(2)
     await expect(section(page, STARTED)).toContainText('Ви ще не почали слухати жодної книжки.')
     await expect(section(page, SAVED)).toContainText(
       'Ви ще не зберегли жодної книжки. Натисніть «Зберегти» на сторінці книжки, і вона з’явиться тут.',
@@ -163,13 +159,8 @@ test.describe('a person with nothing yet', () => {
       await page.unroute(address)
       await page.getByRole('button', { name: 'Спробувати ще раз' }).click()
 
-      // Each section's empty state is a titled panel of its own (021 FR-038).
-      await expect(page.getByRole('heading', { level: 2 })).toHaveText([
-        STARTED,
-        'Поки порожньо',
-        SAVED,
-        'Поки порожньо',
-      ])
+      await expect(page.getByRole('heading', { level: 2 })).toHaveText([STARTED, SAVED])
+      await expect(page.getByRole('heading', { level: 3, name: 'Поки порожньо' })).toHaveCount(2)
       await expect(page.getByRole('alert')).toHaveCount(0)
       // The button that was pressed is gone, so focus goes to the page's heading
       // rather than to nothing.
@@ -205,7 +196,7 @@ test.describe('a person with nothing yet', () => {
     const before = await liveTexts()
 
     release()
-    await expect(page.getByRole('heading', { level: 2 })).toHaveCount(4)
+    await expect(page.getByRole('heading', { level: 2 })).toHaveCount(2)
     await expect(loading).toHaveCount(0)
 
     expect(await liveTexts(), 'no live region changed').toEqual(before)

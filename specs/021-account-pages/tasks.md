@@ -513,6 +513,107 @@ updated `addresses`, `library`, `search`, `catalogue` specs.
   test:unit`, then `pnpm --filter frontend test:a11y` once with the API restarted before it: green
   apart from the baseline of T002 (SC-008)
 
+## Phase 12: Review fixes
+
+**Goal**: the eight findings of the code review of 021, each with the test it names.
+
+- [X] R001 [medium] `frontend/src/components/useKeepClearOfToast.ts:55-61`, used by
+  `frontend/src/components/SiteMessage.tsx:142`. The session toast can stand over a page whose
+  player bar is showing (site-message.spec.ts "with a book in the bar the message stands above the
+  bar" proves they coexist). While a book is in the bar, `useKeepContentAboveTheBar`
+  (`frontend/src/player/Player.tsx:843-879`) owns `body.style.paddingBottom` and
+  `documentElement.style.scrollPaddingBottom`. When the session toast goes (×, Escape, a new
+  address, sign-in), this hook's cleanup writes `''` to both, and the bar's hook only writes them
+  again on a resize of the bar or of the window. So after the message is dismissed, the end of the
+  page (the footer and its links) sits under the fixed bar and a focused element can be scrolled
+  beneath it (WCAG 2.4.11), until the window is resized. Before 021 the hook ran only when
+  `book === null`, so the two never met. Fix: in the cleanup of `useKeepClearOfToast`, after
+  resetting the two styles, call `window.dispatchEvent(new Event('resize'))` so the bar's own
+  listener writes its room back at once; and in `update()`, when `card === null`, return without
+  writing (so a toast that has not mounted yet does not clear the bar's room either). Test: in
+  `site-message.spec.ts`, extend the "with a book in the bar" test: dismiss the message with
+  «Сховати повідомлення», then assert `document.body.style.paddingBottom` is not `''` and that
+  the footer's last link, scrolled into view, ends above the bar's top.
+
+- [X] R002 [medium] `frontend/src/history/AllHistory.tsx:69-75` and
+  `frontend/src/notes/AllNotes.tsx:50-55`. «Спробувати ще раз» unmounts the failed panel (its
+  button had focus) and focus is given back to the `h1` only when the new read ends in `ready`. A
+  retry that fails again re-renders the failed panel with focus left on the body, so the keyboard
+  user starts again from the top of the document (SC-002: focus never left on the page body;
+  contracts/ui.md section 11: focus to the `h1` after). `routes/library.tsx:146-149` calls
+  `onRetried()` whatever the retried read came to, so the two new views differ from the view they
+  copy. Fix: in both effects, change the condition to
+  `retried.current && paged.status !== 'loading'` (ready, failed or signedOut), reset
+  `retried.current` and call `onRetried()`. Test: in `library-views.spec.ts`, add to the failed
+  read loop a case where the route fails twice: press «Спробувати ще раз», wait for the failed
+  heading again, assert the `h1` «Моя бібліотека» is focused.
+
+- [X] R003 [low] `backend/src/VoxLib.Api/Notes/NotesEndpoints.cs:48` with
+  `backend/src/VoxLib.Orchestrator/Notes/BookNotes.cs:146`. Only `page < 1` is refused, and
+  `(page - 1) * NoteLimits.BooksPerPage` is unchecked `int` arithmetic: any page above 107374183
+  overflows (`page=2147483647` gives a skip of -40), so PostgreSQL refuses a negative `OFFSET` and
+  the request is a 500 instead of the contract's "a page past the end is 200 with `items: []`".
+  Fix: in the endpoint, treat `page > int.MaxValue / NoteLimits.BooksPerPage` as past the end and
+  return `200` with `new NotesAcrossBooksResponse([], false)` without calling the orchestrator (or
+  refuse it with the same validation problem as `page < 1`; pick one and write it into
+  contracts/api.md). Test: in `NotesAcrossBooksTests.cs`, `?page=2147483647` answers 200 with no
+  items and `hasMore: false` (or 400, matching the choice). The catalogue's `PageRequest.Skip`
+  has the same arithmetic; it predates 021, so leave it and mention it in tasks.md (it is still unfixed: `PageRequest.Skip`, 004).
+
+- [X] R004 [low] `frontend/src/notes/AllNotes.tsx:40` and `:99`. The notes across books are paged
+  by offset over an order that changes whenever a note is written or edited (`LatestChange`). A
+  note changed on another device or tab between page 1 and «Показати ще» moves its book to the
+  front, so page 2 starts one book early and repeats the last book of page 1: the same section is
+  drawn twice and React sees two children with the key `group.book.slug`. Fix: when flattening
+  `paged.pages`, keep only the first group for each `book.slug` (a `Set` of seen slugs), and
+  compute `focusFrom` against that deduplicated list. A book that moved to the front is then not
+  shown until the next visit, which matches the view being a snapshot (usePagedRead's comment);
+  say so in the component's doc comment. Test: in the notes «Показати ще» spec, make the routed
+  page 2 repeat one group of page 1 and assert `.library-book` counts it once.
+
+- [X] R005 [low] `frontend/src/routes/sign-in.tsx:74`, `frontend/src/routes/register.tsx:76`,
+  `frontend/src/routes/reset-password.tsx:59`. `fields.hide()` runs only inside `action.run`,
+  after `fields.validate()` has passed. A submit that the page refuses (empty or malformed address,
+  short password) returns early with the password still shown as text, while focus moves to the
+  first rejected field. FR-005 says the password is hidden again whenever the form is submitted,
+  and data-model section 2 says `revealed` is false "at the start of every submit". Fix: in each of
+  the three `submit` functions call `fields.hide()` as the first statement after
+  `event.preventDefault()` (it can stay inside `action.run` too, or be removed from there). Test:
+  in `password-field.spec.ts` "registration": fill a valid password, press «Показати пароль», type
+  `not-an-address` in the address, submit, assert the password field's `type` is `password` and
+  the reveal button's `aria-pressed` is `false`.
+
+- [X] R006 [low] `frontend/src/routes/library.tsx:203-215` (`Nothing`) with
+  `frontend/src/components/StatePanel.tsx:62`. Each section of «Книжки» is an `h2`
+  («Продовжити слухати», «Збережені»), and its empty state is now a `StatePanel` whose title is
+  also an `h2` («Поки порожньо»), so the outline reads four sibling sections instead of two with
+  a state under each; a screen reader's heading list offers «Поки порожньо» twice as if it were a
+  section of the library. `ContinueListening` and `BookList` in the same sections are already
+  given `headingLevel={3}` for this reason. Fix: widen `titleLevel` in `StatePanel` to
+  `1 | 2 | 3` (render `h3` for 3), pass `titleLevel={3}` from `Nothing`, and update
+  `library.spec.ts` so the `h2` list is `[STARTED, SAVED]` again and the two «Поки порожньо» are
+  asserted as level 3.
+
+- [X] R007 [low] `frontend/src/routes/forgot-password.tsx:100-106`. «Надіслати ще раз» in the sent
+  state (new in 021, FR-018) ignores a failed answer: on a network failure or a 429 the button
+  simply returns to idle and nothing is said, so the person cannot tell whether a second letter
+  went. Fix: keep a `resendFailure` state; when `again` is defined and not `ok`, set it to
+  `again.reason === 'tooManyAttempts' ? again.detail : 'Не вдалося надіслати лист ще раз. Перевірте з’єднання та спробуйте ще раз.'`
+  and render it as a `<p>` inside a `StatusRegion tone="alert"` in the outcome's text, under the
+  existing sentence; clear it at the start of the next press. Test: in
+  `account-recover.spec.ts`, route the second `recovery-requests` POST to a 500 and assert the
+  alert sentence and that «Надіслати ще раз» is still offered.
+
+- [X] R008 [low] `frontend/src/components/SessionMenu.tsx:251-264`. FR-021: "The item for the page
+  that is open MUST be marked current." The panel's three places are `NavLink`s with
+  `aria-current="page"`, but «Написати нам» is a plain `Link`, so on `/feedback` no item is
+  marked current although the panel lists that page. tasks.md T032 does not record this as a
+  choice. Fix: make it a `NavLink` (it then carries `aria-current="page"` on `/feedback`) and give
+  `.session-menu__row[aria-current='page']` in `shell.css` the same current look as
+  `.account-links__row[aria-current='page']` (fill, text colour and the inline-start bar, also
+  under forced colours). Test: in `account-panel.spec.ts` "marks the page it is on", open the
+  panel on `/feedback` and assert «Написати нам» has `aria-current="page"` and no other item does.
+
 ---
 
 ## Dependencies

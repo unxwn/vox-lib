@@ -55,6 +55,8 @@ export default function ResetPasswordRoute() {
 
   async function submit(event: React.FormEvent) {
     event.preventDefault()
+    // FR-005: hidden again at the start of every submit, one the page refuses included.
+    fields.hide()
 
     if (!fields.validate()) {
       return
@@ -62,7 +64,6 @@ export default function ResetPasswordRoute() {
 
     const result = await action.run(async () => {
       fields.clearErrors()
-      fields.hide()
       setFailure(undefined)
 
       return sendAccountRequest('/api/account/recoveries', 'POST', {

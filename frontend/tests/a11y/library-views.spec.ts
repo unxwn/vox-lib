@@ -179,6 +179,28 @@ test.describe('a person with listening and notes on two books', () => {
     })
   }
 
+  for (const [name, path, read, failed] of [
+    ['history', HISTORY, '/api/account/listening-history', 'Не вдалося завантажити історію.'],
+    ['notes', NOTES, '/api/account/notes', 'Не вдалося завантажити нотатки.'],
+  ] as const) {
+    test(`a ${name} retry that fails again still leaves focus on the page heading (SC-002)`, async ({
+      page,
+    }) => {
+      await page.route(
+        (url) => url.pathname === read,
+        (route) => route.fulfill({ status: 500 }),
+      )
+
+      await open(page, path)
+      await expect(page.getByRole('heading', { level: 2, name: failed })).toBeVisible()
+
+      await page.getByRole('button', { name: 'Спробувати ще раз' }).click()
+
+      await expect(page.getByRole('heading', { level: 2, name: failed })).toBeVisible()
+      await expect(page.getByRole('heading', { level: 1, name: 'Моя бібліотека' })).toBeFocused()
+    })
+  }
+
   test('«Показати ще» appends the second page of the history and focuses its first entry', async ({
     page,
   }) => {
@@ -274,6 +296,41 @@ test.describe('a person with listening and notes on two books', () => {
     await expect(page.locator('.library-book')).toHaveCount(4)
     await expect(page.locator('.library-book__link').nth(2)).toBeFocused()
     await expect(page.getByRole('button', { name: 'Показати ще' })).toHaveCount(0)
+  })
+
+  test('a book that moved to the front between the pages is drawn once, not twice', async ({
+    page,
+  }) => {
+    await page.route(
+      (url) => url.pathname === '/api/account/notes',
+      async (route: Route) => {
+        const asked = new URL(route.request().url()).searchParams.get('page')
+        const first = new URL(route.request().url())
+
+        first.searchParams.set('page', '1')
+
+        const real = (await (await route.fetch({ url: first.toString() })).json()) as {
+          items: unknown[]
+        }
+
+        // The second page repeats the first page's last book, as it does when another
+        // device wrote a note between the two reads.
+        await route.fulfill({
+          json:
+            asked === '1'
+              ? { ...real, hasMore: true }
+              : { hasMore: false, items: [real.items.at(-1)] },
+        })
+      },
+    )
+
+    await open(page, NOTES)
+    await expect(page.locator('.library-book')).toHaveCount(2)
+
+    await page.getByRole('button', { name: 'Показати ще' }).click()
+
+    await expect(page.getByRole('button', { name: 'Показати ще' })).toHaveCount(0)
+    await expect(page.locator('.library-book')).toHaveCount(2)
   })
 
   for (const [name, path] of [

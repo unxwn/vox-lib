@@ -205,6 +205,39 @@ test.describe('the site message', () => {
     expect(box.y + box.height).toBeLessThanOrEqual(bar.y + 0.5)
   })
 
+  test('with a book in the bar, dismissing the message leaves the bar its room', async ({
+    page,
+  }) => {
+    await onBook(page)
+    await page.getByRole('main').getByRole('button', { name: 'Слухати розділ Вступ' }).click()
+    await expect
+      .poll(() => page.evaluate(() => document.querySelector('audio')?.paused), { timeout: 10_000 })
+      .toBe(false)
+    await collapsePlayer(page)
+    await endSession(page)
+    await pressSave(page)
+
+    const message = page.locator(SESSION)
+
+    await expect(message).toBeVisible()
+    await message.getByRole('button', { name: 'Сховати повідомлення' }).click()
+    await expect(message).toHaveCount(0)
+
+    const bar = page.getByRole('region', { name: 'Програвач' })
+    const barHeight = (await bar.boundingBox())!.height
+
+    await expect
+      .poll(() => page.evaluate(() => parseFloat(document.body.style.paddingBottom || '0')))
+      .toBeGreaterThanOrEqual(barHeight - 0.5)
+
+    await page.getByRole('contentinfo').getByRole('link').last().scrollIntoViewIfNeeded()
+
+    const barTop = (await bar.boundingBox())!.y
+    const link = (await page.getByRole('contentinfo').getByRole('link').last().boundingBox())!
+
+    expect(link.y + link.height).toBeLessThanOrEqual(barTop + 0.5)
+  })
+
   test('goes on its own link and on any change of address', async ({ page }) => {
     await expireOnBook(page)
     await page.locator(SESSION).getByRole('link', { name: 'Увійти', exact: true }).click()

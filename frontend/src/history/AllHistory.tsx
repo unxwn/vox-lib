@@ -66,9 +66,10 @@ export function AllHistory({ onRetried }: { onRetried: () => void }) {
     }
   }, [events.length])
 
-  // The failed state's button is gone once the answer is in, and with it the focus.
+  // The failed state's button is gone once the answer is in, whatever it came to, and with
+  // it the focus: the page's heading takes it (SC-002), as in the books view.
   useEffect(() => {
-    if (retried.current && paged.status === 'ready') {
+    if (retried.current && paged.status !== 'loading') {
       retried.current = false
       onRetried()
     }

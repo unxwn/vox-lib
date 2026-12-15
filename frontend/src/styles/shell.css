@@ -499,14 +499,16 @@
   font-size: var(--text-base);
 }
 
-.account-links__row[aria-current='page'] {
+.account-links__row[aria-current='page'],
+.session-menu__row[aria-current='page'] {
   color: var(--badge-listen-text);
   background-color: var(--badge-listen);
   box-shadow: inset 3px 0 0 var(--action);
 }
 
 @media (forced-colors: active) {
-  .account-links__row[aria-current='page'] {
+  .account-links__row[aria-current='page'],
+  .session-menu__row[aria-current='page'] {
     outline: 2px solid Highlight;
     outline-offset: -2px;
   }

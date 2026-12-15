@@ -205,6 +205,7 @@ function Nothing({ children }: { children: string }) {
     <StatePanel
       mark="empty"
       title="Поки порожньо"
+      titleLevel={3}
       actions={
         <Link className="account-secondary" to="/books">
           Перейти до каталогу

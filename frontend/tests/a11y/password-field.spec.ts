@@ -130,6 +130,27 @@ for (const [name, path, label] of [
   })
 }
 
+test('a submit the page refuses hides the password again (FR-005)', async ({ page }) => {
+  await open(page, '/register')
+
+  const field = page.getByLabel('Пароль', { exact: true })
+  const reveal = page.getByRole('button', { name: 'Показати пароль' })
+
+  await field.fill('достатньо-довгий-пароль')
+  await reveal.click()
+  await expect(field).toHaveAttribute('type', 'text')
+
+  await page.getByLabel('Адреса електронної пошти').fill('not-an-address')
+  await page.locator('form button[type="submit"]').click()
+
+  await expect(page.locator('.field__error').first()).toBeVisible()
+  await expect(field).toHaveAttribute('type', 'password')
+  await expect(page.getByRole('button', { name: 'Показати пароль' })).toHaveAttribute(
+    'aria-pressed',
+    'false',
+  )
+})
+
 test('the address is checked on leaving, the reason names the shape, and the next valid one removes it', async ({
   page,
 }) => {

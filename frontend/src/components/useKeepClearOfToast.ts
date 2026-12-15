@@ -33,10 +33,14 @@ export function useKeepClearOfToast(present: boolean, cardSelector: string) {
       }
 
       const stack = card?.closest('[data-sonner-toaster]')
-      const room =
-        card === null || !(stack instanceof HTMLElement)
-          ? ''
-          : `${card.offsetHeight + parseFloat(getComputedStyle(stack).bottom)}px`
+
+      // No card is no room to write: the bar's own hook keeps what it wrote
+      // while a message goes, and the cleanup below hands the rest back.
+      if (card === null || !(stack instanceof HTMLElement)) {
+        return
+      }
+
+      const room = `${card.offsetHeight + parseFloat(getComputedStyle(stack).bottom)}px`
 
       root.style.scrollPaddingBottom = room
       body.style.paddingBottom = room
@@ -58,6 +62,9 @@ export function useKeepClearOfToast(present: boolean, cardSelector: string) {
       window.removeEventListener('resize', update)
       root.style.scrollPaddingBottom = ''
       body.style.paddingBottom = ''
+      // The bar's hook wrote its room before this one overwrote it and only
+      // writes again when the bar or the window changes; ask it to.
+      window.dispatchEvent(new Event('resize'))
     }
   }, [present, cardSelector])
 }

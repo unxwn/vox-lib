@@ -34,6 +34,7 @@ export default function ForgotPasswordRoute() {
   const resend = usePendingAction()
   const [sent, setSent] = useState(false)
   const [resent, setResent] = useState(false)
+  const [resendFailure, setResendFailure] = useState<string | undefined>(undefined)
   const [failure, setFailure] = useState<string>()
 
   const done = useFocusOnChange<HTMLHeadingElement>(sent)
@@ -98,10 +99,18 @@ export default function ForgotPasswordRoute() {
                 shown={resend.shown}
                 pendingLabel="Надсилаємо…"
                 onClick={async () => {
+                  setResendFailure(undefined)
+
                   const again = await resend.run(ask)
 
                   if (again?.ok) {
                     setResent(true)
+                  } else if (again !== undefined) {
+                    setResendFailure(
+                      again.reason === 'tooManyAttempts'
+                        ? again.detail
+                        : 'Не вдалося надіслати лист ще раз. Перевірте з’єднання та спробуйте ще раз.',
+                    )
                   }
                 }}
               >
@@ -116,6 +125,9 @@ export default function ForgotPasswordRoute() {
               посиланням для нового пароля. Посилання діє 24 години й спрацює один раз.
             </p>
             {resent && <p>Ми надіслали лист ще раз.</p>}
+          </StatusRegion>
+          <StatusRegion tone="alert">
+            {resendFailure !== undefined && <p>{resendFailure}</p>}
           </StatusRegion>
         </Outcome>
       </AccountScreen>
