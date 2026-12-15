@@ -135,6 +135,17 @@ public class NotesAcrossBooksTests(AccountApiFixture fixture)
         Assert.True(zero.Headers.CacheControl?.NoStore);
     }
 
+    [Fact]
+    public async Task A_page_number_too_large_to_skip_to_is_past_the_end_and_not_a_server_error()
+    {
+        var (client, _) = await Accounts.SignedInAsync(fixture);
+
+        var past = await ReadAsync(client, $"?page={int.MaxValue}");
+
+        Assert.Empty(past.Items);
+        Assert.False(past.HasMore);
+    }
+
     private Task<Guid> InsertAsync(
         Guid accountId,
         Positions.OwnBook book,

@@ -53,6 +53,12 @@ public static class NotesEndpoints
                             detail: "The page does not fit this collection.");
                     }
 
+                    // Past what an offset can express, so past the end: the skip below would overflow.
+                    if (page > int.MaxValue / NoteLimits.BooksPerPage)
+                    {
+                        return Results.Ok(new NotesAcrossBooksResponse([], false));
+                    }
+
                     var outcome = await book.ListAcrossBooksAsync(session.Current, page ?? 1, cancellationToken);
 
                     return outcome switch
