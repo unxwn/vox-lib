@@ -1,6 +1,7 @@
 using VoxLib.Model.Account;
 using VoxLib.Model.Book;
 using VoxLib.Model.History;
+using DomainBook = VoxLib.Model.Book.Book;
 
 namespace VoxLib.Orchestrator.History;
 
@@ -19,6 +20,27 @@ public abstract record ListHistoryOutcome
 
     /// <summary>No listed book with that slug.</summary>
     public sealed record NoSuchBook : ListHistoryOutcome;
+}
+
+/// <summary>What listing the listening history across books came to.</summary>
+public abstract record ListHistoryAcrossBooksOutcome
+{
+    private ListHistoryAcrossBooksOutcome()
+    {
+    }
+
+    /// <summary>
+    /// One page, newest first, with the listed books the events belong to, once
+    /// each in the order they first appear. <paramref name="Next"/> is where the
+    /// following page starts, or null when nothing is older.
+    /// </summary>
+    public sealed record Listed(
+        IReadOnlyList<ListeningEvent> Events,
+        IReadOnlyList<DomainBook> Books,
+        HistoryCursor? Next) : ListHistoryAcrossBooksOutcome;
+
+    /// <summary>Normally stopped earlier, by the endpoint's authorisation policy.</summary>
+    public sealed record NotSignedIn : ListHistoryAcrossBooksOutcome;
 }
 
 /// <summary>What delivering a batch of events came to.</summary>
@@ -109,6 +131,44 @@ public sealed class ListeningHistory(
         var since = clock.GetUtcNow().AddDays(-HistoryLimits.RetentionDays);
 
         return new ListHistoryOutcome.Listed(await store.ListAsync(accountId, book.Id, since, cancellationToken));
+    }
+
+    /// <summary>
+    /// The listener's events on every listed book, newest first, a page at a
+    /// time (021 R8). Reads one more than a page to know whether another
+    /// follows; an event whose book did not come back (withdrawn between the
+    /// two reads) is dropped.
+    /// </summary>
+    public async Task<ListHistoryAcrossBooksOutcome> ListAcrossBooksAsync(
+        Listener listener,
+        HistoryCursor? after,
+        CancellationToken cancellationToken)
+    {
+        if (listener.AccountId is not { } accountId)
+        {
+            return new ListHistoryAcrossBooksOutcome.NotSignedIn();
+        }
+
+        var since = clock.GetUtcNow().AddDays(-HistoryLimits.RetentionDays);
+        var read = await store.ListAcrossBooksAsync(
+            accountId,
+            since,
+            after,
+            HistoryLimits.PageAcrossBooks + 1,
+            cancellationToken);
+
+        var page = read.Take(HistoryLimits.PageAcrossBooks).ToList();
+        var next = read.Count > HistoryLimits.PageAcrossBooks
+            ? new HistoryCursor(page[^1].EndedAt, page[^1].Id)
+            : null;
+
+        var found = (await books.FindByIdsAsync([.. page.Select(item => item.BookId).Distinct()], cancellationToken))
+            .ToDictionary(book => book.Id);
+
+        var listed = page.Where(item => found.ContainsKey(item.BookId)).ToList();
+        var shown = listed.Select(item => item.BookId).Distinct().Select(id => found[id]).ToList();
+
+        return new ListHistoryAcrossBooksOutcome.Listed(listed, shown, next);
     }
 
     public async Task<RecordEventsOutcome> RecordAsync(

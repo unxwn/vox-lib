@@ -1,10 +1,14 @@
 using VoxLib.Api.Account;
+using VoxLib.Api.Book;
 using VoxLib.Api.Listening;
 using VoxLib.Api.Notes.Contracts.Requests;
 using VoxLib.Model.Account;
 using VoxLib.Model.Notes;
+using VoxLib.Model.Storage;
 using VoxLib.Orchestrator.Notes;
 using NoteResponse = VoxLib.Api.Notes.Contracts.Responses.Note;
+using NotesAcrossBooksResponse = VoxLib.Api.Notes.Contracts.Responses.NotesAcrossBooks;
+using NotesOfBookResponse = VoxLib.Api.Notes.Contracts.Responses.NotesOfBook;
 using NotesResponse = VoxLib.Api.Notes.Contracts.Responses.Notes;
 
 namespace VoxLib.Api.Notes;
@@ -26,6 +30,52 @@ public static class NotesEndpoints
 
     public static IEndpointRouteBuilder MapNotesEndpoints(this IEndpointRouteBuilder routes)
     {
+        // The caller's notes across books (021 R8): the same rules as the
+        // per-book group, without a book in the address.
+        routes
+            .MapGroup("/api/account/notes")
+            .RequireAuthorization(AccountDefaults.SignedInPolicy)
+            .AddEndpointFilter<NoStoreFilter>()
+            .MapGet(
+                "",
+                async (
+                    int? page,
+                    BookNotes book,
+                    IAccountSession session,
+                    ICoverStorage covers,
+                    CancellationToken cancellationToken) =>
+                {
+                    if (page is < 1)
+                    {
+                        return Results.ValidationProblem(
+                            new Dictionary<string, string[]> { ["page"] = ["A page from 1 is required."] },
+                            title: "Invalid notes query",
+                            detail: "The page does not fit this collection.");
+                    }
+
+                    var outcome = await book.ListAcrossBooksAsync(session.Current, page ?? 1, cancellationToken);
+
+                    return outcome switch
+                    {
+                        ListNotesAcrossBooksOutcome.Listed listed => Results.Ok(
+                            new NotesAcrossBooksResponse(
+                                [
+                                    .. listed.Groups.Select(group => new NotesOfBookResponse(
+                                        BookEndpoints.ToDetail(group.Book, covers),
+                                        group.LatestChange,
+                                        group.Notes.Count,
+                                        [.. group.Notes.Select(ToResponse)])),
+                                ],
+                                listed.HasMore)),
+                        _ => Results.Unauthorized(),
+                    };
+                })
+            .WithName("ListNotesAcrossBooks")
+            .WithSummary("List the caller's notes grouped by book, the book changed last first")
+            .Produces<NotesAcrossBooksResponse>()
+            .ProducesValidationProblem()
+            .Produces(StatusCodes.Status401Unauthorized);
+
         var notes = routes
             .MapGroup("/api/account/notes/{bookSlug}")
             .RequireAuthorization(AccountDefaults.SignedInPolicy)
