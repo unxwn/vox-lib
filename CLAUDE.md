@@ -461,6 +461,32 @@ just added>`, and restart the dev server rather than hunting the CSS. Touching t
   Without it the client address is the proxy's. Production refuses to start with it empty, and
   `X-Forwarded-For` is never read; see `ClientAddress`.
 
+- **The browser suite runs with motion off, and only `motion.spec.ts` turns it on.**
+  `reducedMotion: 'reduce'` is set in `playwright.config.ts`, so no other spec ever sees a
+  half-faded element or waits for an exit. A spec that needs motion opts in with
+  `emulateMedia({ reducedMotion: 'no-preference' })` and never uses `page.clock`, because a leaving
+  element waits on real animations. `motion.spec.ts` proves that an entrance or exit runs, that
+  focus, `inert` and `aria-expanded` are final at the press, and that each of the three ways of
+  asking for no motion leaves nothing running.
+
+- **A sheet or the drawer closes at once, and only its picture leaves.** `dialog.close()`, focus
+  handed back, `inert` and `aria-expanded` all happen at the press; the element is kept mounted by
+  `frontend/src/motion/presence.tsx` only until its own `getAnimations()` have finished (600 ms at
+  most), so nothing about focus or the page ever waits for an exit. A new sheet or panel goes in a
+  `<Leaving open={...}>` and its component calls `useLeaving()`, never `{open && <Sheet />}`, which
+  would cut the exit off. Reopening during an exit has to call `showModal()` again. A hidden panel
+  that fades out also needs `inert` beside `hidden`, or its controls stay reachable while it fades.
+
+- **Every duration and easing is a token, and the motion-off query is written in three places.**
+  `check-design-tokens.mjs` (check 7) rejects a time literal or a timing function anywhere outside
+  `tokens.css`. The query `(prefers-reduced-motion: reduce), (forced-colors: active),
+(prefers-contrast: more)` is in `tokens.css` (which zeroes the durations), in `catalogue.css`
+  (the arrival's still bar) and as `MOTION_OFF_QUERY` in `frontend/src/motion/motion.ts`; they have
+  to agree. Pages do not cross-fade, on purpose: a `<ViewTransition>` was built and dropped, because Chromium
+  sends no pointer input to the page for the whole of a view transition (350 to 800 ms per
+  navigation, motion on or off) and a press made during it is lost. Do not add one without
+  re-measuring that; `docs/BACKLOG.md` has the entry.
+
 ## What this project is
 
 **vox-lib is an audiobook library website.** It is intended to grow into a real,

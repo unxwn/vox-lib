@@ -16,6 +16,11 @@ export default defineConfig({
   use: {
     baseURL: process.env.VOXLIB_WEB_ORIGIN ?? 'http://localhost:5173',
     trace: 'on-first-retry',
+    // The suite checks the site with motion off, so no check measures a
+    // half-faded element (axe's contrast results would mean nothing) and no spec
+    // waits for an exit. tests/a11y/motion.spec.ts turns it on, and is the only
+    // one that proves an entrance or an exit runs (019 FR-011, R13).
+    reducedMotion: 'reduce',
   },
 
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],

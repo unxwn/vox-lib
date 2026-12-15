@@ -23,6 +23,7 @@ feature. VoiceOver on iOS and TalkBack on Android, each journey recorded in that
 | 015 volume and close | `specs/015-player-volume-close/manual-verification.md`: VoiceOver, TalkBack, a real iPad       |
 | 016 chapter titles   | `specs/016-chapter-titles/manual-verification.md`: VoiceOver, TalkBack                         |
 | 018 player redesign  | `specs/018-player-redesign/manual-verification.md`: VoiceOver, TalkBack, iOS Safari focus ring |
+| 019 motion           | `specs/019-motion/manual-verification.md`: Safari, Firefox, VoiceOver, TalkBack                |
 
 ## Technical debt and checks
 
@@ -58,6 +59,11 @@ feature. VoiceOver on iOS and TalkBack on Android, each journey recorded in that
 - **A «Продовжити слухати» card of a book left by starting another is stale** (found while planning
   015, research R9): a book that was not closed but replaced keeps showing the place its list was
   read with until the page reloads. Closing does not have it, because the closed place wins.
+- **019 US6 not shipped, the page cross-fade** (dropped in review 2026-12-11, `specs/019-motion/`
+  T045): Chromium drops pointer input for the whole of a view transition (clicks go to the root
+  element and are lost, measured 350 to 800 ms per navigation, with motion on or off), which breaks
+  FR-002. Revisit when hit testing during a transition reaches the live page. The design to retry is
+  in `specs/019-motion/research.md` R12.
 - **Dead CSS**: `.search__controls`, `.search__input`, `.search__form` in `catalogue.css`.
 - **Search without scripts**: `/search` is not prerendered, so with JavaScript off a search lands
   on an empty page.

@@ -325,8 +325,34 @@
   box-shadow: var(--shadow-region);
 }
 
+/*
+ * Fades in just below the avatar and out again (019 FR-015, R7). It never
+ * unmounts, so `display` in the transition, discretely, is the whole exit:
+ * `[hidden]` is `display: none` at the end of it. `SessionMenu` makes it
+ * `inert` as well, so while it is still drawn nothing in it can be reached.
+ */
+.session-menu__panel {
+  opacity: 1;
+  translate: 0 0;
+  transition-property: opacity, translate, display;
+  transition-duration: var(--duration-panel);
+  transition-timing-function: var(--ease-enter);
+  transition-behavior: allow-discrete;
+}
+
 .session-menu__panel[hidden] {
   display: none;
+  opacity: 0;
+  translate: 0 calc(-1 * var(--rise-small));
+  transition-duration: var(--duration-panel-exit);
+  transition-timing-function: var(--ease-exit);
+}
+
+@starting-style {
+  .session-menu__panel {
+    opacity: 0;
+    translate: 0 calc(-1 * var(--rise-small));
+  }
 }
 
 /*
@@ -520,15 +546,57 @@
   background-color: var(--sheet-backdrop);
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .nav-drawer[open] {
-    animation: nav-drawer-in 180ms ease-out;
-  }
+/*
+ * Slides in from the inline end and back out to it, the page behind dimming and
+ * clearing with it (019 FR-015, FR-017, R5). Entrance and exit are transitions
+ * between the `[open]` and `:not([open])` states, as the player's sheets are:
+ * `NavDrawer` closes the dialog at once and what is still drawn is a picture,
+ * kept displayed and in the top layer by `display` and `overlay` in the
+ * transition. `display` is stated for the closed state because the open rule
+ * above makes it a flex box.
+ */
+.nav-drawer {
+  translate: 0 0;
+  transition-property: translate, display, overlay;
+  transition-duration: var(--duration-sheet-exit);
+  transition-timing-function: var(--ease-exit);
+  transition-behavior: allow-discrete;
+}
 
-  @keyframes nav-drawer-in {
-    from {
-      translate: 100% 0;
-    }
+.nav-drawer[open] {
+  transition-duration: var(--duration-sheet);
+  transition-timing-function: var(--ease-enter);
+}
+
+.nav-drawer:not([open]) {
+  translate: 100% 0;
+}
+
+@starting-style {
+  .nav-drawer[open] {
+    translate: 100% 0;
+  }
+}
+
+.nav-drawer::backdrop {
+  transition-property: background-color, display, overlay;
+  transition-duration: var(--duration-sheet-exit);
+  transition-timing-function: var(--ease-exit);
+  transition-behavior: allow-discrete;
+}
+
+.nav-drawer[open]::backdrop {
+  transition-duration: var(--duration-sheet);
+  transition-timing-function: var(--ease-enter);
+}
+
+.nav-drawer:not([open])::backdrop {
+  background-color: transparent;
+}
+
+@starting-style {
+  .nav-drawer[open]::backdrop {
+    background-color: transparent;
   }
 }
 

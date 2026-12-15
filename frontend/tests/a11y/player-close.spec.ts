@@ -665,6 +665,8 @@ test.describe('closing the book, signed in', () => {
   }
 
   test('appears without motion when motion is reduced', async ({ page }) => {
+    // The suite's default is motion off; this first proves the entrance runs (019 R13).
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
     await start(page)
     await closeItem(page).click()
     await expect(page.locator(LIVE)).toBeVisible()
