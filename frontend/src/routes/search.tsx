@@ -2,6 +2,7 @@ import { Link } from 'react-router'
 import { SearchSuggestions } from '../components/SearchSuggestions'
 import { BookList } from '../components/BookList'
 import { ErrorState } from '../components/ErrorState'
+import { StatePanel } from '../components/StatePanel'
 import { Pagination } from '../components/Pagination'
 import { loadSearch, searchHref, type SearchState } from '../catalogue/search'
 import { SEARCH_WORDS, SearchFrame } from '../loading/frames'
@@ -78,12 +79,17 @@ function SearchResults({ state }: { state: SearchState }) {
 
   if (state.status === 'no-such-page') {
     return (
-      <>
-        <p className="state state--empty">Такої сторінки результатів немає.</p>
-        <p>
-          <Link to={searchHref(state.term, 1)}>До першої сторінки результатів</Link>
-        </p>
-      </>
+      <StatePanel
+        mark="search"
+        title="Такої сторінки немає"
+        actions={
+          <Link className="account-primary" to={searchHref(state.term, 1)}>
+            До першої сторінки результатів
+          </Link>
+        }
+      >
+        <p>Такої сторінки результатів немає.</p>
+      </StatePanel>
     )
   }
 
@@ -110,21 +116,28 @@ function SearchResults({ state }: { state: SearchState }) {
       </p>
 
       {page.totalCount === 0 ? (
-        <div className="state state--empty">
+        <StatePanel
+          mark="search"
+          title="Нічого не знайдено"
+          actions={
+            <>
+              <Link className="account-primary" to="/books">
+                Переглянути каталог
+              </Link>
+              <Link
+                className="account-secondary"
+                to={`/feedback?kind=book&title=${encodeURIComponent(term)}`}
+              >
+                Попросіть її додати
+              </Link>
+            </>
+          }
+        >
           <p>
             Спробуйте змінити запит: перевірте написання або введіть частину назви чи прізвища
-            автора.
+            автора. Не знайшли потрібну книжку? Попросіть її додати.
           </p>
-          <p>
-            <Link to="/books">Переглянути весь каталог аудіокниг</Link>
-          </p>
-          <p>
-            Не знайшли потрібну книжку?{' '}
-            <Link to={`/feedback?kind=book&title=${encodeURIComponent(term)}`}>
-              Попросіть її додати
-            </Link>
-          </p>
-        </div>
+        </StatePanel>
       ) : (
         <BookList books={page.items} headingLevel={2} />
       )}

@@ -28,9 +28,7 @@ test.describe('confirming an address', () => {
     // FR-033: a sighted person sees the heading change, so a screen reader user
     // is told. This one is an alert rather than a status, because the person
     // asked for something and did not get it.
-    await expect(page.locator('main').getByRole('alert')).toContainText(
-      'Термін дії посилання минув',
-    )
+    await expect(page.locator('main').getByRole('alert')).toContainText('Посилання діє 24 години')
   })
 
   test('focus follows the outcome', async ({ page }) => {
@@ -52,6 +50,54 @@ test.describe('confirming an address', () => {
     await page.getByRole('button', { name: 'Надіслати новий лист' }).click()
 
     await expect(page.locator('main').getByRole('status')).toContainText('надіслали новий лист')
+  })
+
+  test('a link that lost a part says so and asks the API nothing (021 FR-016)', async ({
+    page,
+  }) => {
+    const asked: string[] = []
+
+    page.on('request', (request) => {
+      if (request.url().includes('/api/account/confirmations')) {
+        asked.push(request.url())
+      }
+    })
+
+    for (const broken of [
+      '/confirm',
+      '/confirm?account=not-an-id&token=x',
+      '/confirm?account=00000000-0000-0000-0000-000000000001',
+    ]) {
+      await page.goto(broken)
+      await expect(page.getByRole('heading', { level: 1, name: 'Посилання неповне' })).toBeVisible()
+      await expect(page.getByLabel('Адреса електронної пошти')).toBeVisible()
+      await expect(page.getByRole('link', { name: 'Повернутися до каталогу' })).toBeVisible()
+    }
+
+    expect(asked, 'no request was made for an incomplete link').toEqual([])
+  })
+
+  test('a server that cannot be reached offers another try, which asks again (021 FR-017)', async ({
+    page,
+  }) => {
+    let refused = true
+
+    await page.route('**/api/account/confirmations', (route) =>
+      refused ? route.abort('failed') : route.fallback(),
+    )
+    await page.goto(deadLink)
+
+    const heading = page.getByRole('heading', { level: 1, name: 'Не вдалося підтвердити адресу' })
+    await expect(heading).toBeVisible()
+    await expect(page.locator('main').getByRole('alert')).toContainText('Перевірте з’єднання')
+
+    refused = false
+    await page.getByRole('button', { name: 'Спробувати ще раз' }).click()
+
+    // The dead link is answered as expired: the second ask went to the API.
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Посилання більше не дійсне' }),
+    ).toBeVisible()
   })
 
   test('the screen is not offered to search engines', async ({ page }) => {

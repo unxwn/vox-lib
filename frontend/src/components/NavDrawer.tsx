@@ -8,6 +8,8 @@ import {
   type ReactNode,
 } from 'react'
 import { Link, NavLink, useLocation } from 'react-router'
+import { AccountLinks } from '../account/AccountLinks'
+import { initialsOf } from '../account/initials'
 import { useSession } from '../account/useSession'
 import { useSignOut } from '../account/useSignOut'
 import { SITE_NAME } from '../brand'
@@ -20,8 +22,8 @@ import {
   BugIcon,
   CatalogueIcon,
   CloseIcon,
-  LibraryIcon,
   MailIcon,
+  SignOutIcon,
 } from './icons'
 
 type NavDrawerProps = {
@@ -29,8 +31,6 @@ type NavDrawerProps = {
   opener: React.RefObject<HTMLElement | null>
   /** The drawer has closed itself (Escape, the close button, the backdrop, a link). */
   onClose: () => void
-  /** The person signed out here, so the page can say so after the drawer is gone. */
-  onSignedOut: () => void
 }
 
 /**
@@ -57,7 +57,7 @@ type NavDrawerProps = {
  * It is opaque (`--surface-chrome`), as every region that holds text has to be
  * (CLAUDE.md: axe stops at the first background it cannot read).
  */
-export function NavDrawer({ opener, onClose, onSignedOut }: NavDrawerProps) {
+export function NavDrawer({ opener, onClose }: NavDrawerProps) {
   const dialog = useRef<HTMLDialogElement | null>(null)
   const { leaving, exitRef } = useLeaving()
   const exits = topLayerExitSupported()
@@ -223,6 +223,36 @@ export function NavDrawer({ opener, onClose, onSignedOut }: NavDrawerProps) {
         </button>
       </div>
 
+      <div className="nav-drawer__account" role="group" aria-label="Ваш обліковий запис">
+        {session.state === 'signedIn' ? (
+          <>
+            <div className="nav-drawer__who">
+              <span className="account-avatar" aria-hidden="true">
+                {initialsOf(session.email)}
+              </span>
+              <span className="nav-drawer__email">{session.email}</span>
+            </div>
+            <AccountLinks onFollow={follow} />
+          </>
+        ) : (
+          <>
+            <p className="nav-drawer__invite">
+              Увійдіть, щоб слухати книжки й зберігати, де ви зупинилися.
+            </p>
+            <Link
+              className="nav-drawer__button nav-drawer__button--primary"
+              to="/sign-in"
+              onClick={() => follow('/sign-in')}
+            >
+              Увійти
+            </Link>
+            <Link className="nav-drawer__button" to="/register" onClick={() => follow('/register')}>
+              Створити обліковий запис
+            </Link>
+          </>
+        )}
+      </div>
+
       <nav className="nav-drawer__nav" aria-label="Меню сайту">
         <ul className="nav-drawer__list">
           <DrawerLink to="/books" icon={<CatalogueIcon size={22} />} follow={follow}>
@@ -231,11 +261,6 @@ export function NavDrawer({ opener, onClose, onSignedOut }: NavDrawerProps) {
           <DrawerLink to="/authors" icon={<AuthorsIcon size={22} />} follow={follow}>
             Автори
           </DrawerLink>
-          {session.state === 'signedIn' && (
-            <DrawerLink to="/library" icon={<LibraryIcon size={22} />} follow={follow}>
-              Моя бібліотека
-            </DrawerLink>
-          )}
           <DrawerLink to="/about" icon={<AboutIcon size={22} />} follow={follow}>
             Про проєкт
           </DrawerLink>
@@ -267,63 +292,35 @@ export function NavDrawer({ opener, onClose, onSignedOut }: NavDrawerProps) {
         </ul>
       </nav>
 
-      <div className="nav-drawer__account" role="group" aria-label="Ваш обліковий запис">
-        {session.state === 'signedIn' ? (
-          <>
-            <div className="nav-drawer__who">
-              <span className="nav-drawer__avatar" aria-hidden="true">
-                {session.email.charAt(0).toLocaleUpperCase('uk')}
-              </span>
-              <span className="nav-drawer__email">{session.email}</span>
-            </div>
-            {/* A button in a form, never a link, for the reason the avatar's
-                panel gives (SessionMenu): nothing that changes state may be
-                reachable by a method a browser follows from a link. */}
-            <form
-              onSubmit={(event) => {
-                event.preventDefault()
+      {session.state === 'signedIn' && (
+        <div className="nav-drawer__end">
+          {/* A button in a form, never a link, for the reason the avatar's
+              panel gives (SessionMenu): nothing that changes state may be
+              reachable by a method a browser follows from a link. */}
+          <form
+            onSubmit={(event) => {
+              event.preventDefault()
 
-                // One request at a time: the form stays on screen while it is made.
-                if (signingOut.current) {
-                  return
-                }
+              // One request at a time: the form stays on screen while it is made.
+              if (signingOut.current) {
+                return
+              }
 
-                signingOut.current = true
+              signingOut.current = true
 
-                // «Ви вийшли» only if the person did. A failed request leaves them
-                // signed in, and the drawer closing is all the page then says.
-                void signOut()
-                  .then((ended) => {
-                    if (ended) {
-                      onSignedOut()
-                    }
-                  })
-                  .finally(() => {
-                    signingOut.current = false
-                    onClose()
-                  })
-              }}
-            >
-              <button type="submit" className="nav-drawer__button">
-                Вийти
-              </button>
-            </form>
-          </>
-        ) : (
-          <>
-            <Link
-              className="nav-drawer__button nav-drawer__button--primary"
-              to="/sign-in"
-              onClick={() => follow('/sign-in')}
-            >
-              Увійти
-            </Link>
-            <Link className="nav-drawer__button" to="/register" onClick={() => follow('/register')}>
-              Створити обліковий запис
-            </Link>
-          </>
-        )}
-      </div>
+              void signOut().finally(() => {
+                signingOut.current = false
+                onClose()
+              })
+            }}
+          >
+            <button type="submit" className="nav-drawer__row">
+              <SignOutIcon size={22} />
+              Вийти
+            </button>
+          </form>
+        </div>
+      )}
     </dialog>
   )
 }

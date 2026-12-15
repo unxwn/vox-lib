@@ -289,7 +289,7 @@ test.describe('one book', () => {
     await page.goto('/books/no-such-book-at-all')
 
     await expect(page.getByRole('heading', { level: 1 })).toContainText('не знайдено')
-    await expect(page.getByRole('link', { name: /Повернутися до каталогу/ })).toBeVisible()
+    await expect(page.getByRole('link', { name: /До каталогу/ })).toBeVisible()
   })
 
   test('an unpublished book is not reachable at its own address', async ({ page }) => {

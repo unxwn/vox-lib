@@ -756,6 +756,10 @@ const DATA = /\.data(\?|$)/
 async function followedCard(page: Page) {
   await page.goto('/books')
   await waitForHydration(page)
+  // The router is ready before React has committed the hydrated cards, whose badge
+  // becomes a button only then (`useHydrated`, for a fine pointer). Counting what the
+  // wait adds starts after that, or the cards' own late button is counted as the wait's.
+  await page.locator('.book-card__button').first().waitFor({ state: 'attached' })
 }
 
 test.describe('navigation bar', () => {
@@ -957,8 +961,19 @@ const PENDING: readonly Pending[] = [
     prepare: async (page) => {
       await page.goto('/sign-in')
       await waitForHydration(page)
-      await page.getByLabel('Адреса електронної пошти').fill(freshEmail('pending'))
-      await page.getByLabel('Пароль').fill('не-той-пароль-2026')
+
+      // A session the file holds is told so (021 FR-013); the form is one press away.
+      const other = page.getByRole('button', { name: 'Увійти з іншою адресою' })
+      const field = page.getByLabel('Адреса електронної пошти')
+
+      await field.or(other).first().waitFor()
+
+      if (await other.isVisible()) {
+        await other.click()
+      }
+
+      await field.fill(freshEmail('pending'))
+      await page.getByLabel('Пароль', { exact: true }).fill('не-той-пароль-2026')
 
       return {
         match: /\/api\/account\/session$/,
@@ -976,8 +991,19 @@ const PENDING: readonly Pending[] = [
     prepare: async (page) => {
       await page.goto('/register')
       await waitForHydration(page)
-      await page.getByLabel('Адреса електронної пошти').fill(freshEmail('pending'))
-      await page.getByLabel('Пароль').fill(goodPassword)
+
+      // A session the file holds is told so (021 FR-015); the form is one press away.
+      const other = page.getByRole('button', { name: 'Увійти з іншою адресою' })
+      const field = page.getByLabel('Адреса електронної пошти')
+
+      await field.or(other).first().waitFor()
+
+      if (await other.isVisible()) {
+        await other.click()
+      }
+
+      await field.fill(freshEmail('pending'))
+      await page.getByLabel('Пароль', { exact: true }).fill(goodPassword)
 
       return {
         match: /\/api\/account\/registrations$/,
@@ -1366,7 +1392,7 @@ test.describe('motion off', () => {
         await page.goto('/sign-in')
         await waitForHydration(page)
         await page.getByLabel('Адреса електронної пошти').fill(freshEmail('motion'))
-        await page.getByLabel('Пароль').fill('не-той-пароль-2026')
+        await page.getByLabel('Пароль', { exact: true }).fill('не-той-пароль-2026')
 
         const button = page.getByRole('button', { name: 'Увійти', exact: true })
 

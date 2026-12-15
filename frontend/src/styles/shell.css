@@ -280,8 +280,7 @@
  * means "this submits a form" on this site and this is a link. A pill, as
  * every action on the redesigned pages is (006), and «Вийти» with it.
  */
-.session-menu__slot > a,
-.session-menu__panel button {
+.session-menu__slot > a {
   font: inherit;
   font-size: var(--text-sm);
   font-weight: 600;
@@ -321,6 +320,16 @@
 }
 
 /*
+ * The letters are generated content (021): axe's label-content-name-mismatch compares
+ * the accessible name with every visible text node, and two letters of an address are
+ * not a word of «Обліковий запис: <address>». The name is the label; the letters are
+ * only drawn.
+ */
+.session-menu__avatar::after {
+  content: attr(data-initials);
+}
+
+/*
  * Below the avatar, aligned to its end. Over the page while open, which is why
  * it closes on Escape, on a click elsewhere and when focus leaves it.
  */
@@ -331,12 +340,16 @@
   z-index: 2;
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-3);
+  align-items: stretch;
+  gap: var(--space-2);
   box-sizing: border-box;
-  width: max-content;
+  /* 021 contracts/ui.md §9: a panel of its own width, never wider than the screen
+     leaves, and never taller than the room under the banner: it scrolls inside. */
+  width: var(--avatar-panel);
   max-width: calc(100vw - 2 * var(--space-4));
-  padding: var(--space-4);
+  max-height: calc(100dvh - 6rem - var(--space-4));
+  overflow-y: auto;
+  padding: var(--space-3);
   background-color: var(--surface);
   border: 1px solid var(--border-control);
   border-radius: var(--radius-lg);
@@ -374,38 +387,131 @@
 }
 
 /*
- * The whole address, wrapped rather than clipped. The panel is as wide as the
- * address on one line, so the address wraps only where the screen is narrower
- * than that, and a box does not shrink again once its text wraps. Wrapping at a
- * hyphen or a dot would then leave a strip of empty panel to the right, so the
- * address breaks at the last character that fits and reaches the edge.
+ * Who is signed in (021): the avatar's letters again, large, then the address
+ * wrapped rather than clipped. The address breaks at the last character that
+ * fits, because wrapping at a hyphen or a dot would leave a strip of empty panel
+ * to the right of a line.
  */
 .session-menu__who {
-  margin: 0;
-  font-size: var(--text-sm);
-  color: var(--text-muted);
-  word-break: break-all;
-  text-wrap: pretty;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-1) var(--space-2) var(--space-2);
 }
 
-.session-menu__panel form,
-.session-menu__panel p {
+.session-menu__identity {
+  min-width: 0;
+}
+
+.session-menu__panel p,
+.session-menu__panel form {
   margin: 0;
+}
+
+.session-menu__label {
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+
+.session-menu__address {
+  font-size: var(--text-sm);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+/* The avatar's letters in a circle, in the banner's colours: the panel's and the drawer's. */
+.account-avatar {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: var(--avatar-large);
+  height: var(--avatar-large);
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  font-weight: 600;
+  color: var(--badge-listen-text);
+  background-color: var(--badge-listen);
+  border-radius: 50%;
+}
+
+.session-menu__rule {
+  inline-size: 100%;
+  height: 0;
+  margin: var(--space-1) 0;
+  border: 0;
+  border-block-start: 1px solid var(--border-structural);
+}
+
+/* A row: 44px tall at least, an icon and a word, as «Написати нам» and «Вийти» are. */
+.session-menu__row,
+.account-links__row,
+.nav-drawer__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-height: var(--target-min);
+  padding: var(--space-2) var(--space-3);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--text);
+  text-align: start;
+  text-decoration: none;
+  background-color: transparent;
+  border: 0;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+
+.session-menu__row:hover,
+.account-links__row:hover,
+.nav-drawer__row:hover {
+  background-color: var(--surface-raised);
+}
+
+.session-menu__row svg,
+.account-links__row svg,
+.nav-drawer__row svg {
+  flex: 0 0 auto;
 }
 
 /*
- * «Моя бібліотека» (008 ui section 7): a link, so it is drawn as one, and a
- * 44 px target like the avatar and «Вийти». The text is the site's link
- * colour on the panel's own opaque fill.
+ * The three places (021 R7): the library is the primary row, the other two rows
+ * under it. The current one is a fill, a bar along the inline start (a shape, not
+ * colour alone) and, where forced colours drop both, an outline.
  */
-.session-menu__link {
-  display: inline-flex;
-  align-items: center;
-  box-sizing: border-box;
-  min-height: var(--target-min);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  color: var(--link);
+.account-links {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.account-links__primary {
+  min-height: 3rem;
+  font-size: var(--text-base);
+}
+
+.account-links__row[aria-current='page'],
+.session-menu__row[aria-current='page'] {
+  color: var(--badge-listen-text);
+  background-color: var(--badge-listen);
+  box-shadow: inset 3px 0 0 var(--action);
+}
+
+@media (forced-colors: active) {
+  .account-links__row[aria-current='page'],
+  .session-menu__row[aria-current='page'] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
 }
 
 /*
@@ -712,23 +818,19 @@
 }
 
 /*
- * The account block, at the bottom on --surface (the canvas's raised panel),
- * with the address wrapped rather than clipped, as the avatar's panel does.
+ * The account block, directly under the top row on --surface (021 R7): the address
+ * and the three places signed in, one line and the two ways in when signed out.
+ * The address wraps rather than clips, as the avatar's panel does.
  */
 .nav-drawer__account {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  margin-top: auto;
+  margin-top: var(--space-3);
   padding: var(--space-3);
   background-color: var(--surface);
   border: 1px solid var(--border-structural);
   border-radius: var(--radius-lg);
-}
-
-.nav-drawer__account form {
-  display: flex;
-  margin: 0;
 }
 
 .nav-drawer__who {
@@ -738,25 +840,29 @@
   min-width: 0;
 }
 
-.nav-drawer__avatar {
-  display: inline-flex;
-  flex: 0 0 auto;
-  align-items: center;
-  justify-content: center;
-  width: var(--target-min);
-  height: var(--target-min);
-  font-weight: 600;
-  color: var(--heading);
-  background-color: var(--surface-raised);
-  border: 1px solid var(--border-control);
-  border-radius: 50%;
-}
-
 .nav-drawer__email {
   min-width: 0;
   font-size: var(--text-sm);
-  color: var(--text-muted);
+  color: var(--text);
   overflow-wrap: anywhere;
+}
+
+.nav-drawer__invite {
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+/* Signing out sits last, at the bottom of the drawer, under a rule. */
+.nav-drawer__end {
+  margin-top: auto;
+  padding-top: var(--space-3);
+  border-block-start: 1px solid var(--border-structural);
+}
+
+.nav-drawer__end form {
+  margin: 0;
 }
 
 .nav-drawer__button {

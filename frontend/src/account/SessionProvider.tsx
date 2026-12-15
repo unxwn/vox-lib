@@ -1,4 +1,4 @@
-import { createContext, useCallback, useEffect, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { renewAntiforgeryToken } from '../api/account'
 
 export type Session =
@@ -6,9 +6,15 @@ export type Session =
   | { state: 'anonymous' }
   | { state: 'signedIn'; email: string; isVerifiedBeneficiary: boolean }
 
+/** What the site says when the session changed under the person (021 R9). */
+export type SessionNotice = 'signedOut' | 'expired'
+
 export type SessionContextValue = {
   session: Session
-  refresh: () => Promise<Session>
+  /** `cause: 'signOut'` says the person ended it, so the notice is not «expired». */
+  refresh: (options?: { cause?: 'signOut' }) => Promise<Session>
+  notice: SessionNotice | null
+  dismissNotice: () => void
 }
 
 type SessionBody = {
@@ -123,26 +129,56 @@ async function fetchSession(): Promise<Session> {
  */
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session>(() => settled ?? { state: 'loading' })
+  const [notice, setNotice] = useState<SessionNotice | null>(null)
+  // The state the page last held, which a read's answer is compared with. Kept beside
+  // the state and set where it is, so two answers arriving together each see the other.
+  const held = useRef<Session>(session)
+
+  // The notice follows a change from signed in to nobody (data-model section 2): the
+  // person's own sign-out says so, anything else is a session that ended. Any signed-in
+  // answer clears it, and an answer that changes nothing leaves it as it is.
+  const apply = useCallback((next: Session, cause?: 'signOut') => {
+    const before = held.current
+
+    held.current = next
+    setSession(next)
+    setNotice((current) =>
+      next.state === 'signedIn'
+        ? null
+        : before.state === 'signedIn' && next.state === 'anonymous'
+          ? cause === 'signOut'
+            ? 'signedOut'
+            : 'expired'
+          : current,
+    )
+  }, [])
 
   useEffect(() => {
     let cancelled = false
 
     void readSession().then((next) => {
       if (!cancelled) {
-        setSession(next)
+        apply(next)
       }
     })
 
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [apply])
 
-  const refresh = useCallback(async () => {
-    const next = await refreshSession()
-    setSession(next)
-    return next
-  }, [])
+  const refresh = useCallback(
+    async (options?: { cause?: 'signOut' }) => {
+      const next = await refreshSession()
+      apply(next, options?.cause)
+      return next
+    },
+    [apply],
+  )
 
-  return <SessionContext value={{ session, refresh }}>{children}</SessionContext>
+  const dismissNotice = useCallback(() => setNotice(null), [])
+
+  return (
+    <SessionContext value={{ session, refresh, notice, dismissNotice }}>{children}</SessionContext>
+  )
 }

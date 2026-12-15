@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { signIn } from './session-fixture'
 import { expectNoBlockingViolations, tabOrder } from './account-support'
 import { waitForHydration } from './support'
 
@@ -23,9 +24,11 @@ test.describe('signing in', () => {
     await page.goto('/sign-in')
     await waitForHydration(page)
 
+    // The address takes focus on arrival, so the tab ring starts after it.
+    await expect(page.getByLabel('Адреса електронної пошти')).toBeFocused()
+
     const landed = await tabOrder(page)
 
-    expect(landed.some((element) => element.role === 'inputemail')).toBe(true)
     expect(landed.some((element) => element.role === 'inputpassword')).toBe(true)
     expect(landed.some((element) => element.role === 'buttonsubmit')).toBe(true)
     expect(
@@ -41,7 +44,7 @@ test.describe('signing in', () => {
     await waitForHydration(page)
 
     await page.getByLabel('Адреса електронної пошти').fill('nobody-at-all@example.com')
-    await page.getByLabel('Пароль').fill('якийсь-довгий-пароль-2026')
+    await page.getByLabel('Пароль', { exact: true }).fill('якийсь-довгий-пароль-2026')
     await page.getByRole('button', { name: 'Увійти' }).click()
 
     // An alert rather than a status: the person asked to be let in and was not.
@@ -57,7 +60,7 @@ test.describe('signing in', () => {
     await waitForHydration(page)
 
     await page.getByLabel('Адреса електронної пошти').fill('nobody-at-all@example.com')
-    await page.getByLabel('Пароль').fill('якийсь-довгий-пароль-2026')
+    await page.getByLabel('Пароль', { exact: true }).fill('якийсь-довгий-пароль-2026')
     await page.getByRole('button', { name: 'Увійти' }).click()
 
     // FR-005 seen from the interface. The words a person reads must not do what
@@ -96,5 +99,67 @@ test.describe('signing in', () => {
 
     const menu = page.getByRole('navigation', { name: 'Обліковий запис' })
     await expect(menu.getByRole('link', { name: 'Увійти' })).toBeVisible()
+  })
+})
+
+test.describe('what the screen says first (021 FR-012)', () => {
+  const INTRO = {
+    plain: 'Увійдіть, щоб слухати аудіокниги й продовжувати з того місця, де зупинилися.',
+    returnTo: 'Увійдіть, щоб продовжити.',
+    expired: 'Сеанс завершився. Увійдіть знову, щоб продовжити.',
+  }
+
+  test('the intro follows the reason and the place the person came from', async ({ page }) => {
+    await page.goto('/sign-in')
+    await expect(page.locator('.account-screen__intro')).toHaveText(INTRO.plain)
+
+    await page.goto('/sign-in?returnTo=/library')
+    await expect(page.locator('.account-screen__intro')).toHaveText(INTRO.returnTo)
+    await expect(
+      page.locator('#main').getByRole('link', { name: 'Створити обліковий запис' }),
+    ).toHaveAttribute('href', '/register?returnTo=%2Flibrary')
+
+    await page.goto('/sign-in?returnTo=/library&reason=expired')
+    await expect(page.locator('.account-screen__intro')).toHaveText(INTRO.expired)
+  })
+
+  test('a failure is one box above the fields, and the password is emptied, the address kept', async ({
+    page,
+  }) => {
+    await page.goto('/sign-in')
+    await waitForHydration(page)
+
+    await page.getByLabel('Адреса електронної пошти').fill('nobody-at-all@example.com')
+    await page.getByLabel('Пароль', { exact: true }).fill('якийсь-довгий-пароль-2026')
+    await page.getByRole('button', { name: 'Увійти', exact: true }).click()
+
+    await expect(page.locator('main .form-message')).toBeVisible()
+    await expect(page.getByLabel('Пароль', { exact: true })).toHaveValue('')
+    await expect(page.getByLabel('Адреса електронної пошти')).toHaveValue(
+      'nobody-at-all@example.com',
+    )
+  })
+
+  test('somebody who is signed in is told so and can ask for the form', async ({ browser }) => {
+    const context = await browser.newContext({ storageState: undefined })
+    const page = await context.newPage()
+    const email = await signIn(page)
+
+    await page.goto('/sign-in')
+    await waitForHydration(page)
+
+    await expect(page.getByRole('heading', { level: 1, name: 'Ви вже увійшли' })).toBeVisible()
+    await expect(page.locator('main')).toContainText(email)
+    await expect(page.getByRole('link', { name: 'Моя бібліотека' }).last()).toHaveAttribute(
+      'href',
+      '/library',
+    )
+
+    await page.getByRole('button', { name: 'Увійти з іншою адресою' }).click()
+
+    await expect(page.getByRole('heading', { level: 1, name: 'Вхід' })).toBeVisible()
+    await expect(page.getByLabel('Адреса електронної пошти')).toBeFocused()
+
+    await context.close()
   })
 })

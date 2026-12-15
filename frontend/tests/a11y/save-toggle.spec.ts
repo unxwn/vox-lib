@@ -508,7 +508,7 @@ test.describe('not signed in', () => {
     await hero(page).locator('.save__explanation').getByRole('link', { name: 'Увійти' }).click()
 
     await page.getByLabel('Адреса електронної пошти').fill(email)
-    await page.getByLabel('Пароль').fill(goodPassword)
+    await page.getByLabel('Пароль', { exact: true }).fill(goodPassword)
     await page.getByRole('button', { name: 'Увійти' }).click()
 
     await expect(page).toHaveURL(new RegExp(`/books/${BOOK}$`))
@@ -564,7 +564,7 @@ test.describe('not signed in', () => {
     await heroToggle(page).click()
     await hero(page).locator('.save__explanation').getByRole('link', { name: 'Увійти' }).click()
     await page.getByLabel('Адреса електронної пошти').fill(otherEmail)
-    await page.getByLabel('Пароль').fill(goodPassword)
+    await page.getByLabel('Пароль', { exact: true }).fill(goodPassword)
     await page.getByRole('button', { name: 'Увійти' }).click()
 
     await expect(page).toHaveURL(new RegExp(`/books/${BOOK}$`))

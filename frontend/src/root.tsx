@@ -13,6 +13,7 @@ import { breadcrumbsFor } from './catalogue/breadcrumbs'
 import { Breadcrumbs } from './components/Breadcrumbs'
 import { Ground } from './components/Ground'
 import { Notifications } from './components/Notifications'
+import { SiteMessage } from './components/SiteMessage'
 import { SiteFooter } from './components/SiteFooter'
 import { SiteHeader } from './components/SiteHeader'
 import { SavedBooksProvider } from './library/SavedBooksProvider'
@@ -208,6 +209,7 @@ function Shell({
 
               {/* Outside the three things the expanded player makes inert. */}
               <Notifications />
+              <SiteMessage />
             </PlayerProvider>
           </HistoryProvider>
         </NotesProvider>
@@ -221,6 +223,23 @@ export default function Root() {
     <Shell>
       <Outlet />
     </Shell>
+  )
+}
+
+/**
+ * A failure in the shell itself, which no route's boundary can catch (021 R13). Plain
+ * HTML with the same words as `RouteError`: nothing here may depend on a provider, a
+ * stylesheet's component or a router link, because any of them may be what broke.
+ */
+export function ErrorBoundary() {
+  return (
+    <div className="state state--error">
+      <h1 className="state__title">Щось пішло не так</h1>
+      <p>Сторінка не відкрилася через помилку на нашому боці. Спробуйте оновити її.</p>
+      <p>
+        <a href="/">На головну</a>
+      </p>
+    </div>
   )
 }
 

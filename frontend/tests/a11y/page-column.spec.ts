@@ -91,3 +91,34 @@ for (const width of WIDTHS) {
     })
   }
 }
+
+/**
+ * FR-041, SC-006: at 320 by 640 nothing scrolls sideways on the account screens, the
+ * feedback form, the library's views or the 404.
+ */
+const NARROW = [
+  '/sign-in',
+  '/register',
+  '/confirm',
+  '/forgot-password',
+  '/reset-password',
+  '/feedback',
+  '/library',
+  '/library/history',
+  '/library/notes',
+  '/no-such-page-exists',
+]
+
+for (const path of NARROW) {
+  test(`at 320px, ${path} does not scroll sideways`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 })
+    await page.goto(path)
+    await expect(page.locator('main h1').first()).toBeVisible()
+
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      ),
+    ).toBeLessThanOrEqual(0)
+  })
+}

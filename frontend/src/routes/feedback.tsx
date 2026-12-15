@@ -1,5 +1,9 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { Link, useLocation, useNavigationType, useSearchParams } from 'react-router'
+import { AccountScreen } from '../account/AccountScreen'
+import { FormMessage } from '../account/FormMessage'
+import { Outcome } from '../account/Outcome'
+import { CheckIcon } from '../components/icons'
 import { FormField } from '../components/FormField'
 import { StatusRegion } from '../components/StatusRegion'
 import { PendingButton, usePendingAction } from '../loading/PendingButton'
@@ -35,7 +39,13 @@ export function meta() {
 type Phase = 'editing' | 'sent'
 
 /** What the confirmation says about what was sent. */
-type Sent = { bookTitle?: string; replyEmail?: string }
+type Sent = { kind?: Kind; bookTitle?: string; replyEmail?: string }
+
+const SENT_SENTENCE: Record<Kind, (title?: string) => string> = {
+  idea: () => 'Ми отримали вашу ідею.',
+  book: (title) => `Ми записали ваше побажання: „${title ?? ''}“.`,
+  bug: () => 'Ми отримали вашу скаргу й розберемося.',
+}
 
 const FAILED =
   'Не вдалося надіслати повідомлення. Перевірте з’єднання та спробуйте ще раз. Ваш текст залишився у формі.'
@@ -68,6 +78,7 @@ export default function FeedbackRoute() {
   // (FR-026).
   const extra = useRef<HTMLInputElement>(null)
   const extraId = useId()
+  const kindDescription = useId()
   const controls = useRef<Partial<Record<DraftField, Control | null>>>({})
 
   // Its guard is set before the request starts, because the button's state only
@@ -212,6 +223,7 @@ export default function FeedbackRoute() {
 
     if (result.ok) {
       setSent({
+        kind: draft.kind,
         bookTitle: draft.kind === 'book' ? draft.bookTitle.trim() : undefined,
         replyEmail: draft.replyEmail.trim() === '' ? undefined : draft.replyEmail.trim(),
       })
@@ -263,64 +275,70 @@ export default function FeedbackRoute() {
 
   if (phase === 'sent') {
     return (
-      <div className="account">
-        <h1 className="account__heading" ref={confirmation} tabIndex={-1}>
-          Дякуємо! Повідомлення надіслано
-        </h1>
-
-        <StatusRegion tone="status">
-          {sent.bookTitle !== undefined && (
-            <p>Ми записали ваше прохання додати книжку „{sent.bookTitle}“.</p>
-          )}
-          <p>
-            {sent.replyEmail === undefined
-              ? 'Ви не залишили адреси, тож ми не зможемо відповісти, але повідомлення прочитаємо.'
-              : `Якщо знадобиться відповідь, ми напишемо на адресу ${sent.replyEmail}.`}
-          </p>
-        </StatusRegion>
-
-        <div className="account__actions">
-          <button type="button" onClick={() => startAgain()}>
-            Написати ще одне повідомлення
-          </button>
-        </div>
-
-        <div className="account__links">
-          <Link to="/books">Повернутися до каталогу</Link>
-        </div>
-      </div>
+      <AccountScreen wide>
+        <Outcome
+          mark="success"
+          heading="Дякуємо! Повідомлення надіслано"
+          headingRef={confirmation}
+          primary={
+            <button type="button" className="account-primary" onClick={() => startAgain()}>
+              Написати ще одне повідомлення
+            </button>
+          }
+          secondary={
+            <Link className="account-secondary" to="/books">
+              Повернутися до каталогу
+            </Link>
+          }
+        >
+          <StatusRegion tone="status">
+            <p>{SENT_SENTENCE[sent.kind ?? 'idea'](sent.bookTitle)}</p>
+            <p>
+              {sent.replyEmail === undefined
+                ? 'Ви не залишили адреси, тож ми не зможемо відповісти, але повідомлення прочитаємо.'
+                : `Якщо знадобиться відповідь, ми напишемо на адресу ${sent.replyEmail}.`}
+            </p>
+          </StatusRegion>
+        </Outcome>
+      </AccountScreen>
     )
   }
 
+  const described = KINDS.find(({ kind }) => kind === draft.kind)?.description
+
   return (
-    <div className="account">
-      <h1 className="account__heading" ref={heading} tabIndex={-1}>
-        Напишіть нам
-      </h1>
-
-      <p className="account__intro">
-        Поділіться ідеєю, попросіть додати книжку або повідомте, що щось не працює. Ми читаємо кожне
-        повідомлення.
-      </p>
-
+    <AccountScreen
+      wide
+      heading="Напишіть нам"
+      headingRef={heading}
+      intro="Поділіться ідеєю, попросіть книжку або розкажіть, що не так. Ми читаємо кожне повідомлення."
+    >
       <form className="account__form feedback__form" method="post" onSubmit={submit} noValidate>
-        <fieldset className="feedback__kind">
+        <FormMessage>{failure}</FormMessage>
+
+        <fieldset className="feedback__kind" aria-describedby={kindDescription}>
           <legend className="feedback__legend">Про що ви пишете?</legend>
 
-          {KINDS.map(({ kind, label }) => (
-            <label className="feedback__option" key={kind}>
-              <input
-                className="feedback__radio"
-                type="radio"
-                name="kind"
-                value={kind}
-                checked={draft.kind === kind}
-                onChange={() => chooseKind(kind)}
-              />
-              <span className="feedback__mark" aria-hidden="true" />
-              <span>{label}</span>
-            </label>
-          ))}
+          <div className="feedback__options">
+            {KINDS.map(({ kind, label }) => (
+              <label className="feedback__option" key={kind}>
+                <input
+                  className="feedback__radio"
+                  type="radio"
+                  name="kind"
+                  value={kind}
+                  checked={draft.kind === kind}
+                  onChange={() => chooseKind(kind)}
+                />
+                <CheckIcon size={16} className="feedback__check" />
+                <span>{label}</span>
+              </label>
+            ))}
+          </div>
+
+          <p className="feedback__description" id={kindDescription}>
+            {described}
+          </p>
         </fieldset>
 
         {draft.kind === 'idea' && (
@@ -342,7 +360,7 @@ export default function FeedbackRoute() {
         {draft.kind === 'book' && (
           <>
             <FormField
-              label="Назва книжки"
+              label="Яку книжку ви хочете почути?"
               type="text"
               name="bookTitle"
               value={draft.bookTitle}
@@ -453,6 +471,7 @@ export default function FeedbackRoute() {
         <div className="account__actions">
           <PendingButton
             type="submit"
+            className="account-primary"
             ref={sendButton}
             pending={action.pending}
             shown={action.shown}
@@ -463,10 +482,9 @@ export default function FeedbackRoute() {
         </div>
       </form>
 
-      <StatusRegion tone={failure === undefined ? 'status' : 'alert'}>
+      <StatusRegion tone="status">
         {action.shown && <p className="visually-hidden">Надсилаємо повідомлення…</p>}
-        {failure !== undefined && <p>{failure}</p>}
       </StatusRegion>
-    </div>
+    </AccountScreen>
   )
 }

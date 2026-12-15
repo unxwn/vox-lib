@@ -45,8 +45,8 @@ test.describe('from a search that found nothing', () => {
     await page.getByRole('link', { name: 'Попросіть її додати' }).click()
 
     await expect(page.getByRole('heading', { level: 1, name: HEADING })).toBeFocused()
-    await expect(page.getByRole('radio', { name: 'Хочу цю книжку' })).toBeChecked()
-    await expect(page.getByLabel('Назва книжки')).toHaveValue('щосьчогонемає')
+    await expect(page.getByRole('radio', { name: 'Побажання' })).toBeChecked()
+    await expect(page.getByLabel('Яку книжку ви хочете почути?')).toHaveValue('щосьчогонемає')
     await expectNoBlockingViolations(page, 'the book request, prefilled from a search')
   })
 
@@ -68,7 +68,7 @@ test.describe('from the footer', () => {
       .getByRole('link', { name: 'Повідомити про помилку' })
       .click()
 
-    await expect(page.getByRole('radio', { name: 'Повідомити про помилку' })).toBeChecked()
+    await expect(page.getByRole('radio', { name: 'Скарга' })).toBeChecked()
     await expect(page.getByLabel('Сторінка, де це сталося (необов’язково)')).toHaveValue(
       `/books/${BOOK}`,
     )
@@ -97,7 +97,7 @@ test.describe('from the footer', () => {
 
     await link.click()
 
-    await expect(page.getByRole('radio', { name: 'Повідомити про помилку' })).toBeChecked()
+    await expect(page.getByRole('radio', { name: 'Скарга' })).toBeChecked()
     await expect(page.getByLabel('Сторінка, де це сталося (необов’язково)')).toHaveValue('')
   })
 })
@@ -118,7 +118,7 @@ test.describe('a footer link followed while already on the page', () => {
     await FOOTER(page, 'Повідомити про помилку').click()
 
     await expect(page.getByRole('heading', { level: 1, name: HEADING })).toBeFocused()
-    await expect(page.getByRole('radio', { name: 'Повідомити про помилку' })).toBeChecked()
+    await expect(page.getByRole('radio', { name: 'Скарга' })).toBeChecked()
 
     await page.getByLabel('Що сталося?').fill('Ще одне')
     await page.getByRole('button', { name: SEND }).click()
@@ -127,7 +127,7 @@ test.describe('a footer link followed while already on the page', () => {
     await FOOTER(page, 'Написати нам').click()
 
     await expect(page.getByRole('heading', { level: 1, name: HEADING })).toBeFocused()
-    await expect(page.getByRole('radio', { name: 'Ідея чи пропозиція' })).toBeChecked()
+    await expect(page.getByRole('radio', { name: 'Ідея' })).toBeChecked()
     await expect(page.getByLabel('Ваша ідея чи пропозиція')).toHaveValue('')
   })
 
@@ -141,7 +141,7 @@ test.describe('a footer link followed while already on the page', () => {
 
     await FOOTER(page, 'Повідомити про помилку').click()
 
-    await expect(page.getByRole('radio', { name: 'Повідомити про помилку' })).toBeChecked()
+    await expect(page.getByRole('radio', { name: 'Скарга' })).toBeChecked()
     await expect(page.getByLabel('Що сталося?')).not.toHaveAttribute('aria-invalid', 'true')
     await expect(page.getByText('Напишіть вашу ідею чи пропозицію.')).toHaveCount(0)
   })
@@ -151,7 +151,7 @@ test.describe('what the address may ask for', () => {
   test('an unknown kind is ignored', async ({ page }) => {
     await open(page, '/feedback?kind=nonsense')
 
-    await expect(page.getByRole('radio', { name: 'Ідея чи пропозиція' })).toBeChecked()
+    await expect(page.getByRole('radio', { name: 'Ідея' })).toBeChecked()
   })
 
   test('a page that is not a path on this site is ignored', async ({ page }) => {

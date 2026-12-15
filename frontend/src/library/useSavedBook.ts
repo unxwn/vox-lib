@@ -31,7 +31,7 @@ export function useSavedBook(
   { refresh, lazy = false }: { refresh: boolean; lazy?: boolean },
 ): SavedBook {
   const context = useContext(SavedBooksContext)
-  const { session } = useSession()
+  const { session, notice } = useSession()
   const instance = useId()
 
   if (context === null) {
@@ -59,11 +59,14 @@ export function useSavedBook(
   const message = said?.by === instance ? said.message : null
 
   // Each press clears the sentence as it starts, so the same one is shown again.
+  // The site's own message says the session ended (021 FR-036), so this one stays out of its way.
+  const sessionSaysSo = message === 'signedOut' && notice === 'expired'
+
   useEffect(() => {
-    if (message !== null) {
+    if (message !== null && !sessionSaysSo) {
       showSavedMessage(message)
     }
-  }, [message])
+  }, [message, sessionSaysSo])
 
   return {
     status: entry.status,

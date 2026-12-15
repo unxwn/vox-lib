@@ -49,6 +49,37 @@ export async function readHistory(slug: string): Promise<ListRead<{ items: Histo
   }
 }
 
+/**
+ * One page of the history across books (021 contracts/api.md). The events are
+ * typed as the client holds them (`HistoryEvent`), the books as the wire has them.
+ */
+export type AllHistoryPage = {
+  items: { bookSlug: string; event: HistoryEvent }[]
+  books: components['schemas']['BookDetail'][]
+  next: string | null
+}
+
+/** The signed-in person's history across books, newest first; `cursor` is the previous page's `next`. */
+export async function readAllHistory(cursor?: string): Promise<ListRead<AllHistoryPage>> {
+  try {
+    const query = cursor === undefined ? '' : `?cursor=${encodeURIComponent(cursor)}`
+    const response = await fetch(`/api/account/listening-history${query}`, {
+      credentials: 'same-origin',
+      headers: { Accept: 'application/json' },
+    })
+
+    if (response.status === 401) {
+      return { state: 'signedOut' }
+    }
+
+    return response.ok
+      ? { state: 'read', body: (await response.json()) as AllHistoryPage }
+      : { state: 'failed' }
+  } catch {
+    return { state: 'failed' }
+  }
+}
+
 /** Clears the signed-in person's history of one book, on every device. */
 export async function clearHistory(slug: string): Promise<ClearResult> {
   const result = await send<void>(collection(slug), 'DELETE')

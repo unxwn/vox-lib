@@ -62,7 +62,15 @@ export const PAGES_IN_SCOPE: readonly PageInScope[] = [
     path: `/search?q=${encodeURIComponent(SEARCH_TERM)}`,
     settled: 'main [role="status"]',
   },
+  // 021: the library's other two views, signed out (the states with entries are
+  // walked by library-views.spec.ts), and the screens reached from an inbox with a link that
+  // carries nothing.
+  { name: 'the library history, signed out', path: '/library/history', settled: 'h1' },
+  { name: 'the library notes, signed out', path: '/library/notes', settled: 'h1' },
+  { name: 'search, with no results', path: '/search?q=zzzzqqqq', settled: 'main [role="status"]' },
   { name: 'the feedback page', path: '/feedback', settled: 'h1' },
+  { name: 'confirming with an incomplete link', path: '/confirm', settled: 'h1' },
+  { name: 'a new password with an incomplete link', path: '/reset-password', settled: 'h1' },
   { name: 'not found', path: '/no-such-page-exists', settled: 'h1' },
   { name: 'register', path: '/register', settled: 'h1' },
   { name: 'confirming an address', path: `/confirm?${DEAD_LINK}`, settled: 'h1' },
