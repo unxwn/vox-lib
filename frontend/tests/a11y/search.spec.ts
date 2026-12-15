@@ -73,6 +73,7 @@ test.describe('search', () => {
    */
   test('the field is named by a real label, never by the example in it', async ({ page }) => {
     await page.goto('/search')
+    await waitForHydration(page)
 
     const field = page.getByRole('searchbox', { name: 'Пошук у каталозі' })
     await expect(field).toBeAttached()

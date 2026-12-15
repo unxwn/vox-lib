@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
+import { withoutFixtures } from './catalogue-read'
 
 /**
  * What the outside world is told (US8: SC-026, SC-027, FR-058, FR-059).
@@ -41,7 +42,7 @@ test.describe('sharing a link', () => {
       items: { slug: string; title: string; cover: { sources: { url: string }[] } | null }[]
     }
 
-    const book = page.items.find((item) => item.cover !== null)
+    const book = withoutFixtures(page.items).find((item) => item.cover !== null)
 
     expect(book, 'a book with a cover to share').toBeDefined()
 
@@ -64,7 +65,7 @@ test.describe('sharing a link', () => {
   test('an author and the landing page carry them too', async ({ request }) => {
     const response = await request.get(`${apiOrigin}/api/authors`)
     const index = (await response.json()) as { items: { slug: string; name: string }[] }
-    const author = index.items[0]
+    const author = withoutFixtures(index.items)[0]
 
     const authorMeta = metaOf(`${build}/authors/${author.slug}/index.html`)
     expect(authorMeta.get('og:title')).toBe(author.name)
@@ -122,9 +123,9 @@ test.describe('sharing a link', () => {
       '/',
       '/about',
       '/books',
-      ...books.items.map((book) => `/books/${book.slug}`),
+      ...withoutFixtures(books.items).map((book) => `/books/${book.slug}`),
       '/authors',
-      ...authors.items.map((author) => `/authors/${author.slug}`),
+      ...withoutFixtures(authors.items).map((author) => `/authors/${author.slug}`),
     ]
 
     // FR-058. Both come from catalogue-paths.mjs, so this is really a check that
