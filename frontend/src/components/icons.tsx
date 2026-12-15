@@ -481,3 +481,63 @@ export function BookmarkIcon({ filled = false, ...props }: StrokeIconProps & { f
     </StrokeIcon>
   )
 }
+
+/** 021: the password field's «Показати пароль», an eye. */
+export function EyeIcon(props: StrokeIconProps) {
+  return (
+    <StrokeIcon {...props}>
+      <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" />
+      <circle cx="12" cy="12" r="3" />
+    </StrokeIcon>
+  )
+}
+
+/** 021: the same eye crossed out, for a password that is shown. */
+export function EyeOffIcon(props: StrokeIconProps) {
+  return (
+    <StrokeIcon {...props}>
+      <path d="M10.6 5.1A10.6 10.6 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4M6.3 6.4A16.7 16.7 0 0 0 2 12s3.6 7 10 7a9.8 9.8 0 0 0 4.4-1" />
+      <path d="M9.9 9.9a3 3 0 0 0 4.2 4.2M3 3l18 18" />
+    </StrokeIcon>
+  )
+}
+
+/** 021: «Вийти», a door with an arrow leaving it. */
+export function SignOutIcon(props: StrokeIconProps) {
+  return (
+    <StrokeIcon {...props}>
+      <path d="M10 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h5" />
+      <path d="M16 8l4 4-4 4M20 12H9" />
+    </StrokeIcon>
+  )
+}
+
+/** 021: the mark of a letter that was sent, an open envelope. */
+export function EnvelopeOpenIcon(props: StrokeIconProps) {
+  return (
+    <StrokeIcon {...props}>
+      <path d="M3 10l9-6 9 6v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z" />
+      <path d="M3 10l9 6 9-6" />
+    </StrokeIcon>
+  )
+}
+
+/** 021: the mark of an empty list, an open book. */
+export function BookOpenIcon(props: StrokeIconProps) {
+  return (
+    <StrokeIcon {...props}>
+      <path d="M12 6c-2-1.5-4.5-2-8-2v14c3.5 0 6 .5 8 2 2-1.5 4.5-2 8-2V4c-3.5 0-6 .5-8 2z" />
+      <path d="M12 6v14" />
+    </StrokeIcon>
+  )
+}
+
+/** 021: the mark of a place for a signed-in person, a head and shoulders. */
+export function PersonIcon(props: StrokeIconProps) {
+  return (
+    <StrokeIcon {...props}>
+      <circle cx="12" cy="8" r="4" />
+      <path d="M4 20c0-4 3.6-6 8-6s8 2 8 6" />
+    </StrokeIcon>
+  )
+}

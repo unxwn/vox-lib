@@ -40,7 +40,7 @@ again), never through the form in a loop, and the API is restarted before a full
 
 ## Phase 1: Setup
 
-- [ ] T001 Read `CLAUDE.md` (Gotchas in full), `.specify/memory/constitution.md`, and in
+- [x] T001 Read `CLAUDE.md` (Gotchas in full), `.specify/memory/constitution.md`, and in
   `specs/021-account-pages/`: spec.md, research.md, data-model.md, contracts/api.md,
   contracts/ui.md, quickstart.md. Read `specs/020-loading-states/research.md` R4 and R10 and the
   built `frontend/src/loading/PendingButton.tsx`, `frontend/src/loading/Skeleton.tsx`,
@@ -59,28 +59,28 @@ again), never through the form in a loop, and the API is restarted before a full
   `frontend/tests/a11y/signed-in.spec.ts`, `nav-drawer.spec.ts`, `motion.spec.ts` (the avatar panel
   tests), `player-close.spec.ts` (the closing toast's tests), `session-fixture.ts`, `pages.ts`. Read every
   `*021.dc.html` screen listed in contracts/ui.md
-- [ ] T002 Baseline: with the API restarted, run `pnpm --filter frontend test:a11y` once and
+- [x] T002 Baseline: with the API restarted, run `pnpm --filter frontend test:a11y` once and
   `dotnet test backend/VoxLib.slnx` once; note any failing test by name in the pull request's test
   plan as the baseline, so later failures are told apart from it
 
 ## Phase 2: Foundational (blocks every story)
 
-- [ ] T003 [P] Tokens (R14) in `frontend/src/styles/tokens.css`, in the size section with a comment
+- [x] T003 [P] Tokens (R14) in `frontend/src/styles/tokens.css`, in the size section with a comment
   each: `--account-card: 28rem`, `--feedback-card: 40rem`, `--avatar-panel: 20rem`,
   `--avatar-large: 3.5rem`, `--mark-size: 3.5rem`, `--cover-thumb: 2.5rem`, `--text-numeral: 7.5rem`.
   Register them wherever `check-design-tokens.mjs` lists size tokens, if it does
-- [ ] T004 [P] Icons (R14) in `frontend/src/components/icons.tsx`: `EyeIcon`, `EyeOffIcon`,
+- [x] T004 [P] Icons (R14) in `frontend/src/components/icons.tsx`: `EyeIcon`, `EyeOffIcon`,
   `SignOutIcon` (a door with an arrow leaving it), `EnvelopeOpenIcon`, `BookOpenIcon`,
   `PersonIcon`, drawn like the existing ones (24 viewBox, `stroke="currentColor"`, stroke 2, round
   caps and joins, `aria-hidden`, `focusable="false"`, the same `size` and `className` props). Copy
   the paths of the canvas screens' `eye`, `eyeoff`, `signout`, `mail`, `book`, `person` icons
-- [ ] T005 [P] Write `frontend/tests/unit/initials.test.ts` (fails first): `olena.koval@ukr.net`
+- [x] T005 [P] Write `frontend/tests/unit/initials.test.ts` (fails first): `olena.koval@ukr.net`
   gives `OK`; `ivan@x.ua` gives `I`; `олена_коваль@ukr.net` gives `ОК`; `7days@x` gives `7`;
   `_@x` gives `_`; `a.b.c@x` gives `AB`; `no-at-sign` gives `NA`; an empty string gives an empty
   string; `ґ.є@x` gives `ҐЄ`. Then `frontend/src/account/initials.ts` with `initialsOf(email)` by
   data-model §3 (`/[\p{L}\p{N}]/u`, `toLocaleUpperCase('uk')`); no React, no emitted syntax, sibling
   imports with `.ts`
-- [ ] T006 [P] Write `frontend/tests/unit/fieldChecks.test.ts` (fails first): `checkAddress('')` is
+- [x] T006 [P] Write `frontend/tests/unit/fieldChecks.test.ts` (fails first): `checkAddress('')` is
   undefined, `checkAddress('a@')` is «Перевірте адресу: вона має виглядати як name@example.com.»,
   `checkAddress('a@b')` is undefined (the same plain rule as `feedback/draft.ts`'s `ADDRESS`);
   `passwordShortBy('12345678', 12)` is 4, `passwordShortBy('', 12)` is 12, and a 12-letter Cyrillic
@@ -88,7 +88,7 @@ again), never through the form in a loop, and the API is restarted before a full
   `4 символи`, `5 символів`, `11 символів`, `12 символів`, `21 символ`, `22 символи`, `25 символів`.
   Then `frontend/src/account/fieldChecks.ts` (import `ADDRESS` from `../feedback/draft.ts` only if
   that module stays free of React; otherwise repeat the expression with a comment naming it)
-- [ ] T007 `FormField` (R3) in `frontend/src/components/FormField.tsx`: optional `reveal` (wraps the
+- [x] T007 `FormField` (R3) in `frontend/src/components/FormField.tsx`: optional `reveal` (wraps the
   input in `.field__control`, adds a `type="button"` `.field__reveal` after it with
   `aria-label="Показати пароль"`, `aria-pressed`, `EyeIcon` or `EyeOffIcon`; toggles the input's
   `type`; focus stays where it is) with `revealed` and `onReveal` props so the route can hide it on
@@ -96,13 +96,13 @@ again), never through the form in a loop, and the API is restarted before a full
   id appended to `aria-describedby` after the error and the hint; the error line gains a
   `WarningIcon` (16px, `aria-hidden`) before «Помилка: …». Keep every existing prop and the order
   error, hint in `aria-describedby`
-- [ ] T008 Field look (contracts/ui.md §2) in `frontend/src/styles/account.css`: `.field__input`
+- [x] T008 Field look (contracts/ui.md §2) in `frontend/src/styles/account.css`: `.field__input`
   `min-height: 3rem`, `background-color: var(--surface-sunk)`, `border-radius: var(--radius-lg)`
   (every form on the site gets it, the feedback textarea included); `.field__control` (relative),
   the input's end padding for the reveal, `.field__reveal` (44 by 44, transparent, `--text-muted`,
   `--text` when `[aria-pressed='true']`, the focus ring as every button); the error line as a flex
   row with the icon. Screens: `SignIn021`, `Register021`
-- [ ] T009 `PasswordRule` (R3) in `frontend/src/account/PasswordRule.tsx` and its CSS in
+- [x] T009 `PasswordRule` (R3) in `frontend/src/account/PasswordRule.tsx` and its CSS in
   `frontend/src/styles/account.css`: built from `usePasswordPolicy()`'s policy, a `<ul
   class="password-rule" id>` with one item per requirement (today: «Щонайменше 12 символів»), the
   mark (an empty circle with a `--border-control` edge when unmet; a filled `--action` circle with
@@ -111,37 +111,37 @@ again), never through the form in a loop, and the API is restarted before a full
   `symbolsWord`, the dot `aria-hidden`. A second item, muted: «Підійде будь-яка мова, зокрема
   українська.». Not a live region (FR-006). Props: `value`, `id`. Screens: `Register021` (unmet),
   `PhoneRegister021` (met)
-- [ ] T010 [P] `FormMessage` (R4) in `frontend/src/account/FormMessage.tsx` and CSS in
+- [x] T010 [P] `FormMessage` (R4) in `frontend/src/account/FormMessage.tsx` and CSS in
   `account.css`: always rendered, `role="alert"`; with children it draws the box of contracts/ui.md
   §3 (`--surface-raised`, 1px `--danger` edge, `--radius-md`, `WarningIcon` in `--danger`, the
   sentence in `--text`, an `actions` slot under it); empty, `:empty` draws nothing and takes no
   space. Screen: `PhoneSignIn021`
-- [ ] T011 [P] `AccountScreen` (R1) in `frontend/src/account/AccountScreen.tsx` and CSS
+- [x] T011 [P] `AccountScreen` (R1) in `frontend/src/account/AccountScreen.tsx` and CSS
   `.account-screen` in `account.css`: props `heading`, `headingRef`, `intro`, `children`, `after`,
   `aside`; the card of contracts/ui.md §1 (`--account-card` wide, `--surface`,
   `--border-structural`, `--radius-lg`, `--shadow-region`, padding `--space-6`, `--space-5` below
   40em); `after` below a `--border-structural` rule, centred; `aside` beside the card from 64em,
   after it below; the primary button of a form full width. Screens: `SignIn021`, `Register021`
-- [ ] T012 [P] `Outcome` (R1, contracts/ui.md §8) in `frontend/src/account/Outcome.tsx` and CSS in
+- [x] T012 [P] `Outcome` (R1, contracts/ui.md §8) in `frontend/src/account/Outcome.tsx` and CSS in
   `account.css`: `mark` (`success | mail | info | problem | working`), `heading`, `headingRef`,
   `headingLevel` (default 1), `children`, `primary`, `secondary`; the mark is a `--mark-size` circle
   (`--badge-listen` with the icon in `--badge-listen-text`; `problem` is `--surface-raised` with a
   `--danger` edge and `WarningIcon` in `--danger`; `working` is an `aria-hidden` still arc of a ring drawn in SVG,
   never animated: 021 adds no motion, R16), `aria-hidden`, no text node. Screens: `CheckMail021`,
   `Confirm021`
-- [ ] T013 [P] `StatePanel` (R1, contracts/ui.md §14) in `frontend/src/components/StatePanel.tsx`
+- [x] T013 [P] `StatePanel` (R1, contracts/ui.md §14) in `frontend/src/components/StatePanel.tsx`
   and CSS in `frontend/src/styles/catalogue.css` beside `.state`: `mark` (`empty | problem |
   account | search | history | note`), `title`, `titleLevel` (default 2), `children`, `actions`,
   `role` (passed to the sentence's wrapper, so `ErrorState`'s `alert` survives); `--surface` card,
   `--radius-lg`, centred, content at most `--measure-prose`, actions a wrapping row of pills. Then
   make `frontend/src/components/EmptyState.tsx` and `ErrorState.tsx` thin wrappers over it with
   their props unchanged. Screen: `States021`
-- [ ] T014 [P] Move `focusMainHeading` and `leaveToast`, which it calls first, from
+- [x] T014 [P] Move `focusMainHeading` and `leaveToast`, which it calls first, from
   `frontend/src/player/Player.tsx` (lines 853 to 887) to `frontend/src/components/focusMainHeading.ts`
   (both exported), and `useKeepClearOfToast` (lines 732 to 786) to
   `frontend/src/components/useKeepClearOfToast.ts` with the toast card's selector as a second
   argument (`'.toast--closing'` from `Player`); import them in `Player.tsx`; no behaviour change
-- [ ] T015 Run `pnpm --filter frontend test:unit`, `pnpm lint`, `pnpm build`, and the existing
+- [x] T015 Run `pnpm --filter frontend test:unit`, `pnpm lint`, `pnpm build`, and the existing
   account specs (`account-sign-in`, `account-register`, `account-confirm`, `account-recover`,
   `feedback`): only the field look has changed, so they pass as before (fix selectors only if a
   test reads a class this phase renamed, which none should)
@@ -150,30 +150,30 @@ again), never through the form in a loop, and the API is restarted before a full
 
 **Goal**: the two reads of contracts/api.md. **Independent test**: the two API test files pass.
 
-- [ ] T016 [P] [US2] Write `backend/tests/VoxLib.Api.Tests/History/ListeningHistoryAcrossBooksTests.cs`
+- [x] T016 [P] [US2] Write `backend/tests/VoxLib.Api.Tests/History/ListeningHistoryAcrossBooksTests.cs`
   with the seven cases of contracts/api.md, built on the fixture and helpers in `History/History.cs`
   and `ListeningHistoryApiTests.cs` (signed-in client, recording events, publishing and
   withdrawing a book). They fail (404) before the endpoint exists
-- [ ] T017 [P] [US2] Write `backend/tests/VoxLib.Api.Tests/Notes/NotesAcrossBooksTests.cs` with the
+- [x] T017 [P] [US2] Write `backend/tests/VoxLib.Api.Tests/Notes/NotesAcrossBooksTests.cs` with the
   five cases of contracts/api.md, built on `Notes/Notes.cs` and `NotesApiTests.cs`
-- [ ] T018 [US2] Model: `backend/src/VoxLib.Model/History/HistoryCursor.cs` (record, data-model §1);
+- [x] T018 [US2] Model: `backend/src/VoxLib.Model/History/HistoryCursor.cs` (record, data-model §1);
   `ListAcrossBooksAsync(Guid accountId, DateTimeOffset since, HistoryCursor? before, int take,
   CancellationToken)` on `IListeningHistoryStore.cs`; `HistoryLimits.PageAcrossBooks = 50` in
   `HistoryLimits.cs`; `backend/src/VoxLib.Model/Notes/BookWithNotes.cs` (record);
   `ListBooksWithNotesAsync` and `ListForBooksAsync` on `INoteStore.cs`; `NoteLimits.BooksPerPage =
   20` in `NoteLimits.cs`. Doc comments say the order and the published-only rule
-- [ ] T019 [US2] Dal: implement the three queries in `backend/src/VoxLib.Dal/History/ListeningHistoryStore.cs`
+- [x] T019 [US2] Dal: implement the three queries in `backend/src/VoxLib.Dal/History/ListeningHistoryStore.cs`
   and `backend/src/VoxLib.Dal/Notes/BookNoteStore.cs`, joined to books in the published status (as
   the per-book reads decide it), ordered exactly as data-model §1 says, the cursor condition
   `EndedAt < c.EndedAt || (EndedAt == c.EndedAt && Id < c.Id)`; no migration
-- [ ] T020 [US2] Orchestrator: `ListHistoryAcrossBooksOutcome` and
+- [x] T020 [US2] Orchestrator: `ListHistoryAcrossBooksOutcome` and
   `ListeningHistory.ListAcrossBooksAsync(Listener, HistoryCursor?, CancellationToken)` in
   `backend/src/VoxLib.Orchestrator/History/ListeningHistory.cs`; `ListNotesAcrossBooksOutcome`,
   `NotesOfBook` and `BookNotes.ListAcrossBooksAsync(Listener, int page, CancellationToken)` in
   `backend/src/VoxLib.Orchestrator/Notes/BookNotes.cs`; each reads one more than a page to decide
   `Next` or `HasMore`, resolves books through `IBookRepository.FindByIdsAsync` and drops rows whose
   book did not come back
-- [ ] T021 [US2] Api: in `backend/src/VoxLib.Api/History/ListeningHistoryEndpoints.cs` a new group
+- [x] T021 [US2] Api: in `backend/src/VoxLib.Api/History/ListeningHistoryEndpoints.cs` a new group
   `/api/account/listening-history` (no `{bookSlug}`) with `GET` named `ListListeningHistoryAcrossBooks`,
   the signed-in policy, `NoStoreFilter`, the same rate-limit exemption as the per-book group;
   `HistoryCursorText` (encode and parse base64url `<ticks>:<id>`, a 400 problem `invalid-cursor`
@@ -183,10 +183,10 @@ again), never through the form in a loop, and the API is restarted before a full
   `/api/account/notes` with `GET` named `ListNotesAcrossBooks` (`page` 1-based, default 1, below 1
   a 400 validation problem) and `NotesAcrossBooks` in `Notes/Contracts/Responses/`. Make sure the
   new groups' routes do not shadow `/{bookSlug}` (a slug is never empty)
-- [ ] T022 [US2] Run `dotnet test backend/VoxLib.slnx --filter "FullyQualifiedName~AcrossBooks"`
+- [x] T022 [US2] Run `dotnet test backend/VoxLib.slnx --filter "FullyQualifiedName~AcrossBooks"`
   until green, then `dotnet format backend/VoxLib.slnx`. Then the query-plan check of
   quickstart.md against the development database; record the result in the pull request
-- [ ] T023 [US2] Regenerate `frontend/src/api/schema.d.ts` with `pnpm --filter frontend
+- [x] T023 [US2] Regenerate `frontend/src/api/schema.d.ts` with `pnpm --filter frontend
   gen:api-types` (API running), then add `readAllHistory(cursor?: string)` to
   `frontend/src/api/history.ts` and `readAllNotes(page: number)` to `frontend/src/api/notes.ts`,
   each returning the module's existing `ListRead` shape (`signedOut` on 401, `failed` otherwise)

@@ -27,6 +27,8 @@ import { PositionSlider } from './PositionSlider'
 import { SleepTimerControl } from './SleepTimerControl'
 import { SkipButton } from './SkipButton'
 import { SpeedControl } from './SpeedSheet'
+import { focusMainHeading, leaveToast } from '../components/focusMainHeading'
+import { useKeepClearOfToast } from '../components/useKeepClearOfToast'
 import { RevealImg } from '../loading/RevealImg'
 import { clockTime } from './timeInWords'
 import { usePlayer, useProgress, useWayBack } from './usePlayer'
@@ -174,7 +176,7 @@ export function Player() {
   // and the region shrinks to its border, which would shorten the page behind
   // the view and move a page scrolled to its end (018 R2).
   useKeepContentAboveTheBar(region, book !== null, expanded)
-  useKeepClearOfToast(book === null && notice !== null)
+  useKeepClearOfToast(book === null && notice !== null, '.toast--closing')
   // Only while the view covers the page. At a short viewport the bar and the
   // view are in flow, cover nothing, and leave the page as reachable as ever.
   useInertPage(book !== null && expanded && !short)
@@ -739,68 +741,6 @@ function showClosingToast(
 }
 
 /**
- * While the closing toast is on screen the end of the page, the footer included, scrolls clear
- * of it, and an element that takes focus is never scrolled beneath it (WCAG 2.4.11), as for the
- * bar. Its height and its distance from the viewport's bottom are measured from the card, which
- * Sonner mounts a moment after it is asked for, so the card is looked for as the region changes.
- */
-function useKeepClearOfToast(present: boolean) {
-  useEffect(() => {
-    if (!present) {
-      return
-    }
-
-    const root = document.documentElement
-    const body = document.body
-    const resize = new ResizeObserver(() => update())
-    let watched: Element | null = null
-
-    function update() {
-      const card = document.querySelector<HTMLElement>('.toast--closing')
-
-      if (card !== watched) {
-        if (watched !== null) {
-          resize.unobserve(watched)
-        }
-
-        watched = card
-
-        if (card !== null) {
-          resize.observe(card)
-        }
-      }
-
-      const stack = card?.closest('[data-sonner-toaster]')
-      const room =
-        card === null || !(stack instanceof HTMLElement)
-          ? ''
-          : `${card.offsetHeight + parseFloat(getComputedStyle(stack).bottom)}px`
-
-      root.style.scrollPaddingBottom = room
-      body.style.paddingBottom = room
-    }
-
-    const region = document.querySelector('section[aria-label="Сповіщення"]')
-    const mutations = new MutationObserver(update)
-
-    if (region !== null) {
-      mutations.observe(region, { childList: true, subtree: true })
-    }
-
-    window.addEventListener('resize', update)
-    update()
-
-    return () => {
-      mutations.disconnect()
-      resize.disconnect()
-      window.removeEventListener('resize', update)
-      root.style.scrollPaddingBottom = ''
-      body.style.paddingBottom = ''
-    }
-  }, [present])
-}
-
-/**
  * Previous or next chapter. With nowhere to go it is `aria-disabled` rather
  * than `disabled`: it stays focusable, so focus on it is never lost when the
  * last chapter starts, and its name says why it does nothing (FR-031).
@@ -863,42 +803,6 @@ function ViewPosition({ book, chapterPosition }: { book: BookDetail; chapterPosi
       onSeek={(seconds, kind) => seek(seconds, kind === 'move' ? { cause: 'slider' } : undefined)}
     />
   )
-}
-
-/**
- * Takes focus out of a toast, if it is in one. Sonner gives focus back to whatever had it
- * before the toast was entered as soon as focus leaves the toast for anywhere, and it does so
- * on the blur itself, so this has to come first: a focus given while the toast still holds it
- * is overridden by that refocus. Every path out of the closing message calls it before it
- * focuses (the button, the ×, Escape).
- */
-function leaveToast() {
-  const active = document.activeElement
-
-  if (active instanceof HTMLElement && active.closest('[data-sonner-toast]')) {
-    active.blur()
-  }
-}
-
-/**
- * Focus for a page that has just lost the player's control: its first main
- * heading, made focusable by script, or the main content if it has none.
- */
-function focusMainHeading() {
-  leaveToast()
-
-  const main = document.getElementById('main')
-  const heading = main?.querySelector<HTMLElement>('h1') ?? null
-
-  if (heading !== null) {
-    if (!heading.hasAttribute('tabindex')) {
-      heading.setAttribute('tabindex', '-1')
-    }
-
-    heading.focus()
-  } else {
-    main?.focus()
-  }
 }
 
 /**

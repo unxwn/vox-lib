@@ -255,6 +255,19 @@
      2:3 box (60px tall) the image fills whatever its own proportions. */
   --player-cover: 2.5rem;
 
+  /* 021 R14: the sizes of the account screens. The card of a sign-in or
+     registration, the wider one of the feedback form, the avatar's panel, the
+     avatar copy inside the panel and the drawer, the round mark of an outcome
+     or a state, a cover in the history and notes views (the bar's cover size),
+     and the 404's numeral. */
+  --account-card: 28rem;
+  --feedback-card: 40rem;
+  --avatar-panel: 20rem;
+  --avatar-large: 3.5rem;
+  --mark-size: 3.5rem;
+  --cover-thumb: 2.5rem;
+  --text-numeral: 7.5rem;
+
   /* The bar's height, fixed: the cover box plus --space-2 above and below.
      Neither the cover's proportions nor an error message can change it. */
   --player-bar: 4.75rem;

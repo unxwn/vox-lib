@@ -74,7 +74,7 @@ const CONTROL = /\p{Cc}/u
 const CONTROL_OTHER_THAN_BREAK_AND_TAB = /[^\P{Cc}\n\t]/u
 
 /** A deliberately plain test; the API's parser has the last word. */
-const ADDRESS = /^[^\s@<>]+@[^\s@<>]+$/
+export const ADDRESS = /^[^\s@<>]+@[^\s@<>]+$/
 
 function note(errors: Errors, field: DraftField, sentence: string | undefined) {
   if (sentence !== undefined) {
