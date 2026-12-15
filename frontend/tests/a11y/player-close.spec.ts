@@ -535,7 +535,9 @@ test.describe('closing the book, signed in', () => {
 
     await closeItem(page).click()
 
-    await expect(page.locator('.toast__title')).toHaveText('Книжку закрито.')
+    await expect(page.locator('.toast--closing .toast__title')).toHaveText('Книжку закрито.')
+    // The session message that the ended session raised is replaced by this one (021 FR-036).
+    await expect(page.locator('.toast--session:not([data-removed="true"])')).toHaveCount(0)
     await expect(page.locator('.toast--closing').getByRole('button')).toHaveCount(1)
     await expect(
       page.locator('.toast--closing').getByRole('button', { name: 'Сховати повідомлення' }),
@@ -665,6 +667,8 @@ test.describe('closing the book, signed in', () => {
   }
 
   test('appears without motion when motion is reduced', async ({ page }) => {
+    // The suite's default is motion off; this first proves the entrance runs (019 R13).
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
     await start(page)
     await closeItem(page).click()
     await expect(page.locator(LIVE)).toBeVisible()
@@ -803,7 +807,7 @@ test.describe('a closed place belongs to the account that closed it', () => {
     await inSite(page, '/sign-in')
     await waitForHydration(page)
     await page.getByLabel('Адреса електронної пошти').fill(other)
-    await page.getByLabel('Пароль').fill(goodPassword)
+    await page.getByLabel('Пароль', { exact: true }).fill(goodPassword)
     await page.getByRole('button', { name: 'Увійти' }).click()
     await expect(page.locator('.session-menu__slot[data-session="signedIn"]')).toBeVisible({
       timeout: 30_000,

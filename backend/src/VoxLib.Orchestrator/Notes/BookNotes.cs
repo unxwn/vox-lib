@@ -27,6 +27,23 @@ public abstract record ListNotesOutcome
     public sealed record NoSuchBook : ListNotesOutcome;
 }
 
+/// <summary>One book of the notes across books: the book, the newest change and its notes in book order.</summary>
+public sealed record NotesOfBook(DomainBook Book, DateTimeOffset LatestChange, IReadOnlyList<NoteInBook> Notes);
+
+/// <summary>What listing the notes across books came to.</summary>
+public abstract record ListNotesAcrossBooksOutcome
+{
+    private ListNotesAcrossBooksOutcome()
+    {
+    }
+
+    /// <summary>One page of books, the one changed last first; a page past the end is empty.</summary>
+    public sealed record Listed(IReadOnlyList<NotesOfBook> Groups, bool HasMore) : ListNotesAcrossBooksOutcome;
+
+    /// <summary>Normally stopped earlier, by the endpoint's authorisation policy.</summary>
+    public sealed record NotSignedIn : ListNotesAcrossBooksOutcome;
+}
+
 /// <summary>What writing a note came to, whether it was made or changed.</summary>
 public abstract record WriteNoteOutcome
 {
@@ -106,6 +123,55 @@ public sealed class BookNotes(
         var stored = await notes.ListAsync(accountId, book.Id, cancellationToken);
 
         return new ListNotesOutcome.Listed([.. stored.Select(note => InBook(book, note)).OfType<NoteInBook>()]);
+    }
+
+    /// <summary>
+    /// The listener's notes on every listed book, grouped by book, the book
+    /// whose newest note changed last first, <see cref="NoteLimits.BooksPerPage"/>
+    /// books a page (021 R8). Reads one more book than a page to decide
+    /// <c>HasMore</c>; a book that did not come back is dropped.
+    /// </summary>
+    public async Task<ListNotesAcrossBooksOutcome> ListAcrossBooksAsync(
+        Listener listener,
+        int page,
+        CancellationToken cancellationToken)
+    {
+        if (listener.AccountId is not { } accountId)
+        {
+            return new ListNotesAcrossBooksOutcome.NotSignedIn();
+        }
+
+        var read = await notes.ListBooksWithNotesAsync(
+            accountId,
+            (page - 1) * NoteLimits.BooksPerPage,
+            NoteLimits.BooksPerPage + 1,
+            cancellationToken);
+
+        var shown = read.Take(NoteLimits.BooksPerPage).ToList();
+        var hasMore = read.Count > NoteLimits.BooksPerPage;
+
+        var ids = shown.Select(item => item.BookId).ToList();
+        var found = (await books.FindByIdsAsync(ids, cancellationToken)).ToDictionary(book => book.Id);
+        var stored = (await notes.ListForBooksAsync(accountId, ids, cancellationToken))
+            .ToLookup(note => note.BookId);
+
+        var groups = new List<NotesOfBook>();
+
+        foreach (var item in shown)
+        {
+            if (!found.TryGetValue(item.BookId, out var book))
+            {
+                continue;
+            }
+
+            groups.Add(
+                new NotesOfBook(
+                    book,
+                    item.LatestChange,
+                    [.. stored[item.BookId].Select(note => InBook(book, note)).OfType<NoteInBook>()]));
+        }
+
+        return new ListNotesAcrossBooksOutcome.Listed(groups, hasMore);
     }
 
     public async Task<WriteNoteOutcome> CreateAsync(

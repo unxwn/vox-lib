@@ -1,5 +1,6 @@
 import { useId, useRef, useState } from 'react'
 import { SkipStepIcon } from '../components/icons'
+import { Leaving } from '../motion/presence'
 import { DockItem } from './DockItem'
 import { ChoiceChip, openedByOf, PlayerSheet, type SheetOpening } from './PlayerSheet'
 import { SKIP_CHOICES, type SkipIntervals } from './skipIntervals'
@@ -40,9 +41,13 @@ export function SkipStepControl() {
         onClick={(event) => setOpening(openedByOf(event))}
       />
 
-      {opening !== null && (
-        <SkipStepSheet opener={opener} openedBy={opening} onClose={() => setOpening(null)} />
-      )}
+      <Leaving open={opening !== null}>
+        <SkipStepSheet
+          opener={opener}
+          openedBy={opening ?? 'keyboard'}
+          onClose={() => setOpening(null)}
+        />
+      </Leaving>
     </>
   )
 }

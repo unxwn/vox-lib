@@ -114,15 +114,16 @@
      leaves a screen magnifier user somewhere they did not ask to be. */
   font-size: var(--text-base);
   font-family: inherit;
-  min-height: var(--target-min);
+  /* 021 contracts/ui.md §2: three rem tall, on the sunk fill, with the large radius. */
+  min-height: 3rem;
   padding: var(--space-2) var(--space-3);
   color: var(--text);
-  background-color: var(--surface-raised);
+  background-color: var(--surface-sunk);
   /* On a text field the boundary is the affordance: nothing else says where the
      field is. That is what --border-control exists for, and why it is the one
      border role held above 3:1 against both surfaces. */
   border: 1px solid var(--border-control);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-lg);
 }
 
 .field__input::placeholder {
@@ -137,13 +138,389 @@
 }
 
 .field__error {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
   margin: 0;
   font-weight: 600;
   color: var(--danger);
 }
 
-.field__error::before {
+.field__error svg {
+  flex: 0 0 auto;
+  /* Level with the first line of the sentence, whatever its size. */
+  margin-block-start: 0.2em;
+}
+
+.field__error span::before {
   content: 'Помилка: ';
+}
+
+/* 021 R3: the password field's control, with the reveal button inside its end. */
+.field__control {
+  position: relative;
+}
+
+.field__control .field__input {
+  /* Room for the 44px button, so typed text never runs under it. */
+  padding-inline-end: calc(var(--target-min) + var(--space-1));
+}
+
+.field__reveal {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--target-min);
+  padding: 0;
+  color: var(--text-muted);
+  background-color: transparent;
+  border: 0;
+  border-radius: var(--radius-lg);
+}
+
+.field__reveal[aria-pressed='true'] {
+  color: var(--text);
+}
+
+/* 021 R3: the checklist between the hint and the control. */
+.field__rule {
+  font-size: var(--text-sm);
+  line-height: 1.4;
+}
+
+.password-rule {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.password-rule__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text-muted);
+}
+
+.password-rule__item[data-met='true'] {
+  color: var(--text);
+}
+
+.password-rule__mark {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  inline-size: 1.125rem;
+  block-size: 1.125rem;
+  box-sizing: border-box;
+  border: 1px solid var(--border-control);
+  border-radius: 50%;
+}
+
+.password-rule__item[data-met='true'] .password-rule__mark {
+  color: var(--on-action);
+  background-color: var(--action);
+  border-color: var(--action);
+}
+
+.password-rule__note {
+  color: var(--text-muted);
+}
+
+@media (forced-colors: active) {
+  .password-rule__item[data-met='true'] .password-rule__mark {
+    color: Canvas;
+    background-color: CanvasText;
+    border-color: CanvasText;
+  }
+}
+
+/* 021 R4: the failure of a whole form, in one box above its fields. Empty, it draws nothing. */
+.form-message {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--space-2) var(--space-3);
+  align-items: start;
+  padding: var(--space-3) var(--space-4);
+  color: var(--text);
+  background-color: var(--surface-raised);
+  border: 1px solid var(--danger);
+  border-radius: var(--radius-md);
+}
+
+.form-message:empty {
+  display: none;
+}
+
+.form-message__icon {
+  margin-block-start: 0.1em;
+  color: var(--danger);
+}
+
+.form-message__text {
+  margin: 0;
+  line-height: 1.5;
+}
+
+.form-message__actions {
+  grid-column: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/*
+ * 021 R1: the card every account screen sits in, and the shape of a result. The
+ * actions are two pills: the primary is the filled one, the secondary the
+ * outlined one, both at the target height.
+ */
+.account-primary,
+.account-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  box-sizing: border-box;
+  min-height: var(--target-min);
+  padding: var(--space-2) var(--space-4);
+  font: inherit;
+  font-size: var(--text-base);
+  font-weight: 600;
+  text-align: center;
+  text-decoration: none;
+  border-radius: calc(var(--target-min) / 2);
+}
+
+.account-primary {
+  color: var(--on-action);
+  background-color: var(--action);
+  border: 1px solid var(--action);
+}
+
+.account-secondary {
+  color: var(--text);
+  background-color: transparent;
+  border: 1px solid var(--border-control);
+}
+
+@media (forced-colors: active) {
+  .account-primary {
+    color: ButtonText;
+    background-color: ButtonFace;
+    border-color: ButtonText;
+  }
+}
+
+.account-screen {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-5);
+  margin: var(--space-5) var(--space-4);
+}
+
+.account-screen__card {
+  box-sizing: border-box;
+  inline-size: 100%;
+  max-inline-size: var(--account-card);
+  padding: var(--space-5);
+  background-color: var(--surface);
+  border: 1px solid var(--border-structural);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-region);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.account-screen--wide .account-screen__card {
+  max-inline-size: var(--feedback-card);
+}
+
+/* The feedback card's three chips have to share one row at 360, which the phone
+   padding of the other cards leaves too little room for (contracts/ui.md section 12). */
+@media (max-width: 39.99em) {
+  .account-screen--wide .account-screen__card {
+    padding: var(--space-4);
+  }
+}
+
+/* The pending button is a grid so its label and its words share one cell; the
+   pill's own flex layout would put them side by side. */
+.account-primary.pending-button,
+.account-secondary.pending-button {
+  display: inline-grid;
+}
+
+@media (min-width: 40em) {
+  .account-screen__card {
+    padding: var(--space-6);
+  }
+}
+
+.account-screen__heading {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  line-height: 1.2;
+}
+
+.account-screen__intro {
+  margin: 0;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
+.account-screen .account__form {
+  gap: var(--space-4);
+}
+
+.account-screen .account__actions {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.account-screen__after {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  padding-block-start: var(--space-4);
+  text-align: center;
+  border-block-start: 1px solid var(--border-structural);
+}
+
+.account-screen__after p {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+/* The registration's reasons, beside the card where there is room and under it where not. */
+.account-screen__aside {
+  box-sizing: border-box;
+  inline-size: 100%;
+  max-inline-size: var(--account-card);
+}
+
+@media (min-width: 64em) {
+  .account-screen:has(.account-screen__aside) {
+    flex-direction: row;
+    align-items: flex-start;
+    justify-content: center;
+    gap: var(--space-8);
+  }
+
+  .account-screen__aside {
+    padding-block-start: var(--space-6);
+  }
+}
+
+.account-screen__aside h2 {
+  margin: 0 0 var(--space-3);
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+}
+
+.account-screen__aside ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.account-screen__aside li {
+  display: flex;
+  gap: var(--space-3);
+  align-items: flex-start;
+  line-height: 1.5;
+}
+
+.account-screen__aside li svg {
+  flex: 0 0 auto;
+  margin-block-start: 0.2em;
+  color: var(--badge-listen-text);
+}
+
+/* A result inside the card: the mark, the heading, the words, one primary and the rest. */
+.outcome {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  text-align: center;
+}
+
+.outcome__heading {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  line-height: 1.2;
+}
+
+.outcome__text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  color: var(--text);
+  line-height: 1.5;
+}
+
+.outcome__text p {
+  margin: 0;
+}
+
+.outcome__primary,
+.outcome__secondary {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  inline-size: 100%;
+}
+
+.outcome__primary > * {
+  inline-size: 100%;
+}
+
+.outcome__secondary > * {
+  min-height: var(--target-min);
+  display: inline-flex;
+  align-items: center;
+}
+
+/* The round mark of a result or a state (021 R2). */
+.mark {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--mark-size);
+  block-size: var(--mark-size);
+  color: var(--badge-listen-text);
+  background-color: var(--badge-listen);
+  border-radius: 50%;
+}
+
+.mark--problem {
+  color: var(--danger);
+  background-color: var(--surface-raised);
+  border: 2px solid var(--danger);
+  box-sizing: border-box;
+}
+
+@media (forced-colors: active) {
+  .mark {
+    color: CanvasText;
+    border: 2px solid CanvasText;
+    box-sizing: border-box;
+  }
 }
 
 /*
@@ -172,13 +549,28 @@
   border-radius: calc(var(--target-min) / 2);
 }
 
-/*
- * A disabled control still has to be readable: it says what the button would
- * do, and a person waiting for a request to finish is exactly who needs to read
- * it. So this dims the boundary, not the words.
- */
-.account__actions button:disabled {
-  color: var(--text);
-  background-color: var(--surface-raised);
-  border-color: var(--border-structural);
+/* A plain link under an outcome or in a card: a 44px line, in the link colour. */
+.account-link,
+.account-screen__forgot,
+.account-screen__change {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-min);
+  font: inherit;
+  font-size: var(--text-sm);
+  color: var(--link);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.account-screen__forgot {
+  align-self: flex-end;
+}
+
+/* The block under a sent outcome: where the letter is, and the ways to get another. */
+.account-screen__after--help h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-base);
 }

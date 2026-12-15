@@ -19,6 +19,19 @@ public interface IListeningHistoryStore
         CancellationToken cancellationToken);
 
     /// <summary>
+    /// This account's events on published books, across books, whose
+    /// <see cref="ListeningEvent.EndedAt"/> is at or after <paramref name="since"/>
+    /// and strictly after <paramref name="before"/> when given, newest first by
+    /// that time and then by id, at most <paramref name="take"/> (021 R8).
+    /// </summary>
+    Task<IReadOnlyList<ListeningEvent>> ListAcrossBooksAsync(
+        Guid accountId,
+        DateTimeOffset since,
+        HistoryCursor? before,
+        int take,
+        CancellationToken cancellationToken);
+
+    /// <summary>
     /// In one transaction: skips events that began at or before the book's last
     /// clear, stores the rest (an event whose id is already this account's, of
     /// the same kind, is replaced only by a higher revision), and trims the

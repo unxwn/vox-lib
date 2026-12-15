@@ -7,6 +7,7 @@ import {
   collapsePlayer,
   expandPlayer,
   expectListenName,
+  navigateInSite,
   waitForHydration,
   collapseButton,
 } from './support'
@@ -836,12 +837,9 @@ test.describe('the sleep timer, signed in', () => {
     const other = await seedSingleChapterBook()
 
     try {
-      await page.getByRole('banner').getByRole('link', { name: 'Каталог', exact: true }).click()
-      await page
-        .getByRole('main')
-        .getByRole('link', { name: new RegExp(other.title) })
-        .first()
-        .click()
+      // By address: the catalogue is fixed at build time on the built site, so a book
+      // seeded now is not in its list, and its own page is read when it is opened.
+      await navigateInSite(page, `/books/${other.slug}`)
       await page
         .getByRole('main')
         .getByRole('button', { name: new RegExp(`^Слухати розділ ${other.chapterTitle}`) })
@@ -1353,7 +1351,9 @@ test.describe('the sleep timer and signing out', () => {
       // listening starts with the timer off.
       await page.getByRole('banner').getByRole('link', { name: 'Увійти', exact: true }).click()
       await page.getByLabel('Адреса електронної пошти').fill(email)
-      await page.getByLabel('Пароль').fill((await import('./account-support')).goodPassword)
+      await page
+        .getByLabel('Пароль', { exact: true })
+        .fill((await import('./account-support')).goodPassword)
       await page.getByRole('button', { name: 'Увійти' }).click()
       await expect(page.locator('.session-menu__slot[data-session="signedIn"]')).toBeVisible()
 

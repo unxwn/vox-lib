@@ -1,0 +1,340 @@
+/*
+ * What a place shows while it waits for something, and how late arrivals appear
+ * (020). Everything here is decoration in the constitution's sense (020 R14): no
+ * block, bar or mark carries information that is not also given in words, none
+ * lies under text, and all of it stops under the off switch.
+ *
+ * The off query written below must agree with 019's: it is also in `tokens.css`
+ * (which zeroes the durations), `motion/motion.ts`, `catalogue.css` and
+ * `toast.css`. Where a rule here differs under it, it is written out in full.
+ */
+
+/*
+ * A late arrival fades in (020 R8). An animation and never a transition, so it
+ * does not replace the `transition` list 019 gives every button and link in
+ * `base.css`, which would stop their hover and press easing. Only on elements
+ * that are never in a prerendered document: an animation also runs on a first
+ * paint, and `prerender.spec.ts` checks that none of them is.
+ */
+.arrives {
+  animation: arrive var(--duration-reveal) var(--ease-enter) both;
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+  }
+}
+
+/*
+ * A skeleton block (020 R4): an opaque fill with the sheen as its pseudo-element.
+ * The block carries no text and holds no background-image, so axe has nothing to
+ * stop at; the gradient is on the pseudo-element, which it ignores. Decoration
+ * with no contrast obligation (020 R14), held by design floors in the token check.
+ */
+.skeleton {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  background-color: var(--skeleton);
+  border-radius: var(--radius-md);
+}
+
+/* On a panel (the player's tabs), one step lighter, so it reads against --surface. */
+.skeleton--raised {
+  background-color: var(--skeleton-raised);
+}
+
+.skeleton::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: linear-gradient(90deg, transparent, var(--skeleton-sheen), transparent);
+  translate: -100% 0;
+  animation: skeleton-sheen var(--duration-shimmer) var(--ease-linear) infinite;
+}
+
+@keyframes skeleton-sheen {
+  to {
+    translate: 100% 0;
+  }
+}
+
+.skeleton--cover {
+  aspect-ratio: 2 / 3;
+  border-radius: var(--radius-cover);
+}
+
+/* One line of body text, and the smaller one of a card's credits and running time. */
+.skeleton--line {
+  block-size: 1.25rem;
+  border-radius: 0.375rem;
+}
+
+.skeleton--small {
+  block-size: 0.875rem;
+  border-radius: 0.3125rem;
+}
+
+/* Keeps the bar's top margin inside the section, where it would otherwise collapse into the section's own. */
+.library__section:has(> .skeleton--section-heading) {
+  display: flow-root;
+}
+
+/* The library's `h2` line (1.5rem at 1.3), above its grid. */
+.skeleton--section-heading {
+  inline-size: 40%;
+  max-inline-size: 20rem;
+  block-size: 1.5rem;
+  /* The bar is shorter than the `h2` line (1.95rem) it stands for: the rest is split above and below. */
+  margin-block: 0.225rem calc(0.225rem + var(--space-4));
+}
+
+.skeleton--heading {
+  inline-size: 40%;
+  max-inline-size: 20rem;
+  block-size: 2rem;
+  /* The heading line is `--text-2xl` at 1.2 (2.7rem); the bar is 2rem, so the rest is split around it. */
+  margin-block: 0.35rem calc(0.35rem + var(--space-5));
+}
+
+.skeleton--title {
+  block-size: 3rem;
+}
+
+.skeleton--pill {
+  block-size: 3.5rem;
+  border-radius: 1.75rem;
+}
+
+.skeleton--chip {
+  inline-size: 4.5rem;
+  block-size: 2rem;
+  border-radius: 1rem;
+}
+
+.skeleton-line {
+  /* The count's own line is one body line (1.6rem); the bar, 1.25rem, is centred in it. */
+  display: flex;
+  align-items: center;
+  min-block-size: 1.6rem;
+  margin: 0 0 var(--space-5);
+}
+
+/* The card's own box (padding, radius, column) without its hover. */
+.book-card--waiting:hover {
+  background-color: transparent;
+  transform: none;
+}
+
+.skeleton-card__lines {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-block-start: var(--space-3);
+}
+
+/* The player's tab panel: the shapes of an entry, in the entry's own padding. */
+.skeleton-rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.skeleton-row {
+  padding: var(--space-3);
+  border: 1px solid var(--border-structural);
+  border-radius: 0.875rem;
+}
+
+.skeleton-row--history {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-2) var(--space-3);
+  align-items: center;
+}
+
+.skeleton-row__side {
+  grid-row: span 2;
+  grid-column: 2;
+}
+
+.skeleton-row--note {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.skeleton-row__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+@media (max-width: 39.99em) {
+  .skeleton--title {
+    block-size: 2rem;
+  }
+
+  /* The heading line is 2.1rem on a phone. */
+  .skeleton--heading {
+    margin-block: 0.05rem calc(0.05rem + var(--space-5));
+  }
+}
+
+/* No sheen when motion is off, and an edge where the system draws its own colours,
+   which paint every background as Canvas (020 R4). */
+@media (prefers-reduced-motion: reduce), (forced-colors: active), (prefers-contrast: more) {
+  .skeleton::after {
+    display: none;
+  }
+}
+
+@media (prefers-contrast: more) {
+  .skeleton {
+    border: 1px solid var(--border-control);
+  }
+}
+
+@media (forced-colors: active) {
+  .skeleton {
+    border: 1px solid GrayText;
+  }
+}
+
+/*
+ * Covers (020 R9). A picture mounted after the page waits transparent over the
+ * frame's plate and fades in when it has loaded; one that was in the prerendered
+ * document carries no attribute and is never hidden, so a page without scripts shows
+ * every cover. The blurred fills are the frames' and the hero's `::before`, so their
+ * attribute is on the frame and the fade on the pseudo-element.
+ */
+[data-reveal] {
+  transition: opacity var(--duration-reveal) var(--ease-enter);
+}
+
+[data-reveal='waiting'] {
+  opacity: 0;
+}
+
+[data-fill]::before {
+  transition: opacity var(--duration-reveal) var(--ease-enter);
+}
+
+[data-fill='waiting']::before {
+  opacity: 0;
+}
+
+/*
+ * The navigation bar (020 R6): 3 px at the top edge, above the banner (z-index 2)
+ * and the player's bar. It grows from 8 to 90 percent over `--duration-progress`
+ * and slows as it goes, so it is never seen to stop short of the end; `--ease-enter`
+ * is the token that decelerates (`--ease-exit` accelerates, which would end the bar
+ * in a rush). `@starting-style` is where it starts from, at mount, and `ending`
+ * completes and fades it.
+ */
+.nav-progress {
+  position: fixed;
+  inset-block-start: 0;
+  inset-inline: 0;
+  z-index: 3;
+  block-size: 3px;
+  background-color: var(--action);
+  transform-origin: left;
+  scale: 0.9 1;
+  transition: scale var(--duration-progress) var(--ease-enter);
+  pointer-events: none;
+}
+
+@starting-style {
+  .nav-progress {
+    scale: 0.08 1;
+  }
+}
+
+.nav-progress[data-state='ending'] {
+  scale: 1 1;
+  opacity: 0;
+  transition:
+    scale var(--duration-progress-end) var(--ease-enter),
+    opacity var(--duration-progress-end) var(--ease-enter);
+}
+
+/* Off: the full width, still, and gone at once. */
+@media (prefers-reduced-motion: reduce), (forced-colors: active), (prefers-contrast: more) {
+  .nav-progress,
+  .nav-progress[data-state='ending'] {
+    scale: 1 1;
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .nav-progress {
+    background-color: Highlight;
+    forced-color-adjust: none;
+  }
+}
+
+/*
+ * A pending button (020 R10). The label and the pending words share one grid cell,
+ * so the button is as wide as the longer of the two from the first paint and does
+ * not change size when the face is drawn. Each call site keeps its own padding,
+ * colours and radius; this adds only the cell, the mark and the words.
+ */
+.pending-button {
+  display: inline-grid;
+  place-items: center;
+}
+
+.pending-button__label,
+.pending-button::after {
+  grid-area: 1 / 1;
+}
+
+.pending-button::after {
+  content: attr(data-pending-label);
+  /* Room for the mark, at rest too: the box is the one the pending face needs. */
+  padding-inline-start: calc(1em + var(--space-2));
+  visibility: hidden;
+}
+
+.pending-button[data-pending] .pending-button__label {
+  visibility: hidden;
+}
+
+/* The words go after the mark, which is at the start of the cell. */
+.pending-button[data-pending]::after {
+  visibility: visible;
+}
+
+/* A ring of the text colour with one open quarter, one turn per --duration-spin. */
+.pending-button[data-pending]::before {
+  content: '';
+  grid-area: 1 / 1;
+  justify-self: start;
+  inline-size: 1em;
+  block-size: 1em;
+  box-sizing: border-box;
+  border: 2px solid currentColor;
+  border-inline-end-color: transparent;
+  border-radius: 50%;
+  animation: pending-turn var(--duration-spin) var(--ease-linear) infinite;
+}
+
+@keyframes pending-turn {
+  to {
+    rotate: 1turn;
+  }
+}
+
+/* It is working, not unavailable: the button keeps its own colours. */
+.pending-button[aria-disabled='true'] {
+  cursor: progress;
+}
+
+@media (prefers-reduced-motion: reduce), (forced-colors: active), (prefers-contrast: more) {
+  .pending-button[data-pending]::before {
+    animation: none;
+  }
+}

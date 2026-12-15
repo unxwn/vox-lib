@@ -94,7 +94,7 @@ export async function expandPlayer(page: Page) {
 
 /**
  * Folds the full player into the bar: Escape inside it, then waits for the
- * bar's toggle to be back. Focus is put on «Згорнути програвач» first when it
+ * bar's toggle to be back and the view's exit to end. Focus is put on «Згорнути програвач» first when it
  * is not already in the player, because the key is handled by the player's own
  * region. Does nothing when the view is already closed.
  */
@@ -119,6 +119,8 @@ export async function collapsePlayer(page: Page) {
       .getByRole('region', { name: 'Програвач' })
       .getByRole('button', { name: PLAYER_TOGGLE, exact: true }),
   ).toHaveAttribute('aria-expanded', 'false')
+  // With motion on the view is still drawn, inert, for its exit (019): it is gone when its content is.
+  await expect(page.locator(`${REGION} .player__view .player__layout`)).toHaveCount(0)
 }
 
 /**
@@ -141,5 +143,22 @@ export async function heardTexts(locator: Locator): Promise<string[]> {
 
       return (copy.textContent ?? '').replace(/\s+/g, ' ').trim()
     }),
+  )
+}
+
+/**
+ * True when the suite runs against the built site (`pnpm test:a11y:built`), whose
+ * pages and catalogue are fixed at build time, rather than against the dev server.
+ */
+export const onBuiltSite = process.env.VOXLIB_BUILT === '1'
+
+/** A client-side navigation, as a followed link makes it: the page and the player stay. */
+export async function navigateInSite(page: Page, to: string) {
+  await page.evaluate(
+    (address) =>
+      (
+        window as unknown as { __reactRouterDataRouter: { navigate: (to: string) => void } }
+      ).__reactRouterDataRouter.navigate(address),
+    to,
   )
 }

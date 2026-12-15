@@ -42,8 +42,10 @@ export function SiteFooter() {
           <li>
             <Link to="/authors">Автори</Link>
           </li>
+          {/* Fades in (020 R8). The signed-out pair below is in the prerendered
+              document, so it must not: an animation also runs on a first paint. */}
           {session.state === 'signedIn' && (
-            <li>
+            <li className="arrives">
               <Link to="/library">Моя бібліотека</Link>
             </li>
           )}

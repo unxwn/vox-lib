@@ -136,13 +136,12 @@ test.describe('signed in', () => {
     await expect(toggle).toHaveText('Зберегти')
     await expect(toggle).toHaveAttribute('aria-pressed', 'false')
     await expect(toggle.locator('path[fill="currentColor"]')).toHaveCount(0)
-    // Directly after the listen controls, and before the progress.
-    await expect(
-      hero(page).locator('.book-hero__actions > :nth-child(1) .listen__button'),
-    ).toHaveCount(1)
-    await expect(hero(page).locator('.book-hero__actions > :nth-child(2)')).toContainText(
-      'Зберегти',
+    // In the listening area, after the first button and before the progress (020
+    // clarification 7: it starts the second line, passed to the control as `beside`).
+    await expect(hero(page).locator('.book-hero__actions > .listen > :first-child')).toHaveClass(
+      /listen__button/,
     )
+    await expect(hero(page).locator('.book-hero__actions .listen .save')).toContainText('Зберегти')
 
     await toggle.focus()
     await page.keyboard.press('Enter')
@@ -509,7 +508,7 @@ test.describe('not signed in', () => {
     await hero(page).locator('.save__explanation').getByRole('link', { name: 'Увійти' }).click()
 
     await page.getByLabel('Адреса електронної пошти').fill(email)
-    await page.getByLabel('Пароль').fill(goodPassword)
+    await page.getByLabel('Пароль', { exact: true }).fill(goodPassword)
     await page.getByRole('button', { name: 'Увійти' }).click()
 
     await expect(page).toHaveURL(new RegExp(`/books/${BOOK}$`))
@@ -565,7 +564,7 @@ test.describe('not signed in', () => {
     await heroToggle(page).click()
     await hero(page).locator('.save__explanation').getByRole('link', { name: 'Увійти' }).click()
     await page.getByLabel('Адреса електронної пошти').fill(otherEmail)
-    await page.getByLabel('Пароль').fill(goodPassword)
+    await page.getByLabel('Пароль', { exact: true }).fill(goodPassword)
     await page.getByRole('button', { name: 'Увійти' }).click()
 
     await expect(page).toHaveURL(new RegExp(`/books/${BOOK}$`))

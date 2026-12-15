@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
+import { Leaving } from '../motion/presence'
 import { MenuIcon } from './icons'
 import { NavDrawer } from './NavDrawer'
-import { StatusRegion } from './StatusRegion'
 import { useHydrated } from '../useHydrated'
 
 /**
@@ -16,17 +16,13 @@ import { useHydrated } from '../useHydrated'
  *
  * It is drawn below 40em only; the stylesheet hides it from a wide screen,
  * where the navigation is in the header itself.
- *
- * The status line below is outside the drawer on purpose. Signing out closes
- * the drawer, and a live region that goes with the thing that announced it
- * says nothing, so the confirmation is announced from here, which stays. It is
- * for assistive technology only: the header's one line has no room to show it,
- * and a sighted person sees the drawer close and the page change.
+
+ * Signing out is said by the site's toast (021 R9), which stays when the drawer
+ * goes.
  */
 export function MenuButton() {
   const hydrated = useHydrated()
   const [open, setOpen] = useState(false)
-  const [signedOut, setSignedOut] = useState(false)
   const button = useRef<HTMLButtonElement>(null)
 
   return (
@@ -39,7 +35,6 @@ export function MenuButton() {
           aria-haspopup="dialog"
           aria-expanded={open}
           onClick={() => {
-            setSignedOut(false)
             setOpen(true)
           }}
         >
@@ -53,19 +48,9 @@ export function MenuButton() {
         </a>
       )}
 
-      {open && (
-        <NavDrawer
-          opener={button}
-          onClose={() => setOpen(false)}
-          onSignedOut={() => setSignedOut(true)}
-        />
-      )}
-
-      <div className="visually-hidden">
-        <StatusRegion tone="status">
-          {signedOut && <p>Ви вийшли з облікового запису.</p>}
-        </StatusRegion>
-      </div>
+      <Leaving open={open}>
+        <NavDrawer opener={button} onClose={() => setOpen(false)} />
+      </Leaving>
     </>
   )
 }

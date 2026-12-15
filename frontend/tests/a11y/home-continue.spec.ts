@@ -164,7 +164,7 @@ test.describe('signed in', () => {
       'href',
       '/library',
     )
-    await expect(page.locator('.landing > :last-child')).toHaveClass('landing__continue')
+    await expect(page.locator('.landing > :last-child')).toHaveClass(/^landing__continue\b/)
     await expect(
       page.locator('.landing__continue').locator('xpath=preceding-sibling::*[1]'),
     ).toContainText('Про проєкт')

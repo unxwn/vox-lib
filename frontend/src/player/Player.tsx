@@ -14,6 +14,7 @@ import {
 } from '../components/icons'
 import type { ListeningPosition } from '../api/listening'
 import { listen } from '../library/listenAction'
+import { usePresence } from '../motion/presence'
 import { SaveToggle } from '../library/SaveToggle'
 import { NoteDockItem } from '../notes/NoteSheet'
 import { ChaptersAndNotes } from '../notes/NotesTab'
@@ -26,6 +27,10 @@ import { PositionSlider } from './PositionSlider'
 import { SleepTimerControl } from './SleepTimerControl'
 import { SkipButton } from './SkipButton'
 import { SpeedControl } from './SpeedSheet'
+import { useSession } from '../account/useSession'
+import { focusMainHeading, leaveToast } from '../components/focusMainHeading'
+import { useKeepClearOfToast } from '../components/useKeepClearOfToast'
+import { RevealImg } from '../loading/RevealImg'
 import { clockTime } from './timeInWords'
 import { usePlayer, useProgress, useWayBack } from './usePlayer'
 import { useSwipeToCollapse } from './useSwipeToCollapse'
@@ -63,6 +68,7 @@ import { WayBackControl } from './WayBackControl'
  */
 export function Player() {
   const player = usePlayer()
+  const { notice: sessionNotice, dismissNotice: dismissSessionNotice } = useSession()
   const { state, toggle, skipBack, skipForward, skipIntervals, previous, next } = player
   // The toast's action runs long after the render that made it, so it reads the player as it is.
   const latestPlayer = useRef(player)
@@ -106,6 +112,11 @@ export function Player() {
   const focusBarPlay = useRef(false)
   const short = useShortViewport()
   const wayBackOffered = useWayBack() !== null
+  // Focus, the page's `inert`, `aria-expanded` and Escape follow `expanded`, at
+  // the press; only the picture of the view follows `present`, which stays true
+  // while it leaves (019 FR-002, R6). The view is `inert` while it does, so it
+  // is out of the accessibility tree, the tab order and hit testing.
+  const presence = usePresence(expanded, view)
 
   const book = state.book
 
@@ -147,6 +158,12 @@ export function Player() {
     setNotice(null)
   }
 
+  // Never two messages at once: the site's own, about the session, replaces this one
+  // (021 FR-036); the toast goes with `notice`, as it does for every other way out.
+  if (sessionNotice !== null && notice !== null) {
+    setNotice(null)
+  }
+
   // Following a link, the bar's «Увійти» among them, leads to a page the view
   // would cover and keep inert, so a new address closes it.
   const address = pathname + search
@@ -167,7 +184,7 @@ export function Player() {
   // and the region shrinks to its border, which would shorten the page behind
   // the view and move a page scrolled to its end (018 R2).
   useKeepContentAboveTheBar(region, book !== null, expanded)
-  useKeepClearOfToast(book === null && notice !== null)
+  useKeepClearOfToast(book === null && notice !== null, '.toast--closing')
   // Only while the view covers the page. At a short viewport the bar and the
   // view are in flow, cover nothing, and leave the page as reachable as ever.
   useInertPage(book !== null && expanded && !short)
@@ -346,6 +363,9 @@ export function Player() {
     }
 
     focusPage.current = true
+    // The closing message replaces a session message that is still up (021 FR-036); both
+    // changes land in one render, so this one is not dropped by the rule above.
+    dismissSessionNotice()
     setNotice({ ...outcome, key: Date.now() })
     closingToast.current = true
     showClosingToast(outcome, {
@@ -372,6 +392,7 @@ export function Player() {
       ref={region}
       className="player"
       data-expanded={expanded ? 'true' : undefined}
+      data-view-leaving={presence.leaving ? 'true' : undefined}
       data-way-back={wayBackOffered ? 'true' : undefined}
       aria-label="Програвач"
       onKeyDown={onKeyDown}
@@ -383,8 +404,12 @@ export function Player() {
           <span className="player__cover player__cover--placeholder" aria-hidden="true" />
         ) : (
           // Decorative: the text beside it names the book.
-          <img
+          <RevealImg
+            key={smallest.url}
             className="player__cover"
+            fallback={
+              <span className="player__cover player__cover--placeholder" aria-hidden="true" />
+            }
             src={smallest.url}
             srcSet={srcSet}
             sizes="40px"
@@ -486,8 +511,15 @@ export function Player() {
         </div>
       </div>
 
-      <div ref={view} id={viewId} className="player__view" hidden={!expanded}>
-        {expanded && (
+      <div
+        ref={view}
+        id={viewId}
+        className="player__view"
+        hidden={!presence.present}
+        inert={presence.leaving}
+        data-leaving={presence.leaving ? 'true' : undefined}
+      >
+        {presence.present && (
           <>
             {/*
               The cover, blurred, as the view's ground: decoration (Constitution
@@ -499,7 +531,13 @@ export function Player() {
             */}
             {smallest !== undefined && (
               <div className="player__backdrop-frame" aria-hidden="true">
-                <img className="player__backdrop" src={smallest.url} alt="" aria-hidden="true" />
+                <RevealImg
+                  key={smallest.url}
+                  className="player__backdrop"
+                  src={smallest.url}
+                  alt=""
+                  aria-hidden="true"
+                />
               </div>
             )}
 
@@ -521,8 +559,12 @@ export function Player() {
                   {sources.length === 0 ? (
                     <span className="player__art player__art--placeholder" aria-hidden="true" />
                   ) : (
-                    <img
+                    <RevealImg
+                      key={sources.reduce((a, b) => (a.width >= b.width ? a : b)).url}
                       className="player__art"
+                      fallback={
+                        <span className="player__art player__art--placeholder" aria-hidden="true" />
+                      }
                       src={sources.reduce((a, b) => (a.width >= b.width ? a : b)).url}
                       srcSet={srcSet}
                       sizes="(min-width: 60em) min(16.83vw - 1.39rem, 10.71vw + 4.11rem), 11rem"
@@ -710,68 +752,6 @@ function showClosingToast(
 }
 
 /**
- * While the closing toast is on screen the end of the page, the footer included, scrolls clear
- * of it, and an element that takes focus is never scrolled beneath it (WCAG 2.4.11), as for the
- * bar. Its height and its distance from the viewport's bottom are measured from the card, which
- * Sonner mounts a moment after it is asked for, so the card is looked for as the region changes.
- */
-function useKeepClearOfToast(present: boolean) {
-  useEffect(() => {
-    if (!present) {
-      return
-    }
-
-    const root = document.documentElement
-    const body = document.body
-    const resize = new ResizeObserver(() => update())
-    let watched: Element | null = null
-
-    function update() {
-      const card = document.querySelector<HTMLElement>('.toast--closing')
-
-      if (card !== watched) {
-        if (watched !== null) {
-          resize.unobserve(watched)
-        }
-
-        watched = card
-
-        if (card !== null) {
-          resize.observe(card)
-        }
-      }
-
-      const stack = card?.closest('[data-sonner-toaster]')
-      const room =
-        card === null || !(stack instanceof HTMLElement)
-          ? ''
-          : `${card.offsetHeight + parseFloat(getComputedStyle(stack).bottom)}px`
-
-      root.style.scrollPaddingBottom = room
-      body.style.paddingBottom = room
-    }
-
-    const region = document.querySelector('section[aria-label="Сповіщення"]')
-    const mutations = new MutationObserver(update)
-
-    if (region !== null) {
-      mutations.observe(region, { childList: true, subtree: true })
-    }
-
-    window.addEventListener('resize', update)
-    update()
-
-    return () => {
-      mutations.disconnect()
-      resize.disconnect()
-      window.removeEventListener('resize', update)
-      root.style.scrollPaddingBottom = ''
-      body.style.paddingBottom = ''
-    }
-  }, [present])
-}
-
-/**
  * Previous or next chapter. With nowhere to go it is `aria-disabled` rather
  * than `disabled`: it stays focusable, so focus on it is never lost when the
  * last chapter starts, and its name says why it does nothing (FR-031).
@@ -834,42 +814,6 @@ function ViewPosition({ book, chapterPosition }: { book: BookDetail; chapterPosi
       onSeek={(seconds, kind) => seek(seconds, kind === 'move' ? { cause: 'slider' } : undefined)}
     />
   )
-}
-
-/**
- * Takes focus out of a toast, if it is in one. Sonner gives focus back to whatever had it
- * before the toast was entered as soon as focus leaves the toast for anywhere, and it does so
- * on the blur itself, so this has to come first: a focus given while the toast still holds it
- * is overridden by that refocus. Every path out of the closing message calls it before it
- * focuses (the button, the ×, Escape).
- */
-function leaveToast() {
-  const active = document.activeElement
-
-  if (active instanceof HTMLElement && active.closest('[data-sonner-toast]')) {
-    active.blur()
-  }
-}
-
-/**
- * Focus for a page that has just lost the player's control: its first main
- * heading, made focusable by script, or the main content if it has none.
- */
-function focusMainHeading() {
-  leaveToast()
-
-  const main = document.getElementById('main')
-  const heading = main?.querySelector<HTMLElement>('h1') ?? null
-
-  if (heading !== null) {
-    if (!heading.hasAttribute('tabindex')) {
-      heading.setAttribute('tabindex', '-1')
-    }
-
-    heading.focus()
-  } else {
-    main?.focus()
-  }
 }
 
 /**

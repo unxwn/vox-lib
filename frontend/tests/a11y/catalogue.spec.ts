@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 import { clearPagingCatalogue, seedPagingCatalogue } from './paging-fixture'
 import { BOOK } from './pages'
-import { waitForHydration } from './support'
+import { onBuiltSite, waitForHydration } from './support'
 
 /**
  * The catalogue, checked the way it is actually used. Principle I is not
@@ -323,6 +323,10 @@ test.describe('the catalogue list', () => {
  */
 test.describe('paging the catalogue', () => {
   test.describe.configure({ mode: 'serial' })
+  test.skip(
+    onBuiltSite,
+    'The first catalogue page is fixed at build time, so seeded books never reach it; paging is proved on the dev server.',
+  )
 
   let totalBooks = 0
 

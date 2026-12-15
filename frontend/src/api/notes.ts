@@ -65,6 +65,28 @@ export async function readNotes(slug: string): Promise<ListRead<Notes>> {
   }
 }
 
+export type NotesAcrossBooks = components['schemas']['NotesAcrossBooks']
+
+/** The signed-in person's notes grouped by book, the book changed last first; `page` is 1-based. */
+export async function readAllNotes(page: number): Promise<ListRead<NotesAcrossBooks>> {
+  try {
+    const response = await fetch(`/api/account/notes?page=${page}`, {
+      credentials: 'same-origin',
+      headers: { Accept: 'application/json' },
+    })
+
+    if (response.status === 401) {
+      return { state: 'signedOut' }
+    }
+
+    return response.ok
+      ? { state: 'read', body: (await response.json()) as NotesAcrossBooks }
+      : { state: 'failed' }
+  } catch {
+    return { state: 'failed' }
+  }
+}
+
 function interpret(result: Awaited<ReturnType<typeof send<Note>>>, onCreate: boolean): NoteWrite {
   if (result.ok) {
     return { result: 'done', note: result.value }

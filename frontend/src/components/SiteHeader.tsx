@@ -35,7 +35,8 @@ import { SITE_NAME } from '../brand'
  *
  * «Моя бібліотека» is the last link of the navigation for a signed-in person
  * (011 FR-026). Being last is what lets it arrive after the session is read
- * without moving any link a visitor has already seen (R8).
+ * without moving any link a visitor has already seen (R8), and its place is kept
+ * from the first paint so nothing beside it moves either (020 R7.1).
  */
 export function SiteHeader() {
   const { session } = useSession()
@@ -67,11 +68,25 @@ export function SiteHeader() {
           <li>
             <NavLink to="/about">Про проєкт</NavLink>
           </li>
-          {session.state === 'signedIn' && (
-            <li>
-              <NavLink to="/library">Моя бібліотека</NavLink>
-            </li>
-          )}
+          {/*
+            The fourth item is always here (020 R7.1). For a visitor it is the same
+            words in the same pill, invisible and hidden from assistive technology
+            and the tab ring, so the row is the width it will be and the search
+            field beside it never moves when the session says signed in. A hidden
+            link would be one `visibility` rule from a phantom tab stop, so it is
+            not a link until it is one.
+          */}
+          <li>
+            {session.state === 'signedIn' ? (
+              <NavLink className="arrives" to="/library">
+                Моя бібліотека
+              </NavLink>
+            ) : (
+              <span className="site-nav__kept" aria-hidden="true">
+                Моя бібліотека
+              </span>
+            )}
+          </li>
         </ul>
       </nav>
 

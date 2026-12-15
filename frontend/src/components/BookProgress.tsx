@@ -21,10 +21,10 @@ export function BookProgress({ progress }: { progress: Progress }) {
     <div className="book-progress">
       {shown && (
         <>
-          <span className="book-progress__track" aria-hidden="true">
+          <span className="book-progress__track arrives" aria-hidden="true">
             <span className="book-progress__fill" style={{ width: `${progress.percent}%` }} />
           </span>
-          <span className="book-progress__text">Прослухано {progress.percent}%</span>
+          <span className="book-progress__text arrives">Прослухано {progress.percent}%</span>
         </>
       )}
     </div>

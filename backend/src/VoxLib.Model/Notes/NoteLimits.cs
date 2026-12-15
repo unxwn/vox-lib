@@ -11,4 +11,7 @@ public static class NoteLimits
     /// than an invariant: two tabs racing at 499 may end at 501.
     /// </summary>
     public const int MaxPerBook = 500;
+
+    /// <summary>Books in one page of the notes across books (021 R8).</summary>
+    public const int BooksPerPage = 20;
 }

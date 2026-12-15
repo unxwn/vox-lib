@@ -268,12 +268,29 @@ test.describe('a history entry leads to its chapter', () => {
       .first()
     const link = entry.locator('.history-entry__link')
     const underline = () => link.evaluate((element) => getComputedStyle(element).textDecorationLine)
+    const fill = () => entry.evaluate((element) => getComputedStyle(element).backgroundColor)
+    // The tokens' own values, resolved through a probe, so a palette change breaks nothing here.
+    const resolved = (token: string) =>
+      entry.evaluate((element, name) => {
+        const probe = document.createElement('span')
+
+        probe.style.backgroundColor = `var(${name})`
+        element.append(probe)
+
+        const colour = getComputedStyle(probe).backgroundColor
+
+        probe.remove()
+        return colour
+      }, token)
 
     await entry.scrollIntoViewIfNeeded()
+    // Raised like a selected row, and never underlined (019 FR-018).
     await link.hover()
-    await expect.poll(underline).toBe('underline')
+    await expect.poll(fill).toBe(await resolved('--surface-raised'))
+    expect(await underline()).toBe('none')
     await entry.getByRole('button', { name: PLAY_FROM }).hover()
-    await expect.poll(underline).toBe('none')
+    await expect.poll(fill).toBe(await resolved('--surface-sunk'))
+    expect(await underline()).toBe('none')
   })
 
   test('the whole card is the link', async ({ page }) => {
@@ -372,19 +389,37 @@ test.describe('a history entry leads to its chapter', () => {
     await page.unrouteAll({ behavior: 'ignoreErrors' })
   })
 
-  test('calm: nothing animates, reduced motion or not', async ({ page }) => {
+  test('calm without motion: no light, the still bar, and no gliding scroll', async ({ page }) => {
     await startChapter(page, SECOND)
-    await (await sectionLink(page)).click()
-    await expectArrived(page)
 
-    for (const reducedMotion of ['no-preference', 'reduce'] as const) {
-      await page.emulateMedia({ reducedMotion })
-      expect(await page.locator(ROW).evaluate((element) => element.getAnimations().length)).toBe(0)
+    // The three ways of asking for no motion (019 FR-001, FR-020). Each applies
+    // live, and the arrival is made under it.
+    const modes = [
+      { reducedMotion: 'reduce' },
+      { reducedMotion: 'no-preference', forcedColors: 'active' },
+      { reducedMotion: 'no-preference', forcedColors: 'none', contrast: 'more' },
+    ] as const
+
+    for (const mode of modes) {
+      await page.emulateMedia(mode)
+      await (await sectionLink(page)).click()
+      await expectArrived(page)
+
+      const row = page.locator(ROW)
+
+      expect(
+        await row.evaluate(
+          (element) =>
+            element.getAnimations().filter((animation) => animation.playState === 'running').length,
+        ),
+      ).toBe(0)
+      expect(
+        await row.evaluate((element) => getComputedStyle(element).borderInlineStartWidth),
+      ).toBe('4px')
+      expect(
+        await page.evaluate(() => getComputedStyle(document.documentElement).scrollBehavior),
+      ).not.toBe('smooth')
     }
-
-    expect(
-      await page.evaluate(() => getComputedStyle(document.documentElement).scrollBehavior),
-    ).not.toBe('smooth')
   })
 
   test('the mark is a shape, survives forced colours, and combines with the playing row', async ({

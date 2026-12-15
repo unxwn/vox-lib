@@ -111,6 +111,11 @@ case for light text.
 | link on ground, the arrival bar on a chapter row | 11.04:1  | 3:1        | 016 FR-019                |
 | link on the stopped row's tint, the same bar     | 8.92:1   | 3:1        | 016 FR-019                |
 | reset badge glyph (ground) on the badge's fill   | 10.86:1  | 3:1        | 018 FR-023                |
+| body text on the arrival's light                 | 7.60:1   | 4.5:1      | 019 FR-019                |
+| muted text on the arrival's light                | 4.74:1   | 4.5:1      | 019 FR-019                |
+| heading on the arrival's light                   | 8.37:1   | 4.5:1      | 019 FR-019                |
+| listen badge text on the arrival's light         | 5.24:1   | 4.5:1      | 019 FR-019                |
+| link on the arrival's light                      | 5.32:1   | 3:1        | 019 FR-019                |
 | error text on surface                            | 7.20:1   | 4.5:1      | FR-006, FR-021            |
 | body text on ground, worst case                  | 14.68:1  | 4.5:1      | FR-006                    |
 | muted text on ground, worst case                 | 9.15:1   | 4.5:1      | FR-006                    |
@@ -122,6 +127,11 @@ case for light text.
 | surface vs ground                                | 1.33:1   | 1.3:1      | FR-004, delineation       |
 | raised surface vs surface                        | 1.22:1   | 1.15:1     | FR-004, delineation       |
 | grain span, hi vs lo                             | 1.11:1   | 1.35:1 max | FR-002, grain not banding |
+
+Two further pairs belong to 020's skeletons, which hold no text and so have no standard behind
+them: a design floor of 1.15:1 that a block must keep to read as a shape. `--skeleton` on
+`--ground` (the column) measures 1.21:1 and `--skeleton-raised` on `--surface` (a panel) measures
+1.31:1. `check-design-tokens.mjs` recomputes both.
 
 The tightest pair is the control border against a raised surface at 3.33:1. It is the one to
 watch when any of `--border-control`, `--surface-raised` or `--surface` is edited, and it is why

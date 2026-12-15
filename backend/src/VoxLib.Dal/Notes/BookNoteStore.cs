@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using VoxLib.Dal.Persistence;
+using VoxLib.Model.Book;
 using VoxLib.Model.Notes;
 
 namespace VoxLib.Dal.Notes;
@@ -19,6 +20,59 @@ public sealed class BookNoteStore(VoxLibDbContext database) : INoteStore
         var rows = await database.BookNotes
             .AsNoTracking()
             .Where(note => note.AccountId == accountId && note.BookId == bookId)
+            .OrderBy(note => database.Chapters
+                .Where(chapter => chapter.Id == note.ChapterId)
+                .Select(chapter => chapter.Position)
+                .First())
+            .ThenBy(note => note.OffsetSeconds)
+            .ThenBy(note => note.CreatedAt)
+            .ThenBy(note => note.Id)
+            .ToListAsync(cancellationToken);
+
+        return [.. rows.Select(ToDomain)];
+    }
+
+    public async Task<IReadOnlyList<BookWithNotes>> ListBooksWithNotesAsync(
+        Guid accountId,
+        int skip,
+        int take,
+        CancellationToken cancellationToken)
+    {
+        var groups = await database.BookNotes
+            .AsNoTracking()
+            .Where(note => note.AccountId == accountId)
+            .Where(note => database.Books.Any(book =>
+                book.Id == note.BookId && book.PublicationState == PublicationState.Published))
+            .GroupBy(note => note.BookId)
+            .Select(group => new
+            {
+                BookId = group.Key,
+                LatestChange = group.Max(note => note.UpdatedAt),
+                Count = group.Count(),
+            })
+            .OrderByDescending(group => group.LatestChange)
+            .ThenBy(group => group.BookId)
+            .Skip(skip)
+            .Take(take)
+            .ToListAsync(cancellationToken);
+
+        return [.. groups.Select(group => new BookWithNotes(group.BookId, group.LatestChange, group.Count))];
+    }
+
+    public async Task<IReadOnlyList<BookNote>> ListForBooksAsync(
+        Guid accountId,
+        IReadOnlyCollection<Guid> bookIds,
+        CancellationToken cancellationToken)
+    {
+        if (bookIds.Count == 0)
+        {
+            return [];
+        }
+
+        // Book order inside each book, as ListAsync gives it; the caller groups.
+        var rows = await database.BookNotes
+            .AsNoTracking()
+            .Where(note => note.AccountId == accountId && bookIds.Contains(note.BookId))
             .OrderBy(note => database.Chapters
                 .Where(chapter => chapter.Id == note.ChapterId)
                 .Select(chapter => chapter.Position)

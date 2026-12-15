@@ -1,5 +1,7 @@
 import { catalogueMeta } from '../catalogue/meta'
 import { loadCataloguePage, type CatalogueState } from '../catalogue/page'
+import { CATALOGUE_WORDS, CatalogueFrame } from '../loading/frames'
+import { useFallbackHold } from '../loading/useFallbackWaiting'
 import { Catalogue } from './catalogue'
 
 /**
@@ -31,5 +33,11 @@ export function meta({ params }: { params: { page?: string } }) {
 }
 
 export default function CataloguePageRoute({ loaderData }: { loaderData: CatalogueState }) {
+  const held = useFallbackHold(CATALOGUE_WORDS)
+
+  if (held) {
+    return <CatalogueFrame view="waiting" />
+  }
+
   return <Catalogue state={loaderData} />
 }

@@ -75,6 +75,16 @@ body:has(.player:not([data-expanded])) [data-sonner-toaster][data-y-position='bo
   min-width: 0;
 }
 
+.toast--session .toast__content {
+  flex-basis: 12rem;
+}
+
+/* The link and the × go to a second line together, at its end, where the row cannot
+   hold them beside the sentence. */
+.toast--session .toast__link {
+  margin-inline-start: auto;
+}
+
 .toast__title {
   margin: 0;
 }
@@ -142,11 +152,13 @@ body:has(.player:not([data-expanded])) [data-sonner-toaster][data-y-position='bo
   background-color: var(--surface);
 }
 
-/* The stack arrives where it stands, with no slide, and goes the same way. */
-@media (prefers-reduced-motion: reduce) {
+/* The stack arrives where it stands, with no slide, and goes the same way, under the
+   three that switch motion off (019 FR-001, the query in tokens.css and motion.ts). */
+@media (prefers-reduced-motion: reduce), (forced-colors: active), (prefers-contrast: more) {
   [data-sonner-toaster],
   [data-sonner-toast] {
     transition: none;
+    animation: none;
   }
 }
 

@@ -23,7 +23,7 @@ export function SearchSuggestions() {
   }
 
   return (
-    <section className="suggestions" aria-labelledby="suggestions-heading">
+    <section className="suggestions arrives" aria-labelledby="suggestions-heading">
       <h2 id="suggestions-heading" className="suggestions__heading">
         Спробуйте пошукати
       </h2>

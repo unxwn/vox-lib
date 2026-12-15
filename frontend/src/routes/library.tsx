@@ -1,13 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, useLocation, useNavigationType } from 'react-router'
+import { Link } from 'react-router'
 import { useSession } from '../account/useSession'
 import type { ListeningPositionEntry } from '../api/listening'
 import { readListeningPositions, readSavedBooks, type SavedBook } from '../api/library'
 import { SITE_NAME } from '../brand'
 import { BookList } from '../components/BookList'
 import { ErrorState } from '../components/ErrorState'
-import { LoadingState } from '../components/LoadingState'
+import { StatePanel } from '../components/StatePanel'
+import { SignedOutPanel } from '../library/LibraryStates'
 import { ContinueListening } from '../library/ContinueListening'
+import { LibraryFrame } from '../library/LibraryFrame'
+import { SectionSkeleton } from '../loading/Skeleton'
+import { useWaiting } from '../loading/useWaiting'
 import '../styles/catalogue.css'
 
 export function meta() {
@@ -36,55 +40,66 @@ type Lists =
  */
 export default function LibraryRoute() {
   const { session } = useSession()
-  const navigationType = useNavigationType()
-  const location = useLocation()
   const headingRef = useRef<HTMLHeadingElement>(null)
+  // The address whose two lists have answered. Kept as the address, not as a flag, so a
+  // different person signing in is never taken for the one whose lists these were.
+  const [settledFor, setSettledFor] = useState<string | null>(null)
+  const email = session.state === 'signedIn' ? session.email : null
 
-  // Only on PUSH, a link followed inside the application, as the catalogue and
-  // the book page do. A first load, back and forward have not moved anything,
-  // and the lists arriving later never move focus.
-  useEffect(() => {
-    if (navigationType === 'PUSH') {
-      headingRef.current?.focus()
-    }
-  }, [navigationType, location.key])
+  // One wait for the session and the two lists after it, so the page draws one
+  // waiting face and never a second one when the first answer is in (020 R2, R4).
+  const view = useWaiting(
+    session.state === 'loading' || (session.state === 'signedIn' && settledFor !== email),
+    { announce: 'Завантажуємо вашу бібліотеку…' },
+  )
 
   return (
-    <div className="catalogue catalogue--cards library">
-      <h1 ref={headingRef} tabIndex={-1} className="catalogue__heading">
-        Моя бібліотека
-      </h1>
+    <LibraryFrame headingRef={headingRef}>
+      {view === 'waiting' && (
+        <>
+          <SectionSkeleton count={4} />
+          <SectionSkeleton count={4} />
+        </>
+      )}
 
-      {session.state === 'loading' && <LoadingState label="Завантажуємо вашу бібліотеку…" />}
-
-      {session.state === 'anonymous' && <SignedOut />}
+      {session.state === 'anonymous' && view === 'done' && <SignedOut />}
 
       {/* Keyed by the address: another person signing in, or this one signing
           out and back in, starts from nothing rather than from their books
           (FR-030). */}
       {session.state === 'signedIn' && (
-        <Signed key={session.email} onRetried={() => headingRef.current?.focus()} />
+        <Signed
+          key={session.email}
+          hold={view !== 'done'}
+          onSettled={(settled) => setSettledFor(settled ? session.email : null)}
+          onRetried={() => headingRef.current?.focus()}
+        />
       )}
-    </div>
+    </LibraryFrame>
   )
 }
 
 function SignedOut() {
   return (
-    <div className="state state--empty">
-      <p>
-        Тут будуть книжки, які ви почали слухати або зберегли. Щоб побачити свою бібліотеку,
-        увійдіть або створіть обліковий запис.
-      </p>
-      <p className="library__links">
-        <Link to="/sign-in?returnTo=/library">Увійти</Link>
-        <Link to="/register">Створити обліковий запис</Link>
-      </p>
+    <div className="arrives">
+      <SignedOutPanel returnTo="/library" />
     </div>
   )
 }
 
-function Signed({ onRetried }: { onRetried: () => void }) {
+/**
+ * Always mounted for a listener, so its reads run while the page waits, and
+ * drawn only once `hold` lets go: the skeleton above stands for it until then.
+ */
+function Signed({
+  hold,
+  onSettled,
+  onRetried,
+}: {
+  hold: boolean
+  onSettled: (settled: boolean) => void
+  onRetried: () => void
+}) {
   const { refresh } = useSession()
   // Which read this answer belongs to, so a retry shows the loading state
   // again without anything having to be cleared first.
@@ -94,6 +109,8 @@ function Signed({ onRetried }: { onRetried: () => void }) {
   // Read once per mount and per retry, the two in parallel (ui section 5).
   useEffect(() => {
     let current = true
+
+    onSettled(false)
 
     void Promise.all([readListeningPositions({ finished: false }), readSavedBooks()]).then(
       ([started, saved]) => {
@@ -109,6 +126,7 @@ function Signed({ onRetried }: { onRetried: () => void }) {
           void refresh().then((next) => {
             if (current && next.state === 'signedIn') {
               setAnswer({ attempt, lists: { status: 'failed' } })
+              onSettled(true)
             }
           })
 
@@ -122,6 +140,7 @@ function Signed({ onRetried }: { onRetried: () => void }) {
               ? { status: 'read', started: started.body.items, saved: saved.body.items }
               : { status: 'failed' },
         })
+        onSettled(true)
 
         // The retry's button is gone by now, and with it the focus.
         if (attempt > 0) {
@@ -133,13 +152,13 @@ function Signed({ onRetried }: { onRetried: () => void }) {
     return () => {
       current = false
     }
-    // `refresh` and `onRetried` are stable enough for one answer: the read is
+    // `refresh`, `onSettled` and `onRetried` are stable enough for one answer: the read is
     // made once per mount and per retry, not once per render.
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [attempt])
 
-  if (answer?.attempt !== attempt) {
-    return <LoadingState label="Завантажуємо вашу бібліотеку…" />
+  if (hold || answer?.attempt !== attempt) {
+    return null
   }
 
   if (answer.lists.status === 'failed') {
@@ -154,7 +173,7 @@ function Signed({ onRetried }: { onRetried: () => void }) {
   const { started, saved } = answer.lists
 
   return (
-    <>
+    <div className="arrives">
       {/* Plain sections with no name, so they add no landmarks; their headings
           are how a screen reader moves between them. */}
       <section className="library__section">
@@ -177,17 +196,23 @@ function Signed({ onRetried }: { onRetried: () => void }) {
           <BookList books={saved.map((item) => item.book)} headingLevel={3} />
         )}
       </section>
-    </>
+    </div>
   )
 }
 
 function Nothing({ children }: { children: string }) {
   return (
-    <div className="state state--empty">
+    <StatePanel
+      mark="empty"
+      title="Поки порожньо"
+      titleLevel={3}
+      actions={
+        <Link className="account-secondary" to="/books">
+          Перейти до каталогу
+        </Link>
+      }
+    >
       <p>{children}</p>
-      <p>
-        <Link to="/books">Перейти до каталогу</Link>
-      </p>
-    </div>
+    </StatePanel>
   )
 }

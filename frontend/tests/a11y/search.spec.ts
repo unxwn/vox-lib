@@ -73,6 +73,7 @@ test.describe('search', () => {
    */
   test('the field is named by a real label, never by the example in it', async ({ page }) => {
     await page.goto('/search')
+    await waitForHydration(page)
 
     const field = page.getByRole('searchbox', { name: 'Пошук у каталозі' })
     await expect(field).toBeAttached()
@@ -166,7 +167,7 @@ test.describe('search', () => {
     await page.goto('/search?q=щосьчогонемає')
 
     await expect(page.locator('main').getByRole('status')).toContainText('нічого не знайдено')
-    await expect(page.getByRole('link', { name: /Переглянути весь каталог/ })).toBeVisible()
+    await expect(page.getByRole('link', { name: /Переглянути каталог/ })).toBeVisible()
   })
 
   test('an author name finds every book they are credited on', async ({ page }) => {

@@ -22,6 +22,7 @@ pnpm api      # dotnet watch, http://localhost:5080
 pnpm web      # vite, http://localhost:5173
 pnpm build    # dotnet build + vite build
 pnpm lint     # oxlint
+pnpm test:a11y:built  # browser suite against the built site, in about 6 minutes
 ```
 
 ## Conventions
@@ -164,10 +165,11 @@ pnpm lint     # oxlint
   only the emitted document is wrong. `useMatches()` renamed the same field for the same reason.
 
 - **The browser suite shares one client address, and the API rate-limits it.**
-  `AccountDefaults.RequestsPerClientWindow` is 100 per 15 minutes, so running
-  `pnpm --filter frontend test:a11y` several times in quick succession makes the account specs
-  fail with what looks like a broken flow and is actually a 429. The limiter is in memory:
-  restarting the API resets it.
+  `AccountDefaults.RequestsPerClientWindow` is 100 per 15 minutes in production, and
+  `appsettings.Development.json` raises `RateLimit:RequestsPerClientWindow` to 100000 so the suite
+  never meets it. An API started without the Development settings is back at 100, and the account
+  specs then fail with what looks like a broken flow and is actually a 429. The limiter is in
+  memory: restarting the API resets it.
 
 - **An antiforgery token is bound to the identity it was issued to, so a cached one goes stale on
   sign-in and on sign-out.** The `XSRF-TOKEN` cookie from an anonymous visit looks valid and is
@@ -272,6 +274,18 @@ just added>`, and restart the dev server rather than hunting the CSS. Touching t
 - **Vite HMR can load a second copy of a module imported by two routes** (the same path with a
   `?t=` query). Module-level state then splits in two, and route-focus specs fail for no reason in
   the code. Restart `pnpm dev`.
+
+- **`pnpm test:a11y:built` is the fast, stable way to run the browser suite, and its target is the
+  production build.** `frontend/scripts/test-built.mjs` builds the frontend, starts its own Development
+  API on localhost:5090 (never 5080) with `Site:Root` on the build, runs Playwright at 6 workers (8 and 10 are no faster and flake the timing specs)
+  (`VOXLIB_WORKERS`, or `--workers`; extra arguments such as a file list pass through) and stops the API
+  again. It refuses any origin but localhost or 127.0.0.1. `VOXLIB_REUSE_BUILD=1` skips the build. A spec
+  tells the two targets apart with `onBuiltSite` in `support.ts`. Because the pages are fixed at build
+  time, a book a fixture seeds never reaches the catalogue there, so a spec that needs it opens the book by
+  address (`navigateInSite`), and `tests/prerender` ignores `-fixture-` slugs. Specs that cannot run on the
+  build are skipped with their reason; the open ones are a layout shift between the search and author
+  skeletons and the real page (the fallback document draws the shape before the route stylesheet applies)
+  and a missing pause entry in `history-devices.spec.ts`.
 
 - **Run a subset of Playwright specs with
   `pnpm --filter frontend exec playwright test <files>`.** The obvious
@@ -460,6 +474,81 @@ just added>`, and restart the dev server rather than hunting the CSS. Touching t
 - **`ReverseProxy:Mode` must be set behind any proxy, or every visitor shares one rate limit.**
   Without it the client address is the proxy's. Production refuses to start with it empty, and
   `X-Forwarded-For` is never read; see `ClientAddress`.
+
+- **The browser suite runs with motion off, and only `motion.spec.ts` turns it on.**
+  `reducedMotion: 'reduce'` is set in `playwright.config.ts`, so no other spec ever sees a
+  half-faded element or waits for an exit. A spec that needs motion opts in with
+  `emulateMedia({ reducedMotion: 'no-preference' })` and never uses `page.clock`, because a leaving
+  element waits on real animations. `motion.spec.ts` proves that an entrance or exit runs, that
+  focus, `inert` and `aria-expanded` are final at the press, and that each of the three ways of
+  asking for no motion leaves nothing running.
+
+- **A sheet or the drawer closes at once, and only its picture leaves.** `dialog.close()`, focus
+  handed back, `inert` and `aria-expanded` all happen at the press; the element is kept mounted by
+  `frontend/src/motion/presence.tsx` only until its own `getAnimations()` have finished (600 ms at
+  most), so nothing about focus or the page ever waits for an exit. A new sheet or panel goes in a
+  `<Leaving open={...}>` and its component calls `useLeaving()`, never `{open && <Sheet />}`, which
+  would cut the exit off. Reopening during an exit has to call `showModal()` again. A hidden panel
+  that fades out also needs `inert` beside `hidden`, or its controls stay reachable while it fades.
+
+- **Every duration and easing is a token, and the motion-off query is written in five places.**
+  `check-design-tokens.mjs` (check 7) rejects a time literal or a timing function anywhere outside
+  `tokens.css`. The query `(prefers-reduced-motion: reduce), (forced-colors: active),
+(prefers-contrast: more)` is in `tokens.css` (which zeroes the durations), in `catalogue.css`
+  (the arrival's still bar), in `toast.css`, in `loading.css` and as `MOTION_OFF_QUERY` in
+  `frontend/src/motion/motion.ts`; they have to agree. Pages do not cross-fade, on purpose: a `<ViewTransition>` was built and dropped, because Chromium
+  sends no pointer input to the page for the whole of a view transition (350 to 800 ms per
+  navigation, motion on or off) and a press made during it is lost. Do not add one without
+  re-measuring that; `docs/BACKLOG.md` has the entry.
+
+- **A waiting state waits 300 ms and holds 500 ms (`frontend/src/loading/waiting.ts`).** A new place
+  that waits for data uses `useWaiting` and a shape from `Skeleton.tsx`, announces through
+  `WaitingProvider`, and never adds a live region of its own. Nothing is drawn for a wait that ends
+  within 300 ms, and a shape once drawn stays at least 500 ms, so a quick answer shows and says
+  nothing. A skeleton holds no text, is `aria-hidden` and has nothing to focus.
+
+- **Late content gets `.arrives`, and only content that is never in a prerendered document.** It is
+  an animation, so 019's control transitions survive, but an animation also runs on a first paint,
+  so a part that the prerendered page already holds must not carry it (`prerender.spec.ts` checks).
+  The same holds for a cover: only a picture mounted after the page (`RevealImg`) waits on its plate.
+
+- **In SPA mode only the root route's `HydrateFallback` is honoured.** A page that is not
+  prerendered (the library, search, the account pages, a later catalogue page, a book or an author
+  the build did not see) is served by `__spa-fallback.html`, and React Router ignores a route-level
+  fallback there. `root.tsx` draws the fallback for every such route from the matched route's id
+  (`PendingPage` in `loading/frames.tsx`) and returns nothing until `useHydrated()`, or the static
+  document and the dev server render it as well. A new route that waits for its first read needs a
+  frame there, and `useFallbackHold` keeps the same face once the read answers first.
+
+- **A pending button is `aria-disabled`, never `disabled`, and its words are generated content.**
+  Chromium drops focus from a button that becomes `disabled`. `PendingButton` keeps focus, refuses a
+  second press itself and draws «Входимо…» and the like through `data-pending-label` and `::after`,
+  so the name stays the label (`label-content-name-mismatch`) and the box is the one it rested in.
+  The words are spoken once through the page's own status region, and a region holding only hidden
+  words takes no margin (`.status:has(> .visually-hidden:only-child)`).
+
+- **The book hero's listening area is a grid with kept places.** The first button alone on row 1,
+  «Зберегти» then «Слухати з початку» on row 2 (020), so a late session answer moves nothing. A new
+  control there needs a place of its own, never a wrap.
+
+- **The session notice is derived from `refresh()`'s transition, and the session messages are toasts
+  built like the closing one.** `SessionProvider` sets `notice` (`signedOut` or `expired`) when a
+  read finds `signedIn` turned into `anonymous`, and `useSignOut` passes `cause: 'signOut'`, so a
+  new personal read that gets a 401 only has to call `refresh()`. `SiteMessage` shows it through the
+  one Sonner `Toaster` with the options of `showClosingToast` (no timer, close button, the same
+  `onDismiss` marking), so a change to one is a change to both, and they never stand together:
+  `Player` drops its closing notice when a session notice appears, `closeBook` dismisses the
+  session one, and `useSavedBook` does not show its own «Сеанс завершився» beside it. Deleting the
+  session cookie in a spec races the page's own reads, each of which may be answered with a renewed
+  cookie, so repeat the deletion until it holds (`endSession` in `site-message.spec.ts`).
+
+- **Every route sits under the pathless `routes/page.tsx`, whose `ErrorBoundary` keeps the shell.** In
+  React Router 8 the root's `ErrorBoundary` replaces the root component, which is the shell, so a
+  boundary that should keep the banner and the footer has to be below it; the root's own is plain
+  HTML for a failure in the shell itself. A new route goes inside the `layout()` in `routes.ts`.
+  `.account-primary` and `.account-secondary` live in `account.css`, which a route that does not
+  import it never loads in the production build: any shared component that uses them imports it
+  (`StatePanel` does).
 
 ## What this project is
 

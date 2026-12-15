@@ -4,7 +4,7 @@ import { LONG_CHAPTER, setPosition } from './library-fixture'
 import { BOOK, uncheckedContrast } from './pages'
 import { signIn } from './session-fixture'
 import { clearSingleChapterBook, seedSingleChapterBook } from './single-chapter-fixture'
-import { collapsePlayer, waitForHydration, collapseButton } from './support'
+import { collapsePlayer, navigateInSite, waitForHydration, collapseButton } from './support'
 
 /**
  * User Story 2 of 014: the book page's start controls open the full player
@@ -286,12 +286,9 @@ test.describe('the full player opens from the book page, signed in', () => {
     const other = await seedSingleChapterBook()
 
     try {
-      await page.getByRole('banner').getByRole('link', { name: 'Каталог', exact: true }).click()
-      await page
-        .getByRole('main')
-        .getByRole('link', { name: new RegExp(other.title) })
-        .first()
-        .click()
+      // By address: the catalogue is fixed at build time on the built site, so a book
+      // seeded now is not in its list, and its own page is read when it is opened.
+      await navigateInSite(page, `/books/${other.slug}`)
       await expect(page.getByRole('heading', { level: 1, name: other.title })).toBeVisible()
       await expectFolded(page)
 

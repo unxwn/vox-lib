@@ -1,4 +1,5 @@
 import type { Cover } from '../api/catalogue'
+import { useReveal } from '../loading/useReveal'
 
 type CoverArtProps = {
   cover: Cover | null | undefined
@@ -38,6 +39,7 @@ type CoverArtProps = {
  */
 export function CoverArt({ cover, width = 128, className }: CoverArtProps) {
   const sources = cover?.sources ?? []
+  const { ref, reveal, onLoad } = useReveal()
 
   if (sources.length === 0) {
     return <Placeholder />
@@ -56,6 +58,9 @@ export function CoverArt({ cover, width = 128, className }: CoverArtProps) {
       width={width}
       alt=""
       loading="lazy"
+      ref={ref}
+      data-reveal={reveal}
+      onLoad={onLoad}
       onError={(event) => {
         // Replaced rather than hidden: hiding it would collapse the box and
         // shift everything below, which is the shift the width above exists to
