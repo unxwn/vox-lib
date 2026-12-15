@@ -165,10 +165,11 @@ pnpm test:a11y:built  # browser suite against the built site, in about 6 minutes
   only the emitted document is wrong. `useMatches()` renamed the same field for the same reason.
 
 - **The browser suite shares one client address, and the API rate-limits it.**
-  `AccountDefaults.RequestsPerClientWindow` is 100 per 15 minutes, so running
-  `pnpm --filter frontend test:a11y` several times in quick succession makes the account specs
-  fail with what looks like a broken flow and is actually a 429. The limiter is in memory:
-  restarting the API resets it.
+  `AccountDefaults.RequestsPerClientWindow` is 100 per 15 minutes in production, and
+  `appsettings.Development.json` raises `RateLimit:RequestsPerClientWindow` to 100000 so the suite
+  never meets it. An API started without the Development settings is back at 100, and the account
+  specs then fail with what looks like a broken flow and is actually a 429. The limiter is in
+  memory: restarting the API resets it.
 
 - **An antiforgery token is bound to the identity it was issued to, so a cached one goes stale on
   sign-in and on sign-out.** The `XSRF-TOKEN` cookie from an anonymous visit looks valid and is
