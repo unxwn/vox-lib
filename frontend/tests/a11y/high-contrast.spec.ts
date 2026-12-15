@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
 import { BOOK, PAGES_IN_SCOPE, showWholePage, awaitSessionMenu } from './pages'
-import { signIn } from './session-fixture'
+import { pressSignOut, signIn } from './session-fixture'
 import { collapseButton, waitForHydration } from './support'
 
 /**
@@ -270,3 +270,69 @@ test.describe('the expanded player under increased contrast and forced colours',
     })
   }
 })
+
+/**
+ * 021 FR-043: the screens' own signs of state still read when the author's colours are
+ * replaced (forced colours) or sharpened (increased contrast): the chosen feedback chip,
+ * and the session message's edge.
+ */
+for (const mode of MODES) {
+  test.describe(`021's new state signs under ${mode.name}`, () => {
+    test('the chosen feedback chip is told from the others by more than its words', async ({
+      page,
+    }) => {
+      await page.emulateMedia(mode.media)
+      await page.goto('/feedback')
+      await waitForHydration(page)
+
+      const look = (name: string) =>
+        page.locator('.feedback__option', { hasText: name }).evaluate((element) => {
+          const style = getComputedStyle(element)
+
+          return {
+            fill: style.backgroundColor,
+            edge: style.borderTopColor,
+            check:
+              element.querySelector('.feedback__check') !== null &&
+              getComputedStyle(element.querySelector('.feedback__check')!).display !== 'none',
+          }
+        })
+
+      const chosen = await look('Ідея')
+      const other = await look('Побажання')
+
+      // A check mark is drawn for the chosen one only: shape, not colour.
+      expect(chosen.check).toBe(true)
+      expect(other.check).toBe(false)
+      // And its fill or edge differs from an unchosen one's.
+      expect(`${chosen.fill}|${chosen.edge}`).not.toBe(`${other.fill}|${other.edge}`)
+    })
+
+    test('the session message has an edge of its own', async ({ browser }) => {
+      const context = await browser.newContext({ storageState: undefined })
+      const page = await context.newPage()
+
+      await signIn(page)
+      await page.emulateMedia(mode.media)
+      await page.goto('/books')
+      await waitForHydration(page)
+      await awaitSessionMenu(page)
+      await pressSignOut(page)
+
+      const message = page.locator('.toast--session')
+
+      await expect(message).toBeVisible()
+
+      const edge = await message.evaluate((element) => {
+        const style = getComputedStyle(element)
+
+        return { width: parseFloat(style.borderTopWidth), colour: style.borderTopColor }
+      })
+
+      expect(edge.width).toBeGreaterThan(0)
+      expect(edge.colour).not.toBe('rgba(0, 0, 0, 0)')
+
+      await context.close()
+    })
+  })
+}

@@ -478,13 +478,13 @@ updated `addresses`, `library`, `search`, `catalogue` specs.
 
 ## Phase 11: Polish and cross-cutting
 
-- [ ] T057 [P] `frontend/tests/a11y/pages.ts`: add every new screen state to `PAGES_IN_SCOPE`
+- [x] T057 [P] `frontend/tests/a11y/pages.ts`: add every new screen state to `PAGES_IN_SCOPE`
   (`/library/history`, `/library/notes`, the check-mail outcome, each confirmation outcome that can
   be reached without mail, the 404) so `contrast.spec.ts`, `high-contrast.spec.ts`, `target-size.spec.ts` and
   `typography.spec.ts` cover them; in `frontend/tests/a11y/page-column.spec.ts` add a describe that
   opens each of the account, feedback, library view and 404 entries at 320 by 640 and asserts
   `document.documentElement.scrollWidth <= clientWidth` (FR-041, SC-006); run those specs
-- [ ] T058 [P] Forced colours and more contrast (FR-043): in `high-contrast.spec.ts` add the checked
+- [x] T058 [P] Forced colours and more contrast (FR-043): in `high-contrast.spec.ts` add the checked
   chip, the current panel row, the met rule and the session toast (`.toast--session`, its edge
   `CanvasText` as `toast.css` draws every toast) under `forced-colors: active` (each drawn with a
   system colour edge or fill) and `prefers-contrast: more`

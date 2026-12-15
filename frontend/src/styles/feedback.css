@@ -57,9 +57,10 @@
 
 .feedback__radio {
   position: absolute;
-  inset: 0;
-  inline-size: 100%;
-  block-size: 100%;
+  /* Over the pill's border as well, so the target is the whole 44px. */
+  inset: -1px;
+  inline-size: calc(100% + 2px);
+  block-size: calc(100% + 2px);
   margin: 0;
   opacity: 0;
   cursor: pointer;
