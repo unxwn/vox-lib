@@ -155,7 +155,8 @@ Web application. Backend under `backend/src/` and `backend/tests/`, frontend und
 
 ## Phase 6: Polish and Cross-Cutting Concerns
 
-- [ ] T063 [P] Update `README.md` with the database prerequisite, the dev container rebuild step, and the fact that the frontend build now needs the API running
+- [x] T063 [P] Update `README.md` with the database prerequisite, the dev container rebuild step, and the fact that the frontend build now needs the API running
+  - Done 2026-12-21: the database prerequisite, the API-must-be-running note for `pnpm build` and the general container rebuild step are in `README.md`.
 - [x] T064 [P] Add a generated types drift check to `.github/workflows/ci.yml` that regenerates `frontend/src/api/schema.d.ts` and fails when it differs from the committed file
   - Done 2026-12-21: a CI step after the API starts runs `gen:api-types` and `git diff --exit-code` on the file. There was no content drift on main, but `gen:api-types` wrote the generator's raw style while the committed file is prettier's, so the script now formats its output too (prettier ignores the file otherwise).
 - [x] T065 [P] Add a build output assertion in `frontend/tests/prerender/prerender.spec.ts` that a book page in `frontend/build/client/` contains the book's title and description as text, and that a search result page was not prerendered

@@ -28,10 +28,18 @@ The Vite dev server proxies `/api`, `/health` and `/openapi` to the API on port
 5080, so the browser only ever talks to one origin and there are no CORS
 preflights in development.
 
+PostgreSQL has to be up first: the dev container starts it as the `db` service, and
+the API applies pending migrations and seeds the catalogue on every development
+start. `pnpm build` prerenders the catalogue, book and author pages by reading the
+running API, so start the API (`pnpm api`) in another terminal before building.
+Outside the container, `VOXLIB_DB_CONNECTION` names the database.
+
 Accounts need somewhere for mail to go, because an address has to be confirmed
 before anyone can sign in. Mailpit runs in the dev container for that; nothing in
-development reaches a real address. Rebuild the container once after pulling the
-accounts feature, or registering will fail at the moment it sends a message.
+development reaches a real address. Object storage (SeaweedFS, for covers and audio) runs
+there too. Rebuild the container (Dev Containers: Rebuild Container) after
+pulling a change to `.devcontainer/`, or registering will fail at the moment it sends
+a message and covers will not load.
 
 The account screens are **not** prerendered, unlike the catalogue: they are
 personal to one person and there is no fixed document to emit. The build writes
@@ -108,7 +116,7 @@ full convention.
 | ----------------------------------- | ------------------------------------------- |
 | `pnpm dev`                          | API (hot reload) + Vite dev server together |
 | `pnpm api` / `pnpm web`             | one half only                               |
-| `pnpm build`                        | `dotnet build` + `vite build`               |
+| `pnpm build`                        | `dotnet build` + `vite build` (API running) |
 | `pnpm lint`                         | oxlint over the frontend                    |
 | `pnpm format` / `pnpm format:check` | Prettier                                    |
 | `pnpm lint:cs`                      | `dotnet format --verify-no-changes`         |
