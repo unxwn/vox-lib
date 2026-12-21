@@ -30,12 +30,12 @@ quickstart.md's table after merge. Do not try to install WebKit.
 
 ## Phase 1: Setup
 
-- [ ] T001 [P] Add three tokens to the player block of `frontend/src/styles/tokens.css`, each with a
+- [X] T001 [P] Add three tokens to the player block of `frontend/src/styles/tokens.css`, each with a
   one-line comment: `--player-compact: 3.75rem` (the head at both resting places), `--player-compact-cover:
   2rem` (the compact row's cover, 32 by 48), and `--player-sheet-peek: calc(var(--space-2) + 1px +
   var(--target-min) + 2 * var(--space-1) + 2px + var(--space-2) + 2.5 * (var(--target-min) +
   var(--space-1)))` (the panel's head on a phone and two and a half rows, 191 px). No colour.
-- [ ] T002 [P] Create `frontend/src/player/sheetPosition.ts` with no imports, exporting `type Detent =
+- [X] T002 [P] Create `frontend/src/player/sheetPosition.ts` with no imports, exporting `type Detent =
   'player' | 'list'`, `SHEET_QUERY = '(max-width: 59.99em) and (min-height: 30.01em)'`,
   `detentAt(scrollTop, sheetTop, listTop): Detent` (`'list'` when `scrollTop >= (sheetTop + listTop) /
   2`, else `'player'`) and `isFold(scrollTop, sheetTop, placed): boolean` (`placed && sheetTop > 0 &&
@@ -46,7 +46,7 @@ quickstart.md's table after merge. Do not try to install WebKit.
 
 ## Phase 2: Foundational (blocks every story)
 
-- [ ] T003 Create `frontend/src/player/usePlayerSheet.ts` per data-model.md section 2, importing
+- [X] T003 Create `frontend/src/player/usePlayerSheet.ts` per data-model.md section 2, importing
   `Detent`, `SHEET_QUERY`, `detentAt` and `isFold` from `./sheetPosition` and `motionAllowed` from
   `../motion/motion`. Signature `usePlayerSheet({ scroller, active, onCollapse, onChange })` returning
   `{ inBand, detent, moveTo }`. Behaviour: `inBand` by `useSyncExternalStore` on
@@ -63,7 +63,7 @@ quickstart.md's table after merge. Do not try to install WebKit.
   and passive `pointerdown`, `wheel` and `keydown` listeners on the scroller clear it; a `resize`
   listener on `window` that recomputes the resting place. Everything is removed on cleanup. Detent is
   `'player'` whenever `inBand` is false.
-- [ ] T004 First, with the stack running, capture "before" screenshots at 1024 × 768 and 1440 × 900 of
+- [X] T004 First, with the stack running, capture "before" screenshots at 1024 × 768 and 1440 × 900 of
   the bar, the expanded view and the speed sheet (scratchpad, not committed) for T021. Then restructure
   the expanded view in `frontend/src/player/Player.tsx` to data-model.md section 3, without changing
   behaviour yet: inside `.player__scroller`, first `<div className="player__dismiss"
@@ -79,7 +79,7 @@ quickstart.md's table after merge. Do not try to install WebKit.
   onCollapse: collapse })` (T016 adds `onChange`), keeping the call above the `book === null` early
   return. Set `data-detent={sheet.inBand ? sheet.detent : undefined}` on `.player__view`. Delete
   `frontend/src/player/useSwipeToCollapse.ts`.
-- [ ] T005 In `frontend/src/styles/player.css`, outside any media query, add the rules contracts/ui.md
+- [X] T005 In `frontend/src/styles/player.css`, outside any media query, add the rules contracts/ui.md
   section 2 lists under "Outside the band" (`.player__sheet, .player__head { display: contents }`;
   `.player__dismiss, .player__snap, .player__compact, .player__list-toggle { display: none }`), and delete
   the `touch-action: pan-down pinch-zoom` rule with its four `:not([data-scrolled])` selectors and its
@@ -94,7 +94,7 @@ quickstart.md's table after merge. Do not try to install WebKit.
 **Goal**: the sheet follows the finger and folds from where it is let go. **Independent test**: the
 rewritten `player-swipe.spec.ts`.
 
-- [ ] T006 [US1] Rewrite `frontend/tests/a11y/player-swipe.spec.ts` (keep its sign-in `beforeAll`, its
+- [X] T006 [US1] Rewrite `frontend/tests/a11y/player-swipe.spec.ts` (keep its sign-in `beforeAll`, its
   `drag`, `moveTo` and `lift` CDP helpers, `test.use` with `reducedMotion: 'no-preference'`, 390 × 844,
   `hasTouch`, `isMobile`, serial mode). Read positions from `.player__sheet`'s `getBoundingClientRect().top`
   (0 at «Плеєр»). Add a helper `sampleAfterRelease(page, ms)` that, inside one `page.evaluate`, records the
@@ -111,7 +111,8 @@ rewritten `player-swipe.spec.ts`.
   (press «Швидкість»), a drag inside the dialog leaves the sheet at 0; (h) two fingers moving down 300 px
   do not fold (keep today's test); (i) with `page.emulateMedia({ reducedMotion: 'reduce' })` a slow 300
   px pull still follows the finger and folds (clarification 6). Run it: (a) to (i) fail now.
-- [ ] T007 [US1] Implement the sheet in `frontend/src/styles/player.css` inside `@media (max-width:
+  Note: a slow pull that folds is 500 px, not 300: the spec has a slow pull fold only past half the screen (390 by 844 is 422), and the snap goes to the nearer place. A "slow" release in a CDP drag is a finger that stops for 200 ms before it lifts (`hold`), because a drag that lifts at speed is a flick. The 150 px drag uses 30 steps of 5 px (the touch slop swallows the whole move that crosses it, so coarse steps lose more than 16 px), and every test waits for 019's rise to end before it measures. The slider test starts on the thumb: a press on the bare track moves a slider as any slider does. Focus after the fold is on the control that opened the view (here the book page's start button), as «Згорнути» leaves it, not on the bar's toggle.
+- [X] T007 [US1] Implement the sheet in `frontend/src/styles/player.css` inside `@media (max-width:
   59.99em) and (min-height: 30.01em)`, exactly as contracts/ui.md section 2 gives them: `.player__view`
   transparent; `.player__scroller` `scroll-snap-type: y mandatory`; `.player__dismiss` (shown only inside
   `@media (pointer: coarse)`, `height: 100%`, `scroll-snap-align: start`); `.player__sheet`;
@@ -128,7 +129,8 @@ rewritten `player-swipe.spec.ts`.
   inside the band rather than editing the shared rules the short viewport uses). Run T006: (a) to (i)
   pass. If the panel's rows test in T010 later shows the cover not giving way, apply research R5's
   fallback.
-- [ ] T008 [US1] Confirm the fold goes through «Згорнути»'s path in `frontend/src/player/Player.tsx`:
+  Note: research R5's fallback applied at once, not later: Chromium does not size the grid's tracks against `max-height` (the panel stayed at 771 px instead of 653 at 390 by 844). `.player__layout` has `height: calc(200dvh - ...)`, the cover's track is `minmax(var(--player-art-floor), 1fr)` and `.player__art` has `max-height: var(--player-art-max)`. On a very tall screen the panel's top stays at the peek and the cover is centred in a taller row. `.player__head` also needs `grid-column: 1`, or the hand-placed snap mark pushes it into an implicit second column.
+- [X] T008 [US1] Confirm the fold goes through «Згорнути»'s path in `frontend/src/player/Player.tsx`:
   after a swipe fold, focus is on the bar's «Розгорнути програвач» (as `collapse()` sets
   `focusToggle`), the page behind is not inert, and 019's exit ran (the view had `data-leaving`). Add
   these three assertions to T006's test (c). Nothing in the hook writes a style on `.player__view`

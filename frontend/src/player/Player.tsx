@@ -33,7 +33,7 @@ import { useKeepClearOfToast } from '../components/useKeepClearOfToast'
 import { RevealImg } from '../loading/RevealImg'
 import { clockTime } from './timeInWords'
 import { usePlayer, useProgress, useWayBack } from './usePlayer'
-import { useSwipeToCollapse } from './useSwipeToCollapse'
+import { usePlayerSheet } from './usePlayerSheet'
 import { VolumeControl } from './VolumeControl'
 import { WayBackControl } from './WayBackControl'
 
@@ -83,6 +83,7 @@ export function Player() {
   const viewPlay = useRef<HTMLButtonElement>(null)
   const view = useRef<HTMLDivElement>(null)
   const scroller = useRef<HTMLDivElement>(null)
+  const listToggle = useRef<HTMLButtonElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
   // The control that asked for the view, to get focus back when it closes, and
   // whether focus is still owed to the heading (014 R6). `focusToggle` is set
@@ -127,8 +128,12 @@ export function Player() {
     setExpanded(false)
   }
 
-  // The swipe down on a phone folds the view as «Згорнути» does.
-  useSwipeToCollapse(view, scroller, book !== null && expanded, collapse)
+  // The phone's sheet (022): where the scroller rests, and the fold, which is «Згорнути»'s.
+  const sheet = usePlayerSheet({
+    scroller,
+    active: book !== null && expanded,
+    onCollapse: collapse,
+  })
 
   // The × and Escape: the message goes, and focus, which was on it, goes to the
   // page's heading as it did when the book closed.
@@ -518,156 +523,185 @@ export function Player() {
         hidden={!presence.present}
         inert={presence.leaving}
         data-leaving={presence.leaving ? 'true' : undefined}
+        data-detent={sheet.inBand ? sheet.detent : undefined}
       >
         {presence.present && (
           <>
-            {/*
-              The cover, blurred, as the view's ground: decoration (Constitution
-              I, 018 FR-012), so hidden from assistive technology and from
-              selection. Nothing with text sits on it except the stage, whose
-              scrim the pixel spec measures, and every other block of text is
-              on an opaque surface, or axe could not compute its contrast
-              (CLAUDE.md).
-            */}
-            {smallest !== undefined && (
-              <div className="player__backdrop-frame" aria-hidden="true">
-                <RevealImg
-                  key={smallest.url}
-                  className="player__backdrop"
-                  src={smallest.url}
-                  alt=""
-                  aria-hidden="true"
-                />
-              </div>
-            )}
-
             <div ref={scroller} className="player__scroller">
-              <div className="player__layout">
-                {/* A hint for the swipe down (T057), for the eye only. */}
-                <span className="player__grabber" aria-hidden="true" />
-                <button
-                  type="button"
-                  className="player__collapse"
-                  aria-label="Згорнути програвач"
-                  onClick={collapse}
-                >
-                  <CollapseIcon size={22} className="player__icon" />
-                  <span>Згорнути</span>
-                </button>
+              {/* The fold: empty, a screen tall, for a finger only (022). */}
+              <div className="player__dismiss" aria-hidden="true" />
 
-                <div className="player__cluster">
-                  {sources.length === 0 ? (
-                    <span className="player__art player__art--placeholder" aria-hidden="true" />
-                  ) : (
+              <div className="player__sheet">
+                {/*
+                  The cover, blurred, as the view's ground: decoration (Constitution
+                  I, 018 FR-012), so hidden from assistive technology and from
+                  selection. Nothing with text sits on it except the stage, whose
+                  scrim the pixel spec measures, and every other block of text is
+                  on an opaque surface, or axe could not compute its contrast
+                  (CLAUDE.md).
+                */}
+                {smallest !== undefined && (
+                  <div className="player__backdrop-frame" aria-hidden="true">
                     <RevealImg
-                      key={sources.reduce((a, b) => (a.width >= b.width ? a : b)).url}
-                      className="player__art"
-                      fallback={
-                        <span className="player__art player__art--placeholder" aria-hidden="true" />
-                      }
-                      src={sources.reduce((a, b) => (a.width >= b.width ? a : b)).url}
-                      srcSet={srcSet}
-                      sizes="(min-width: 60em) min(16.83vw - 1.39rem, 10.71vw + 4.11rem), 11rem"
+                      key={smallest.url}
+                      className="player__backdrop"
+                      src={smallest.url}
                       alt=""
+                      aria-hidden="true"
                     />
-                  )}
+                  </div>
+                )}
 
-                  <div className="player__controls">
-                    <div className="player__stage">
-                      {/* Focusable by script only: it takes focus whenever the view opens. */}
-                      <h2
-                        ref={heading}
-                        className="player__heading"
-                        tabIndex={-1}
-                        lang={book.language}
-                      >
-                        {chapterTitle}
-                      </h2>
-                      {/*
+                <div className="player__layout">
+                  <div className="player__head">
+                    {/* A hint for the swipe down (T057), for the eye only. */}
+                    <span className="player__grabber" aria-hidden="true" />
+                    <button
+                      type="button"
+                      className="player__collapse"
+                      aria-label="Згорнути програвач"
+                      onClick={collapse}
+                    >
+                      <CollapseIcon size={22} className="player__icon" />
+                      <span>Згорнути</span>
+                    </button>
+
+                    <div className="player__compact" />
+
+                    <button
+                      ref={listToggle}
+                      type="button"
+                      className="player__list-toggle"
+                      aria-label="Список на весь екран"
+                      aria-pressed={sheet.detent === 'list'}
+                    >
+                      {sheet.detent === 'list' ? (
+                        <CollapseIcon size={22} className="player__icon" />
+                      ) : (
+                        <ExpandIcon size={22} className="player__icon" />
+                      )}
+                    </button>
+                  </div>
+
+                  {/* The place of «Плеєр»: the head, the cover and the controls rows (022 R3). */}
+                  <span className="player__snap" aria-hidden="true" />
+
+                  <div className="player__cluster">
+                    {sources.length === 0 ? (
+                      <span className="player__art player__art--placeholder" aria-hidden="true" />
+                    ) : (
+                      <RevealImg
+                        key={sources.reduce((a, b) => (a.width >= b.width ? a : b)).url}
+                        className="player__art"
+                        fallback={
+                          <span
+                            className="player__art player__art--placeholder"
+                            aria-hidden="true"
+                          />
+                        }
+                        src={sources.reduce((a, b) => (a.width >= b.width ? a : b)).url}
+                        srcSet={srcSet}
+                        sizes="(min-width: 60em) min(16.83vw - 1.39rem, 10.71vw + 4.11rem), 11rem"
+                        alt=""
+                      />
+                    )}
+
+                    <div className="player__controls">
+                      <div className="player__stage">
+                        {/* Focusable by script only: it takes focus whenever the view opens. */}
+                        <h2
+                          ref={heading}
+                          className="player__heading"
+                          tabIndex={-1}
+                          lang={book.language}
+                        >
+                          {chapterTitle}
+                        </h2>
+                        {/*
                       Said where the person has just been taken to, and not live: the region
                       outside already said it. The bar is hidden while the view is open, so
                       «Увійти» is drawn here too and never twice (018 R12).
                     */}
-                      {state.problem !== null && (
-                        <p className="player__status player__status--view">
-                          {problemText(state.problem, chapterTitle)}
-                        </p>
-                      )}
-                      {state.problem === 'signedOut' && (
-                        <Link
-                          className="player__sign-in"
-                          to={`/sign-in?returnTo=${encodeURIComponent(pathname + search)}`}
-                        >
-                          Увійти
-                        </Link>
-                      )}
-                      <p className="player__byline">
-                        <span lang={book.language}>{book.title}</span>
-                        {authors !== '' && (
-                          <>
-                            {' · '}
-                            <span lang={book.language}>{authors}</span>
-                          </>
+                        {state.problem !== null && (
+                          <p className="player__status player__status--view">
+                            {problemText(state.problem, chapterTitle)}
+                          </p>
                         )}
-                      </p>
+                        {state.problem === 'signedOut' && (
+                          <Link
+                            className="player__sign-in"
+                            to={`/sign-in?returnTo=${encodeURIComponent(pathname + search)}`}
+                          >
+                            Увійти
+                          </Link>
+                        )}
+                        <p className="player__byline">
+                          <span lang={book.language}>{book.title}</span>
+                          {authors !== '' && (
+                            <>
+                              {' · '}
+                              <span lang={book.language}>{authors}</span>
+                            </>
+                          )}
+                        </p>
 
-                      <ViewPosition book={book} chapterPosition={state.chapterPosition} />
+                        <ViewPosition book={book} chapterPosition={state.chapterPosition} />
 
-                      <div className="player__transport player__transport--large">
-                        <ChapterButton
-                          name={previousName}
-                          disabled={single}
-                          onActivate={previous}
-                          icon={<PreviousChapterIcon size={26} className="player__icon" />}
-                        />
-                        <SkipButton
-                          direction="back"
-                          seconds={skipIntervals.back}
-                          onSkip={skipBack}
-                          size={30}
-                          strokeWidth={1.8}
-                        />
-                        <button
-                          ref={viewPlay}
-                          type="button"
-                          className="player__button player__button--play"
-                          aria-label={playName}
-                          onClick={toggle}
-                        >
-                          {playIcon(32)}
-                        </button>
-                        <WayBackControl fallback={viewPlay} />
-                        <SkipButton
-                          direction="forward"
-                          seconds={skipIntervals.forward}
-                          onSkip={skipForward}
-                          size={30}
-                          strokeWidth={1.8}
-                        />
-                        <ChapterButton
-                          name={nextName}
-                          disabled={after === undefined}
-                          onActivate={next}
-                          icon={<NextChapterIcon size={26} className="player__icon" />}
-                        />
-                      </div>
+                        <div className="player__transport player__transport--large">
+                          <ChapterButton
+                            name={previousName}
+                            disabled={single}
+                            onActivate={previous}
+                            icon={<PreviousChapterIcon size={26} className="player__icon" />}
+                          />
+                          <SkipButton
+                            direction="back"
+                            seconds={skipIntervals.back}
+                            onSkip={skipBack}
+                            size={30}
+                            strokeWidth={1.8}
+                          />
+                          <button
+                            ref={viewPlay}
+                            type="button"
+                            className="player__button player__button--play"
+                            aria-label={playName}
+                            onClick={toggle}
+                          >
+                            {playIcon(32)}
+                          </button>
+                          <WayBackControl fallback={viewPlay} />
+                          <SkipButton
+                            direction="forward"
+                            seconds={skipIntervals.forward}
+                            onSkip={skipForward}
+                            size={30}
+                            strokeWidth={1.8}
+                          />
+                          <ChapterButton
+                            name={nextName}
+                            disabled={after === undefined}
+                            onActivate={next}
+                            icon={<NextChapterIcon size={26} className="player__icon" />}
+                          />
+                        </div>
 
-                      {/*
+                        {/*
                       The volume and a second «Згорнути» in one row (018 round 2, T054): where
                       there is no volume control the pill stands alone, centred. Outlined and
                       never in the dock, which keeps «Закрити» to itself.
                     */}
-                      <div className="player__near">
-                        <VolumeControl variant="view" />
-                        <button type="button" className="player__chevron" onClick={collapse}>
-                          <CollapseIcon size={20} className="player__icon" />
-                          <span>Згорнути</span>
-                          <span className="visually-hidden-inline"> програвач</span>
-                        </button>
+                        <div className="player__near">
+                          <VolumeControl variant="view" />
+                          <button type="button" className="player__chevron" onClick={collapse}>
+                            <CollapseIcon size={20} className="player__icon" />
+                            <span>Згорнути</span>
+                            <span className="visually-hidden-inline"> програвач</span>
+                          </button>
+                        </div>
                       </div>
-                    </div>
 
-                    {/*
+                      {/*
                     The dock (011 research R6): equal items, each an icon above
                     the word that says its state, in one row where its column
                     has room for six whole words and in rows of three where it
@@ -677,26 +711,27 @@ export function Player() {
                     signed-in listener only (FR-021), between the timer and
                     Save.
                   */}
-                    <div className="player-dock" role="group" aria-label="Дії програвача">
-                      <SpeedControl variant="dock" />
-                      <SleepTimerControl />
-                      <NoteDockItem book={book} fallback={heading} />
-                      <SaveToggle slug={book.slug} variant="dock" />
-                      <SkipStepControl />
-                      <DockItem
-                        icon={<CloseIcon size={22} className="dock-item__icon" />}
-                        word={<span className="dock-item__word">Закрити</span>}
-                        name="Закрити книжку"
-                        onClick={closeBook}
-                      />
+                      <div className="player-dock" role="group" aria-label="Дії програвача">
+                        <SpeedControl variant="dock" />
+                        <SleepTimerControl />
+                        <NoteDockItem book={book} fallback={heading} />
+                        <SaveToggle slug={book.slug} variant="dock" />
+                        <SkipStepControl />
+                        <DockItem
+                          icon={<CloseIcon size={22} className="dock-item__icon" />}
+                          word={<span className="dock-item__word">Закрити</span>}
+                          name="Закрити книжку"
+                          onClick={closeBook}
+                        />
+                      </div>
                     </div>
-                  </div>
 
-                  <ChaptersAndNotes
-                    book={book}
-                    current={state.chapterPosition}
-                    onStart={(position) => player.start(book, position, { cause: 'chapter' })}
-                  />
+                    <ChaptersAndNotes
+                      book={book}
+                      current={state.chapterPosition}
+                      onStart={(position) => player.start(book, position, { cause: 'chapter' })}
+                    />
+                  </div>
                 </div>
               </div>
             </div>

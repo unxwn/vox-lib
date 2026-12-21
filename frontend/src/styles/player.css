@@ -531,6 +531,24 @@
   z-index: 1;
 }
 
+/*
+ * The sheet's boxes (022). Below 60em and from 30em tall they are the phone player
+ * (the band, below); everywhere else they are not boxes at all and the view is what
+ * it was: the sheet and the head are `display: contents`, and the dismiss area, the
+ * snap mark, the compact row and the list button are not drawn.
+ */
+.player__sheet,
+.player__head {
+  display: contents;
+}
+
+.player__dismiss,
+.player__snap,
+.player__compact,
+.player__list-toggle {
+  display: none;
+}
+
 /* The backdrop's own clip: its overhang past the view is clipped here, so it is
    no scrollable overflow of the view, which then reports truthfully that it
    does not scroll. */
@@ -664,18 +682,6 @@
   .player__grabber {
     display: none;
   }
-}
-
-/* The swipe's own ground: a finger moving down on these is the view's, so the browser must
-   not take it for a scroll, but the pinch stays the browser's, and so does a finger moving up
-   (018 review T066). Only while the view is at its top: once it is scrolled (`data-scrolled`,
-   kept by `useSwipeToCollapse`) these are ordinary and can scroll it back. Nothing else gets
-   this, so the lists and the sliders scroll and move as ever. */
-.player__view:not([data-scrolled]) .player__collapse,
-.player__view:not([data-scrolled]) .player__art,
-.player__view:not([data-scrolled]) .player__heading,
-.player__view:not([data-scrolled]) .player__byline {
-  touch-action: pan-down pinch-zoom;
 }
 
 /* The only control with nothing on the cover or the stage behind it: opaque,
@@ -987,6 +993,157 @@
   .player__ghost {
     color: ButtonText;
     border-color: ButtonText;
+  }
+}
+
+/*
+ * The phone player as a sheet (022): below 60em and from 30em tall, the one-column
+ * view, whose own scroller is the sheet. It snaps between three places: the end of
+ * the dismiss area (a finger only: reaching it folds the player), «Плеєр» (the
+ * `.player__snap` mark, which spans the head, the cover and the controls) and
+ * «Список» (the panel, one screen tall under the 60 px head, so it ends the scroll).
+ * No snap area is taller than the screen, which iOS scrolls roughly (022 R3). The
+ * phone follows the finger, carries the fling and settles; `usePlayerSheet` only
+ * reads where it rests and sets `data-detent`. Every rule that changes the view for
+ * this lives in this block, so from 60em and below 30em tall nothing is different.
+ */
+@media (max-width: 59.99em) and (min-height: 30.01em) {
+  /* The sheet carries the ground, so the page shows above it while it is pulled down. */
+  .player__view {
+    background-color: transparent;
+  }
+
+  .player__scroller {
+    scroll-snap-type: y mandatory;
+  }
+
+  .player__sheet {
+    position: relative;
+    display: block;
+    background-color: var(--ground);
+  }
+
+  /* The cover's backdrop covers the screen whenever the sheet's top is at or above the
+     screen's top, and travels down with the sheet when it is pulled down. It takes no
+     room in the flow. */
+  .player__backdrop-frame {
+    position: sticky;
+    top: 0;
+    height: 100dvh;
+    margin-bottom: -100dvh;
+  }
+
+  /*
+   * The head, the cover, the controls and the panel. The layout is as tall as puts the
+   * panel's top at `--player-sheet-peek` above the screen's bottom (the tabs and two
+   * and a half rows) and the cover's row takes what that leaves, up to the cover's
+   * greatest height; at the cover's floor `min-height` wins and the panel sits lower
+   * (022 R5, in its fallback form: a `max-height` is not asked of the grid's tracks).
+   */
+  .player__layout {
+    grid-template-rows:
+      var(--player-compact) minmax(var(--player-art-floor), 1fr) max-content
+      calc(100dvh - var(--player-compact));
+    height: calc(200dvh - var(--player-sheet-peek) - var(--player-compact));
+    min-height: min-content;
+    padding: 0 var(--space-4);
+  }
+
+  /* The head stays at the top of the screen while the sheet scrolls: «Згорнути» and the
+     list button at «Плеєр», the compact row at «Список». */
+  .player__head {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    display: grid;
+    grid-row: 1;
+    grid-column: 1;
+    grid-template-columns: var(--space-4) minmax(0, 1fr) var(--target-min) var(--space-4);
+    align-items: center;
+    margin-inline: calc(-1 * var(--space-4));
+  }
+
+  .player__head > .player__collapse {
+    grid-area: 1 / 2;
+    justify-self: start;
+  }
+
+  .player__list-toggle {
+    position: relative;
+    grid-area: 1 / 3;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--target-min);
+    height: var(--target-min);
+    padding: 0;
+    color: var(--heading);
+    background-color: var(--surface-sunk);
+    border: 1px solid var(--border-control);
+    border-radius: 50%;
+    cursor: pointer;
+  }
+
+  .player__list-toggle:hover {
+    background-color: var(--surface);
+  }
+
+  /* The place of «Плеєр»: the head, the cover and the controls rows. Never touched. */
+  .player__snap {
+    display: block;
+    grid-row: 1 / 4;
+    grid-column: 1;
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
+    pointer-events: none;
+  }
+
+  /* Placed by hand, because the snap mark is. */
+  .player__art {
+    grid-row: 2;
+    grid-column: 1;
+    align-self: center;
+    max-height: var(--player-art-max);
+  }
+
+  .player__controls {
+    grid-row: 3;
+    grid-column: 1;
+  }
+
+  .player__chapters {
+    grid-row: 4;
+    grid-column: 1;
+    height: calc(100dvh - var(--player-compact));
+    padding-top: var(--space-2);
+    scroll-snap-align: start;
+    scroll-margin-top: var(--player-compact);
+  }
+
+  .player__chapters .player-tabs {
+    margin-bottom: var(--space-2);
+  }
+
+  /* A vertical drag on the position slider moves neither the slider nor the sheet. The
+     browser keeps the horizontal pan and the pinch; `pan-down` would do it too, and is
+     not in Safari (022 R2). */
+  .player__slider {
+    touch-action: pan-x pinch-zoom;
+  }
+
+  @media (pointer: coarse) {
+    .player__dismiss {
+      display: block;
+      height: 100%;
+      scroll-snap-align: start;
+    }
+  }
+
+  @media (forced-colors: active) {
+    .player__list-toggle {
+      color: ButtonText;
+      border-color: ButtonText;
+    }
   }
 }
 

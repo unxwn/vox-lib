@@ -315,6 +315,18 @@
       var(--space-4) + 1px
   );
 
+  /* 022, the phone player as a sheet. The head at both resting places: «Згорнути»
+     and the list button on «Плеєр», the compact row on «Список». */
+  --player-compact: 3.75rem;
+  /* The compact row's cover, 32 by 48. */
+  --player-compact-cover: 2rem;
+  /* The panel's head on a phone and two and a half rows, which is how much of
+     the list «Плеєр» shows when the cover can give way (191 px). */
+  --player-sheet-peek: calc(
+    var(--space-2) + 1px + var(--target-min) + 2 * var(--space-1) + 2px + var(--space-2) + 2.5 *
+      (var(--target-min) + var(--space-1))
+  );
+
   /* The reset badge over a dock item's upper right corner (018 R9, round 2):
      24px, the least WCAG 2.5.8 asks of a target, the one exception to the
      site's 44px. */
