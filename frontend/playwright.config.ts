@@ -1,4 +1,13 @@
+import { existsSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { defineConfig, devices } from '@playwright/test'
+
+// The same file vite.config.ts reads: a parallel worktree's web port, and the
+// database its fixtures write to. Variables already in the environment win.
+const worktreeEnv = fileURLToPath(new URL('../.env.worktree', import.meta.url))
+if (existsSync(worktreeEnv)) process.loadEnvFile(worktreeEnv)
+
+const devOrigin = `http://localhost:${process.env.VOXLIB_WEB_PORT ?? 5173}`
 
 // Focus movement, live region announcements and keyboard traversal only behave
 // correctly in a real browser, so the accessibility outcomes in SC-002, SC-003
@@ -14,7 +23,7 @@ export default defineConfig({
   reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : [['list']],
 
   use: {
-    baseURL: process.env.VOXLIB_WEB_ORIGIN ?? 'http://localhost:5173',
+    baseURL: process.env.VOXLIB_WEB_ORIGIN ?? devOrigin,
     trace: 'on-first-retry',
     // The suite checks the site with motion off, so no check measures a
     // half-faded element (axe's contrast results would mean nothing) and no spec
@@ -33,7 +42,7 @@ export default defineConfig({
     ? undefined
     : {
         command: 'pnpm dev',
-        url: 'http://localhost:5173',
+        url: devOrigin,
         reuseExistingServer: !process.env.CI,
         timeout: 120_000,
       },

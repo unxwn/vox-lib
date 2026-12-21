@@ -37,6 +37,7 @@ pnpm --filter frontend test:unit                      # node --test, pure module
 pnpm test:a11y:built                                  # whole browser suite on the built site, ~6 min
 pnpm --filter frontend exec playwright test <files>   # a subset against pnpm dev
 pnpm --filter frontend gen:api-types                  # src/api/schema.d.ts from the running API
+scripts/worktree.sh <branch> <slot 1-9>               # a worktree that runs beside this one
 ```
 
 `pnpm --filter frontend test:a11y -- <files>` runs the whole suite, not the files.
@@ -61,6 +62,16 @@ pnpm --filter frontend gen:api-types                  # src/api/schema.d.ts from
   and never pipe that script, or the command never returns. Wait for `curl -s localhost:5080/health`
   before touching :5173: a render that hits a down API is replayed by Vite as an error overlay to
   the first browser. Then warm the web server with one visit.
+- **Parallel worktrees are made by `scripts/worktree.sh`, under `.worktrees/` in the repository.**
+  Slot n gets the API on 508n, the web on 5173+n and the database `voxlib_wt<n>`, all written to
+  the worktree's gitignored `.env.worktree`, which `pnpm api`, `vite.config.ts`,
+  `playwright.config.ts` and `pnpm test:a11y:built` read; the API creates and migrates the database
+  on its first start. Without the file everything stays on 5080, 5173 and `voxlib`. A separate
+  database is the point: a migration on one branch, or `CatalogueSync` withdrawing another run's
+  fixture books, never reaches the other checkout. Object storage, Mailpit and the pnpm store stay
+  shared, and backend tests already make their own databases. In a worktree, read the ports in these
+  gotchas as that worktree's own. Remove one with `git worktree remove` and
+  `DROP DATABASE voxlib_wt<n>`.
 - **`dotnet ef`** needs `dotnet tool restore`, and runs with `--project backend/src/VoxLib.Dal` and
   no `--startup-project` (`VoxLibDbContextFactory` makes the DAL its own startup).
 - **`pnpm install` without a TTY** can abort with `ERR_PNPM_ABORTED_REMOVE_MODULES_DIR_NO_TTY`.
