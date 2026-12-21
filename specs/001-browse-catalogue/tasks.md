@@ -157,7 +157,8 @@ Web application. Backend under `backend/src/` and `backend/tests/`, frontend und
 
 - [ ] T063 [P] Update `README.md` with the database prerequisite, the dev container rebuild step, and the fact that the frontend build now needs the API running
 - [ ] T064 [P] Add a generated types drift check to `.github/workflows/ci.yml` that regenerates `frontend/src/api/schema.d.ts` and fails when it differs from the committed file
-- [ ] T065 [P] Add a build output assertion in `frontend/tests/prerender/prerender.spec.ts` that a book page in `frontend/build/client/` contains the book's title and description as text, and that a search result page was not prerendered
+- [x] T065 [P] Add a build output assertion in `frontend/tests/prerender/prerender.spec.ts` that a book page in `frontend/build/client/` contains the book's title and description as text, and that a search result page was not prerendered
+  - Done 2026-12-21: the title and description of every published book are asserted as text in its document. The search half was already there (`search/index.html` must not exist).
 - [x] T066T066 [P] Measure the catalogue list against SC-006 in `frontend/tests/perf/catalogue-load.spec.ts`, throttled to 1.6 Mbps downlink with 150 ms round-trip latency, failing above 3 seconds to readable
   - Done 2026-12-21: written once for 001 SC-006 and 004 SC-018. Runs on the built site only; at four books it is a regression guard rather than a measurement of a real load.
 - [ ] T067 Run every scenario in `specs/001-browse-catalogue/quickstart.md` and correct whatever does not match

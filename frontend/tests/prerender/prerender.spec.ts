@@ -58,6 +58,27 @@ test.describe('what the build emits', () => {
   })
 })
 
+/** A document's readable text: tags dropped, entities decoded, whitespace collapsed. */
+const entities: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" }
+
+function textOf(document: string): string {
+  const body = document
+    .replace(/<(script|style)[\s\S]*?<\/\1>/g, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (whole, name: string) => {
+      if (name.startsWith('#x')) return String.fromCodePoint(parseInt(name.slice(2), 16))
+      if (name.startsWith('#')) return String.fromCodePoint(Number(name.slice(1)))
+
+      return entities[name.toLowerCase()] ?? whole
+    })
+
+  return squash(body)
+}
+
+function squash(text: string): string {
+  return text.replace(/\s+/g, ' ').trim()
+}
+
 /**
  * FR-032 and SC-012: the pages that are meant to be readable without running a
  * script actually were emitted, and carry their content rather than a shell.
@@ -99,6 +120,26 @@ test.describe('the documents the build emits for readers', () => {
 
       expect(existsSync(file), `${book.slug} is emitted as a document`).toBe(true)
       expect(readFileSync(file, 'utf8'), `${book.slug} carries its own title`).toContain(book.title)
+    }
+  })
+
+  test('every published book has its title and description as text in its document', async ({
+    request,
+  }) => {
+    const response = await request.get(`${apiOrigin}/api/books`)
+    const page = (await response.json()) as { items: { slug: string; title: string }[] }
+
+    for (const { slug, title } of withoutFixtures(page.items)) {
+      const book = (await (await request.get(`${apiOrigin}/api/books/${slug}`)).json()) as {
+        description: string | null
+      }
+
+      expect(book.description, `${slug} has a description to find`).toBeTruthy()
+
+      const text = textOf(readFileSync(`${build}/books/${slug}/index.html`, 'utf8'))
+
+      expect(text, `${slug} carries its title as text`).toContain(squash(title))
+      expect(text, `${slug} carries its description as text`).toContain(squash(book.description!))
     }
   })
 
