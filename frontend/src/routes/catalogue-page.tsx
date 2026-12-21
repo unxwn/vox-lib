@@ -22,7 +22,8 @@ import { Catalogue } from './catalogue'
  * **So: when the catalogue passes twenty books, this export becomes `loader`
  * again** — at which point `catalogue-paths.mjs` emits the page addresses and
  * React Router is satisfied. That obligation is recorded in CLAUDE.md as well as
- * here, because nothing fails until somebody adds the twenty-first book.
+ * here, and `tests/unit/catalogue-paging.test.ts` fails when somebody adds the
+ * twenty-first book while this is still a `clientLoader`.
  */
 export async function clientLoader({ params }: { params: { page?: string } }) {
   return loadCataloguePage(params.page)

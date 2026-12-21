@@ -129,7 +129,8 @@ Several sessions and agents can work at once, each in its own worktree.
 - **The catalogue (4 books) is smaller than one page (`PageRequest.FixedPageSize = 20`).** Paging
   is proved only by `paging-fixture.ts`. **When it passes twenty books, change
   `frontend/src/routes/catalogue-page.tsx` from `clientLoader` back to `loader`**, or page two
-  silently stops working without scripts.
+  silently stops working without scripts. `frontend/tests/unit/catalogue-paging.test.ts` fails when
+  that happens.
 - **Migrations.** Each must run against the previous release's code (the release migrates while
   the old machine serves; a rollback runs old code on the new schema): add, backfill, switch, drop
   a release later. When `main` gains a migration while your branch has one, never merge the
