@@ -362,9 +362,10 @@ press a tab with a finger; check focus and what is announced each time.
 ### Measurable Outcomes
 
 - **SC-001**: During a pull down at «Плеєр» that starts anywhere in the player outside the exceptions of
-  FR-008, the player's distance from the top differs from the finger's travel by no more than 2 points
-  in 100 percent of sampled frames, and in 100 percent of releases that fold, no sampled frame after
-  the release has the player higher than the frame before it.
+  FR-008, once the finger has passed the few points the phone holds back to tell a drag from a tap (at
+  most 16), the player's travel differs from the finger's by no more than 2 points in 100 percent of
+  sampled frames; and in 100 percent of releases that fold, no sampled frame after the release has the
+  player higher than the frame before it.
 - **SC-002**: At 390 by 844 the tabs and at least two whole rows of the list show at «Плеєр»; at 390 by
   664 and 375 by 667 the tabs and at least one whole row (clarification 3).
 - **SC-003**: At «Список», at 390 by 844, 390 by 664, 375 by 667 and 320 by 568, the list area runs from
@@ -391,6 +392,8 @@ press a tab with a finger; check focus and what is announced each time.
   sits changes.
 - The bar, its toggle, the full player's rising and folding (019), the closing message and the sheets
   are unchanged.
+- At 320 by 568 the controls alone are taller than the screen, so at «Плеєр» the tabs are below the
+  bottom edge, as the list is today; the player can be pushed up past the row of actions to «Список».
 - The browser suite cannot drive Safari or Chrome on iOS here; the owner checks the gesture on an
   iPhone after merge (quickstart.md lists what to try).
 
