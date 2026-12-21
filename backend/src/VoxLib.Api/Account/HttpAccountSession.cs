@@ -1,6 +1,6 @@
 using System.Security.Claims;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Identity;
-using VoxLib.Dal.Account;
 using VoxLib.Model.Account;
 
 namespace VoxLib.Api.Account;
@@ -17,29 +17,53 @@ namespace VoxLib.Api.Account;
 /// </para>
 /// </summary>
 public sealed class HttpAccountSession(
-    SignInManager<AccountDao> signIn,
+    IAccountPrincipals principals,
+    IAuthenticationSchemeProvider schemes,
     IHttpContextAccessor context) : IAccountSession
 {
     public async Task StartAsync(Guid accountId, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        var account = await signIn.UserManager.FindByIdAsync(accountId.ToString())
-            ?? throw new InvalidOperationException($"No account with id {accountId}.");
+        var http = Http;
+        var principal = await principals.CreateAsync(accountId, cancellationToken);
 
         // Persistent, so closing the browser does not sign the person out. For
         // someone navigating by screen reader, retyping an address and a
         // password is an expensive interruption, and a session that does not
         // survive a restart turns every visit into one. FR-012.
-        await signIn.SignInAsync(account, isPersistent: true);
+        await http.SignInAsync(
+            IdentityConstants.ApplicationScheme,
+            principal,
+            new AuthenticationProperties { IsPersistent = true });
+
+        // So the rest of this request already sees the new account, as the
+        // identity component's own sign-in does.
+        http.User = principal;
     }
 
     public async Task EndAsync(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        await signIn.SignOutAsync();
+        var http = Http;
+
+        await http.SignOutAsync(IdentityConstants.ApplicationScheme);
+
+        // The two schemes the identity component also clears on sign-out, when
+        // they are registered, so no half-finished external or two-factor
+        // sign-in outlives the session.
+        foreach (var scheme in new[] { IdentityConstants.ExternalScheme, IdentityConstants.TwoFactorUserIdScheme })
+        {
+            if (await schemes.GetSchemeAsync(scheme) is not null)
+            {
+                await http.SignOutAsync(scheme);
+            }
+        }
     }
+
+    private HttpContext Http => context.HttpContext
+        ?? throw new InvalidOperationException("There is no request to write a session on.");
 
     public Listener Current
     {
