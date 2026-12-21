@@ -56,7 +56,8 @@ export function usePlayerSheet(options: {
   end a pending `moveTo` wait; `resize` on `window` re-reads positions.
 - `moveTo`: `scroller.scrollTo({ top, behavior: motionAllowed() ? 'smooth' : 'instant' })` with
   `motionAllowed` from `frontend/src/motion/motion.ts` (019's one question).
-- Pure helpers exported for unit tests (`frontend/tests/unit/player-sheet.test.ts`):
+- Pure helpers, in `frontend/src/player/sheetPosition.ts` (no imports, so `node --test` can load it without
+  React; tested by `frontend/tests/unit/player-sheet.test.ts`):
   `detentAt(scrollTop, sheetTop, listTop): Detent` (midpoint rule, `'list'` at or past the midpoint)
   and `isFold(scrollTop, sheetTop, placed): boolean` (`placed && sheetTop > 0 && scrollTop <= 1`).
 
@@ -84,7 +85,7 @@ section.player[data-expanded]
     │           │   └── button.player__list-toggle[aria-pressed]  (new)
     │           ├── span.player__snap[aria-hidden]     (new; grid-row 1 / 4: the head, cover and controls rows)
     │           └── div.player__cluster
-    │               ├── img.player__art                (inert at 'list')
+    │               ├── img.player__art                (alt=""; nothing to make inert)
     │               ├── div.player__controls           (inert at 'list')
     │               └── div.player__chapters           (the panel; snap area for 'list')
     │                   ├── div.player-tabs[role=tablist]

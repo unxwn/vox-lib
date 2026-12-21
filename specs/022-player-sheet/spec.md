@@ -124,8 +124,9 @@ player is after every frame of the release.
 **Acceptance Scenarios**:
 
 1. **Given** the expanded player open at «Плеєр», **When** the listener presses on the empty space
-   beside the cover and pulls down 120 points, **Then** the player has moved down by the same
-   distance, within a few points, while the finger is still down.
+   beside the cover and pulls down 120 points, **Then** the player has moved down with the finger,
+   one point for one point once past the few points the phone holds back to tell a drag from a tap
+   (SC-001), while the finger is still down.
 2. **Given** the same pull, **When** the finger lets go slowly before half of the screen,
    **Then** the player settles back to the top and stays open.
 3. **Given** a slow pull past half of the screen, or a quick flick of any length (where the line falls is the phone's own, clarification 4), **When** the finger
@@ -354,8 +355,8 @@ press a tab with a finger; check focus and what is announced each time.
 
 - **Resting place (detent)**: «Плеєр» or «Список», the place the expanded player settles at on a phone;
   it decides what is in reach, the list button's state and what the screen shows. Not stored.
-- **The compact row**: the top row at «Список»: small cover, book, chapter and time, play or pause, the
-  list button. The same row at «Плеєр» holds «Згорнути» and the list button.
+- **The head**: the player's top row at both resting places. At «Список» it is **the compact row**: small cover, book, chapter and time, play or pause, the
+  list button. At «Плеєр» it holds the grabber, «Згорнути» and the list button.
 
 ## Success Criteria *(mandatory)*
 

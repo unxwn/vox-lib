@@ -59,6 +59,10 @@ Outside the band (no media query): `.player__sheet, .player__head { display: con
 `.player__dismiss, .player__snap, .player__compact, .player__list-toggle { display: none }`;
 `.player__backdrop-frame` keeps `position: absolute; inset: 0; overflow: hidden`.
 
+In the band also: `.player__slider { touch-action: pan-x pinch-zoom; }`, so a vertical drag on the position
+slider moves neither the slider nor the sheet (FR-008); `pan-x` and `pinch-zoom` are supported in Safari
+13 and later, unlike `pan-down` (research R2).
+
 Removed: the `touch-action: pan-down pinch-zoom` rule and every `[data-scrolled]` selector.
 
 ### The decoration (R8)
@@ -110,7 +114,7 @@ after the longhands so a shorthand never resets the timeline.
 | Element                                  | «Плеєр»   | «Список»  |
 | ---------------------------------------- | --------- | --------- |
 | `.player__collapse`                      | reachable | `inert`   |
-| `.player__art`                           | (decorative) | `inert` |
+| `.player__art` | nothing to reach (`alt=""`, not focusable) | the same |
 | `.player__controls` (stage and dock)     | reachable | `inert`   |
 | `.player__compact`                       | `inert`   | reachable |
 | `.player__list-toggle`                   | reachable | reachable |

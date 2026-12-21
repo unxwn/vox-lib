@@ -212,8 +212,8 @@ the same answer at every rest.
   button; it is not `aria-expanded` because nothing is shown or hidden by it (the panel is always
   there), and its name is not an action word because it is present in both states (contrast 018
   clarification 2).
-- **Out of reach** (clarification 2, FR-014): at «Список» `inert` on `.player__collapse`,
-  `.player__art` (already `alt=""`) and `.player__controls` (stage and dock); at «Плеєр» `inert` on
+- **Out of reach** (clarification 2, FR-014): at «Список» `inert` on `.player__collapse`
+  and `.player__controls` (stage and dock); `.player__art` needs nothing (`alt=""`, never focusable); at «Плеєр» `inert` on
   `.player__compact`. Outside the band nothing is inert by this feature.
 - **Focus rescue** (FR-015): `onChange` moves focus to the list button with `preventScroll` when
   `document.activeElement` is inside a part about to become inert.
@@ -223,6 +223,12 @@ the same answer at every rest.
   signed-out list and `matches(':focus-visible')`. `Player` passes a callback that moves to «Список»
   only in the band and only from «Плеєр».
 - **Escape and every other route**: unchanged, from either resting place (FR-016).
+- **No live announcement of the resting place** (Principle I asks for state changes to be said): a
+  press on the list button is answered by the button itself, whose pressed state the screen reader
+  reads on the press; a change by gesture happens only under the listener's own finger or VoiceOver's
+  own scroll, which VoiceOver already reports (the page position). A polite message for every change
+  would repeat the button and speak during scrolling. The player's region keeps its announcements as
+  they are.
 - **Screen readers**: VoiceOver's three-finger scroll scrolls the sheet like a finger, and the
   midpoint rule updates the resting place; the button is the reliable path.
 

@@ -55,7 +55,7 @@ checks 1, 5 and 7); no `outline: none`; 44 px targets; the compact row opaque; 0
 only by `translate`, focus and `inert` at the press); 60em and up and below 30em tall unchanged.
 
 **Scale/Scope**: frontend files changed: `Player.tsx`, `NotesTab.tsx`, `PlayerChapterList.tsx`,
-`player.css`, `tokens.css`; added `usePlayerSheet.ts`; deleted `useSwipeToCollapse.ts`. Tests:
+`player.css`, `tokens.css`; added `usePlayerSheet.ts` and `sheetPosition.ts`; deleted `useSwipeToCollapse.ts`. Tests:
 `player-swipe.spec.ts` rewritten, `player-sheet.spec.ts` and `tests/unit/player-sheet.test.ts` new,
 `player-one-screen.spec.ts` and any phone spec that crosses resting places updated.
 
@@ -101,6 +101,7 @@ frontend/
 │   │   ├── Player.tsx               # the dismiss area, the sheet wrapper, the head, the compact row,
 │   │   │                            # the toggle, the snap marker, inert, focus rescue, intents
 │   │   ├── usePlayerSheet.ts        # new (R6)
+│   │   ├── sheetPosition.ts         # new: SHEET_QUERY, detentAt, isFold (no imports, unit-tested)
 │   │   ├── useSwipeToCollapse.ts    # deleted
 │   │   └── PlayerChapterList.tsx    # R9: scroller search, the playing row at the top in the band
 │   ├── notes/
