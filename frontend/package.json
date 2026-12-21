@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "test:a11y": "playwright test",
     "test:unit": "node --test 'tests/unit/**/*.test.ts'",
-    "gen:api-types": "openapi-typescript http://localhost:5080/openapi/v1.json -o src/api/schema.d.ts"
+    "gen:api-types": "openapi-typescript http://localhost:5080/openapi/v1.json -o src/api/schema.d.ts && prettier --ignore-path /dev/null --write src/api/schema.d.ts"
   },
   "dependencies": {
     "isbot": "^5",
