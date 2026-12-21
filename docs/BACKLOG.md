@@ -29,15 +29,24 @@ feature. VoiceOver on iOS and TalkBack on Android, each journey recorded in that
 
 - **Open spec tasks (22 at the last count)**: independent of one another, so they can be taken in
   parallel rather than one at a time.
-- **004 T113, T114**: the missing browser specs `covers.spec.ts` and `session-chrome.spec.ts`.
-- **004 T115**: `HttpAccountSession.cs` references `VoxLib.Dal` outside the composition root
-  (Constitution II).
-- **004 T116**: restore `loader` on `catalogue-page.tsx` once the catalogue passes 20 books.
-- **001 T064**: CI check that `frontend/src/api/schema.d.ts` matches the API (CI never runs
-  `gen:api-types`).
-- **001 T065, T066**: prerender output assertion; catalogue load time on a slow connection.
-- **001 T063**: README prerequisites.
-- **Quickstart walks and container rebuild checks**: 001 T067 to T069, 002 T104, T106.
+- ~~**004 T113, T114**: the missing browser specs `covers.spec.ts` and `session-chrome.spec.ts`.~~
+  Done 2026-12-21. The slow-connection measure of SC-018 is written once, with 001 T066.
+- ~~**004 T115**: `HttpAccountSession.cs` references `VoxLib.Dal` outside the composition root
+  (Constitution II).~~ Done 2026-12-21: `IAccountPrincipals` in `.Model`, and Constitution II (1.2.1)
+  now names `Hosting/` and `Commands/` as part of the composition root.
+- ~~**004 T116**: restore `loader` on `catalogue-page.tsx` once the catalogue passes 20 books.~~
+  Done 2026-12-21: `tests/unit/catalogue-paging.test.ts` fails when the seed passes the page size
+  while the route is still a `clientLoader`.
+- ~~**001 T064**: CI check that `frontend/src/api/schema.d.ts` matches the API (CI never runs
+  `gen:api-types`).~~ Done 2026-12-21.
+- ~~**001 T065, T066**: prerender output assertion; catalogue load time on a slow connection.~~
+  Done 2026-12-21 (`tests/perf/catalogue-load.spec.ts`, built site only).
+- ~~**001 T063**: README prerequisites.~~ Done 2026-12-21.
+- **Quickstart walks and container rebuild checks**: 001 T067, T069, 002 T104, T106.
+- **020 R15.1, the loading shell for the routes that are not prerendered**: `__spa-fallback.html`
+  holds no shell before scripts run, for the library, the account pages, the feedback form and the
+  search. Left because the root fallback (research R5, corrected) draws only after hydration, and the
+  static document would need a shell per route.
 - **Flaky test**: `header-search.spec.ts` "confirming an address can run a search by keyboard
   alone" races the confirm page moving focus to its heading. Wait for the confirm result before
   focusing the field.

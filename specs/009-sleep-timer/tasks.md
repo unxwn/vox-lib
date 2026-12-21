@@ -146,7 +146,8 @@ action during the fade cancels the timer.
 - [X] T028 [P] Record in `CLAUDE.md` (then `pnpm exec prettier --write CLAUDE.md`) only the gotchas implementation confirmed and that are not already there, at minimum: iOS Safari ignores `HTMLMediaElement.volume`, so the fade cannot be seen on iOS and is proved only in Chromium; moving `page.clock` past 15 minutes makes recording addresses look expired
 - [X] T029 Run the full CI parity set from [quickstart.md](./quickstart.md) ("Whole suite and CI parity"), restarting the API before the full `test:a11y` run, and fix anything red
 - [ ] T030 Walk [quickstart.md](./quickstart.md) Stories 1 to 3 by hand at 1440 and 390 px with the keyboard only, and once with a desktop screen reader (NVDA or macOS VoiceOver); note any deviation in the pull request
-- [ ] T031 If `feature/personal-library` (008) has merged into `main` by now, rebase onto `main` and resolve the conflicts as the plan's "Merging beside feature 008" table says, then rerun T029's `player-controls.spec.ts` and `player-layout.spec.ts` and take a 390 px screenshot of the expanded player with all four controls in the row
+- [x] T031 If `feature/personal-library` (008) has merged into `main` by now, rebase onto `main` and resolve the conflicts as the plan's "Merging beside feature 008" table says, then rerun T029's `player-controls.spec.ts` and `player-layout.spec.ts` and take a 390 px screenshot of the expanded player with all four controls in the row
+  - Obsolete, closed 2026-12-21: 008 merged into `main` before 009 did (#80, then #81) and the conflicts were resolved at that merge, so there is nothing left to rebase.
 
 ---
 
