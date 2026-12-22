@@ -178,8 +178,9 @@ feature. VoiceOver on iOS and TalkBack on Android, each journey recorded in that
   click on a computer) opens a choice of −5, −10, −30 and so on, plus a control that rolls back slowly
   while held. The same for skipping forward. Weigh which parts are worth building before
   specifying.
-- **Home page as a showcase**: the page a visitor lands on could greet them and suggest books worth
-  listening to. Check first what it already offers.
+- ~~**Home page as a showcase**: the page a visitor lands on could greet them and suggest books worth
+  listening to. Check first what it already offers.~~ Done in 024: «Радимо послухати» (marked in
+  `books.json`) and «Нові надходження».
 - ~~**Site version and changelog**: whether to show the current version somewhere and keep a public
   changelog.~~ Done in 025: «Версія X.Y · Що нового» in the footer of every page, the page at
   `/whats-new`, entries in `frontend/src/changelog/releases.ts`.

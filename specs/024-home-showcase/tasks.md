@@ -338,10 +338,10 @@ second shelf and no box above it moves; `build/client/index.html` holds both she
 
 ## Phase 6: Polish and cross-cutting
 
-- [ ] T029 [P] Strike the item in `docs/BACKLOG.md`, section «Product: next features»: wrap
+- [x] T029 [P] Strike the item in `docs/BACKLOG.md`, section «Product: next features»: wrap
   «**Home page as a showcase**: ... what it already offers.» in `~~` and append ` Done in 024:
   «Радимо послухати» (marked in books.json) and «Нові надходження».` (FR-020).
-- [ ] T030 [P] Add one sentence to `CLAUDE.md`, Backend gotchas, at the end of the bullet «The
+- [x] T030 [P] Add one sentence to `CLAUDE.md`, Backend gotchas, at the end of the bullet «The
   catalogue is seeded from `VoxLib.Dal/Seed/`»: `recommendedPlace` in `books.json` (and `Радимо: N`
   in `content.md`) puts a book on the home page's «Радимо послухати» in that order; places are
   unique and start at 1, or sync refuses the source. Add one bullet to `frontend/CLAUDE.md`,

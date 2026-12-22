@@ -12,6 +12,8 @@ start-up routine are in the root `CLAUDE.md`.
   `--workers` changes the count, extra arguments pass through. Specs tell the targets apart with
   `onBuiltSite` in `support.ts`. A fixture's book never reaches the built catalogue, so open it by
   address (`navigateInSite`); `tests/prerender` ignores `-fixture-` slugs.
+- **A fixture book is the newest book while it exists**, so against `pnpm dev` it shows on the home
+  page's «Нові надходження»; assert exact shelf contents only `onBuiltSite` (`home-showcase.spec.ts`).
 - **Motion is off for the whole suite** (`reducedMotion: 'reduce'` in `playwright.config.ts`). Only
   `motion.spec.ts` opts in, with `emulateMedia({ reducedMotion: 'no-preference' })` and never
   `page.clock`, since a leaving element waits on real animations.
