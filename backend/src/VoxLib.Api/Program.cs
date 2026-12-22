@@ -380,6 +380,7 @@ builder.Services.AddRateLimiter(options =>
 
 builder.Services.AddScoped<ISessionStore, SessionStore>();
 builder.Services.AddScoped<IAccountStore, AccountStore>();
+builder.Services.AddScoped<DevAccountSeeder>();
 builder.Services.AddScoped<IAccountLinks, AccountLinks>();
 builder.Services.AddScoped<IAccountPrincipals, AccountPrincipals>();
 builder.Services.AddScoped<IAccountSession, HttpAccountSession>();
@@ -584,6 +585,11 @@ static async Task<int?> PrepareAsync(WebApplication app, string[] args)
                 ? Path.GetFullPath(relative, app.Environment.ContentRootPath)
                 : null;
             await startup.ServiceProvider.GetRequiredService<RecordingSeeder>().SeedAsync(recordings);
+
+            // A confirmed account to sign in to, so a fresh worktree's empty database needs no registration.
+            await startup.ServiceProvider.GetRequiredService<DevAccountSeeder>().SeedAsync(
+                app.Configuration["DevAccount:Email"],
+                app.Configuration["DevAccount:Password"]);
         }
         else
         {
