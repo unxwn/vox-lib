@@ -645,6 +645,13 @@
   .continue__actions > * {
     align-self: stretch;
     flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  /* At 320 px a card is about 128 px wide and «Продовжити» with its icon is wider than that at
+     its usual padding, so the pill keeps inside the card by giving up some of it. */
+  .continue__actions > .continue__button {
+    padding-inline: var(--space-3);
   }
 }
 
