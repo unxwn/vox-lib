@@ -36,6 +36,15 @@ public sealed class ListeningPosition
     public Guid? DeviceId { get; init; }
 
     /// <summary>
+    /// True while the person has taken the book off «Продовжити слухати» (023).
+    /// The position itself is untouched, so the book page still resumes from it.
+    /// Any newer report clears the flag, because playing the book again is the
+    /// person asking for it back; <see cref="Record"/> therefore always makes a
+    /// position that is shown.
+    /// </summary>
+    public bool IsHidden { get; init; }
+
+    /// <summary>
     /// A position as a client reports it, with the rules a report has to meet.
     /// <para>
     /// The time is capped at <paramref name="now"/> (research R7). A device whose

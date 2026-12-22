@@ -14,7 +14,8 @@ public sealed record PositionInBook(
     TimeSpan Offset,
     bool IsFinished,
     DateTimeOffset UpdatedAt,
-    Guid? DeviceId);
+    Guid? DeviceId,
+    bool IsHidden);
 
 /// <summary>A position with the book it is in, for the collection of positions.</summary>
 public sealed record BookInProgress(DomainBook Book, PositionInBook Position);
@@ -43,6 +44,26 @@ public abstract record PositionReportOutcome
     /// ending finishes a book (FR-026).
     /// </summary>
     public sealed record FinishedBeforeLastChapter : PositionReportOutcome;
+}
+
+/// <summary>What hiding or showing a position came to (023).</summary>
+public abstract record HideOutcome
+{
+    private HideOutcome()
+    {
+    }
+
+    /// <summary>The position now has the asked state, or already had it.</summary>
+    public sealed record Done : HideOutcome;
+
+    /// <summary>Normally stopped earlier, by the endpoint's authorisation policy.</summary>
+    public sealed record NotSignedIn : HideOutcome;
+
+    /// <summary>No listed book with that slug, or none with a recording to listen to.</summary>
+    public sealed record NoSuchBook : HideOutcome;
+
+    /// <summary>The listener has never listened to this book.</summary>
+    public sealed record NoPosition : HideOutcome;
 }
 
 /// <summary>
@@ -95,7 +116,8 @@ public sealed class ListeningProgress(
                 position.Offset,
                 position.IsFinished,
                 position.UpdatedAt,
-                position.DeviceId);
+                position.DeviceId,
+                position.IsHidden);
     }
 
     /// <summary>
@@ -104,12 +126,14 @@ public sealed class ListeningProgress(
     /// <see cref="ReadAsync"/> would offer one by one (a listed book, with a
     /// recording, at a chapter it still has); then the <paramref name="finished"/>
     /// filter when given; then most recently updated first, ties broken by
-    /// slug; then <paramref name="limit"/> when given. Hiding comes before the
-    /// limit, so a hidden position never takes a place under it.
+    /// slug; then <paramref name="limit"/> when given. The
+    /// <paramref name="hidden"/> filter, like <paramref name="finished"/>, comes
+    /// before the limit, so a hidden position never takes a place under it (023).
     /// </summary>
     public async Task<IReadOnlyList<BookInProgress>> ListAsync(
         Listener listener,
         bool? finished,
+        bool? hidden,
         int? limit,
         CancellationToken cancellationToken)
     {
@@ -134,6 +158,7 @@ public sealed class ListeningProgress(
                 : null)
             .OfType<BookInProgress>()
             .Where(entry => finished is null || entry.Position.IsFinished == finished)
+            .Where(entry => hidden is null || entry.Position.IsHidden == hidden)
             .OrderByDescending(entry => entry.Position.UpdatedAt)
             .ThenBy(entry => entry.Book.Slug, StringComparer.Ordinal);
 
@@ -154,7 +179,41 @@ public sealed class ListeningProgress(
                     position.Offset,
                     position.IsFinished,
                     position.UpdatedAt,
-                    position.DeviceId));
+                    position.DeviceId,
+                    position.IsHidden));
+    }
+
+    /// <summary>Takes the book off the listener's «Продовжити слухати» (023). Idempotent.</summary>
+    public Task<HideOutcome> HideAsync(Listener listener, string slug, CancellationToken cancellationToken) =>
+        SetHiddenAsync(listener, slug, hidden: true, cancellationToken);
+
+    /// <summary>Puts the book back on «Продовжити слухати» (023). Idempotent.</summary>
+    public Task<HideOutcome> ShowAsync(Listener listener, string slug, CancellationToken cancellationToken) =>
+        SetHiddenAsync(listener, slug, hidden: false, cancellationToken);
+
+    private async Task<HideOutcome> SetHiddenAsync(
+        Listener listener,
+        string slug,
+        bool hidden,
+        CancellationToken cancellationToken)
+    {
+        if (listener.AccountId is not { } accountId)
+        {
+            return new HideOutcome.NotSignedIn();
+        }
+
+        // The same books a position can be read in, so the two answers (no such
+        // book, no position) tell the caller what to do differently.
+        var book = await books.FindBySlugAsync(slug, cancellationToken);
+
+        if (book is null || !book.HasRecording)
+        {
+            return new HideOutcome.NoSuchBook();
+        }
+
+        return await positions.SetHiddenAsync(accountId, book.Id, hidden, cancellationToken)
+            ? new HideOutcome.Done()
+            : new HideOutcome.NoPosition();
     }
 
     public async Task<PositionReportOutcome> RecordAsync(

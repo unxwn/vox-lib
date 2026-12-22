@@ -1,5 +1,6 @@
 using VoxLib.Api.Account;
 using VoxLib.Api.Book;
+using VoxLib.Api.Library.Contracts.Requests;
 using VoxLib.Api.Listening;
 using VoxLib.Model.Account;
 using VoxLib.Model.Storage;
@@ -81,9 +82,14 @@ public static class LibraryEndpoints
                     string bookSlug,
                     PersonalLibrary personal,
                     IAccountSession session,
-                    CancellationToken cancellationToken) =>
+                    CancellationToken cancellationToken,
+                    SaveBookRequest? request = null) =>
                 {
-                    var outcome = await personal.SaveAsync(session.Current, bookSlug, cancellationToken);
+                    var outcome = await personal.SaveAsync(
+                        session.Current,
+                        bookSlug,
+                        request?.SavedAt,
+                        cancellationToken);
 
                     return outcome switch
                     {

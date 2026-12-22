@@ -27,4 +27,15 @@ public interface IListeningPositionStore
     /// write (research R7).
     /// </summary>
     Task SaveIfNewerAsync(ListeningPosition position, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Sets <see cref="ListeningPosition.IsHidden"/> on the stored position and
+    /// nothing else: <c>updated_at</c>, <c>received_at</c> and <c>device_id</c>
+    /// stay, so hiding never counts as a listen. False when there is no position.
+    /// </summary>
+    Task<bool> SetHiddenAsync(
+        Guid accountId,
+        Guid bookId,
+        bool hidden,
+        CancellationToken cancellationToken);
 }
