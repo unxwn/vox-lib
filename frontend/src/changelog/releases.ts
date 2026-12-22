@@ -35,6 +35,13 @@ export type Release = {
 /** Newest first. A new release goes at the top. */
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.3',
+    date: '2026-12-22',
+    changes: [
+      'Унизу кожної сторінки видно версію сайту, а сторінка «Що нового» розповідає, що змінилося для слухачів.',
+    ],
+  },
+  {
     version: '1.2',
     date: '2026-12-15',
     changes: [
