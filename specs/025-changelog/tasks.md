@@ -213,18 +213,18 @@ empty release, and passes on the seed; the four documents carry the rule.
       of `RELEASES` with the next minor number, its merge date and plain sentences in the seed's
       style (read its PR summary with `gh pr view <n>`). The specs read `RELEASES`, so no test needs
       editing. If none merged, change nothing
-- [ ] T022 Local checks, all from the worktree root: `pnpm format:check && pnpm lint &&
+- [x] T022 Local checks, all from the worktree root: `pnpm format:check && pnpm lint &&
       pnpm --filter frontend test:unit`, then `pnpm build` with this slot's API running (the
       prerender needs it; `.env.worktree` gives `VOXLIB_API_ORIGIN`), and confirm
       `frontend/build/client/whats-new/index.html` exists and `frontend/build/client/sitemap.xml`
       lists `/whats-new`
-- [ ] T023 The whole browser suite, once, against the production build: `pnpm test:a11y:built`
+- [x] T023 The whole browser suite, once, against the production build: `pnpm test:a11y:built`
       (about six minutes; it starts its own API). Every spec that walks `PAGES_IN_SCOPE`
       (`contrast.spec.ts`, `target-size.spec.ts`, `typography.spec.ts`, `high-contrast.spec.ts`,
       `shell.spec.ts`) now covers `/whats-new`, and the prerender specs read the emitted document.
       Fix every failure this feature caused; a failure listed as flaky in `docs/BACKLOG.md` that
       passes when its file runs alone is not this feature's
-- [ ] T024 Screenshots, and look at each one (the owner wants every page looked at). With motion
+- [x] T024 Screenshots, and look at each one (the owner wants every page looked at). With motion
       off, take full-page screenshots at 1440, 1024 and 390 pixels wide of `/whats-new`, and of the
       footer (scrolled to the bottom) on `/`, `/books`, a book page and `/sign-in`; also `/whats-new`
       at 390 with scripts off, and at 1440 under `forced-colors: active`. Check the column's edges,
@@ -233,7 +233,7 @@ empty release, and passes on the seed; the four documents carry the rule.
       version link's underline and focus ring, overlaps, and that nothing scrolls sideways at 390.
       Fix every difference, then take them again. Keep the images out of the repository (use the
       scratchpad)
-- [ ] T025 Walk `specs/025-changelog/quickstart.md` steps 1 and 4 (the check bites on a reordered
+- [x] T025 Walk `specs/025-changelog/quickstart.md` steps 1 and 4 (the check bites on a reordered
       list; a new release moves the footer), undo the scratch edits, and confirm `git status` shows
       no stray change
 
