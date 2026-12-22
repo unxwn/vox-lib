@@ -161,7 +161,7 @@ Web application. Backend under `backend/src/` and `backend/tests/`, frontend und
   - Done 2026-12-21: a CI step after the API starts runs `gen:api-types` and `git diff --exit-code` on the file. There was no content drift on main, but `gen:api-types` wrote the generator's raw style while the committed file is prettier's, so the script now formats its output too (prettier ignores the file otherwise).
 - [x] T065 [P] Add a build output assertion in `frontend/tests/prerender/prerender.spec.ts` that a book page in `frontend/build/client/` contains the book's title and description as text, and that a search result page was not prerendered
   - Done 2026-12-21: the title and description of every published book are asserted as text in its document. The search half was already there (`search/index.html` must not exist).
-- [x] T066T066 [P] Measure the catalogue list against SC-006 in `frontend/tests/perf/catalogue-load.spec.ts`, throttled to 1.6 Mbps downlink with 150 ms round-trip latency, failing above 3 seconds to readable
+- [x] T066 [P] Measure the catalogue list against SC-006 in `frontend/tests/perf/catalogue-load.spec.ts`, throttled to 1.6 Mbps downlink with 150 ms round-trip latency, failing above 3 seconds to readable
   - Done 2026-12-21: written once for 001 SC-006 and 004 SC-018. Runs on the built site only; at four books it is a regression guard rather than a measurement of a real load.
 - [ ] T067 Run every scenario in `specs/001-browse-catalogue/quickstart.md` and correct whatever does not match
 - [x] T068 Run the continuous integration parity commands: `dotnet format backend/VoxLib.slnx --verify-no-changes`, `dotnet test backend/VoxLib.slnx`, and `pnpm format:check && pnpm lint && pnpm build`

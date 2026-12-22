@@ -61,6 +61,10 @@ feature. VoiceOver on iOS and TalkBack on Android, each journey recorded in that
   to the results heading when the page changes" is the HMR duplicate case after all (2026-12-09):
   once the dev server has served an edited stylesheet or a `vite build` has run beside it, it fails
   alone every time, five runs of five, and a restart of `pnpm dev` makes it pass again.
+- **Flaky under load, seen once (2026-12-21, built-site suite with the machine at load 8 to 12)**:
+  `password-field.spec.ts` "the password is hidden again after a submit" and `player-swipe.spec.ts`
+  "a long drag" failed in the full run and passed when their files ran alone. Watch whether they
+  recur before looking for a cause.
 - ~~**The slider's total can lag a refined duration by seconds** (seen 2026-12-09)~~ Fixed in 014.
   The cause was not `switching` (it is never true when those `durationchange` events arrive) but
   `PositionSlider`: pressing End held the value clamped to the length of that moment, so when the
