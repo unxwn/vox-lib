@@ -58,8 +58,8 @@ and browser specs.
 
 ### Wire types and API client
 
-- [ ] T016 Restart the worktree API so it serves the new routes (kill by PID, see CLAUDE.md), then `pnpm --filter frontend gen:api-types` (it reads `localhost:5080` in its script: run `openapi-typescript http://localhost:5081/openapi/v1.json -o src/api/schema.d.ts` from `frontend/` instead, or the equivalent with the worktree port) and commit `frontend/src/api/schema.d.ts`.
-- [ ] T017 In `frontend/src/api/library.ts`: `readListeningPositions` accepts `hidden?: boolean` and puts it in the query; add `hideStarted(slug)` and `showStarted(slug)` (`PUT` / `DELETE` `/api/account/listening-positions/<slug>/hidden`) returning the existing `WriteResult`, through `send` in `frontend/src/api/account.ts` as `saveBook` does; `saveBook(slug, options?: { savedAt?: string })` sends the JSON body only when `savedAt` is given. Map a 404 from hide/show to a distinct result (`gone`) if `WriteResult` has no fitting case.
+- [x] T016 Restart the worktree API so it serves the new routes (kill by PID, see CLAUDE.md), then `pnpm --filter frontend gen:api-types` (it reads `localhost:5080` in its script: run `openapi-typescript http://localhost:5081/openapi/v1.json -o src/api/schema.d.ts` from `frontend/` instead, or the equivalent with the worktree port) and commit `frontend/src/api/schema.d.ts`.
+- [x] T017 In `frontend/src/api/library.ts`: `readListeningPositions` accepts `hidden?: boolean` and puts it in the query; add `hideStarted(slug)` and `showStarted(slug)` (`PUT` / `DELETE` `/api/account/listening-positions/<slug>/hidden`) returning the existing `WriteResult`, through `send` in `frontend/src/api/account.ts` as `saveBook` does; `saveBook(slug, options?: { savedAt?: string })` sends the JSON body only when `savedAt` is given. Map a 404 from hide/show to a distinct result (`gone`) if `WriteResult` has no fitting case.
 
 **Checkpoint**: backend green, wire types regenerated, client functions in place.
 

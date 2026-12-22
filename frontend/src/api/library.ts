@@ -97,26 +97,61 @@ function interpret(result: Awaited<ReturnType<typeof send<void>>>): WriteResult 
   }
 }
 
-export async function saveBook(slug: string): Promise<WriteResult> {
-  return interpret(await send<void>(savedPath(slug), 'PUT'))
+/**
+ * Saves a book. `savedAt` is only for the undo of a removal (023): it puts the
+ * book back at the time it was first saved, so «Збережені» keeps its order. A
+ * plain save sends no body.
+ */
+export async function saveBook(
+  slug: string,
+  { savedAt }: { savedAt?: string } = {},
+): Promise<WriteResult> {
+  return interpret(
+    await send<void>(savedPath(slug), 'PUT', savedAt === undefined ? undefined : { savedAt }),
+  )
 }
 
 export async function removeSavedBook(slug: string): Promise<WriteResult> {
   return interpret(await send<void>(savedPath(slug), 'DELETE'))
 }
 
+function hiddenPath(slug: string): string {
+  return `/api/account/listening-positions/${encodeURIComponent(slug)}/hidden`
+}
+
+/**
+ * Takes a started book off «Продовжити слухати» (023). The position is kept, so
+ * the book's own page still resumes from it. A 404 comes back as `gone`: the
+ * book is no longer listed, or there is no position to hide.
+ */
+export async function hideStarted(slug: string): Promise<WriteResult> {
+  return interpret(await send<void>(hiddenPath(slug), 'PUT'))
+}
+
+/** Puts a started book back on «Продовжити слухати» (023). */
+export async function showStarted(slug: string): Promise<WriteResult> {
+  return interpret(await send<void>(hiddenPath(slug), 'DELETE'))
+}
+
 /** The signed-in person's started books, most recently listened first. */
 export async function readListeningPositions({
   finished,
+  hidden,
   limit,
 }: {
   finished?: boolean
+  /** `false` leaves out the books the person took off «Продовжити слухати». */
+  hidden?: boolean
   limit?: number
 } = {}): Promise<ListRead<ListeningPositionList>> {
   const query = new URLSearchParams()
 
   if (finished !== undefined) {
     query.set('finished', String(finished))
+  }
+
+  if (hidden !== undefined) {
+    query.set('hidden', String(hidden))
   }
 
   if (limit !== undefined) {
