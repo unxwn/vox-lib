@@ -19,7 +19,9 @@ public sealed class ShowcaseApiFixture : ApiFixture
     /// <summary>
     /// The second shelf: newest first, the ninth marked book included because it
     /// is not on the first shelf, <c>new-b</c> before <c>new-a</c> because
-    /// Абрикос sorts before Вишня on the same day.
+    /// Абрикос sorts before Вишня on the same day. <c>rec-first</c> is the
+    /// newest book of all and is left out only because it is on the first shelf,
+    /// so the no-repeat filter is what these expectations depend on.
     /// </summary>
     public static readonly string[] ExpectedNewArrivals = ["rec-ninth", "new-b", "new-a", "new-c"];
 
@@ -28,7 +30,7 @@ public sealed class ShowcaseApiFixture : ApiFixture
     private static readonly (string Slug, string Title, PublicationState State, int? Place, int Day)[] Books =
     [
         ("rec-third", "Третя", PublicationState.Published, 3, 1),
-        ("rec-first", "Перша", PublicationState.Published, 1, 2),
+        ("rec-first", "Перша", PublicationState.Published, 1, 50),
         ("rec-second", "Друга", PublicationState.Published, 2, 3),
         ("rec-04", "Четверта", PublicationState.Published, 4, 4),
         ("rec-05", "П'ята", PublicationState.Published, 5, 4),

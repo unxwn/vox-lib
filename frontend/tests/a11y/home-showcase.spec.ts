@@ -169,9 +169,28 @@ test.describe('the home page showcase', () => {
     ])
   })
 
-  test('is the same for a signed-in listener', async ({ page, browser }) => {
+  test('is the same for a signed-in listener', async ({ page, browser, request }) => {
+    // The built site's pages are fixed, so the two visits can be compared with each other. On the
+    // dev server a fixture another spec inserts between two loads changes «Нові надходження», so
+    // each visit is compared with one read of the API taken in the same step instead.
+    async function shelves(visitor: Page) {
+      const seen = [await titles(visitor, RECOMMENDED), await titles(visitor, NEW)]
+
+      if (onBuiltSite) return { seen, expected: undefined }
+
+      const answer = await readShelves(request)
+
+      return {
+        seen,
+        expected: [
+          answer.recommended.map((book) => book.title),
+          answer.newArrivals.map((book) => book.title),
+        ],
+      }
+    }
+
     await page.goto('/')
-    const before = [await titles(page, RECOMMENDED), await titles(page, NEW)]
+    const before = await shelves(page)
 
     const context = await browser.newContext({ storageState: undefined })
     const signed = await context.newPage()
@@ -181,7 +200,14 @@ test.describe('the home page showcase', () => {
     await waitForHydration(signed)
     await expect(signed.locator('.session-menu__slot[data-session="signedIn"]')).toBeVisible()
 
-    expect([await titles(signed, RECOMMENDED), await titles(signed, NEW)]).toEqual(before)
+    const after = await shelves(signed)
+
+    expect(before.seen, 'the anonymous visit shows what the API answered').toEqual(
+      before.expected ?? before.seen,
+    )
+    expect(after.seen, 'the signed-in visit shows what the API answered').toEqual(
+      after.expected ?? before.seen,
+    )
     await context.close()
   })
 

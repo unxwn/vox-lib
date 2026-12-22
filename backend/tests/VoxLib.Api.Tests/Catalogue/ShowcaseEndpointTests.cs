@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 using VoxLib.Api.Tests.Infrastructure;
 
 namespace VoxLib.Api.Tests.Catalogue;
@@ -50,16 +51,19 @@ public class ShowcaseEndpointTests(ShowcaseApiFixture fixture)
     [Fact]
     public async Task A_shelf_book_carries_the_catalogue_summary()
     {
-        var shelved = (await ReadAsync()).Recommended.Single(book => book.Slug == "rec-first");
+        var showcase = await ReadAsync();
         var listed = (await _client.GetFromJsonAsync<PagedBooksResponse>("/api/books"))!
-            .Items.Single(book => book.Slug == "rec-first");
+            .Items.ToDictionary(book => book.Slug);
 
-        Assert.Equal(listed.Title, shelved.Title);
-        Assert.Equal(listed.Authors, shelved.Authors);
-        Assert.Equal(1, shelved.ChapterCount);
-        Assert.Equal(600, shelved.TotalRunningTimeSeconds);
-        Assert.False(shelved.HasRecording);
-        Assert.Equal(listed.HasRecording, shelved.HasRecording);
+        var shelved = showcase.Recommended.Concat(showcase.NewArrivals).ToList();
+
+        Assert.NotEmpty(shelved);
+
+        // Lists compare by reference, so the whole summary is compared as JSON.
+        foreach (var book in shelved)
+        {
+            Assert.Equal(JsonSerializer.Serialize(listed[book.Slug]), JsonSerializer.Serialize(book));
+        }
     }
 
     [Fact]
