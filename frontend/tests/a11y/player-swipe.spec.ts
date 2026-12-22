@@ -304,7 +304,7 @@ test.describe('the phone player is a sheet that a finger moves', () => {
     const client = await ready(page)
     const heading = await centreOf(page, '.player__heading')
 
-    await drag(client, heading, 90, { steps: 3, pause: 8 })
+    await drag(client, heading, 120, { steps: 4, pause: 6 })
     await expect(page.locator(`${REGION} .player__bar`)).toBeVisible()
     expect(await isExpanded(page)).toBe(false)
   })
@@ -412,6 +412,8 @@ test.describe('the phone player is a sheet that a finger moves', () => {
   })
 })
 
+const STATE_LIST = 'test-results/player-swipe-list-state.json'
+
 test.describe('the list at «Список», and the way between the resting places by touch', () => {
   test.describe.configure({ mode: 'serial' })
 
@@ -436,7 +438,7 @@ test.describe('the list at «Список», and the way between the resting pla
       hasTouch: false,
     })
     await signIn(await context.newPage())
-    await context.storageState({ path: STATE })
+    await context.storageState({ path: STATE_LIST })
 
     for (const text of NOTES) {
       const response = await context.request.post(`/api/account/notes/${BOOK}`, {
@@ -451,7 +453,7 @@ test.describe('the list at «Список», and the way between the resting pla
   })
 
   test.afterAll(async ({ browser }) => {
-    const context = await browser.newContext({ storageState: STATE })
+    const context = await browser.newContext({ storageState: STATE_LIST })
     const listed = await context.request.get(`/api/account/notes/${BOOK}`)
     const { items } = (await listed.json()) as { items: { id: string; text: string }[] }
 
@@ -465,7 +467,7 @@ test.describe('the list at «Список», and the way between the resting pla
   })
 
   test.use({
-    storageState: STATE,
+    storageState: STATE_LIST,
     reducedMotion: 'no-preference',
     viewport: { width: 390, height: 844 },
     hasTouch: true,

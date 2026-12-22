@@ -293,11 +293,12 @@ test**: the keyboard and screen reader part of `player-sheet.spec.ts`.
   each; confirm `useSwipeToCollapse` and `data-scrolled` appear nowhere (`grep -rn
   "useSwipeToCollapse\|data-scrolled" frontend/src frontend/tests`), and that no `inert`,
   `data-detent` or snap rule exists outside the band.
-- [ ] T024 Run the whole browser suite once: `pnpm test:a11y:built` (about 6 minutes). Fix failures
+- [X] T024 Run the whole browser suite once: `pnpm test:a11y:built` (about 6 minutes). Fix failures
   and rerun only the failing files; then commit per the project's rules
   (`feat(web): the phone player as a sheet with two resting places (022)`), staging files by path and
   never `docs/BACKLOG.md`.
 
+  Note: `pnpm test:a11y:built`: 1495 passed, 10 skipped, 4 failed and 45 not run (the serial rest of `player-close.spec.ts`), all four failures timing specs under six workers (`loading-states.spec.ts` twice, `password-field.spec.ts`, `player-close.spec.ts`'s «after a minute»); each file passes alone against `pnpm dev` and, for the two this feature's own specs touched, against the built site. The first full run also failed `player-sheet.spec.ts` at 320 × 568 (the file's sessions shared one state file and one saved place; now one state file per describe, and the compact row is checked against the playing row) and `player-swipe.spec.ts`'s flick (120 px in four steps now, for a loaded machine).
 ## Dependencies
 
 - T001 and T002 first (parallel). T003 needs T002. T004 needs T003. T005 needs T004.

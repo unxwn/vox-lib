@@ -16,7 +16,6 @@ import { waitForHydration } from './support'
  * Serial, with one session for the file.
  */
 
-const STATE = 'test-results/player-sheet-state.json'
 const REGION = 'section[aria-label="Програвач"]'
 const LIST_BUTTON = 'Список на весь екран'
 
@@ -100,6 +99,8 @@ function wholeRows(page: Page) {
   )
 }
 
+const STATE_PLACES = 'test-results/player-sheet-places-state.json'
+
 test.describe('the two resting places', () => {
   test.describe.configure({ mode: 'serial' })
 
@@ -112,12 +113,12 @@ test.describe('the two resting places', () => {
       hasTouch: false,
     })
     await signIn(await context.newPage())
-    await context.storageState({ path: STATE })
+    await context.storageState({ path: STATE_PLACES })
     await context.close()
   })
 
   test.use({
-    storageState: STATE,
+    storageState: STATE_PLACES,
     viewport: { width: 390, height: 844 },
     hasTouch: true,
     isMobile: true,
@@ -179,9 +180,12 @@ test.describe('the two resting places', () => {
         ).toBe(1)
 
         const text = await page.locator(`${REGION} .player__compact`).innerText()
+        const playing = await page
+          .locator(`${REGION} .player__chapter-button[aria-current="true"] .player__chapter-title`)
+          .innerText()
 
         expect(text).toContain('Стратегія і тактика лідерства')
-        expect(text).toContain('Вступ')
+        expect(text).toContain(playing)
         expect(text).toMatch(/\d:\d\d/)
       })
     })
@@ -218,6 +222,8 @@ test.describe('the two resting places', () => {
   })
 })
 
+const STATE_REACH = 'test-results/player-sheet-reach-state.json'
+
 test.describe('the button, the reach and the intents', () => {
   test.describe.configure({ mode: 'serial' })
 
@@ -229,12 +235,12 @@ test.describe('the button, the reach and the intents', () => {
       hasTouch: false,
     })
     await signIn(await context.newPage())
-    await context.storageState({ path: STATE })
+    await context.storageState({ path: STATE_REACH })
     await context.close()
   })
 
   test.use({
-    storageState: STATE,
+    storageState: STATE_REACH,
     viewport: { width: 390, height: 844 },
     hasTouch: true,
     isMobile: true,
@@ -464,6 +470,8 @@ test.describe('the button, the reach and the intents', () => {
   }
 })
 
+const STATE_DESKTOP = 'test-results/player-sheet-desktop-state.json'
+
 test.describe('a desktop pointer on a narrow window', () => {
   test.describe.configure({ mode: 'serial' })
 
@@ -473,12 +481,12 @@ test.describe('a desktop pointer on a narrow window', () => {
       viewport: { width: 1280, height: 720 },
     })
     await signIn(await context.newPage())
-    await context.storageState({ path: STATE })
+    await context.storageState({ path: STATE_DESKTOP })
     await context.close()
   })
 
   test.use({
-    storageState: STATE,
+    storageState: STATE_DESKTOP,
     viewport: { width: 600, height: 800 },
     hasTouch: false,
     isMobile: false,
@@ -501,6 +509,8 @@ test.describe('a desktop pointer on a narrow window', () => {
   })
 })
 
+const STATE_DECORATION = 'test-results/player-sheet-decoration-state.json'
+
 test.describe('the decoration that follows the sheet', () => {
   test.describe.configure({ mode: 'serial' })
 
@@ -512,12 +522,12 @@ test.describe('the decoration that follows the sheet', () => {
       hasTouch: false,
     })
     await signIn(await context.newPage())
-    await context.storageState({ path: STATE })
+    await context.storageState({ path: STATE_DECORATION })
     await context.close()
   })
 
   test.use({
-    storageState: STATE,
+    storageState: STATE_DECORATION,
     viewport: { width: 390, height: 844 },
     hasTouch: true,
     isMobile: true,
