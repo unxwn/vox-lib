@@ -32,7 +32,7 @@ detached (`setsid nohup pnpm dev > /tmp/dev-wt2.log 2>&1 < /dev/null &`), wait f
 
 ## Phase 1: Setup
 
-- [ ] T001 Read `CLAUDE.md`, `frontend/CLAUDE.md`, `.specify/memory/constitution.md`, and in
+- [x] T001 Read `CLAUDE.md`, `frontend/CLAUDE.md`, `.specify/memory/constitution.md`, and in
   `specs/024-home-showcase/`: spec.md, plan.md, research.md, data-model.md, contracts/showcase.yaml,
   contracts/ui.md, quickstart.md. Read whole: `frontend/src/routes/landing.tsx`,
   `frontend/src/library/HomeContinue.tsx`, `frontend/src/components/BookList.tsx`,
@@ -45,24 +45,24 @@ detached (`setsid nohup pnpm dev > /tmp/dev-wt2.log 2>&1 < /dev/null &`), wait f
   `backend/tests/VoxLib.Api.Tests/Catalogue/CatalogueValidationTests.cs`,
   `frontend/tests/a11y/home-continue.spec.ts`, `frontend/tests/a11y/landing.spec.ts`,
   `frontend/tests/prerender/prerender.spec.ts`.
-- [ ] T002 Confirm the baseline is green before any change: `dotnet tool restore`,
+- [x] T002 Confirm the baseline is green before any change: `dotnet tool restore`,
   `dotnet test backend/VoxLib.slnx`, `pnpm lint`, `pnpm format:check`. Note any failure that exists
   before this feature so it is not mistaken for one of yours.
 
 ## Phase 2: Foundational (blocks every story)
 
-- [ ] T003 Add `public int? RecommendedPlace { get; set; }` to
+- [x] T003 Add `public int? RecommendedPlace { get; set; }` to
   `backend/src/VoxLib.Dal/Book/BookDao.cs` (comment: the book's place on «Радимо послухати», null
   when not recommended, 024 R2) and map it in `backend/src/VoxLib.Dal/Persistence/VoxLibDbContext.cs`
   beside `AddedToCatalogue`: `book.Property(b => b.RecommendedPlace).HasColumnName("recommended_place");`.
   No index and no constraint (024 R2).
-- [ ] T004 Generate the migration from the worktree root:
+- [x] T004 Generate the migration from the worktree root:
   `dotnet ef migrations add AddRecommendedPlace --project backend/src/VoxLib.Dal` (no
   `--startup-project`). Check the generated `Up` adds one nullable `integer` column
   `recommended_place` to `books` and nothing else, and `Down` drops it. Files:
   `backend/src/VoxLib.Dal/Persistence/Migrations/<timestamp>_AddRecommendedPlace.cs`, its
   `.Designer.cs`, and `VoxLibDbContextModelSnapshot.cs`.
-- [ ] T005 Create `backend/tests/VoxLib.Api.Tests/Infrastructure/ShowcaseApiFixture.cs`
+- [x] T005 Create `backend/tests/VoxLib.Api.Tests/Infrastructure/ShowcaseApiFixture.cs`
   (`sealed class ShowcaseApiFixture : ApiFixture`) whose `PrepareAsync` deletes every book and
   author (as `EmptyCatalogueApiFixture` does) and inserts one author and the catalogue below
   directly as `BookDao` rows, each with that author credited as `Author`, one chapter of 600
@@ -108,7 +108,7 @@ buttons, with scripts off as well.
 
 ### Tests for User Story 1 (write first, see them fail)
 
-- [ ] T006 [P] [US1] In `backend/tests/VoxLib.Api.Tests/Infrastructure/SyncDatabase.cs`, give
+- [x] T006 [P] [US1] In `backend/tests/VoxLib.Api.Tests/Infrastructure/SyncDatabase.cs`, give
   `Sources.Entry` a last optional parameter `int? recommendedPlace = null` passed to the new
   `SeedBook` parameter (T011). In `backend/tests/VoxLib.Api.Tests/Catalogue/CatalogueValidationTests.cs`
   add, through the existing `RefusedAsync` helper: `Two_books_sharing_a_recommended_place_are_refused`
@@ -116,12 +116,12 @@ buttons, with scripts off as well.
   with the slugs in source order) and `A_recommended_place_below_one_is_refused` (place 0; message
   exactly `The book 'a' has the recommended place 0; a place is a whole number from 1.`), and one
   passing case `A_place_on_a_draft_book_is_allowed` (Draft entry with place 1 synchronises).
-- [ ] T007 [P] [US1] In `backend/tests/VoxLib.Api.Tests/Catalogue/CatalogueSyncTests.cs` add
+- [x] T007 [P] [US1] In `backend/tests/VoxLib.Api.Tests/Catalogue/CatalogueSyncTests.cs` add
   `A_recommended_place_is_copied_changed_and_cleared_by_the_source`: sync an entry with place 2 and
   assert the stored `RecommendedPlace` is 2; sync the same entry with place 1 and assert one book
   updated and the value 1; sync it with no place and assert one book updated and null; sync again
   unchanged and assert no update (proves `Differs` compares it).
-- [ ] T008 [P] [US1] Create `backend/tests/VoxLib.Api.Tests/Catalogue/ShowcaseEndpointTests.cs`
+- [x] T008 [P] [US1] Create `backend/tests/VoxLib.Api.Tests/Catalogue/ShowcaseEndpointTests.cs`
   (`[Collection(ShowcaseCollection.Name)]`, over `ShowcaseApiFixture`), reading
   `GET /api/showcase` as JSON into a local record `(List<BookSummaryJson> Recommended,
   List<BookSummaryJson> NewArrivals)` (reuse the response records in
@@ -152,7 +152,7 @@ buttons, with scripts off as well.
 
 ### Implementation for User Story 1
 
-- [ ] T011 [US1] Add `int? RecommendedPlace = null` as the last parameter of `SeedBook` in
+- [x] T011 [US1] Add `int? RecommendedPlace = null` as the last parameter of `SeedBook` in
   `backend/src/VoxLib.Dal/Seed/CatalogueSource.cs` (JSON property `recommendedPlace`, camelCase by
   the existing options). In `backend/src/VoxLib.Dal/Seed/CatalogueSync.cs`: set
   `RecommendedPlace = seed.RecommendedPlace` in `NewBook` and in `Update`; add
@@ -160,31 +160,31 @@ buttons, with scripts off as well.
   `Validate`, add both rules of data-model.md section 1 with their exact messages, collected with the
   other problems (a place below 1 per book; for duplicates, group the source's books by place and
   name the first two slugs of each group in source order). T006 and T007 pass.
-- [ ] T012 [US1] Mark the shipped books (024 R10): in `backend/src/VoxLib.Dal/Seed/books.json` add
+- [x] T012 [US1] Mark the shipped books (024 R10): in `backend/src/VoxLib.Dal/Seed/books.json` add
   `"recommendedPlace": 1` to `stratehiia-i-taktyka-liderstva` and `"recommendedPlace": 2` to
   `shchodennyk-sotnyka-ustyma-yak-kozaky-kavkaz-voiuvaly`, after `publicationState`; in
   `backend/src/VoxLib.Dal/Seed/content.md` add the line `    Радимо: 1` and `    Радимо: 2` under the
   author line of the same two books (four spaces, as the other detail lines).
-- [ ] T013 [P] [US1] Declare the reads in `.Model`: in
+- [x] T013 [P] [US1] Declare the reads in `.Model`: in
   `backend/src/VoxLib.Model/Book/IBookRepository.cs` add `ListRecommendedAsync(int limit,
   CancellationToken)` and `ListNewestAsync(int limit, IReadOnlyCollection<Guid> excluding,
   CancellationToken)`, both `Task<IReadOnlyList<Book>>`, documented as in data-model.md section 3;
   create `backend/src/VoxLib.Model/Book/ShowcaseShelves.cs`
   (`public sealed record ShowcaseShelves(IReadOnlyList<Book> Recommended, IReadOnlyList<Book> NewArrivals)`)
   and `backend/src/VoxLib.Model/Book/IShowcase.cs` (`Task<ShowcaseShelves> ReadAsync(CancellationToken)`).
-- [ ] T014 [US1] Implement `ListRecommendedAsync` in `backend/src/VoxLib.Dal/Book/BookRepository.cs`:
+- [x] T014 [US1] Implement `ListRecommendedAsync` in `backend/src/VoxLib.Dal/Book/BookRepository.cs`:
   `Published().Where(book => book.RecommendedPlace != null).OrderBy(book => book.RecommendedPlace)
   .ThenBy(book => book.Slug).Take(limit)` with the same `Include`s and `AsNoTracking()` as
   `ReadPageAsync`, mapped with `ToDomain()`; return `[]` without a query when `limit <= 0`. Add
   `ListNewestAsync` as a stub returning `[]` (US2 fills it, T022).
-- [ ] T015 [US1] Create `backend/src/VoxLib.Orchestrator/Book/Showcase.cs`
+- [x] T015 [US1] Create `backend/src/VoxLib.Orchestrator/Book/Showcase.cs`
   (`public sealed class Showcase(IBookRepository books) : IShowcase`) with
   `public const int RecommendedLimit = 8;` and `public const int NewArrivalsLimit = 4;` (comment:
   024 clarification 1), reading `ListRecommendedAsync(RecommendedLimit)` then
   `ListNewestAsync(NewArrivalsLimit, recommended ids)`, returning `ShowcaseShelves`. Register
   `builder.Services.AddScoped<IShowcase, Showcase>();` beside `IBookCatalogue` in
   `backend/src/VoxLib.Api/Program.cs`.
-- [ ] T016 [US1] Create `backend/src/VoxLib.Api/Showcase/Contracts/Responses/Showcase.cs`
+- [x] T016 [US1] Create `backend/src/VoxLib.Api/Showcase/Contracts/Responses/Showcase.cs`
   (`public sealed record Showcase(IReadOnlyList<BookSummary> Recommended, IReadOnlyList<BookSummary> NewArrivals)`,
   doc comment per contracts/showcase.yaml) and
   `backend/src/VoxLib.Api/Showcase/ShowcaseEndpoints.cs` with `MapShowcaseEndpoints()` mapping
@@ -242,7 +242,7 @@ to `/books`.
 
 ### Tests for User Story 2 (write first, see them fail)
 
-- [ ] T020 [P] [US2] In `backend/tests/VoxLib.Api.Tests/Catalogue/ShowcaseEndpointTests.cs` add:
+- [x] T020 [P] [US2] In `backend/tests/VoxLib.Api.Tests/Catalogue/ShowcaseEndpointTests.cs` add:
   `New_arrivals_are_the_newest_books_not_on_the_first_shelf` (slugs equal
   `ShowcaseApiFixture.ExpectedNewArrivals`), `No_book_is_on_both_shelves` (the two slug sets do not
   intersect), `Books_added_on_the_same_day_follow_title_order` (`new-b` immediately before

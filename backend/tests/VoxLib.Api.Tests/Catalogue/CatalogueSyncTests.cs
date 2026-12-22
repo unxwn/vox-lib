@@ -189,7 +189,8 @@ public class CatalogueSyncTests
         await using var db = await SyncDatabase.CreateAsync();
         await db.SyncAsync(Initial());
         await db.AddListenerAsync("a@example.test", ("maria", 2));
-        var id = (await BookAsync(db, "maria")).Id;
+        var first = await BookAsync(db, "maria");
+        var id = first.Id;
 
         var without = Of([Vovchok, Ukrainka], Entry("lisova", [Ukrainka.Name], [Chapter(1, "recordings/c.mp3")]));
         var withdrawn = await db.SyncAsync(without);
@@ -207,7 +208,33 @@ public class CatalogueSyncTests
         var returned = await BookAsync(db, "maria");
         Assert.Equal(id, returned.Id);
         Assert.Equal(PublicationState.Published, returned.PublicationState);
+
+        // The addition time is when the book first joined, not when it came back
+        // (024 FR-007).
+        Assert.Equal(first.AddedToCatalogue, returned.AddedToCatalogue);
         Assert.Equal((1, 1, 1), await db.CountsAsync());
+    }
+
+    [Fact]
+    public async Task A_recommended_place_is_copied_changed_and_cleared_by_the_source()
+    {
+        await using var db = await SyncDatabase.CreateAsync();
+        CatalogueSource With(int? place) =>
+            Of([Vovchok], Entry("maria", [Vovchok.Name], [Chapter(1)], recommendedPlace: place));
+
+        await db.SyncAsync(With(2));
+        Assert.Equal(2, (await BookAsync(db, "maria")).RecommendedPlace);
+
+        var changed = await db.SyncAsync(With(1));
+        Assert.Equal(1, changed.BooksUpdated);
+        Assert.Equal(1, (await BookAsync(db, "maria")).RecommendedPlace);
+
+        var cleared = await db.SyncAsync(With(null));
+        Assert.Equal(1, cleared.BooksUpdated);
+        Assert.Null((await BookAsync(db, "maria")).RecommendedPlace);
+
+        // Differs compares the place, so an unchanged source writes nothing.
+        Assert.False((await db.SyncAsync(With(null))).ChangedAnything);
     }
 
     [Fact]

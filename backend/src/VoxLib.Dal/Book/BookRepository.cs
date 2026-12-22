@@ -85,6 +85,59 @@ public sealed class BookRepository(VoxLibDbContext database) : IBookRepository
         return [.. books.Select(book => book.ToDomain())];
     }
 
+    public async Task<IReadOnlyList<DomainBook>> ListRecommendedAsync(
+        int limit,
+        CancellationToken cancellationToken)
+    {
+        if (limit <= 0)
+        {
+            return [];
+        }
+
+        // The published filter is in the query, so a marked draft never leaves
+        // the database (024 FR-004).
+        var found = await Published()
+            .Where(book => book.RecommendedPlace != null)
+            .OrderBy(book => book.RecommendedPlace)
+            .ThenBy(book => book.Slug)
+            .Take(limit)
+            .Include(book => book.Credits)
+            .ThenInclude(credit => credit.Author)
+            .Include(book => book.Chapters)
+            .AsNoTracking()
+            .ToListAsync(cancellationToken);
+
+        return [.. found.Select(book => book.ToDomain())];
+    }
+
+    public async Task<IReadOnlyList<DomainBook>> ListNewestAsync(
+        int limit,
+        IReadOnlyCollection<Guid> excluding,
+        CancellationToken cancellationToken)
+    {
+        if (limit <= 0)
+        {
+            return [];
+        }
+
+        // Title then slug after the date, because books added in one sync run,
+        // as the first four were, share a moment, and the order must not depend
+        // on how the database happens to return them (024 R3).
+        var found = await Published()
+            .Where(book => !excluding.Contains(book.Id))
+            .OrderByDescending(book => book.AddedToCatalogue)
+            .ThenBy(book => book.Title)
+            .ThenBy(book => book.Slug)
+            .Take(limit)
+            .Include(book => book.Credits)
+            .ThenInclude(credit => credit.Author)
+            .Include(book => book.Chapters)
+            .AsNoTracking()
+            .ToListAsync(cancellationToken);
+
+        return [.. found.Select(book => book.ToDomain())];
+    }
+
     public async Task<IReadOnlyList<string>> SampleTitlesAsync(
         int count,
         CancellationToken cancellationToken)
