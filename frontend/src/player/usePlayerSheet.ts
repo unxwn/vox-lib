@@ -8,7 +8,7 @@ import {
   type RefObject,
 } from 'react'
 import { motionAllowed } from '../motion/motion'
-import { detentAt, isFold, SHEET_QUERY, type Detent } from './sheetPosition'
+import { detentAt, isFold, SHEET_QUERY, willFold, type Detent } from './sheetPosition'
 
 /**
  * The phone player as a sheet (022): the expanded view's own scroller snaps between a
@@ -20,7 +20,9 @@ import { detentAt, isFold, SHEET_QUERY, type Detent } from './sheetPosition'
  * sheet's `offsetTop` (the dismiss area's height, 0 where there is none) and «Список»
  * is the end of the scroll range. Reaching the dismiss area folds the player by the
  * same `collapse()` «Згорнути» calls, so focus, `inert`, the bar's return and 019's exit
- * are those of «Згорнути» and begin from where the finger let go.
+ * are those of «Згорнути» and begin from where the finger let go. It does not wait for the
+ * scroll to get there: once the finger is up and the scroll is certain to end at the top
+ * (`willFold`), the fold starts, with the rest of the scroll still to run.
  *
  * Only in the band (`SHEET_QUERY`); outside it `inBand` is false, the resting place is
  * «Плеєр» and nothing here listens.
@@ -79,6 +81,10 @@ export function usePlayerSheet({
   // Whether the opening has put the scroller at «Плеєр»: its own 0 before that is not a fold.
   const placed = useRef(false)
   const folded = useRef(false)
+  // Whether a finger is on the scroller, and the last scroll step: a release is read from these.
+  const touching = useRef(0)
+  const travel = useRef(0)
+  const last = useRef(0)
   // Where a `moveTo` glides to, while it does: the midpoint rule waits until it has got there.
   const target = useRef<number | null>(null)
 
@@ -123,10 +129,13 @@ export function usePlayerSheet({
     place.element.scrollTop = place.sheetTop
     at.current = 'player'
     placed.current = true
+    last.current = place.sheetTop
+    travel.current = 0
 
     return () => {
       placed.current = false
       folded.current = false
+      touching.current = 0
       target.current = null
     }
   }, [active, inBand, positions])
@@ -147,7 +156,15 @@ export function usePlayerSheet({
         return
       }
 
-      if (canFold && !folded.current && isFold(element.scrollTop, now.sheetTop, placed.current)) {
+      const top = element.scrollTop
+
+      // A finger still down can change its mind: only the top itself is a fold then.
+      if (
+        canFold &&
+        !folded.current &&
+        (isFold(top, now.sheetTop, placed.current) ||
+          (touching.current === 0 && willFold(top, now.sheetTop, placed.current, travel.current)))
+      ) {
         folded.current = true
         collapse.current()
         return
@@ -166,7 +183,26 @@ export function usePlayerSheet({
       }
     }
 
-    const onScroll = () => read(true)
+    const onScroll = () => {
+      const top = element.scrollTop
+
+      if (top !== last.current) {
+        travel.current = top - last.current
+        last.current = top
+      }
+
+      read(true)
+    }
+    const onTouchStart = (event: TouchEvent) => {
+      touching.current = event.touches.length
+    }
+    const onTouchEnd = (event: TouchEvent) => {
+      touching.current = event.touches.length
+
+      if (touching.current === 0) {
+        read(true)
+      }
+    }
     // A rotation or the browser's bars: read again where it rests, never fold from it.
     const onResize = () => read(false)
     const stopWaiting = () => {
@@ -174,6 +210,9 @@ export function usePlayerSheet({
     }
 
     element.addEventListener('scroll', onScroll, { passive: true })
+    element.addEventListener('touchstart', onTouchStart, { passive: true })
+    element.addEventListener('touchend', onTouchEnd, { passive: true })
+    element.addEventListener('touchcancel', onTouchEnd, { passive: true })
     element.addEventListener('pointerdown', stopWaiting, { passive: true })
     element.addEventListener('wheel', stopWaiting, { passive: true })
     element.addEventListener('keydown', stopWaiting, { passive: true })
@@ -181,6 +220,9 @@ export function usePlayerSheet({
 
     return () => {
       element.removeEventListener('scroll', onScroll)
+      element.removeEventListener('touchstart', onTouchStart)
+      element.removeEventListener('touchend', onTouchEnd)
+      element.removeEventListener('touchcancel', onTouchEnd)
       element.removeEventListener('pointerdown', stopWaiting)
       element.removeEventListener('wheel', stopWaiting)
       element.removeEventListener('keydown', stopWaiting)

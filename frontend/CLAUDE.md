@@ -102,8 +102,8 @@ start-up routine are in the root `CLAUDE.md`.
   `scrollTop`), and never put `transform` or `filter` on `.player`, or the fixed view loses the
   viewport as its containing block.
 - **The phone view (under 60em, over 30em tall) is a scroll-snap sheet, not a drag** (022).
-  `.player__scroller` snaps to `.player__dismiss` (touch only: reaching it folds), `.player__snap`
-  («Плеєр») and `.player__chapters` («Список»); `usePlayerSheet` only reads where it rests and sets
+  `.player__scroller` snaps to `.player__dismiss` (touch only: reaching it folds, and so does a
+  release before its midpoint not heading back, `willFold`), `.player__snap` («Плеєр») and `.player__chapters` («Список»); `usePlayerSheet` only reads where it rests and sets
   `data-detent`. No snap area taller than the screen (iOS drops momentum). What is out of reach is
   `inert` and `aria-hidden` (Playwright's `getByRole` ignores `inert`), so a spec that needs the
   controls at «Список» presses the list button first. WebKit cannot run here: the owner checks the

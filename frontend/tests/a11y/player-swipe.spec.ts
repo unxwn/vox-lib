@@ -62,12 +62,13 @@ async function stableTop(page: Page) {
 }
 
 /**
- * The sheet's top on every frame for `ms` milliseconds, or until the view is leaving or gone,
+ * The sheet's top on every frame for `ms` milliseconds, or until the view is leaving (unless
+ * `throughExit`) or gone,
  * read in one go so the page's own timing is what is sampled.
  */
-function sampleAfterRelease(page: Page, ms: number) {
+function sampleAfterRelease(page: Page, ms: number, throughExit = false) {
   return page.evaluate(
-    (duration) =>
+    ([duration, through]) =>
       new Promise<{ tops: number[]; leaving: boolean }>((resolve) => {
         const tops: number[] = []
         const began = performance.now()
@@ -77,7 +78,7 @@ function sampleAfterRelease(page: Page, ms: number) {
           const sheet = document.querySelector('.player__sheet')
           const leaving = view?.hasAttribute('data-leaving') === true
 
-          if (!sheet || !view || (view as HTMLElement).hidden || leaving) {
+          if (!sheet || !view || (view as HTMLElement).hidden || (leaving && !through)) {
             resolve({ tops, leaving })
             return
           }
@@ -94,7 +95,7 @@ function sampleAfterRelease(page: Page, ms: number) {
 
         requestAnimationFrame(frame)
       }),
-    ms,
+    [ms, throughExit] as const,
   )
 }
 
@@ -297,6 +298,62 @@ test.describe('the phone player is a sheet that a finger moves', () => {
     // book page's start button, and the page is no longer inert.
     await expect(page.getByRole('main').locator('.listen__button')).toBeFocused()
     expect(await page.locator('#main').evaluate((el) => el.inert)).toBe(false)
+    expect(await isExpanded(page)).toBe(false)
+  })
+
+  test('the bar returns as soon as the finger lets go of a pull that will fold, not when the scroll arrives', async ({
+    page,
+  }) => {
+    const client = await ready(page)
+    const cover = await centreOf(page, '.player__art')
+
+    await drag(client, cover, 500, { steps: 12, pause: 40, hold: 100, lift: false })
+
+    // In the page, so the numbers are its own clock: when the finger lifts (the last
+    // `touchend` the scroller sees) and when the region stops saying `data-expanded`.
+    await page.evaluate(() => {
+      const scroller = document.querySelector('.player__scroller')!
+      const region = document.querySelector('section[aria-label="Програвач"]')!
+      const seen: { lifted: number; folded: number; top: number } = {
+        lifted: 0,
+        folded: 0,
+        top: -1,
+      }
+
+      scroller.addEventListener('touchend', () => (seen.lifted = performance.now()), {
+        once: true,
+      })
+      new MutationObserver(() => {
+        if (!region.hasAttribute('data-expanded') && seen.folded === 0) {
+          seen.folded = performance.now()
+          seen.top = scroller.scrollTop
+        }
+      }).observe(region, { attributes: true, attributeFilter: ['data-expanded'] })
+      ;(window as unknown as { seen: typeof seen }).seen = seen
+    })
+
+    const before = await page.locator(`${REGION} .player__scroller`).evaluate((el) => el.scrollTop)
+    // The exit and the rest of the scroll together are one move down: no frame is above the last.
+    const moving = sampleAfterRelease(page, 1200, true)
+
+    await lift(client)
+    await expect(page.locator(`${REGION} .player__bar`)).toBeVisible()
+
+    const { tops } = await moving
+
+    expect(
+      tops.filter((top, index) => index > 0 && top < tops[index - 1] - 0.5),
+      'the sheet only goes down, through the exit',
+    ).toEqual([])
+
+    const seen = await page.evaluate(
+      () => (window as unknown as { seen: { lifted: number; folded: number; top: number } }).seen,
+    )
+
+    expect(before, 'the finger let go well above the dismiss area').toBeGreaterThan(100)
+    expect(seen.folded, 'it folded').toBeGreaterThan(0)
+    expect(seen.folded - seen.lifted, 'the bar is asked for at the lift').toBeLessThan(80)
+    expect(seen.top, 'with the scroll still on its way to the top').toBeGreaterThan(20)
     expect(await isExpanded(page)).toBe(false)
   })
 
