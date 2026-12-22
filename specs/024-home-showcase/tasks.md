@@ -348,12 +348,12 @@ second shelf and no box above it moves; `build/client/index.html` holds both she
   Browser suite: a fixture book is the newest book while it exists, so against `pnpm dev` it shows
   on the home page's «Нові надходження»; assert exact shelf contents only `onBuiltSite`
   (`home-showcase.spec.ts`). Run `pnpm exec prettier --write CLAUDE.md frontend/CLAUDE.md`.
-- [ ] T031 Run the checks CI runs, from the worktree root, and fix what fails:
+- [x] T031 Run the checks CI runs, from the worktree root, and fix what fails:
   `pnpm lint:cs && dotnet test backend/VoxLib.slnx && pnpm format:check && pnpm lint && pnpm --filter frontend test:unit`,
   then `pnpm test:a11y:built` (the whole browser suite against the production build, about 6
   minutes). A failure listed in `docs/BACKLOG.md` as flaky is rerun alone before it is treated as
   yours.
-- [ ] T032 Look at the page (SC-007): with `pnpm dev` running, screenshot `http://localhost:5175/`
+- [x] T032 Look at the page (SC-007): with `pnpm dev` running, screenshot `http://localhost:5175/`
   full page at 1440, 1024 and 390 pixels wide, signed out, and at 1440 and 390 signed in with a
   book in progress (Playwright `page.screenshot({ fullPage: true })` into
   `/tmp/claude-1000/024-screens/`). Open each and check: the shelves sit under the buttons in the
