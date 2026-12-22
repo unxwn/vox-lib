@@ -50,7 +50,8 @@ Several sessions and agents can work at once, each in its own worktree.
   `.worktrees/<branch>` from a fresh `origin/main` (local `main` is often behind), with no upstream,
   installs dependencies and writes a gitignored `.env.worktree`: slot n serves the API on 508n,
   the web on 5173+n, and uses the database `voxlib_wt<n>`, which the API creates and migrates on
-  its first start. The main checkout is slot 0: 5080, 5173, `voxlib`. Every port in this file is
+  its first start, with a confirmed account to sign in to (`DevAccount` in
+  `appsettings.Development.json`). The main checkout is slot 0: 5080, 5173, `voxlib`. Every port in this file is
   slot 0's; in a worktree read them as its own. `grep -H SLOT .worktrees/*/.env.worktree` shows
   who holds which slot, and the script refuses a taken one.
 - **Worktrees live in `.worktrees/` and nowhere else.** `/workspaces` and `/home/vscode` are wiped

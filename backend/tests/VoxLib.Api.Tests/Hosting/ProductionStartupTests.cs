@@ -115,6 +115,24 @@ public class ProductionStartupTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Production_never_creates_the_development_account_even_when_it_is_configured()
+    {
+        await Database(_connectionString).Database.MigrateAsync();
+
+        var (code, _) = await StartAsync(settings =>
+        {
+            settings["DevAccount:Email"] = "dev@vox-lib.test";
+            settings["DevAccount:Password"] = "a password long enough to pass";
+        });
+
+        Assert.Null(code);
+
+        await using var database = Database(_connectionString);
+
+        Assert.False(await database.Users.AnyAsync(account => account.Email == "dev@vox-lib.test"));
+    }
+
+    [Fact]
     public async Task An_unreachable_database_does_not_stop_the_site_from_starting()
     {
         var unreachable = new NpgsqlConnectionStringBuilder(_connectionString)
