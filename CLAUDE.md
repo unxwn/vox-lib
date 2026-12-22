@@ -37,9 +37,39 @@ pnpm --filter frontend test:unit                      # node --test, pure module
 pnpm test:a11y:built                                  # whole browser suite on the built site, ~6 min
 pnpm --filter frontend exec playwright test <files>   # a subset against pnpm dev
 pnpm --filter frontend gen:api-types                  # src/api/schema.d.ts from the running API
+scripts/worktree.sh <branch> <slot 1-9>               # a worktree that runs beside this one
 ```
 
 `pnpm --filter frontend test:a11y -- <files>` runs the whole suite, not the files.
+
+## Parallel work
+
+Several sessions and agents can work at once, each in its own worktree.
+
+- **A new line of work starts with `scripts/worktree.sh <branch> <slot 1-9>`.** It creates
+  `.worktrees/<branch>` from a fresh `origin/main` (local `main` is often behind), with no upstream,
+  installs dependencies and writes a gitignored `.env.worktree`: slot n serves the API on 508n,
+  the web on 5173+n, and uses the database `voxlib_wt<n>`, which the API creates and migrates on
+  its first start. The main checkout is slot 0: 5080, 5173, `voxlib`. Every port in this file is
+  slot 0's; in a worktree read them as its own. `grep -H SLOT .worktrees/*/.env.worktree` shows
+  who holds which slot, and the script refuses a taken one.
+- **Worktrees live in `.worktrees/` and nowhere else.** `/workspaces` and `/home/vscode` are wiped
+  on a rebuild, taking uncommitted work with them.
+- **An agent that works in a worktree is given its path and runs every command from it.** Do not
+  use the Agent tool's `isolation: "worktree"` for work that starts servers or runs the browser
+  suite: that worktree has no slot, no `.env.worktree` and no `node_modules`, so its `pnpm dev`
+  fails to bind or, worse, its specs reach slot 0's servers and test another branch's code.
+- **A new spec takes its number from every branch, not from its own checkout.** spec-kit counts
+  `specs/` in the current tree, so a worktree from `main` reuses a number an unmerged branch already
+  holds. Find the highest with
+  `git log --all --name-only --format= -- specs | grep -o '^specs/[0-9]\{3\}' | sort -u | tail -1`
+  and pass the next one to `create-new-feature.sh --number`.
+- **Separate databases keep branches apart; the rest is shared.** A migration, or `CatalogueSync`
+  withdrawing another run's fixture books, stays in its own slot. Object storage, Mailpit and the
+  pnpm store are shared, and backend tests make their own `voxlib_test_*` databases. Two migrations
+  on two branches still meet in the model snapshot at merge time (see Backend gotchas).
+- **Remove a worktree** with `git worktree remove .worktrees/<name>` and
+  `psql postgresql://voxlib:voxlib@localhost:5432/postgres -c 'DROP DATABASE voxlib_wt<n>'`.
 
 ## Conventions
 

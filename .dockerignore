@@ -6,6 +6,7 @@
 **/bin
 **/obj
 .pnpm-store
+.worktrees
 .dev-recordings
 frontend/build
 .react-router

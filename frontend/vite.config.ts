@@ -1,6 +1,16 @@
+import { existsSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vite'
 import { reactRouter } from '@react-router/dev/vite'
 import { siteRules } from './vite/site-rules-plugin.js'
+
+// A parallel worktree's ports, origins and database (scripts/worktree.sh). The
+// main checkout has no such file and keeps 5173 and 5080. Variables already in
+// the environment win, so test-built.mjs still decides its own origins.
+const worktreeEnv = fileURLToPath(new URL('../.env.worktree', import.meta.url))
+if (existsSync(worktreeEnv)) process.loadEnvFile(worktreeEnv)
+
+const apiOrigin = process.env.VOXLIB_API_ORIGIN ?? 'http://localhost:5080'
 
 // https://vite.dev/config/
 export default defineConfig({
@@ -14,14 +24,14 @@ export default defineConfig({
   server: {
     // Bind to 0.0.0.0 so the Dev Containers port forwarder can reach it.
     host: true,
-    port: 5173,
+    port: Number(process.env.VOXLIB_WEB_PORT ?? 5173),
     strictPort: true,
     // Same-origin calls to /api are proxied to the ASP.NET Core API, which keeps
     // the browser free of CORS preflights during development.
     proxy: {
-      '/api': { target: 'http://localhost:5080', changeOrigin: true },
-      '/health': { target: 'http://localhost:5080', changeOrigin: true },
-      '/openapi': { target: 'http://localhost:5080', changeOrigin: true },
+      '/api': { target: apiOrigin, changeOrigin: true },
+      '/health': { target: apiOrigin, changeOrigin: true },
+      '/openapi': { target: apiOrigin, changeOrigin: true },
     },
   },
 })

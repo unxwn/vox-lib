@@ -34,6 +34,10 @@ appsettings.Local.json
 *.local.json
 *.pfx
 
+# Parallel worktrees (scripts/worktree.sh). Inside the repository because
+# /workspaces itself is wiped on a container rebuild.
+.worktrees/
+
 # Logs
 *.log
 npm-debug.log*
