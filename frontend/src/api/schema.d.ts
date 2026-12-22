@@ -23,6 +23,10 @@ export interface paths {
     /** One author and every published book they are credited on */
     get: operations['GetAuthor']
   }
+  '/api/showcase': {
+    /** The recommended books and the newest arrivals, for the home page */
+    get: operations['GetShowcase']
+  }
   '/api/search-suggestions': {
     /** A small random sample of things worth searching for */
     get: operations['ListSearchSuggestions']
@@ -424,6 +428,10 @@ export interface components {
       email: null | string
       isVerifiedBeneficiary: boolean
     }
+    Showcase: {
+      recommended: components['schemas']['BookSummary'][]
+      newArrivals: components['schemas']['BookSummary'][]
+    }
     SignInRequest: {
       email: null | string
       password: null | string
@@ -536,6 +544,17 @@ export interface operations {
       404: {
         content: {
           'application/problem+json': components['schemas']['ProblemDetails']
+        }
+      }
+    }
+  }
+  /** The recommended books and the newest arrivals, for the home page */
+  GetShowcase: {
+    responses: {
+      /** @description OK */
+      200: {
+        content: {
+          'application/json': components['schemas']['Showcase']
         }
       }
     }

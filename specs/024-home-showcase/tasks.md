@@ -132,7 +132,7 @@ buttons, with scripts off as well.
   `A_shelf_book_carries_the_catalogue_summary` (the `rec-first` item's title, authors,
   `chapterCount` 1, `totalRunningTimeSeconds` 600, `hasRecording` false equal what
   `GET /api/books` returns for the same slug).
-- [ ] T009 [P] [US1] Create `frontend/tests/a11y/home-showcase.spec.ts` with a `describe('the home
+- [x] T009 [P] [US1] Create `frontend/tests/a11y/home-showcase.spec.ts` with a `describe('the home
   page showcase')` holding, for US1: «Радимо послухати» is an `h2` inside `main`, its `section`
   has the accessible name «Радимо послухати» (`getByRole('region', { name })`), and it follows
   `.landing__actions` in the DOM; its card titles are `h3` links and, on the built site
@@ -142,7 +142,7 @@ buttons, with scripts off as well.
   (`test.describe` with `test.use({ javaScriptEnabled: false })`) asserts the same heading and two
   card links, and that the first link's `href` is its book's address.
 
-- [ ] T010 [P] [US1] Create `frontend/tests/unit/landingShelves.test.ts` (`node --test`, as
+- [x] T010 [P] [US1] Create `frontend/tests/unit/landingShelves.test.ts` (`node --test`, as
   `tests/unit/progress.test.ts` is written; import `../../src/catalogue/landingShelves.ts` with the
   extension) for `landingShelves(showcase)` (T018): both lists filled gives two shelves, «Радимо
   послухати» then «Нові надходження», the link on the second only; only recommended gives one shelf,
@@ -192,7 +192,7 @@ buttons, with scripts off as well.
   `BookEndpoints.ToSummary`, `.WithName("GetShowcase")`, a summary, `.Produces<Showcase>()`. Map it
   after `app.MapAuthorEndpoints();` in `Program.cs`. T008 passes; run
   `dotnet test backend/VoxLib.slnx --filter "FullyQualifiedName~Catalogue"`.
-- [ ] T017 [US1] Regenerate the frontend's API types against the slot's API (the script names port
+- [x] T017 [US1] Regenerate the frontend's API types against the slot's API (the script names port
   5080, slot 2 is 5082): with `pnpm api` running, from `frontend/` run
   `pnpm exec openapi-typescript http://localhost:5082/openapi/v1.json -o src/api/schema.d.ts && pnpm exec prettier --ignore-path /dev/null --write src/api/schema.d.ts`.
   The diff in `frontend/src/api/schema.d.ts` adds the `/api/showcase` path and the `Showcase`
@@ -200,7 +200,7 @@ buttons, with scripts off as well.
   `export type Showcase = components['schemas']['Showcase']` and
   `export function fetchShowcase(): Promise<ApiResult<Showcase>>` reading `/api/showcase` with
   `apiGet`.
-- [ ] T018 [US1] Create `frontend/src/catalogue/showcase.ts` with
+- [x] T018 [US1] Create `frontend/src/catalogue/showcase.ts` with
   `export type ShowcaseState = { status: 'ok'; showcase: Showcase } | { status: 'unavailable' }` and
   `export async function loadShowcase(): Promise<ShowcaseState>`: on success `ok`; on failure, when
   `import.meta.env.DEV` return `unavailable`, otherwise `throw new Error(...)` naming the address
@@ -222,7 +222,7 @@ buttons, with scripts off as well.
   in the component, and render, between `.landing__actions` and `<HomeContinue />`,
   `landingShelves(loaderData.showcase).map((shelf) => <Shelf key={shelf.title} {...shelf} />)` when
   the state is `ok`, and nothing when it is `unavailable`. Update the route's doc comment for 024.
-- [ ] T019 [US1] In `frontend/src/styles/catalogue.css` join the shelf to the continue section's
+- [x] T019 [US1] In `frontend/src/styles/catalogue.css` join the shelf to the continue section's
   three rules as contracts/ui.md section 3 lists (`.landing__continue, .landing__shelf`;
   `.landing__continue-head, .landing__shelf-head`; `.landing__continue h2, .landing__shelf h2`) and
   extend the comment above the first to say both. Nothing else. Restart `pnpm dev`, then run
@@ -255,7 +255,7 @@ to `/books`.
   `yevhen-konovalets-oda-vozhdyzmu`,
   `liudyna-na-perekhresti-rozdumy-pro-ekzystentsiinyi-intelekt`; together they are exactly
   `SeededCatalogue.SlugsInOrder` as a set (SC-001).
-- [ ] T021 [P] [US2] In `backend/tests/VoxLib.Api.Tests/Catalogue/CatalogueSyncTests.cs`, in
+- [x] T021 [P] [US2] In `backend/tests/VoxLib.Api.Tests/Catalogue/CatalogueSyncTests.cs`, in
   `A_book_the_source_dropped_is_withdrawn_keeps_its_positions_and_returns_as_the_same_book`, record
   the book's `AddedToCatalogue` before the withdrawal and assert the returned book has the same
   value (024 FR-007). In `frontend/tests/a11y/home-showcase.spec.ts` add: «Нові надходження» is the
@@ -270,12 +270,12 @@ to `/books`.
 
 ### Implementation for User Story 2
 
-- [ ] T022 [US2] Implement `ListNewestAsync` in `backend/src/VoxLib.Dal/Book/BookRepository.cs`:
+- [x] T022 [US2] Implement `ListNewestAsync` in `backend/src/VoxLib.Dal/Book/BookRepository.cs`:
   `Published().Where(book => !excluding.Contains(book.Id)).OrderByDescending(book => book.AddedToCatalogue)
   .ThenBy(book => book.Title).ThenBy(book => book.Slug).Take(limit)` with the same `Include`s and
   `AsNoTracking()`, `[]` without a query when `limit <= 0`. T020 passes:
   `dotnet test backend/VoxLib.slnx --filter "FullyQualifiedName~Showcase|FullyQualifiedName~CatalogueSync"`.
-- [ ] T023 [US2] With `ListNewestAsync` filled, `landing.tsx` already renders «Нові надходження»
+- [x] T023 [US2] With `ListNewestAsync` filled, `landing.tsx` already renders «Нові надходження»
   through `landingShelves` (T018) and moves «Увесь каталог» to it; change nothing there unless a
   test says so. Restart `pnpm api` and `pnpm dev`, then run
   `pnpm --filter frontend exec playwright test tests/a11y/home-showcase.spec.ts`; T021's browser
@@ -293,14 +293,14 @@ second shelf and no box above it moves; `build/client/index.html` holds both she
 
 ### Tests for User Story 3 (write first, see them fail where they can)
 
-- [ ] T024 [P] [US3] In `frontend/tests/a11y/home-continue.spec.ts`, test «a book in progress adds
+- [x] T024 [P] [US3] In `frontend/tests/a11y/home-continue.spec.ts`, test «a book in progress adds
   the section after «Про проєкт», and moves nothing»: rename it to say «after the shelves»; add both
   shelves' `h2` headings (by `getByRole('heading', { level: 2, name })`) and their first card to the
   `boxes()` list measured before and after `release()` (SC-006); replace the assertion that the
   previous sibling contains «Про проєкт» with one that the previous sibling is the
   `section.landing__shelf` holding «Нові надходження». Keep `.landing > :last-child` as the continue
   section.
-- [ ] T025 [P] [US3] In `frontend/tests/prerender/prerender.spec.ts` add, in «the documents the
+- [x] T025 [P] [US3] In `frontend/tests/prerender/prerender.spec.ts` add, in «the documents the
   build emits for readers», a test that `index.html` contains «Радимо послухати», «Нові
   надходження», «Увесь каталог», each of the four seed titles, exactly two
   `class="landing__shelf"` sections and four `<li class="book-card` openings (count markup,
@@ -308,7 +308,7 @@ second shelf and no box above it moves; `build/client/index.html` holds both she
   `href="/books/stratehiia-i-taktyka-liderstva"`; and that the markup between the first
   `landing__shelf` and the end of `main` holds no `arrives` class (020 FR-019). Keep the existing check that the landing page holds nothing of
   `landing__continue`.
-- [ ] T026 [P] [US3] In `frontend/tests/a11y/home-showcase.spec.ts` add: the `h1`, `.landing__lead`
+- [x] T026 [P] [US3] In `frontend/tests/a11y/home-showcase.spec.ts` add: the `h1`, `.landing__lead`
   and both buttons are present with their present text and in their present order before the
   shelves (FR-001); signed in through `session-fixture.ts`'s stored state, the shelves hold the same
   titles as signed out (FR-012, acceptance 3.3); at 390px wide (`page.setViewportSize`) the page's
@@ -322,11 +322,11 @@ second shelf and no box above it moves; `build/client/index.html` holds both she
 
 ### Implementation for User Story 3
 
-- [ ] T027 [US3] Make T024 to T026 pass. Nothing in `HomeContinue.tsx` should need to change; if
+- [x] T027 [US3] Make T024 to T026 pass. Nothing in `HomeContinue.tsx` should need to change; if
   the continue section is not last or something above it moves, fix the order in
   `frontend/src/routes/landing.tsx` rather than the test. Run
   `pnpm --filter frontend exec playwright test tests/a11y/home-continue.spec.ts tests/a11y/home-showcase.spec.ts tests/a11y/landing.spec.ts tests/a11y/contrast.spec.ts tests/a11y/high-contrast.spec.ts tests/a11y/signed-in.spec.ts`.
-- [ ] T028 [US3] Verify FR-019 by hand, as quickstart.md step 5 says: make the `GET /api/showcase`
+- [x] T028 [US3] Verify FR-019 by hand, as quickstart.md step 5 says: make the `GET /api/showcase`
   handler throw, run `pnpm --filter frontend build` with the API on 5082
   (`VOXLIB_API_ORIGIN=http://localhost:5082`), and confirm the build fails while prerendering `/`.
   Revert the handler. If the build does not fail, apply research R6's fallback: in
