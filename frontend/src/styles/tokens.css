@@ -396,6 +396,10 @@
   --duration-spin: 900ms; /* one turn of a pending button's mark (020 R10) */
   --duration-progress: 8s; /* the navigation bar growing from 8 to 90 percent (020 R6) */
   --duration-progress-end: 200ms; /* the bar completing and fading */
+  /* How long the undo message stays, and the ring round its × fills in (023 R6). A timer and
+     not a transition, so the off switch below leaves it: the message still goes, and the
+     ring is drawn full and still instead. */
+  --duration-undo: 8s;
 
   --ease-enter: cubic-bezier(0.05, 0.7, 0.1, 1); /* arriving: fast start, long settle */
   --ease-exit: cubic-bezier(0.3, 0, 0.8, 0.15); /* leaving: slow start, fast end */

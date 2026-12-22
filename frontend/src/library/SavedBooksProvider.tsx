@@ -42,6 +42,12 @@ export type SavedBooksContextValue = {
    * in. The answer is dropped if a press has made it stale.
    */
   read: (slug: string, account: string) => void
+  /**
+   * Records what is now known to be stored for a book, for `account`, without a request: a
+   * removal from the library page or its undo has just written it (023). The toggles of the
+   * book (the hero's, the player's) then agree at once. Ignored for another address.
+   */
+  learn: (slug: string, account: string, saved: boolean) => void
 }
 
 export const SavedBooksContext = createContext<SavedBooksContextValue | null>(null)
@@ -208,10 +214,25 @@ export function SavedBooksProvider({ children }: { children: ReactNode }) {
     [change, switchTo],
   )
 
+  const learn = useCallback(
+    (slug: string, owner: string, saved: boolean) => {
+      change(slug, owner, (entry) => ({
+        ...entry,
+        status: 'known',
+        confirmed: saved,
+        intended: saved,
+      }))
+    },
+    [change],
+  )
+
   // Until the effect has caught up with a new address, nothing of the old one is shown.
   const store = view.account === account ? view : empty(account)
 
-  const value = useMemo(() => ({ store, press: pressed, read }), [store, pressed, read])
+  const value = useMemo(
+    () => ({ store, press: pressed, read, learn }),
+    [store, pressed, read, learn],
+  )
 
   return <SavedBooksContext value={value}>{children}</SavedBooksContext>
 }
