@@ -318,3 +318,125 @@ One implementer, in order: Phase 1 and 2, then US1 (the jerk and the dead zones,
 complaint, shippable alone with the list still a slit), then US2, then US3 (accessibility makes the
 feature mergeable: Constitution I), then polish. The browser suite runs once, in T024; each story's
 own spec files run at its checkpoint.
+
+## Phase 7: Review
+
+Findings of the code review of `origin/main...feature/player-sheet` (2026-12-22), each confirmed in
+Chromium against `pnpm dev` (390 × 844, 390 × 664 and 1024 × 500, touch through CDP) or by reading
+the code. Ordered by severity. `pnpm lint`, `pnpm --filter frontend test:unit` (351 pass) and
+`prettier --check` on the changed files are green. Each task: write its test first, see it fail,
+then fix. Run the files a task names, and the whole suite once after the last task.
+
+- [ ] R001 [High] **Reopening after a fold at «Список» loses focus to `body` and hides the playing
+  chapter.** `frontend/src/player/usePlayerSheet.ts`: the `detent` state is never reset when the view
+  closes (the layout effect's cleanup resets only refs), so the first commit of the next opening
+  renders `data-detent="list"`: `.player__controls` is `inert` and `aria-hidden` in that commit.
+  `Player`'s focus effect then calls `focusFor(heading)` on an inert heading (refused, focus stays on
+  `body`), and `PlayerChapterList`'s effect scrolls the chapter list while the `::after` room is
+  absent, so the scroll clamps to 0. The layout effect's `setDetent('player')` comes one render too
+  late. Measured: open on chapter 5, press the list button, Escape, press chapter 5's row on the
+  book page again: `document.activeElement` is `BODY`, the playing row's top is 916 on an 844 screen.
+  Without the visit to «Список» the same steps focus `.player__heading` and show the row at 724.
+  **Fix**: reset during render on the rising edge of `active`, the React pattern for state that
+  follows a prop: `const [opened, setOpened] = useState(active); if (opened !== active) {
+  setOpened(active); if (active) setDetent('player') }`. Remove `setDetent('player')` from the
+  layout effect (keep `at.current = 'player'` there), which also clears the new
+  `react(set-state-in-effect)` lint warning at line 112. **Test**, in `player-sheet.spec.ts`
+  ("the button, the reach and the intents"): the steps above, then `.player__heading` is focused,
+  `data-detent` is `player`, the playing row (`[aria-current="true"]`) is inside the screen, and a
+  `MutationObserver` installed on `.player__controls` before the second press saw no `inert`.
+
+- [ ] R002 [High] **The list jumps under the finger halfway to «Список».** `frontend/src/styles/player.css`
+  (the `[data-detent='player'] ... ::after` room) and `frontend/src/player/Player.tsx`: with a
+  chapter past the first rows playing, `PlayerChapterList` scrolls the tab panel at «Плеєр» into its
+  screen-tall `::after` room (192 px for chapter 5 of 8 at 390 × 844). At the midpoint, with the
+  finger still down, `data-detent` becomes `list`, the room goes, the eight rows fit the panel and
+  its `scrollTop` clamps from 192 to 0: every row jumps 192 px down mid-gesture (measured: the
+  playing row at 601 where the sheet's travel puts it at 409). Back at «Плеєр» the list stays at 0,
+  so the playing chapter is no longer among the rows shown. **Fix**: keep the room while the list is
+  scrolled into it. In `Player`, extend the `onChange` handler (`rescueFocus`) so that when `next`
+  is `list` and the selected panel (`.player__chapters > [role='tabpanel']:not([hidden])`, or
+  `.player__chapters > .player__chapter-list` signed out) has `scrollTop > 0`, it sets `data-room`
+  on that element; add `.player__chapters > [data-room]::after` to the room's selector list in the
+  band. A passive `scroll` listener on that panel (added with the attribute, removed with it)
+  removes `data-room` once `scrollTop + clientHeight <= scrollHeight - roomHeight` (the list no
+  longer reaches into the room, so nothing clamps), and the next move to `player` removes it too
+  (the detent rule keeps the room there). Notes and history are never scrolled by script at
+  «Плеєр», so they never get the attribute and SC-003's end of list is unchanged. **Test**, in
+  `player-swipe.spec.ts` ("the list at «Список»…"): open on chapter 5 (`.chapters__play` nth 4),
+  push up 330 px from a visible row without lifting: `data-detent` is `list`, the panel's
+  `scrollTop` is still what it was at «Плеєр», and the playing row has moved by the sheet's travel
+  within 2 px; lift, press the list button back: the playing row is inside the screen. Then at
+  «Список» again, scroll the panel to 0 and to its end: the last row's bottom is within one row
+  pitch (48 px) of the panel's bottom, no screen of blank below it.
+
+- [ ] R003 [Medium] **Midway between «Плеєр» and «Список» the compact row fades in translucent over
+  the controls** (`shots-022/390x664-normal-8-between.png`): its title, chapter, clock and pause
+  button overlap the transport, «1 з 8» and the times. The whole `.player__compact`, surface
+  included, fades on the panel's timeline, so its text and the controls under it are both half
+  drawn; that is text without a surface that keeps its contrast (Constitution I, decoration rule 1).
+  On a short phone the effect also starts late: the range begins at `--player-sheet-peek` above the
+  bottom, but at 390 × 664 the panel rests 117 px above it, so for the first 74 px of travel the cover
+  slides under a transparent head beneath «Згорнути» (measured: travel 65, compact opacity 0,
+  cover's top at 3). **Fix** (`frontend/src/styles/player.css`, no new token): the head's surface
+  first, its content last.
+  1. A second timeline that starts exactly at «Плеєр» on every phone: `.player__snap {
+     view-timeline: --player-top block }` in the band, and `.player__layout { timeline-scope:
+     --player-panel, --player-top }`.
+  2. New keyframes `player-compact-ground { from { opacity: 1; background-color: transparent;
+     border-bottom-color: transparent } to { opacity: 1 } }` (the `to` colours are the element's
+     own `--surface-raised` and `--border-structural`).
+  3. In the `@supports (animation-timeline: view())` band block: `.player__compact {
+     animation-name: player-compact-ground; animation-timeline: --player-top; animation-range:
+     exit-crossing 0% exit-crossing var(--player-compact) }`, so the opaque surface is whole after
+     the first 60 px of travel, before the transport can reach the head; `.player__head >
+     .player__collapse` on the same timeline and range (it goes as the surface comes);
+     `.player__compact > *` (the cover, the titles, the play button) get the longhands of the
+     shared rule with `animation-name: player-compact-in; animation-timeline: --player-panel;
+     animation-range: cover calc(100dvh - 2 * var(--player-compact)) cover calc(100dvh -
+     var(--player-compact))`, so the content fades in over the last 60 px before «Список», over its
+     own opaque surface. `.player__art` keeps its range.
+  4. Add `.player__compact > *` to the motion-off block's `animation: none` list. The attribute
+     path (no scroll timelines, iOS 18, or motion off) is unchanged.
+  **Test**, in `player-sheet.spec.ts` ("the decoration that follows the sheet", motion allowed),
+  at 390 × 844 and 390 × 664: set `scroll-snap-type: none` inline on `.player__scroller` (a test
+  only style, so a script can hold a place between the two), then for travel 30, 60, 120, 240 and
+  each tenth of the way to «Список» read: once travel is at least 60, `.player__compact`'s computed
+  `background-color` has alpha 1; whenever `.player__transport--large`'s top is under 60 (inside the
+  head's box) and the compact row's children have opacity above 0, its background alpha is 1. Update
+  the existing `getAnimations` assertion (the compact row's own animation now has `--player-top`;
+  its children carry `--player-panel`) and the motion-off runs (no animation on the children
+  either). Retake `390x664-normal-8-between.png` and look at it.
+
+- [ ] R004 [Medium] **From 60em on a short window the backdrop scrolls away.** The backdrop frame now
+  sits inside `.player__scroller` (in `.player__sheet`, which is `display: contents` outside the
+  band) and keeps `position: absolute; inset: 0`, so its containing block is the scroller and it
+  scrolls with the content. Before 022 it was the view's child and stayed put. At 1024 × 500 the
+  scroller scrolls 14 px and, scrolled to its end, the frame's bottom is at 486: a strip of the plain
+  ground under the dock (SC-006, FR-021). **Fix**: move the band's sticky rule for
+  `.player__backdrop-frame` (`position: sticky; top: 0; height: 100dvh; margin-bottom: -100dvh`) out
+  of the band into `@media (min-height: 30.01em)`, so it holds at every width where the view is
+  fixed and `100dvh` tall; below 30em tall the scroller does not scroll and the absolute frame stays.
+  **Test**, in `player-one-screen.spec.ts` (or `player-layout.spec.ts`), at 1024 × 500 with the view
+  open: set the scroller's `scrollTop` to its end; the frame's rectangle is `top` 0 and `bottom`
+  500 (within 1 px). Rerun the desktop sizes of `player-one-screen.spec.ts`, `player-layout.spec.ts`
+  and `player-contrast.spec.ts`.
+
+- [ ] R005 [Low] **The push-up test does not prove "the list does not scroll first".**
+  `frontend/tests/a11y/player-swipe.spec.ts`, "a push up from the first visible row moves to
+  «Список», and the list does not scroll first", asserts the tab panel's `scrollTop` is 0 after the
+  move, but at «Список» an eight-row list fits its panel, so `scrollTop` is 0 whatever happened during
+  the push. **Fix**: push up 200 px (before the midpoint) without lifting and assert, finger still
+  down, that the panel's `scrollTop` is unchanged and the sheet's top has moved up by at least 150
+  (the slop allowed); then continue and lift as now.
+
+- [ ] R006 [Nit, optional] **The follow test's name says one point for one point, its bound is 40.**
+  `player-swipe.spec.ts`, "a pull moves the sheet one point for one point…": the comment explains
+  CDP resampling, but a sheet that lags by a constant 30 px passes. A sharper check that the slop
+  does not enter: the sheet's travel between the marks at 60 and 105, and 105 and 150, equals the
+  finger's 45 within 6 px. Keep it only if it holds over five runs (`--repeat-each 5`); otherwise
+  leave the test as it is.
+
+- [ ] R007 [Nit, optional] **T020's note names the wrong file.** It says the gotcha went into the root
+  `CLAUDE.md` because there is no `frontend/CLAUDE.md`; the diff puts it in `frontend/CLAUDE.md`'s
+  Player list, which is right. Correct the note.
