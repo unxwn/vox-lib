@@ -562,11 +562,12 @@ FR-012 to FR-014).
 - [X] T075 Walk through `specs/012-listening-history/quickstart.md` §1 to §4 by hand once at 390 and
   1440 px with a screen reader emulation check (names and announcements as contracts/ui.md); list
   any difference in the hand-over report
-- [ ] T076 Full checks once: `dotnet format backend/VoxLib.slnx --verify-no-changes`, `dotnet test
+- [x] T076 Full checks once: `dotnet format backend/VoxLib.slnx --verify-no-changes`, `dotnet test
   backend/VoxLib.slnx`, `pnpm format:check && pnpm lint && pnpm build`, `pnpm --filter frontend
   test:unit`, the whole `pnpm --filter frontend test:a11y` (restart the API first if the account
   rate limiter may be spent: CLAUDE.md); commit any fixes (`fix: …` or `docs: …`) and report test
   counts and anything left
+  - Done 2026-12-21 on `chore/open-spec-tasks`: format, lint and `dotnet format` clean; `dotnet test` 618 passed; frontend unit 343 passed; the whole browser suite on the built site (`pnpm test:a11y:built`, which builds) 1536 passed, 11 skipped, and two load flakes (`password-field.spec.ts` "hidden again after a submit", `player-swipe.spec.ts` "a long drag") that pass alone.
 
 ## Dependencies
 

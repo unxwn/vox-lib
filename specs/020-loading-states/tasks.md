@@ -598,14 +598,10 @@ var(--duration-spin) var(--ease-linear) infinite`; under 019's off query `animat
       (`data-pending-label`), so the name stays the label"; "The hero's listening area is a grid: the
       first button alone on row 1, «Зберегти» then «Слухати з початку» on row 2 (020); a new control there
       needs a kept place". Run `pnpm exec prettier --write CLAUDE.md`
-- [ ] T051 [P] `docs/BACKLOG.md`: a row for research R15.1 (the shell in `__spa-fallback.html`
+- [x] T051 [P] `docs/BACKLOG.md`: a row for research R15.1 (the shell in `__spa-fallback.html`
       before scripts run, for the library, the account pages, the feedback form and the search), with
       the reason it was left
-  - Not done: `docs/BACKLOG.md` holds the owner's own uncommitted edits, and the standing
-    instruction was never to edit, stage or commit that file. The row is still to be written: R15.1,
-    the shell in `__spa-fallback.html` before scripts run for the library, the account pages, the
-    feedback form and the search; left because the root fallback (research R5, corrected) draws only
-    after hydration and the static document would need a shell per route.
+  - Done 2026-12-21: the row is in `docs/BACKLOG.md`, under "Technical debt and checks".
 - [x] T052 Screenshots (SC-008, the owner wants every page looked at): with a script in the scratch
       directory (not committed), capture every route (`/`, `/books`, `/books/page/2` with the paging
       fixture, a book as a visitor and as a listener, an author, `/authors`, `/about`, `/search?q=…`,

@@ -379,6 +379,7 @@ builder.Services.AddRateLimiter(options =>
 builder.Services.AddScoped<ISessionStore, SessionStore>();
 builder.Services.AddScoped<IAccountStore, AccountStore>();
 builder.Services.AddScoped<IAccountLinks, AccountLinks>();
+builder.Services.AddScoped<IAccountPrincipals, AccountPrincipals>();
 builder.Services.AddScoped<IAccountSession, HttpAccountSession>();
 builder.Services.AddScoped<IAccountMessages, AccountMessages>();
 builder.Services.AddSingleton<IAttemptLimiter, AttemptLimiter>();

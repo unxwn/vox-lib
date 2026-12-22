@@ -148,6 +148,17 @@ jobs:
           cat /tmp/api.log
           exit 1
 
+      # The generated API types are committed, so a change to an endpoint's contract
+      # that does not regenerate them leaves the frontend compiling against a stale
+      # description of the API. Regenerated from the API just started, and compared.
+      - name: Check the generated API types are current
+        run: |
+          pnpm --filter frontend gen:api-types
+          git diff --exit-code -- frontend/src/api/schema.d.ts || {
+            echo "frontend/src/api/schema.d.ts is out of date. Run: pnpm --filter frontend gen:api-types"
+            exit 1
+          }
+
       # Runs tsc -b, then vite build. The bundle is discarded; the point is that
       # both steps succeed. vite build catches what tsc cannot: imports that do
       # not resolve at bundle time, missing referenced assets, plugin failures.

@@ -1,30 +1,27 @@
 <!--
 Sync Impact Report
 ==================
-Version change: 1.1.0 → 1.2.0 (2026-12-08)
-Why MINOR: Principle I gained a rule for decoration; nothing was removed or redefined.
+Version change: 1.2.0 → 1.2.1 (2026-12-21)
+Why PATCH: a clarification of Principle II's scope, so that it states what the code
+already does; no rule was added, removed or redefined.
 Modified principles:
-  - I. Accessibility Is the Product: states what contrast applies to (text and controls,
-    against what is actually behind them) and adds "Decoration", the category of features
-    with no limits on colour, light, texture or motion, under four conditions. Title
-    unchanged.
-Modified sections:
-  - Governance, Constitution Check question 1: asks whether decoration meets those
-    conditions.
+  - II. The Dependency Rule: "the composition root" is now said to be `Program.cs` and the
+    host's wiring and command code (`Hosting/`, `Commands/`), which run the migrations
+    and the release and so must name the concrete persistence and storage types. Request
+    handling code (endpoints, `Account/`, and the rest) still names neither `.Dal` nor
+    `.Platform`.
 Added sections: none
 Removed sections: none
 Every other principle: unchanged.
-Templates reviewed (not modified by this command):
-  - .specify/templates/plan-template.md, spec-template.md, tasks-template.md: the
-    Constitution Check is copied from this file; no edit required
+Templates reviewed (not modified by this command): none affected.
 Sources of truth: CLAUDE.md, docs/ARCHITECTURE.md, .github/workflows/ci.yml
-Follow-up: specs/011-site-redesign-2/spec.md FR-028 and SC-008 carry a dated note that the
-ground band no longer binds the decoration where no text sits. The band test in
-frontend/tests/a11y/contrast.spec.ts is narrowed to the regions under text when 014's
-worn ground is built (docs/BACKLOG.md), not before, since nothing leaves the band today.
+Follow-up: none. specs/004-site-shell/tasks.md T115 is the task that found the gap, and
+`HttpAccountSession` no longer names `.Dal` (it builds principals through
+`IAccountPrincipals` in `.Model`).
 
-Previous amendment: 1.0.0 → 1.1.0 (2026-12-05), Principle IV and the PWA decision no
-longer rest on an NGO or the Marrakesh VIP Treaty.
+Previous amendment: 1.1.0 → 1.2.0 (2026-12-08), Principle I gained a rule for decoration.
+Before that: 1.0.0 → 1.1.0 (2026-12-05), Principle IV and the PWA decision no longer rest
+on an NGO or the Marrakesh VIP Treaty.
 -->
 
 # vox-lib Constitution
@@ -77,7 +74,10 @@ out from under what they read.
 `VoxLib.Model` references no other VoxLib project. `.Dal`, `.Platform`, and
 `.Orchestrator` depend on it and implement interfaces declared there. `.Api` depends on
 `.Model` and `.Orchestrator`, and references `.Dal` and `.Platform` only at the
-composition root, to register implementations.
+composition root, to register implementations. The composition root is `Program.cs` and
+the host's wiring and command code (`Hosting/`, `Commands/`), which migrate, seed and
+check the concrete stores and read the storage configuration. Code that handles a request
+(endpoints, session and mail adapters, and the like) names `.Model` interfaces only.
 
 - Domain logic never lives in endpoint handlers.
 - Wire contracts live in `.Api/<Feature>/Contracts/`, domain models in `.Model`,
@@ -200,4 +200,4 @@ is justified in the Complexity Tracking table.
 6. Abstractions: is each deferred item from Principle VII that the plan adopts justified
    in Complexity Tracking?
 
-**Version**: 1.2.0 | **Ratified**: 2026-09-08 | **Last Amended**: 2026-12-08
+**Version**: 1.2.1 | **Ratified**: 2026-09-08 | **Last Amended**: 2026-12-21

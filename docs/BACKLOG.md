@@ -27,17 +27,29 @@ feature. VoiceOver on iOS and TalkBack on Android, each journey recorded in that
 
 ## Technical debt and checks
 
-- **Open spec tasks (22 at the last count)**: independent of one another, so they can be taken in
-  parallel rather than one at a time.
-- **004 T113, T114**: the missing browser specs `covers.spec.ts` and `session-chrome.spec.ts`.
-- **004 T115**: `HttpAccountSession.cs` references `VoxLib.Dal` outside the composition root
-  (Constitution II).
-- **004 T116**: restore `loader` on `catalogue-page.tsx` once the catalogue passes 20 books.
-- **001 T064**: CI check that `frontend/src/api/schema.d.ts` matches the API (CI never runs
-  `gen:api-types`).
-- **001 T065, T066**: prerender output assertion; catalogue load time on a slow connection.
-- **001 T063**: README prerequisites.
-- **Quickstart walks and container rebuild checks**: 001 T067 to T069, 002 T104, T106.
+- **Open spec tasks (41 at the last count, 2026-12-21)**: none is work to finish alone in code. They
+  are the manual screen reader passes and quickstart walks (listed above, with 001 T067 and T069,
+  002 T104 and T106, 008 T049, 009 T030, 013 T045), the 010 production drills and owner tasks (T037,
+  T052, T053, T056 to T058, T061, T062), and 014's ground texture and light (T002, T023 to T036),
+  which wait for the owner's approval of the texture (T023).
+- ~~**004 T113, T114**: the missing browser specs `covers.spec.ts` and `session-chrome.spec.ts`.~~
+  Done 2026-12-21. The slow-connection measure of SC-018 is written once, with 001 T066.
+- ~~**004 T115**: `HttpAccountSession.cs` references `VoxLib.Dal` outside the composition root
+  (Constitution II).~~ Done 2026-12-21: `IAccountPrincipals` in `.Model`, and Constitution II (1.2.1)
+  now names `Hosting/` and `Commands/` as part of the composition root.
+- ~~**004 T116**: restore `loader` on `catalogue-page.tsx` once the catalogue passes 20 books.~~
+  Done 2026-12-21: `tests/unit/catalogue-paging.test.ts` fails when the seed passes the page size
+  while the route is still a `clientLoader`.
+- ~~**001 T064**: CI check that `frontend/src/api/schema.d.ts` matches the API (CI never runs
+  `gen:api-types`).~~ Done 2026-12-21.
+- ~~**001 T065, T066**: prerender output assertion; catalogue load time on a slow connection.~~
+  Done 2026-12-21 (`tests/perf/catalogue-load.spec.ts`, built site only).
+- ~~**001 T063**: README prerequisites.~~ Done 2026-12-21.
+- **Quickstart walks and container rebuild checks**: 001 T067, T069, 002 T104, T106.
+- **020 R15.1, the loading shell for the routes that are not prerendered**: `__spa-fallback.html`
+  holds no shell before scripts run, for the library, the account pages, the feedback form and the
+  search. Left because the root fallback (research R5, corrected) draws only after hydration, and the
+  static document would need a shell per route.
 - **Flaky test**: `header-search.spec.ts` "confirming an address can run a search by keyboard
   alone" races the confirm page moving focus to its heading. Wait for the confirm result before
   focusing the field.
@@ -49,6 +61,10 @@ feature. VoiceOver on iOS and TalkBack on Android, each journey recorded in that
   to the results heading when the page changes" is the HMR duplicate case after all (2026-12-09):
   once the dev server has served an edited stylesheet or a `vite build` has run beside it, it fails
   alone every time, five runs of five, and a restart of `pnpm dev` makes it pass again.
+- **Flaky under load, seen once (2026-12-21, built-site suite with the machine at load 8 to 12)**:
+  `password-field.spec.ts` "the password is hidden again after a submit" and `player-swipe.spec.ts`
+  "a long drag" failed in the full run and passed when their files ran alone. Watch whether they
+  recur before looking for a cause.
 - ~~**The slider's total can lag a refined duration by seconds** (seen 2026-12-09)~~ Fixed in 014.
   The cause was not `switching` (it is never true when those `durationchange` events arrive) but
   `PositionSlider`: pressing End held the value clamped to the length of that moment, so when the
