@@ -5,7 +5,8 @@
  * The sheet has two resting places: «Плеєр», the full controls with the first
  * rows of the list under them, and «Список», the list to the bottom edge under a
  * compact head. Folding is a third place that is not kept: reaching the dismiss
- * area at the top of the scroll folds the view (`isFold`).
+ * area at the top of the scroll folds the view (`isFold`), or letting go where the
+ * scroll is certain to get there (`willFold`).
  */
 export type Detent = 'player' | 'list'
 
@@ -28,4 +29,22 @@ export function detentAt(scrollTop: number, sheetTop: number, listTop: number): 
  */
 export function isFold(scrollTop: number, sheetTop: number, placed: boolean): boolean {
   return placed && sheetTop > 0 && scrollTop <= 1
+}
+
+/**
+ * Whether a scroll the finger has let go of will end at the dismiss area, so the fold
+ * need not wait for the snap and the momentum to get there (a screen of scroll, slow on
+ * iOS). Mandatory snapping settles on the nearer place, or carries on the way the scroll
+ * was going: before the middle of the dismiss area and the sheet, and not heading back
+ * toward the sheet (`travel`, the last scroll step, positive downward the page), it lands
+ * at the top. Above the middle the listener's pull is given up and the sheet settles
+ * back, and a fling from «Список» stops at «Плеєр», which this never reaches.
+ */
+export function willFold(
+  scrollTop: number,
+  sheetTop: number,
+  placed: boolean,
+  travel: number,
+): boolean {
+  return placed && sheetTop > 0 && scrollTop < sheetTop / 2 && travel <= 0
 }
