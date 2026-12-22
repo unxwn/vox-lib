@@ -165,8 +165,9 @@ markers and `line-height: 1.6`. No decoration is added (FR-008). The page is add
   is added to `frontend/src/changelog/releases.ts` (or nothing a listener notices changed)».
 - `.specify/templates/tasks-template.md`, "Polish": one task line, so every future `tasks.md` carries
   the step.
-- `docs/DEPLOYMENT.md`, "Releasing": one paragraph saying what the footer's version is and that the
-  build's sha stays on `/health`.
+- `docs/DEPLOYMENT.md`, "Recurring tasks": a short section «The version listeners see», after
+  "Roll back", saying what the footer's version is, that a merge without a release keeps it, that a
+  rollback shows the older one, and that the build's sha stays on `/health`.
 - `frontend/src/changelog/releases.ts`'s own header comment repeats the rules for the person editing
   it.
 
