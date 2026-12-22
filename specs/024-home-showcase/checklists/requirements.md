@@ -32,6 +32,6 @@
 ## Notes
 
 - The limits (eight and four), the no-repeat rule, the owner's order and the place of «Продовжити
-  слухати» are informed defaults; `/speckit-clarify` records them as answered questions.
+  слухати» were informed defaults; `/speckit-clarify` recorded them as five answered questions.
 - "Catalogue source" and "release" are the owner's own words for where books are described and how
   the site is updated; they name no technology.

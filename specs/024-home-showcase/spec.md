@@ -31,6 +31,37 @@ with no work for the owner. Both are useful to the people this library is for on
 reached as easily as the rest of the page: by keyboard, by screen reader, in forced colours and on
 a phone, and before any script has run.
 
+## Clarifications
+
+### Session 2026-12-22
+
+Answered by the specifying agent on the owner's behalf, each with the recommended option (the owner
+was not available).
+
+- Q: How many books does each shelf hold? → A: «Радимо послухати» at most eight, «Нові надходження»
+  at most four. Reason: four is what «Продовжити слухати» already shows on this page and one row of
+  cards on a wide screen; the owner's own choice may run to two rows, and a longer list is the
+  catalogue's job. Both limits are one setting each and can change without a redesign.
+- Q: May one book appear on both shelves? → A: No. «Нові надходження» leaves out the books already on
+  «Радимо послухати» and takes the next newest instead. Reason: with today's four books, a shelf of
+  the four newest would repeat every recommended book and the page would show the same covers twice;
+  with hundreds, a new book the owner also recommends is already on the page, higher up.
+- Q: In what order does the owner's shelf run, and how does the owner say it? → A: In an order the
+  owner gives: each marked book carries its place on the shelf (1, 2, 3 and so on) beside its other
+  details in the catalogue source. Two books with the same place, or a place that is not a whole
+  number from 1 up, stop the release with a message naming the books, as other mistakes in the
+  source already do. Reason: a hand-made selection is ordered by hand; an order the site invents
+  (by title, by date) would say nothing the owner meant.
+- Q: Where does «Продовжити слухати» go now that the page has shelves? → A: It stays the last thing
+  on the page, after both shelves. Reason: it appears only after the page has asked who the visitor
+  is, and anything placed above the shelves would push them down under the pointer of somebody
+  already choosing a book (the site's rule since 008 and 020 is that a late answer moves nothing
+  already shown). The banner's «Моя бібліотека» remains the direct way there.
+- Q: What does "the most recently added" mean when several books were added at the same moment, as
+  today's four were? → A: Newest addition first; books added at the same moment follow the
+  catalogue's own order, by title. Reason: the order is then always the same for the same catalogue,
+  and it is the order a visitor already knows from the catalogue.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Books the owner recommends (Priority: P1)
