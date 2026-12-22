@@ -135,12 +135,14 @@ frontend/
 │   ├── api/catalogue.ts            # + Showcase type, fetchShowcase()
 │   ├── api/schema.d.ts             # regenerated
 │   ├── catalogue/showcase.ts       # new: loadShowcase(), the state type
+│   ├── catalogue/showcaseLink.ts   # new: pure, which shelf carries «Увесь каталог»
 │   ├── components/Shelf.tsx        # new
 │   ├── routes/landing.tsx          # + loader, the two shelves before HomeContinue
 │   └── styles/catalogue.css        # shelf selectors join the continue section's rules
 └── tests/
     ├── a11y/home-showcase.spec.ts  # new
     ├── a11y/home-continue.spec.ts  # the section now follows the last shelf
+    ├── unit/showcaseLink.test.ts   # new: the link rule under node --test
     └── prerender/prerender.spec.ts # + the shelves are in index.html
 
 docs/BACKLOG.md                     # strike «Home page as a showcase»
