@@ -251,8 +251,8 @@ after the last shelf none of them has moved.
 - **SC-003**: The home page with both shelves has zero critical or serious automated accessibility
   violations and zero contrast checks left undecided, at 1440, 1024 and 390 pixels wide, and in
   forced colours and with more contrast.
-- **SC-004**: From «Про проєкт», one press of Tab reaches the first recommended book, and a screen
-  reader user can reach each shelf by its heading in one step.
+- **SC-004**: With both shelves shown, one press of Tab from «Про проєкт» reaches the first
+  recommended book, and a screen reader user can reach each shelf by its heading in one step.
 - **SC-005**: Recommending or unrecommending a book takes the owner one edit, in one place in the
   catalogue source, and no other step before the next release.
 - **SC-006**: When «Продовжити слухати» arrives for a signed-in listener, no element above it moves by

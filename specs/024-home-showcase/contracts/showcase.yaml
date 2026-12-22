@@ -1,0 +1,50 @@
+openapi: 3.1.0
+info:
+  title: vox-lib showcase (024)
+  version: 1.0.0
+  description: >
+    The two shelves of the home page. Anonymous, like the rest of the catalogue.
+    BookSummary is the schema /api/books already returns (specs/001-browse-catalogue),
+    built by the same conversion, so a card on a shelf is the card in the catalogue.
+paths:
+  /api/showcase:
+    get:
+      operationId: GetShowcase
+      summary: The books recommended by the owner and the newest arrivals, for the home page
+      responses:
+        '200':
+          description: >
+            Both lists, each possibly empty. No slug appears in both. recommended is
+            ordered by the owner's place (at most 8); newArrivals by addition time, newest
+            first, then title, then slug (at most 4), and leaves out every book in
+            recommended. Only published books appear in either.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Showcase'
+              example:
+                recommended:
+                  - slug: stratehiia-i-taktyka-liderstva
+                    title: Стратегія і тактика лідерства
+                    authors: [{ slug: dzhoko-villink, name: Джоко Віллінк, role: Author }]
+                    cover: { sources: [{ url: 'http://localhost:9000/vox-lib-covers/...', width: 320 }] }
+                    chapterCount: 8
+                    totalRunningTimeSeconds: 44254
+                    hasRecording: true
+                newArrivals: []
+components:
+  schemas:
+    Showcase:
+      type: object
+      required: [recommended, newArrivals]
+      properties:
+        recommended:
+          type: array
+          maxItems: 8
+          items: { $ref: '#/components/schemas/BookSummary' }
+        newArrivals:
+          type: array
+          maxItems: 4
+          items: { $ref: '#/components/schemas/BookSummary' }
+    BookSummary:
+      description: Unchanged; defined by GET /api/books.
