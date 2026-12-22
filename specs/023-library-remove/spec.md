@@ -215,7 +215,8 @@ the sequence holds up, which is where focus rules usually break.
 - **FR-013**: After a stored removal, the site MUST show a message that names the book, says which
   list it left, and offers «Повернути».
 - **FR-014**: The offer MUST last 8 seconds and then go on its own. It MUST also go when the person
-  presses its close button, removes another book (which replaces it) or signs out. Moving to another
+  presses its close button or Escape inside it, removes another book (which replaces it) or signs
+  out. Moving to another
   page MUST NOT end it: it keeps counting there, and «Повернути» keeps working.
 - **FR-014a**: The time left MUST be shown as the outline of the close button filling round, from
   empty to full, so that the message goes when the outline closes. With motion off (reduced motion,

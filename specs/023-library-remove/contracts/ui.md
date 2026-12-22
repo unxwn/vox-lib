@@ -30,6 +30,9 @@ On every card of «Збережені» and «Продовжити слухат�
 | Session ended | stays | stays | none of ours; `SiteMessage` says the session ended |
 | Book no longer listed (404) | goes | §3 rule | undo offer, whose «Повернути» then fails (§4) |
 
+A failed removal is not a removal: an undo offer already showing for another book stays, with its
+timer, and the error toast stands beside it.
+
 ## 3. Focus after a card goes
 
 1. The «Прибрати» of the card now at the same index.
