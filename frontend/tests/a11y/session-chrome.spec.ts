@@ -99,17 +99,47 @@ async function holdSession(page: Page): Promise<() => void> {
  */
 const SHOWS_THE_ANSWER = /^\/library/
 
+/**
+ * Counts the page's requests other than the session read, so a test can wait until
+ * the page has finished reading what it reads for itself (the password rule on the
+ * reset screen, say) before it measures. That is the page's own arrival, not the
+ * session's, and under load it lands at any moment.
+ */
+function watchOwnReads(page: Page) {
+  let pending = 0
+  const own = (url: string) => new URL(url).pathname !== '/api/account/session'
+
+  page.on('request', (request) => {
+    if (own(request.url())) pending++
+  })
+  page.on('requestfinished', (request) => {
+    if (own(request.url())) pending--
+  })
+  page.on('requestfailed', (request) => {
+    if (own(request.url())) pending--
+  })
+
+  return async () => {
+    for (let quiet = 0; quiet < 3;) {
+      await page.waitForTimeout(150)
+      quiet = pending === 0 ? quiet + 1 : 0
+    }
+  }
+}
+
 test.describe('the session resolves under a page that has started to be used (SC-005)', () => {
   for (const place of PAGES_IN_SCOPE.filter((place) => !SHOWS_THE_ANSWER.test(place.path))) {
     test(`${place.name}: every stop before the account controls and every box stays`, async ({
       page,
     }) => {
       const release = await holdSession(page)
+      const ownReadsDone = watchOwnReads(page)
 
       await page.goto(place.path)
       await waitForHydration(page)
       await expect(page.locator(place.settled).first()).toBeVisible()
       await expect(page.locator('.session-menu__slot[data-session="loading"]')).toBeVisible()
+      await ownReadsDone()
 
       const before = await snapshot(page)
 
