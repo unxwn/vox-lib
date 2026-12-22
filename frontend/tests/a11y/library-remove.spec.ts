@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import { luminanceOf } from './colour'
 import { setPosition, setSaved } from './library-fixture'
 import {
   clearRemovableBooks,
@@ -374,6 +375,225 @@ test.describe('removing a book from the library page', () => {
       await expect(button).toBeFocused()
       await page.waitForTimeout(500)
       await expect(failure).toBeVisible()
+    })
+  })
+
+  test.describe('several in a row', () => {
+    /** The «Прибрати» that has focus: its name, which holds the book's title. */
+    function focusedRemove(page: Page): Promise<string | null> {
+      return page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? null)
+    }
+
+    test('by keyboard from «Збережені», focus is on the next «Прибрати» each time and one message stands', async ({
+      page,
+    }) => {
+      const books = await seedRemovableBooks(tag, 5)
+
+      await saveAll(page, books)
+      await openLibrary(page)
+
+      // Newest saved first: Д, Г, В, Б, А.
+      const order = [...books].reverse()
+
+      await removeSaved(page, order[0]).focus()
+
+      for (let removed = 1; removed <= 4; removed += 1) {
+        await page.keyboard.press('Enter')
+        await expect(section(page, SAVED).locator('.book-card')).toHaveCount(5 - removed)
+
+        const next = order[removed]
+
+        await expect(removeSaved(page, next)).toBeFocused()
+        expect(await focusedRemove(page)).toBe(`Прибрати «${next.title}» зі збережених`)
+        // The one that is replaced goes in a moment; a second never stays beside the new one.
+        await expect(page.locator(OFFER)).toHaveCount(1)
+        await expect(page.locator(OFFER)).toContainText(`«${order[removed - 1].title}» прибрано`)
+      }
+
+      expect(await titlesIn(page, SAVED)).toEqual([order[4].title])
+    })
+
+    test('by keyboard from «Продовжити слухати», the same holds', async ({ page }) => {
+      const books = await seedRemovableBooks(tag, 3)
+
+      for (const book of books) {
+        await setPosition(page.context(), book.slug, PLACE)
+      }
+
+      await openLibrary(page)
+
+      // Most recently listened first: В, Б, А.
+      const order = [...books].reverse()
+
+      await removeStarted(page, order[0]).focus()
+
+      for (let removed = 1; removed <= 2; removed += 1) {
+        await page.keyboard.press('Enter')
+        await expect(section(page, STARTED).locator('.book-card')).toHaveCount(3 - removed)
+
+        const next = order[removed]
+
+        await expect(removeStarted(page, next)).toBeFocused()
+        expect(await focusedRemove(page)).toBe(`Прибрати «${next.title}» з „Продовжити слухати“`)
+        await expect(page.locator(OFFER)).toHaveCount(1)
+      }
+    })
+
+    test('nothing above the removed card moves (SC-006)', async ({ page }) => {
+      const books = await seedRemovableBooks(tag, 5)
+
+      await saveAll(page, books)
+      await setPosition(page.context(), books[0].slug, PLACE)
+      await openLibrary(page)
+
+      const order = [...books].reverse()
+      const stable = page.locator(
+        'header, h1, h2.library__heading, section:has(> h2:has-text("Збережені")) .book-card:nth-child(-n+2)',
+      )
+      const boxes = () =>
+        stable.evaluateAll((elements) =>
+          elements.map((element) => {
+            const { x, y, width, height } = element.getBoundingClientRect()
+
+            // On the page, not in the window: focus scrolls the removed card's neighbour into view.
+            return [
+              Math.round(x + window.scrollX),
+              Math.round(y + window.scrollY),
+              Math.round(width),
+              Math.round(height),
+            ]
+          }),
+        )
+      const before = await boxes()
+
+      // The third card of the saved list: two cards stand before it.
+      await removeSaved(page, order[2]).click()
+      await expect(page.locator(OFFER)).toHaveCount(1)
+      await expect(section(page, SAVED).locator('.book-card')).toHaveCount(4)
+
+      expect(await boxes()).toEqual(before)
+    })
+  })
+
+  test('at 390 every «Прибрати» is on show and a finger wide, nothing scrolls sideways', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+
+    const books = await seedRemovableBooks(tag, 3)
+
+    await saveAll(page, books)
+    await setPosition(page.context(), books[0].slug, PLACE)
+    await openLibrary(page)
+
+    const buttons = page.getByRole('button', { name: /^Прибрати «/ })
+
+    // Three saved and one started.
+    await expect(buttons).toHaveCount(4)
+
+    for (const button of await buttons.all()) {
+      await expect(button).toBeVisible()
+      expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+    }
+
+    // The started card's two buttons share the card's width, one under the other or side by side
+    // but inside it.
+    const card = section(page, STARTED).locator('.book-card').first()
+    const cardBox = (await card.boundingBox())!
+    const remove = (await removeStarted(page, books[0]).boundingBox())!
+
+    expect(remove.x + remove.width).toBeLessThanOrEqual(cardBox.x + cardBox.width + 1)
+
+    await removeSaved(page, books[2]).click()
+    await expect(page.locator(OFFER)).toHaveCount(1)
+
+    const undo = page.locator(OFFER).getByRole('button', { name: 'Повернути' })
+    const close = page.locator(OFFER).getByRole('button', { name: 'Сховати повідомлення' })
+    const [undoBox, closeBox] = [(await undo.boundingBox())!, (await close.boundingBox())!]
+
+    // One row: their middles are on one line.
+    expect(
+      Math.abs(undoBox.y + undoBox.height / 2 - (closeBox.y + closeBox.height / 2)),
+    ).toBeLessThan(4)
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+      'the page does not scroll sideways',
+    ).toBe(true)
+  })
+
+  test.describe('high contrast', () => {
+    async function setUp(page: Page) {
+      const books = await seedRemovableBooks(tag, 3)
+
+      await saveAll(page, books)
+      await setPosition(page.context(), books[0].slug, PLACE)
+      await openLibrary(page)
+      await removeSaved(page, books[1]).click()
+      await expect(page.locator(OFFER)).toHaveCount(1)
+
+      return books
+    }
+
+    test('under forced colours nothing but contrast fails, and the names match what is drawn', async ({
+      page,
+    }) => {
+      await page.emulateMedia({ forcedColors: 'active' })
+      await setUp(page)
+
+      const { violations } = await new AxeBuilder({ page })
+        .disableRules(['color-contrast'])
+        .analyze()
+
+      expect(
+        violations
+          .filter((violation) => violation.impact === 'critical' || violation.impact === 'serious')
+          .map((violation) => `${violation.id}: ${violation.help}`),
+      ).toEqual([])
+      expect(violations.map((violation) => violation.id)).not.toContain(
+        'label-content-name-mismatch',
+      )
+    })
+
+    test('under more contrast axe passes, and each «Прибрати» border is 3:1 against its card', async ({
+      page,
+    }) => {
+      await page.emulateMedia({ contrast: 'more' })
+      await setUp(page)
+
+      const { violations } = await new AxeBuilder({ page }).analyze()
+
+      expect(
+        violations
+          .filter((violation) => violation.impact === 'critical' || violation.impact === 'serious')
+          .map((violation) => `${violation.id}: ${violation.help}`),
+      ).toEqual([])
+
+      // axe does not measure the contrast of a control's edge, so it is measured here from the
+      // computed border and the first opaque colour behind the button.
+      const pairs = await page.getByRole('button', { name: /^Прибрати «/ }).evaluateAll((buttons) =>
+        buttons.map((button) => {
+          let surface = 'rgba(0, 0, 0, 0)'
+
+          for (let node: Element | null = button; node !== null; node = node.parentElement) {
+            const colour = getComputedStyle(node).backgroundColor
+
+            if (colour !== 'rgba(0, 0, 0, 0)' && colour !== 'transparent') {
+              surface = colour
+              break
+            }
+          }
+
+          return { border: getComputedStyle(button).borderTopColor, surface }
+        }),
+      )
+
+      expect(pairs.length).toBeGreaterThan(0)
+
+      for (const { border, surface } of pairs) {
+        const [light, dark] = [luminanceOf(border), luminanceOf(surface)].sort((a, b) => b - a)
+
+        expect((light + 0.05) / (dark + 0.05), `${border} on ${surface}`).toBeGreaterThanOrEqual(3)
+      }
     })
   })
 

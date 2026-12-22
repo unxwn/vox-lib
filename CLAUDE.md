@@ -137,6 +137,13 @@ Several sessions and agents can work at once, each in its own worktree.
   snapshot: delete your migration and its snapshot change, rebase, rerun `dotnet ef migrations add`.
   A dev database that applied the old id needs the table dropped and its `__EFMigrationsHistory`
   row deleted (`specs/008-personal-library/quickstart.md`).
+- **A hidden book is a flag on its position, and any newer report clears it (023).**
+  `listening_positions.is_hidden` is set by `PUT .../hidden`, which never touches `updated_at`, and the
+  upsert in `ListeningPositionStore` sets it false under the same `WHERE ... updated_at < EXCLUDED.updated_at`
+  that decides most recent wins, so "played again" and "a newer position was stored" are one thing and
+  clock skew cannot leave a book hidden. An older report replayed from a queue changes nothing. The
+  previous release's upsert never names the column, so a rollback shows hidden books again and breaks
+  nothing.
 - **Rate limits are in memory, per client address, and raised in development.**
   `RateLimit:RequestsPerClientWindow` (accounts, 100 / 15 min) and
   `RateLimit:FeedbackPerClientWindow` (10 / hour) are 100000 in `appsettings.Development.json`
