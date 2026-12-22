@@ -17,6 +17,7 @@
 - [ ] `dotnet test backend/VoxLib.slnx`
 - [ ] `pnpm format:check && pnpm lint && pnpm build`
 - [ ] Tests added or updated for behaviour changes
+- [ ] A listener notices this: a release is added at the top of `frontend/src/changelog/releases.ts` (or nothing a listener notices changed)
 
 <!-- Add manual steps for anything the automated checks do not cover. -->
 

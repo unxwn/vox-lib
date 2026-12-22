@@ -156,6 +156,7 @@ Examples of foundational tasks (adjust based on your project):
 - [ ] TXXX Performance optimization across all stories
 - [ ] TXXX [P] Additional unit tests (if requested) in tests/unit/
 - [ ] TXXX Security hardening
+- [ ] TXXX If a listener notices this feature, add a release at the top of `frontend/src/changelog/releases.ts` (next minor version, merge day's date, plain Ukrainian for listeners)
 - [ ] TXXX Run quickstart.md validation
 
 ---

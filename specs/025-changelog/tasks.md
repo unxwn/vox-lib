@@ -161,7 +161,7 @@ how to add a release.
 **Independent Test**: the unit run fails on a list with `1.1` above `1.2`, a gap, a bad date or an
 empty release, and passes on the seed; the four documents carry the rule.
 
-- [ ] T015 [P] [US3] Create `frontend/tests/unit/releases.test.ts` (`node:test`, `node:assert/strict`,
+- [x] T015 [P] [US3] Create `frontend/tests/unit/releases.test.ts` (`node:test`, `node:assert/strict`,
       importing `../../src/changelog/releases.ts`) with the seven checks of research R6, each
       assertion message naming the release's version: non-empty and oldest is `1.0`; version format
       `^(0|[1-9]\d*)\.(0|[1-9]\d*)$`; each step down is the same major with minor one lower, or major
@@ -174,22 +174,22 @@ empty release, and passes on the seed; the four documents carry the rule.
       refused, so the checks are proved to bite. Add a test for `releaseDateInWords('2026-12-15')`
       equal to «15 грудня 2026» and `('2027-01-01')` equal to «1 січня 2027». Run
       `pnpm --filter frontend test:unit`
-- [ ] T016 [P] [US3] In `CLAUDE.md`, "Git workflow", add one bullet: «A change a listener notices
+- [x] T016 [P] [US3] In `CLAUDE.md`, "Git workflow", add one bullet: «A change a listener notices
       adds a release at the top of `frontend/src/changelog/releases.ts` in the same PR: the next
       minor version (major only when the owner says so, then minor 0), the merge day's date
       (corrected on the last rebase if it slips), one or two plain Ukrainian sentences per change
       for listeners, no technology. Tooling, tests, docs and dependency bumps add nothing and keep
       the version. The footer shows the newest; `tests/unit/releases.test.ts` checks the list.»
       Run `pnpm exec prettier --write CLAUDE.md`
-- [ ] T017 [P] [US3] In `.github/pull_request_template.md`, "Test plan", add after the "Tests added
+- [x] T017 [P] [US3] In `.github/pull_request_template.md`, "Test plan", add after the "Tests added
       or updated" line: `- [ ] A listener notices this: a release is added at the top of
       frontend/src/changelog/releases.ts (or nothing a listener notices changed)`, with the path in
       backticks
-- [ ] T018 [P] [US3] In `.specify/templates/tasks-template.md`, "Phase N: Polish & Cross-Cutting
+- [x] T018 [P] [US3] In `.specify/templates/tasks-template.md`, "Phase N: Polish & Cross-Cutting
       Concerns", add a task line before "Run quickstart.md validation": `- [ ] TXXX If a listener
       notices this feature, add a release at the top of frontend/src/changelog/releases.ts (next
       minor version, merge day's date, plain Ukrainian for listeners)`, with the path in backticks
-- [ ] T019 [P] [US3] In `docs/DEPLOYMENT.md`, "Recurring tasks", add a section `### The version
+- [x] T019 [P] [US3] In `docs/DEPLOYMENT.md`, "Recurring tasks", add a section `### The version
       listeners see` after "Roll back": the footer of every page shows the newest release in
       `frontend/src/changelog/releases.ts` and links to «Що нового» (`/whats-new`); a merge that
       adds no release deploys the same version; a rollback shows the older version and page,
@@ -202,7 +202,7 @@ empty release, and passes on the seed; the four documents carry the rule.
 
 ## Phase 5: Polish & Cross-Cutting Concerns
 
-- [ ] T020 In `docs/BACKLOG.md`, strike the item «**Site version and changelog**» in the product
+- [x] T020 In `docs/BACKLOG.md`, strike the item «**Site version and changelog**» in the product
       list the way the neighbouring «Feedback button» is struck: `~~…~~` around the original text,
       then «Done in 025: «Версія X.Y · Що нового» in the footer of every page, the page at
       `/whats-new`, entries in `frontend/src/changelog/releases.ts`.» Run
