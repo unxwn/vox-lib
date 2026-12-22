@@ -85,7 +85,10 @@ version heading, its date in words and its changes, prerendered and readable wit
       catalogue and the about page are real documents", add `['the what\'s new page',
       'whats-new/index.html']` and assert its text (`textOf`) contains «Що нового», `Версія
       ${RELEASES[0].version}` and `releaseDateInWords(RELEASES[0].date)` (import from
-      `../../src/changelog/releases.ts`). In `frontend/tests/prerender/sharing.spec.ts`, add
+      `../../src/changelog/releases.ts`). Add a test «every emitted document carries the footer's version link» that walks every
+      `index.html` under `build/client` (recursively, skipping `__spa-fallback.html`) and asserts each
+      contains `href="/whats-new"` and `Версія ${RELEASES[0].version}` (SC-002, FR-013). In
+      `frontend/tests/prerender/sharing.spec.ts`, add
       `'/whats-new'` after `'/about'` in the sitemap's `expected` list
 - [ ] T010 [US1] Create `frontend/tests/a11y/whats-new.spec.ts`, describe «the what's new page»,
       importing `RELEASES` and `releaseDateInWords` from `../../src/changelog/releases.ts`:
@@ -96,7 +99,7 @@ version heading, its date in words and its changes, prerendered and readable wit
       `changes` in order;
       (c) the trail reads «Головна», «Що нового»;
       (d) no critical or serious axe violations after `showWholePage(page)` (the pattern of
-      `landing.spec.ts`);
+      `landing.spec.ts`), at each of 390, 1024 and 1440 pixels wide (`page.setViewportSize`, SC-004);
       (e) in a `test.describe` with `test.use({ javaScriptEnabled: false })`, `/whats-new` shows
       every release heading and every change.
       Run it against `pnpm dev` in this worktree (`pnpm --filter frontend exec playwright test
@@ -208,8 +211,8 @@ empty release, and passes on the seed; the four documents carry the rule.
       `git log --oneline 39ae87f..origin/main`. For every merge a listener notices (022 player sheet,
       023 library remove or 024 home showcase, if they merged before 025), add a release at the top
       of `RELEASES` with the next minor number, its merge date and plain sentences in the seed's
-      style (read its PR summary with `gh pr view <n>`), and update the counts in T009 and T010 if a
-      test fixed them. If none merged, change nothing
+      style (read its PR summary with `gh pr view <n>`). The specs read `RELEASES`, so no test needs
+      editing. If none merged, change nothing
 - [ ] T022 Local checks, all from the worktree root: `pnpm format:check && pnpm lint &&
       pnpm --filter frontend test:unit`, then `pnpm build` with this slot's API running (the
       prerender needs it; `.env.worktree` gives `VOXLIB_API_ORIGIN`), and confirm

@@ -151,8 +151,10 @@ changes fails the project's checks.
 
 - A change merged on a later day than its entry says: the date is the day the change reaches the
   live site; the contributor corrects it before merging if it slipped.
-- Several listener-visible changes on one day: each is its own release with its own version, unless
-  they are one change seen from several sides.
+- Several listener-visible changes on one day: from this feature on, each pull request a listener
+  notices is its own release with its own version, unless they are one change seen from several
+  sides. The seed, reconstructed after the fact, groups each day's merges into one release, because
+  that is how a listener met them.
 - A release that is rolled back: the live site runs the earlier build, so its footer shows the
   earlier version and its page lacks the withdrawn entry, which stays consistent because both come
   from the same build.
@@ -214,9 +216,11 @@ changes fails the project's checks.
 
 - **FR-014**: The releases MUST be written by hand in one place in the repository and MUST NOT be
   generated from commit or pull request history.
-- **FR-015**: The project's checks MUST fail when the list of releases is out of order (versions
-  must strictly decrease and dates must not increase down the list), when a version is not in the
-  two-part form, when a date is not a real calendar date, or when a release has no changes.
+- **FR-015**: The project's checks MUST fail when the list of releases is out of order or has a
+  gap (going down the list, each version is exactly one step older than the one above it, the oldest
+  is «1.0», and no date is later than the one above it), when a version is not in the two-part form,
+  when a date is not a real calendar date, when a release has no changes, or when a change is longer
+  than two sentences or 240 characters or contains a Latin letter or an obvious developer word.
 - **FR-016**: The project's instructions for contributors and the pull request template MUST say
   that a change a listener notices adds a release in the same change, how to choose its version and
   date, and how to write its entries.
