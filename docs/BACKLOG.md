@@ -27,8 +27,11 @@ feature. VoiceOver on iOS and TalkBack on Android, each journey recorded in that
 
 ## Technical debt and checks
 
-- **Open spec tasks (22 at the last count)**: independent of one another, so they can be taken in
-  parallel rather than one at a time.
+- **Open spec tasks (41 at the last count, 2026-12-21)**: none is work to finish alone in code. They
+  are the manual screen reader passes and quickstart walks (listed above, with 001 T067 and T069,
+  002 T104 and T106, 008 T049, 009 T030, 013 T045), the 010 production drills and owner tasks (T037,
+  T052, T053, T056 to T058, T061, T062), and 014's ground texture and light (T002, T023 to T036),
+  which wait for the owner's approval of the texture (T023).
 - ~~**004 T113, T114**: the missing browser specs `covers.spec.ts` and `session-chrome.spec.ts`.~~
   Done 2026-12-21. The slow-connection measure of SC-018 is written once, with 001 T066.
 - ~~**004 T115**: `HttpAccountSession.cs` references `VoxLib.Dal` outside the composition root
