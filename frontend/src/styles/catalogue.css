@@ -1967,6 +1967,10 @@
   line-height: 1.6;
 }
 
+.whats-new__release:last-of-type {
+  border-bottom: 0;
+}
+
 .whats-new__changes li + li {
   margin-top: var(--space-2);
 }
