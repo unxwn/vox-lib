@@ -1,6 +1,10 @@
 import { useEffect, useId, useRef } from 'react'
 import type { BookDetail } from '../api/catalogue'
 import { formatRunningTime } from '../catalogue/runningTime'
+import { SHEET_QUERY } from './sheetPosition'
+
+/** The values of `overflow-y` that make a box the list's scroller. */
+const SCROLLS = new Set(['auto', 'scroll', 'hidden'])
 
 type PlayerChapterListProps = {
   book: BookDetail
@@ -29,6 +33,12 @@ type PlayerChapterListProps = {
  * it, on opening and when the chapter changes (018 FR-011, R10), by setting the
  * scroller's own `scrollTop`: never `scrollIntoView`, which would also scroll
  * the page that `<html data-player-open>` locks (R3).
+ *
+ * On a phone (022 R9) most of the panel is below the screen at «Плеєр», so a
+ * chapter is in view only where the panel's box meets the screen, and when it is
+ * not it becomes the list's first row, among the few shown there, instead of
+ * being centred in a box whose middle is out of sight. The list's `overflow` is
+ * `hidden` at «Плеєр», which a script can still scroll.
  */
 export function PlayerChapterList({
   book,
@@ -47,9 +57,9 @@ export function PlayerChapterList({
     }
 
     // The nearest ancestor that scrolls: the selected tab's panel, or the list
-    // itself when there are no tabs.
+    // itself when there are no tabs. `hidden` counts, for a phone's «Плеєр».
     let scroller: HTMLElement | null = list.current
-    while (scroller !== null && getComputedStyle(scroller).overflowY !== 'auto') {
+    while (scroller !== null && !SCROLLS.has(getComputedStyle(scroller).overflowY)) {
       scroller = scroller.parentElement
     }
 
@@ -57,16 +67,25 @@ export function PlayerChapterList({
       return
     }
 
+    const phone = window.matchMedia(SHEET_QUERY).matches
+    // The view rises from the bottom edge (019), and positions read in the middle of it are
+    // that much lower than where they will rest.
+    const shift = phone ? (scroller.closest('.player__view')?.getBoundingClientRect().top ?? 0) : 0
     const box = scroller.getBoundingClientRect()
     const at = row.getBoundingClientRect()
+    const top = Math.max(box.top, phone ? shift : box.top)
+    const bottom = Math.min(box.bottom, phone ? shift + window.innerHeight : box.bottom)
 
-    if (at.top >= box.top && at.bottom <= box.bottom) {
+    if (at.top >= top && at.bottom <= bottom) {
       return
     }
 
-    const top = at.top - box.top + scroller.scrollTop
+    const offset = at.top - box.top + scroller.scrollTop
 
-    scroller.scrollTop = Math.max(0, top - (scroller.clientHeight - at.height) / 2)
+    scroller.scrollTop = Math.max(
+      0,
+      phone ? offset : offset - (scroller.clientHeight - at.height) / 2,
+    )
   }, [current])
 
   return (

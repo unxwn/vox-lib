@@ -258,7 +258,29 @@ test.describe('the expanded player over the worst covers', () => {
           const rings: string[] = []
 
           await page.locator('.player__heading').focus()
-          await page.keyboard.press('Shift+Tab')
+          // On a phone the list button (022) stands between «Згорнути» and the heading, so it is
+          // measured on the way: it is over the same backdrop and carries the same halo.
+          const toggle = page.locator('.player__list-toggle')
+
+          for (let press = 0; press < 3; press++) {
+            await page.keyboard.press('Shift+Tab')
+
+            if (await toggle.evaluate((element) => element === document.activeElement)) {
+              const onToggle = decodePng(await page.screenshot({ type: 'png' }))
+              const ofToggle = await ringContrast(page, onToggle, toggle)
+
+              if (ofToggle < 3) {
+                rings.push(`the list button ${ofToggle.toFixed(2)} < 3`)
+              }
+            }
+
+            if (
+              await collapseButton(page).evaluate((element) => element === document.activeElement)
+            ) {
+              break
+            }
+          }
+
           await expect(collapseButton(page)).toBeFocused()
           let shot = decodePng(await page.screenshot({ type: 'png' }))
           let worstRing = await ringContrast(page, shot, collapseButton(page))

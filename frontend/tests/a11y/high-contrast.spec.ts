@@ -272,6 +272,83 @@ test.describe('the expanded player under increased contrast and forced colours',
 })
 
 /**
+ * 022: the phone player's sheet under the same two modes. The list button keeps its edge, the
+ * compact row its bottom edge, there is no backdrop under the sheet, and the move to «Список» is
+ * instant (both modes are in 019's off switch, so the glide and the scroll-linked decoration are
+ * off with them).
+ */
+test.describe('the phone player as a sheet under increased contrast and forced colours', () => {
+  test.describe.configure({ mode: 'serial' })
+
+  const STATE = 'test-results/high-contrast-sheet-state.json'
+
+  test.beforeAll(async ({ browser }) => {
+    // A desktop one: the account slot is not drawn on a phone, and this only signs in.
+    const context = await browser.newContext({
+      storageState: undefined,
+      viewport: { width: 1280, height: 720 },
+      isMobile: false,
+      hasTouch: false,
+    })
+    await signIn(await context.newPage())
+    await context.storageState({ path: STATE })
+    await context.close()
+  })
+
+  test.use({
+    storageState: STATE,
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+  })
+
+  for (const mode of MODES) {
+    test(`keeps the list button's edge and the compact row's under ${mode.name}`, async ({
+      page,
+    }) => {
+      await page.emulateMedia(mode.media)
+      await page.goto(`/books/${BOOK}`)
+      await waitForHydration(page)
+      await expect(page.locator('.session-menu__slot[data-session="signedIn"]')).toBeAttached()
+      await page.getByRole('main').locator('.listen__button').click()
+      await expect(collapseButton(page)).toBeVisible()
+
+      const toggle = page.locator('.player__list-toggle')
+
+      await toggle.click()
+      // Two frames: the move is instant, with nothing to glide or wait for.
+      await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => resolve(0))))
+      await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => resolve(0))))
+      await expect(page.locator('.player__view')).toHaveAttribute('data-detent', 'list')
+      expect(
+        await page
+          .locator('.player__scroller')
+          .evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop),
+        'the move was instant',
+      ).toBeLessThan(1)
+
+      await expect(page.locator('.player__backdrop-frame')).toBeHidden()
+
+      const edges = await page.evaluate(() => {
+        const toggle = getComputedStyle(document.querySelector('.player__list-toggle')!)
+        const compact = getComputedStyle(document.querySelector('.player__compact')!)
+
+        return {
+          toggle: [toggle.borderTopWidth, toggle.borderTopColor],
+          compact: [compact.borderBottomWidth, compact.borderBottomColor, compact.opacity],
+        }
+      })
+
+      expect(edges.toggle[0], 'the list button has an edge').toBe('1px')
+      expect(edges.toggle[1]).not.toBe('rgba(0, 0, 0, 0)')
+      expect(edges.compact[0], 'the compact row has its bottom edge').toBe('1px')
+      expect(edges.compact[1]).not.toBe('rgba(0, 0, 0, 0)')
+      expect(edges.compact[2], 'and is there at once').toBe('1')
+    })
+  }
+})
+
+/**
  * 021 FR-043: the screens' own signs of state still read when the author's colours are
  * replaced (forced colours) or sharpened (increased contrast): the chosen feedback chip,
  * and the session message's edge.

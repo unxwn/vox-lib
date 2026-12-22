@@ -151,10 +151,16 @@ function expectSize(size: Size, touch: boolean) {
     expect(result.viewScroll[0], 'the view does not scroll').toBeLessThanOrEqual(
       result.viewScroll[1] + 1,
     )
-    expect(result.scrollerScroll[0], 'the view does not scroll inside itself').toBeLessThanOrEqual(
-      result.scrollerScroll[1] + 1,
-    )
-    expect(result.tabpanelOverflow).toBe('auto')
+    if (size.columns === 2) {
+      expect(
+        result.scrollerScroll[0],
+        'the view does not scroll inside itself',
+      ).toBeLessThanOrEqual(result.scrollerScroll[1] + 1)
+    }
+
+    // A phone's view is a sheet (022): it scrolls by design, and the list scrolls by itself only at
+    // «Список», so at «Плеєр», where this looks, the panel's own overflow is hidden.
+    expect(result.tabpanelOverflow).toBe(size.columns === 2 ? 'auto' : 'hidden')
     expect(result.locked, 'the page is locked').toBe(true)
 
     // The bar is not shown and cannot be reached.
@@ -229,23 +235,17 @@ function expectSize(size: Size, touch: boolean) {
       )
     }
 
-    // The phones: the tabs and whole rows are on screen, and the rest scrolls.
+    // The phones: the tabs and whole rows are on screen, as far as the screen goes; the rest is
+    // below it, one push away (022 SC-002).
     if (size.columns === 1) {
-      expect(result.tabpanelScroll[0], 'the list has more than shows').toBeGreaterThan(
-        result.tabpanelScroll[1],
-      )
-
       const shown = await page.evaluate(() => {
         const tabs = document.querySelector<HTMLElement>('.player-tabs')!.getBoundingClientRect()
-        const area = document
-          .querySelector<HTMLElement>('[role="tabpanel"]:not([hidden])')!
-          .getBoundingClientRect()
         const rows = [
           ...document.querySelectorAll<HTMLElement>('[role="tabpanel"]:not([hidden]) li'),
         ].filter((row) => {
           const rect = row.getBoundingClientRect()
 
-          return rect.top >= area.top - 0.5 && rect.bottom <= area.bottom + 0.5
+          return rect.top >= 0 && rect.bottom <= window.innerHeight
         })
 
         return {
@@ -423,6 +423,28 @@ test.describe('the expanded player fits one screen, signed in', () => {
         expect(edge.atEdge, 'the view is what is drawn at the right edge').toBe(true)
       })
     }
+
+    test('at 1024 × 500 the backdrop stays on the screen when the view scrolls to its end (022 R4)', async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 1024, height: 500 })
+      await openByToggle(page)
+
+      const frame = await page.evaluate(async () => {
+        const scroller = document.querySelector('.player__scroller') as HTMLElement
+
+        scroller.scrollTop = scroller.scrollHeight
+        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+
+        const rect = document.querySelector('.player__backdrop-frame')!.getBoundingClientRect()
+
+        return { scrolls: scroller.scrollTop, top: rect.top, bottom: rect.bottom }
+      })
+
+      expect(frame.scrolls, 'the view does scroll here').toBeGreaterThan(0)
+      expect(frame.top).toBeCloseTo(0, 0)
+      expect(frame.bottom).toBeCloseTo(500, 0)
+    })
 
     test('after the bar was folded by the keyboard, a click on its toggle draws no ring on the heading (FR-003)', async ({
       page,

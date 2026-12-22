@@ -456,6 +456,13 @@ test.describe('chapter lists without a number column', () => {
       .click()
     await expandPlayer(page)
     await player(page).getByRole('tab', { name: 'Розділи' }).click()
+    // The press on the tab goes to «Список» (022), with the list scrolled to the playing chapter
+    // as it was; axe cannot measure the first row, which is then scrolled out under the head.
+    await player(page)
+      .locator('.player__chapters [role="tabpanel"]:not([hidden])')
+      .evaluate((panel) => {
+        panel.scrollTop = 0
+      })
     await analyse()
   })
 })
