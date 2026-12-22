@@ -20,6 +20,7 @@ const TRAILS: ReadonlyArray<{ path: string; trail: readonly string[] }> = [
   { path: '/authors', trail: ['Головна', 'Автори'] },
   { path: `/authors/${AUTHOR}`, trail: ['Головна', 'Автори', 'Джоко Віллінк'] },
   { path: '/about', trail: ['Головна', 'Про проєкт'] },
+  { path: '/whats-new', trail: ['Головна', 'Що нового'] },
   { path: '/search', trail: ['Головна', 'Пошук'] },
   // The account screens carry none: signing in is a task rather than a place in
   // the catalogue, so there is nothing above it to climb back to.

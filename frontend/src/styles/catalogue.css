@@ -1936,6 +1936,41 @@
   margin: 0;
 }
 
+/*
+ * The what's new page (025): the about page's rhythm, one section per release.
+ */
+.whats-new__lead {
+  font-size: var(--text-lg);
+  line-height: 1.5;
+}
+
+.whats-new__release {
+  margin-top: var(--space-6);
+  padding-bottom: var(--space-4);
+  border-bottom: 1px solid var(--border-structural);
+}
+
+.whats-new__release h2 {
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  margin: 0;
+}
+
+.whats-new__date {
+  margin: var(--space-1) 0 0;
+  color: var(--text-muted);
+}
+
+.whats-new__changes {
+  margin: var(--space-3) 0 0;
+  padding-inline-start: var(--space-5);
+  line-height: 1.6;
+}
+
+.whats-new__changes li + li {
+  margin-top: var(--space-2);
+}
+
 .landing__actions {
   display: flex;
   flex-wrap: wrap;

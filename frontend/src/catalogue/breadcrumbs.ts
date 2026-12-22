@@ -98,5 +98,6 @@ const LIBRARY_VIEWS: Record<string, string> = {
 const TOP_LEVEL: Record<string, string> = {
   search: 'Пошук',
   about: 'Про проєкт',
+  'whats-new': 'Що нового',
   library: 'Моя бібліотека',
 }

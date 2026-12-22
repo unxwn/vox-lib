@@ -122,6 +122,7 @@ test.describe('sharing a link', () => {
     const expected = [
       '/',
       '/about',
+      '/whats-new',
       '/books',
       ...withoutFixtures(books.items).map((book) => `/books/${book.slug}`),
       '/authors',

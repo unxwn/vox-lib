@@ -30,7 +30,7 @@ names, the browser suite), `contracts/releases.md`, `contracts/ui.md`.
 
 **Purpose**: the one source both the page and the footer read.
 
-- [ ] T001 Create `frontend/src/changelog/releases.ts` exactly as `contracts/releases.md` "Exports"
+- [x] T001 Create `frontend/src/changelog/releases.ts` exactly as `contracts/releases.md` "Exports"
       describes: the `Release` type, `RELEASES` (the seed of `contracts/releases.md`, copied word for
       word, newest first: `1.2` 2026-12-15, `1.1` 2026-12-11, `1.0` 2026-12-10), `CURRENT_VERSION =
       RELEASES[0].version`, and `releaseDateInWords(date)`, which splits `YYYY-MM-DD` and returns
@@ -52,12 +52,12 @@ version heading, its date in words and its changes, prerendered and readable wit
 **Independent Test**: open `/whats-new` with scripts on and off; three releases in order, each with
 `h2`, date and list; the `PAGES_IN_SCOPE` walks pass for it.
 
-- [ ] T002 [P] [US1] Add `whatsNewMeta()` to `frontend/src/catalogue/meta.ts`, beside `aboutMeta()`
+- [x] T002 [P] [US1] Add `whatsNewMeta()` to `frontend/src/catalogue/meta.ts`, beside `aboutMeta()`
       and written like it: title `` `Що нового · ${SITE_NAME}` `` and description «Що змінилося на
       сайті для слухачів, від найновішого.»
-- [ ] T003 [P] [US1] Add `'whats-new': 'Що нового'` to `TOP_LEVEL` in
+- [x] T003 [P] [US1] Add `'whats-new': 'Що нового'` to `TOP_LEVEL` in
       `frontend/src/catalogue/breadcrumbs.ts`, so the trail is «Головна › Що нового»
-- [ ] T004 [US1] Create `frontend/src/routes/whats-new.tsx` to the structure of `contracts/ui.md`
+- [x] T004 [US1] Create `frontend/src/routes/whats-new.tsx` to the structure of `contracts/ui.md`
       section 1: `meta()` returns `whatsNewMeta()`; the default export renders
       `div.catalogue.whats-new`, `h1.catalogue__heading` «Що нового», `p.whats-new__lead` with the
       lead sentence of the contract, then for each release in `RELEASES` a
@@ -66,22 +66,22 @@ version heading, its date in words and its changes, prerendered and readable wit
       `ul.whats-new__changes` with one `li` per change. Import `'../styles/catalogue.css'` as
       `about.tsx` does. No `loader`, no `clientLoader`, no `.arrives` (the content is in the
       prerendered document)
-- [ ] T005 [US1] Register the route in `frontend/src/routes.ts` inside the `layout()`, directly after
+- [x] T005 [US1] Register the route in `frontend/src/routes.ts` inside the `layout()`, directly after
       `route('about', 'routes/about.tsx')`: `route('whats-new', 'routes/whats-new.tsx')`, with a one-line
       comment naming 025
-- [ ] T006 [US1] Add the page's styles to `frontend/src/styles/catalogue.css` after the `.about__*`
+- [x] T006 [US1] Add the page's styles to `frontend/src/styles/catalogue.css` after the `.about__*`
       rules, as listed in `contracts/ui.md` section 1 (`.whats-new__lead`, `.whats-new__release`,
       `.whats-new__release h2`, `.whats-new__date`, `.whats-new__changes` and its `li + li`), tokens
       only; then run `pnpm lint` (it includes `check-design-tokens.mjs`)
-- [ ] T007 [US1] Add `'/whats-new'` after `'/about'` in the fixed list in
+- [x] T007 [US1] Add `'/whats-new'` after `'/about'` in the fixed list in
       `frontend/scripts/catalogue-paths.mjs`, and add `/whats-new` to the function's doc comment list
       ("The landing page, the about page, …"). This makes the build emit
       `build/client/whats-new/index.html` and list the page in the sitemap
-- [ ] T008 [P] [US1] In `frontend/tests/a11y/pages.ts` add
+- [x] T008 [P] [US1] In `frontend/tests/a11y/pages.ts` add
       `{ name: "what's new", path: '/whats-new', settled: 'h1' }` to `PAGES_IN_SCOPE` after `about`.
       In `frontend/tests/a11y/shell.spec.ts` add `{ path: '/whats-new', trail: ['Головна', 'Що нового'] }`
       to `TRAILS` after `/about`
-- [ ] T009 [P] [US1] In `frontend/tests/prerender/prerender.spec.ts`, in "the landing page, the
+- [x] T009 [P] [US1] In `frontend/tests/prerender/prerender.spec.ts`, in "the landing page, the
       catalogue and the about page are real documents", add `['the what\'s new page',
       'whats-new/index.html']` and assert its text (`textOf`) contains «Що нового», `Версія
       ${RELEASES[0].version}` and `releaseDateInWords(RELEASES[0].date)` (import from
@@ -90,7 +90,7 @@ version heading, its date in words and its changes, prerendered and readable wit
       contains `href="/whats-new"` and `Версія ${RELEASES[0].version}` (SC-002, FR-013). In
       `frontend/tests/prerender/sharing.spec.ts`, add
       `'/whats-new'` after `'/about'` in the sitemap's `expected` list
-- [ ] T010 [US1] Create `frontend/tests/a11y/whats-new.spec.ts`, describe «the what's new page»,
+- [x] T010 [US1] Create `frontend/tests/a11y/whats-new.spec.ts`, describe «the what's new page»,
       importing `RELEASES` and `releaseDateInWords` from `../../src/changelog/releases.ts`:
       (a) the headings, read with `page.getByRole('heading')`, are exactly «Що нового» (level 1)
       then `Версія ${version}` (level 2) for each release in `RELEASES` order;

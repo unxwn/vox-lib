@@ -22,6 +22,8 @@ export default [
 
     route('search', 'routes/search.tsx'),
     route('about', 'routes/about.tsx'),
+    // The releases a listener can read about, and where the footer's version leads (025).
+    route('whats-new', 'routes/whats-new.tsx'),
 
     // The account screens. They are personal to one person and are deliberately
     // absent from the prerender list in react-router.config.ts: there is no fixed

@@ -27,7 +27,7 @@ async function readJson(path) {
 }
 
 /**
- * The landing page, the about page, every catalogue page, every book and every
+ * The landing page, the about page, the what's new page, every catalogue page, every book and every
  * author.
  *
  * `/search` is deliberately absent, and so are the account screens. Results
@@ -44,6 +44,7 @@ export async function cataloguePaths() {
   const pages = [
     '/',
     '/about',
+    '/whats-new',
     '/books',
     ...Array.from({ length: Math.max(first.pageCount - 1, 0) }, (_, i) => `/books/page/${i + 2}`),
   ]
