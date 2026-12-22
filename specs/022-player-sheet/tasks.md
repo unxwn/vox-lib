@@ -277,7 +277,7 @@ test**: the keyboard and screen reader part of `player-sheet.spec.ts`.
   («Список»); no snap area may be taller than the screen (iOS loses momentum, research R3); the tab
   panel scrolls only at «Список»; phone specs that cross resting places use `toPlayerDetent`; WebKit is
   checked by hand. Run `pnpm exec prettier --write CLAUDE.md`.
-  Note: `CLAUDE.md` has one long file, not a `frontend/CLAUDE.md`: the gotcha is in its Gotchas list, and it names `aria-hidden` with `inert` instead of `toPlayerDetent`.
+  Note: the gotcha is in `frontend/CLAUDE.md`'s Player list, not the root `CLAUDE.md`, and it names `aria-hidden` with `inert` instead of `toPlayerDetent`.
 - [X] T021 Screenshots, and look at every one: with the stack running, signed in, write a throwaway
   script (in the scratchpad, not committed) that captures at 390 × 844 and 390 × 664 with touch, and at
   1024 × 768 and 1440 × 900 without: the bar; the view at «Плеєр»; at «Список» with «Розділи», with
@@ -327,7 +327,7 @@ the code. Ordered by severity. `pnpm lint`, `pnpm --filter frontend test:unit` (
 `prettier --check` on the changed files are green. Each task: write its test first, see it fail,
 then fix. Run the files a task names, and the whole suite once after the last task.
 
-- [ ] R001 [High] **Reopening after a fold at «Список» loses focus to `body` and hides the playing
+- [X] R001 [High] **Reopening after a fold at «Список» loses focus to `body` and hides the playing
   chapter.** `frontend/src/player/usePlayerSheet.ts`: the `detent` state is never reset when the view
   closes (the layout effect's cleanup resets only refs), so the first commit of the next opening
   renders `data-detent="list"`: `.player__controls` is `inert` and `aria-hidden` in that commit.
@@ -346,7 +346,7 @@ then fix. Run the files a task names, and the whole suite once after the last ta
   `data-detent` is `player`, the playing row (`[aria-current="true"]`) is inside the screen, and a
   `MutationObserver` installed on `.player__controls` before the second press saw no `inert`.
 
-- [ ] R002 [High] **The list jumps under the finger halfway to «Список».** `frontend/src/styles/player.css`
+- [X] R002 [High] **The list jumps under the finger halfway to «Список».** `frontend/src/styles/player.css`
   (the `[data-detent='player'] ... ::after` room) and `frontend/src/player/Player.tsx`: with a
   chapter past the first rows playing, `PlayerChapterList` scrolls the tab panel at «Плеєр» into its
   screen-tall `::after` room (192 px for chapter 5 of 8 at 390 × 844). At the midpoint, with the
@@ -370,7 +370,7 @@ then fix. Run the files a task names, and the whole suite once after the last ta
   «Список» again, scroll the panel to 0 and to its end: the last row's bottom is within one row
   pitch (48 px) of the panel's bottom, no screen of blank below it.
 
-- [ ] R003 [Medium] **Midway between «Плеєр» and «Список» the compact row fades in translucent over
+- [X] R003 [Medium] **Midway between «Плеєр» and «Список» the compact row fades in translucent over
   the controls** (`shots-022/390x664-normal-8-between.png`): its title, chapter, clock and pause
   button overlap the transport, «1 з 8» and the times. The whole `.player__compact`, surface
   included, fades on the panel's timeline, so its text and the controls under it are both half
@@ -408,7 +408,7 @@ then fix. Run the files a task names, and the whole suite once after the last ta
   its children carry `--player-panel`) and the motion-off runs (no animation on the children
   either). Retake `390x664-normal-8-between.png` and look at it.
 
-- [ ] R004 [Medium] **From 60em on a short window the backdrop scrolls away.** The backdrop frame now
+- [X] R004 [Medium] **From 60em on a short window the backdrop scrolls away.** The backdrop frame now
   sits inside `.player__scroller` (in `.player__sheet`, which is `display: contents` outside the
   band) and keeps `position: absolute; inset: 0`, so its containing block is the scroller and it
   scrolls with the content. Before 022 it was the view's child and stayed put. At 1024 × 500 the
@@ -422,7 +422,7 @@ then fix. Run the files a task names, and the whole suite once after the last ta
   500 (within 1 px). Rerun the desktop sizes of `player-one-screen.spec.ts`, `player-layout.spec.ts`
   and `player-contrast.spec.ts`.
 
-- [ ] R005 [Low] **The push-up test does not prove "the list does not scroll first".**
+- [X] R005 [Low] **The push-up test does not prove "the list does not scroll first".**
   `frontend/tests/a11y/player-swipe.spec.ts`, "a push up from the first visible row moves to
   «Список», and the list does not scroll first", asserts the tab panel's `scrollTop` is 0 after the
   move, but at «Список» an eight-row list fits its panel, so `scrollTop` is 0 whatever happened during
@@ -430,13 +430,14 @@ then fix. Run the files a task names, and the whole suite once after the last ta
   down, that the panel's `scrollTop` is unchanged and the sheet's top has moved up by at least 150
   (the slop allowed); then continue and lift as now.
 
-- [ ] R006 [Nit, optional] **The follow test's name says one point for one point, its bound is 40.**
+- [X] R006 [Nit, optional] **The follow test's name says one point for one point, its bound is 40.**
   `player-swipe.spec.ts`, "a pull moves the sheet one point for one point…": the comment explains
   CDP resampling, but a sheet that lags by a constant 30 px passes. A sharper check that the slop
   does not enter: the sheet's travel between the marks at 60 and 105, and 105 and 150, equals the
   finger's 45 within 6 px. Keep it only if it holds over five runs (`--repeat-each 5`); otherwise
   leave the test as it is.
+  Note: skipped. Tried the 6 point bound over `--repeat-each 5`: three runs failed (the offsets between marks wandered by 8 to 12 points, CDP's resampling), so the test is as it was.
 
-- [ ] R007 [Nit, optional] **T020's note names the wrong file.** It says the gotcha went into the root
+- [X] R007 [Nit, optional] **T020's note names the wrong file.** It says the gotcha went into the root
   `CLAUDE.md` because there is no `frontend/CLAUDE.md`; the diff puts it in `frontend/CLAUDE.md`'s
   Player list, which is right. Correct the note.
