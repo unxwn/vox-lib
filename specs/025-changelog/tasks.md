@@ -207,7 +207,7 @@ empty release, and passes on the seed; the four documents carry the rule.
       then «Done in 025: «Версія X.Y · Що нового» in the footer of every page, the page at
       `/whats-new`, entries in `frontend/src/changelog/releases.ts`.» Run
       `pnpm exec prettier --write docs/BACKLOG.md`
-- [ ] T021 Releases merged meanwhile: `git fetch origin` and run
+- [x] T021 Releases merged meanwhile: `git fetch origin` and run
       `git log --oneline 39ae87f..origin/main`. For every merge a listener notices (022 player sheet,
       023 library remove or 024 home showcase, if they merged before 025), add a release at the top
       of `RELEASES` with the next minor number, its merge date and plain sentences in the seed's
