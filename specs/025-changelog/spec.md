@@ -30,6 +30,34 @@ the listeners' own language, answers "what is new?". Both are cheap only if the 
 part of each change, rather than reconstructed later from developer history, which speaks the wrong
 language and lists the wrong things (tooling, tests, dependency bumps).
 
+## Clarifications
+
+### Session 2026-12-22
+
+Answered by the specifying agent on the owner's behalf, each with the recommended option (the owner
+was not available).
+
+- Q: What version does the site start at, and is the work done before the site went online numbered
+  release by release? → A: The opening on 2026-12-10 is «1.0» and summarises everything a listener
+  could do on that day; nothing before it is numbered. Later listener-visible releases are «1.1»,
+  «1.2» and so on. Reason: nobody outside the project saw the earlier merges as releases, and
+  numbering them would invent a history listeners never had.
+- Q: What exactly does the footer's version link say? → A: «Версія 1.2 · Що нового», the version
+  first, then the page it opens; the dot is drawn and not heard, and a screen reader hears «Версія
+  1.2, Що нового». Reason: the version is what a listener reporting a problem looks for, and the
+  second half says where the link goes without an accessible name that differs from the text.
+- Q: Where in the footer does the version link sit? → A: At the footer's first end, on its own line
+  under the sentence «…, бібліотека українських аудіокниг», not inside the list of links (which is
+  the site map the phone menu mirrors). Reason: the version describes the site rather than being one
+  of its sections, and keeping it out of the list leaves the site map unchanged.
+- Q: Does each release carry a title of its own besides its version? → A: No. Each release's heading
+  is its version («Версія 1.2»), its date stands on the line under the heading, and its changes
+  follow as a list. Reason: one less thing to write with every change, and a list of headings reads
+  as a list of versions, which is what a listener who knows their version looks for.
+- Q: Does the page also say what is planned next? → A: No. It lists only what has reached the live
+  site; plans stay off it. Reason: a promise on a page of facts goes stale silently, and the about
+  page already says where the library is heading.
+
 ## User Scenarios & Testing _(mandatory)_
 
 ### User Story 1: Read what has changed (Priority: P1)
@@ -80,8 +108,8 @@ not-found page); each footer shows the same version, and activating it by keyboa
    current version as a link.
 2. **Given** the footer's version link, **When** a listener activates it by keyboard or pointer,
    **Then** «Що нового» opens.
-3. **Given** a screen reader, **When** a listener reaches the version link, **Then** its spoken name
-   says both the version and that it leads to what is new, and it is the same as the text drawn.
+3. **Given** a screen reader, **When** a listener reaches the version link, **Then** it is heard as
+   «Версія 1.2, Що нового» (with the current version), the same words as the text drawn.
 4. **Given** the browser has scripts turned off, **When** any prerendered page is opened, **Then**
    the footer shows the version link.
 5. **Given** the newest release on «Що нового», **When** the footer is read on any page, **Then** the
@@ -131,7 +159,7 @@ changes fails the project's checks.
 - A change that removes something listeners used: it gets an entry like any other, saying plainly
   what is gone.
 - The site before it went online: its history is not invented release by release; it is summarised
-  honestly in the first entry, which says the library opened and what it could do.
+  honestly in release «1.0», which says the library opened and what it could do.
 - A long list after years of releases: the page stays one page; nothing is hidden behind paging.
 - A book added to or withdrawn from the catalogue: this is content, not a site change, and needs no
   entry.
@@ -146,8 +174,11 @@ changes fails the project's checks.
   page furniture (banner, footer, skip link) as every other page.
 - **FR-002**: The page MUST list every release, newest first. Each release MUST show its version, its
   date and one or more changes.
-- **FR-003**: Each release MUST be a section with its own heading naming the version; the page MUST
-  have exactly one top-level heading.
+- **FR-003**: Each release MUST be a section whose heading is its version («Версія 1.2») and nothing
+  else; its date stands on the line under the heading, and its changes follow as a list. Releases
+  carry no title of their own. The page MUST have exactly one top-level heading.
+- **FR-003a**: The page MUST list only releases that have reached the live site; it MUST NOT
+  announce plans or work in progress.
 - **FR-004**: Each date MUST be shown in Ukrainian words (day, month name, year) and MUST also be
   given in a form that assistive technology and machines recognise as a date.
 - **FR-005**: The changes of a release MUST be a list, each item one or two short sentences in plain
@@ -166,12 +197,14 @@ changes fails the project's checks.
 - **FR-009**: The site's version MUST be a number a listener can read and say aloud: two parts, a
   major and a minor number, written as «1.2». The minor number grows by one with each release that
   changes something a listener notices; the major number grows only when the owner decides a change
-  is large enough to mark, and the minor number then starts again at 0.
+  is large enough to mark, and the minor number then starts again at 0. The first release is «1.0»,
+  the day the site went online (2026-12-10); nothing before it is numbered.
 - **FR-010**: Changes a listener does not notice MUST NOT change the version, even though every
   merge is released.
-- **FR-011**: The footer of every page MUST show the current version as a link to «Що нового». The
-  link's visible text MUST name both the version and the page it opens, and its accessible name MUST
-  be that visible text.
+- **FR-011**: The footer of every page MUST show the current version as a link to «Що нового»,
+  reading «Версія 1.2 · Що нового» (the dot drawn but not heard, so a screen reader hears «Версія
+  1.2, Що нового»). Its accessible name MUST be that visible text. It stands at the footer's first
+  end, on its own line under the sentence about the library, outside the footer's list of links.
 - **FR-012**: The version the footer shows MUST be the version of the newest release on «Що нового»,
   taken from the same single source, so the two cannot disagree.
 - **FR-013**: The footer's version link MUST be present in every prerendered page, so it shows with
@@ -233,7 +266,7 @@ changes fails the project's checks.
 ## Assumptions
 
 - The site went online on 2026-12-10. What was built before that was never seen by a listener as
-  separate releases, so the seed starts with one release for the opening, describing what the
+  separate releases, so the seed starts with release «1.0» for the opening, describing what the
   library could do then, and adds a release for each later day a listener-visible change went live.
 - The version is about what listeners see, not about the build. The build's own identity stays where
   the operators already read it (the health check) and is not shown to listeners.
