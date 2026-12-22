@@ -8,7 +8,7 @@
     "web": "pnpm --filter frontend dev",
     "build": "dotnet build backend/VoxLib.slnx && pnpm --filter frontend build",
     "lint": "pnpm --filter frontend lint",
-    "test:a11y:built": "node --env-file-if-exists=.env.worktree frontend/scripts/test-built.mjs",
+    "test:a11y:built": "if [ -f .env.worktree ]; then set -a; . ./.env.worktree; set +a; fi; node frontend/scripts/test-built.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint:cs": "dotnet format backend/VoxLib.slnx --verify-no-changes"
