@@ -118,24 +118,24 @@ version heading, its date in words and its changes, prerendered and readable wit
 **Independent Test**: on `/`, `/books`, a book page, `/sign-in` and a not-found address the footer
 has that one link, by keyboard it opens «Що нового», and with scripts off it is still there.
 
-- [ ] T011 [US2] In `frontend/src/components/SiteFooter.tsx` wrap the existing
+- [x] T011 [US2] In `frontend/src/components/SiteFooter.tsx` wrap the existing
       `<p className="site-footer__about">` in `<div className="site-footer__identity">` and add after
       it `<p className="site-footer__version"><Link to="/whats-new"><Separated pieces={[`Версія
       ${CURRENT_VERSION}`, 'Що нового']} /></Link></p>` (`contracts/ui.md` section 2), importing
       `CURRENT_VERSION` from `'../changelog/releases'` and `Separated` from `'./Separated'`. No
       `aria-label`. Keep it outside `nav#site-map`. Add one sentence to the component's doc comment
       saying the version links to «Що нового» and comes from `releases.ts` (025)
-- [ ] T012 [US2] In `frontend/src/styles/shell.css` add `.site-footer__identity` (flex column,
+- [x] T012 [US2] In `frontend/src/styles/shell.css` add `.site-footer__identity` (flex column,
       `gap: var(--space-1)`) and `.site-footer__version { margin: 0; }`, and add
       `.site-footer__version a` to the selector of `.site-footer__links a` and
       `.site-footer__version a:hover, .site-footer__version a:focus-visible` to the selector of the
       hover rule below it, so the link has the same target size, colour and states. Run `pnpm lint`
-- [ ] T013 [US2] In `frontend/tests/a11y/shell.spec.ts`, "the footer" test: change
+- [x] T013 [US2] In `frontend/tests/a11y/shell.spec.ts`, "the footer" test: change
       `footer.locator('p')` to `footer.locator('.site-footer__about')` (there are two paragraphs now),
       and add an assertion that `footer.getByRole('link', { name: `Версія ${CURRENT_VERSION}, Що
       нового` })` has `href` `/whats-new` (import `CURRENT_VERSION` from
       `../../src/changelog/releases.ts`)
-- [ ] T014 [US2] Add to `frontend/tests/a11y/whats-new.spec.ts` a describe «the footer's version»:
+- [x] T014 [US2] Add to `frontend/tests/a11y/whats-new.spec.ts` a describe «the footer's version»:
       (a) for each of `/`, `/books`, `` `/books/${BOOK}` ``, `/sign-in` and `/no-such-page-exists`
       (`BOOK` from `./pages`), the `contentinfo` holds exactly one link named
       `Версія ${RELEASES[0].version}, Що нового`, its `href` is `/whats-new`, and `heardText` (from

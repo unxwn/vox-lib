@@ -2,6 +2,8 @@ import { Link, useLocation } from 'react-router'
 import { useSession } from '../account/useSession'
 import { SITE_NAME } from '../brand'
 import { reportBugHref } from '../feedback/reportBug'
+import { CURRENT_VERSION } from '../changelog/releases'
+import { Separated } from './Separated'
 
 /**
  * The contentinfo landmark, on every page.
@@ -20,6 +22,9 @@ import { reportBugHref } from '../feedback/reportBug'
  * обліковий запис», for anyone not known to be signed in: a person is not known
  * without scripts, which is also when the list is what they have, so the
  * prerendered page is the signed-out one.
+ *
+ * Under the sentence stands the site's version, a link to «Що нового». It reads
+ * `CURRENT_VERSION` from `changelog/releases.ts`, the same list the page draws (025).
  */
 export function SiteFooter() {
   const { pathname } = useLocation()
@@ -28,12 +33,19 @@ export function SiteFooter() {
 
   return (
     <footer className="site-footer">
-      {/*
-        One sentence, and only what is true. What was here claimed who runs the
-        library and what it costs, neither of which is mine to assert. Worded as
-        the canvas words it (006 FR-039).
-      */}
-      <p className="site-footer__about">{SITE_NAME}, бібліотека українських аудіокниг</p>
+      <div className="site-footer__identity">
+        {/*
+          One sentence, and only what is true. What was here claimed who runs the
+          library and what it costs, neither of which is mine to assert. Worded as
+          the canvas words it (006 FR-039).
+        */}
+        <p className="site-footer__about">{SITE_NAME}, бібліотека українських аудіокниг</p>
+        <p className="site-footer__version">
+          <Link to="/whats-new">
+            <Separated pieces={[`Версія ${CURRENT_VERSION}`, 'Що нового']} />
+          </Link>
+        </p>
+      </div>
       <nav id="site-map" className="site-footer__links" aria-label="Додаткові посилання">
         <ul>
           <li>

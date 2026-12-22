@@ -1,7 +1,8 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
 import { RELEASES, releaseDateInWords } from '../../src/changelog/releases.ts'
-import { showWholePage } from './pages'
+import { BOOK, showWholePage } from './pages'
+import { heardText, waitForHydration } from './support'
 
 /**
  * The «Що нового» page (025): every release newest first, each with its version heading,
@@ -90,5 +91,60 @@ test.describe("the what's new page", () => {
         }
       }
     })
+  })
+})
+
+/**
+ * The footer's version (025): on every page, one link, named from the same list the page
+ * draws, reachable by keyboard and present without scripts.
+ */
+test.describe("the footer's version", () => {
+  const name = `Версія ${RELEASES[0].version}, Що нового`
+
+  for (const path of ['/', '/books', `/books/${BOOK}`, '/sign-in', '/no-such-page-exists']) {
+    test(`${path} has one link to what's new, heard as its name`, async ({ page }) => {
+      await page.goto(path)
+
+      const links = page.getByRole('contentinfo').getByRole('link', { name })
+
+      await expect(links).toHaveCount(1)
+      await expect(links).toHaveAttribute('href', '/whats-new')
+      expect(await heardText(links)).toBe(name)
+    })
+  }
+
+  test('opens «Що нового» from the keyboard', async ({ page }) => {
+    await page.goto('/')
+    await waitForHydration(page)
+
+    await page.getByRole('contentinfo').getByRole('link', { name }).focus()
+    await page.keyboard.press('Enter')
+
+    await expect(page).toHaveURL(/\/whats-new$/)
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Що нового')
+  })
+
+  test('is at least 44 by 44 pixels', async ({ page }) => {
+    await page.goto('/')
+
+    const box = await page.getByRole('contentinfo').getByRole('link', { name }).boundingBox()
+
+    expect(box?.width).toBeGreaterThanOrEqual(44)
+    expect(box?.height).toBeGreaterThanOrEqual(44)
+  })
+
+  test.describe('without scripts', () => {
+    test.use({ javaScriptEnabled: false })
+
+    for (const path of ['/', '/whats-new']) {
+      test(`${path} still has the link`, async ({ page }) => {
+        await page.goto(path)
+
+        await expect(page.getByRole('contentinfo').getByRole('link', { name })).toHaveAttribute(
+          'href',
+          '/whats-new',
+        )
+      })
+    }
   })
 })
