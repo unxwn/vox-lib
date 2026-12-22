@@ -1,4 +1,4 @@
-import { saveListeningPosition, type ListeningPosition } from '../api/listening'
+import { saveListeningPosition, type ReportedPosition } from '../api/listening'
 import { deviceIdFor, writeOwnPlace } from '../history/device'
 
 /**
@@ -26,7 +26,7 @@ export type Snapshot = {
 }
 
 /** One queued report: data-model.md, `voxlib.pendingPositions`. */
-type Entry = Omit<ListeningPosition, 'deviceId'> & { account: string; bookSlug: string }
+type Entry = Omit<ReportedPosition, 'deviceId'> & { account: string; bookSlug: string }
 
 type Queue = { version: 1; entries: Entry[] }
 

@@ -624,6 +624,12 @@ namespace VoxLib.Dal.Persistence.Migrations
                         .HasDefaultValue(false)
                         .HasColumnName("is_finished");
 
+                    b.Property<bool>("IsHidden")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_hidden");
+
                     b.Property<TimeSpan>("Offset")
                         .HasColumnType("interval")
                         .HasColumnName("offset");

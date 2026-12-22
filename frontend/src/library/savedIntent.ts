@@ -90,6 +90,22 @@ export function settled(entry: Entry, sent: boolean, outcome: Outcome): Step {
   }
 }
 
+/**
+ * What a write made elsewhere on the site (a removal from the library page, its undo) has just
+ * stored. It counts as a press: a read already in flight began before it, so `readAnswered` drops
+ * that answer instead of letting it overwrite this. A toggle's own request in flight is not
+ * touched: its answer still settles by what the person last asked for.
+ */
+export function learned(entry: Entry, saved: boolean): Entry {
+  return {
+    ...entry,
+    status: 'known',
+    confirmed: saved,
+    intended: saved,
+    presses: entry.presses + 1,
+  }
+}
+
 /** A read has been asked for. Only an entry that has no answer yet is "reading". */
 export function reading(entry: Entry): Entry {
   return entry.status === 'unknown' ? { ...entry, status: 'reading' } : entry

@@ -571,6 +571,90 @@
   flex: 0 0 auto;
 }
 
+/* «Продовжити» first, then «Прибрати» (023): one row where both fit, and a wrapped one where
+   they do not, never an overflow. */
+.continue__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/*
+ * «Прибрати» (023): a quiet outlined pill in the card's own text colour, so «Продовжити» stays
+ * the card's one filled action. Above the title link's stretched ::after like the continue
+ * button, so a press on it is its own. A saved card has it last, on a row of its own at the foot;
+ * a continue card has it in `.continue__actions`.
+ */
+.book-card__remove {
+  position: relative;
+  z-index: 1;
+  box-sizing: border-box;
+  min-height: var(--target-min);
+  padding: var(--space-2) var(--space-4);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--text);
+  background-color: transparent;
+  border: 1px solid var(--border-control);
+  border-radius: var(--target-min);
+  cursor: pointer;
+}
+
+.book-card--removable > .book-card__remove {
+  align-self: flex-start;
+  margin-top: var(--space-2);
+}
+
+.book-card__remove .pending-button__label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.book-card__remove-icon {
+  flex: 0 0 auto;
+}
+
+.book-card__remove:hover {
+  color: var(--heading);
+  border-color: var(--heading);
+}
+
+.book-card__remove:focus-visible {
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: var(--focus-offset);
+}
+
+@media (forced-colors: active) {
+  .book-card__remove {
+    color: ButtonText;
+    border-color: ButtonText;
+  }
+
+  .book-card__remove:focus-visible {
+    outline-color: Highlight;
+  }
+}
+
+/* On a phone the cards are half the width: the button takes the card's whole width, so a long
+   word never leaves it wrapping alone. */
+@media (max-width: 39.99em) {
+  .book-card--removable > .book-card__remove,
+  .continue__actions > * {
+    align-self: stretch;
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  /* At 320 px a card is about 128 px wide and «Продовжити» with its icon is wider than that at
+     its usual padding, so the pill keeps inside the card by giving up some of it. */
+  .continue__actions > .continue__button {
+    padding-inline: var(--space-3);
+  }
+}
+
 @media (forced-colors: active) {
   .continue__button:focus-visible {
     outline-color: Highlight;

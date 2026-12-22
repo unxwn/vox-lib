@@ -253,6 +253,11 @@ public sealed class VoxLibDbContext(DbContextOptions<VoxLibDbContext> options)
             // before 012; not a key to anything, devices are not rows.
             position.Property(p => p.DeviceId).HasColumnName("device_id");
 
+            // Off «Продовжити слухати» (023 research R1). The default is what a
+            // row inserted by the upsert gets, and what the previous release's
+            // upsert, which never names the column, leaves in place.
+            position.Property(p => p.IsHidden).HasColumnName("is_hidden").HasDefaultValue(false);
+
             // A position cannot outlive the person, the book or the chapter it
             // names. The chapter cascade is the spec's edge case of a saved
             // position in a chapter that no longer exists: the row goes, and

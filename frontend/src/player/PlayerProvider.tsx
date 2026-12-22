@@ -1873,6 +1873,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         finished: finished.current,
         updatedAt: new Date().toISOString(),
         deviceId: null,
+        // A report made as the book closes is a listen, and a listen shows the book (023).
+        hidden: false,
       }
       closedPlaces.current.set(current.book.slug, { owner: account, place: kept })
     }

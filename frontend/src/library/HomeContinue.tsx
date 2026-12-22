@@ -33,7 +33,7 @@ function Started() {
   useEffect(() => {
     let current = true
 
-    void readListeningPositions({ finished: false, limit: SHOWN }).then((list) => {
+    void readListeningPositions({ finished: false, hidden: false, limit: SHOWN }).then((list) => {
       if (current && list.state === 'read') {
         setEntries(list.body.items)
       }

@@ -16,6 +16,35 @@ internal static class Positions
 {
     public static string PathFor(string slug) => $"/api/account/listening-positions/{slug}";
 
+    public static string HidePathFor(string slug) => $"{PathFor(slug)}/hidden";
+
+    /// <summary>
+    /// Takes the book off «Продовжити слухати» as the client does: no body, with the antiforgery
+    /// header, or without it when <paramref name="withToken"/> is false.
+    /// </summary>
+    public static Task<HttpResponseMessage> HideAsync(HttpClient client, string slug, bool withToken = true) =>
+        SendHiddenAsync(client, HttpMethod.Put, slug, withToken);
+
+    /// <summary>Puts the book back, as <see cref="HideAsync"/> sends it.</summary>
+    public static Task<HttpResponseMessage> ShowAsync(HttpClient client, string slug, bool withToken = true) =>
+        SendHiddenAsync(client, HttpMethod.Delete, slug, withToken);
+
+    private static async Task<HttpResponseMessage> SendHiddenAsync(
+        HttpClient client,
+        HttpMethod method,
+        string slug,
+        bool withToken)
+    {
+        var request = new HttpRequestMessage(method, HidePathFor(slug));
+
+        if (withToken)
+        {
+            request.Headers.Add("X-XSRF-TOKEN", await AccountApiFixture.TokenAsync(client));
+        }
+
+        return await client.SendAsync(request);
+    }
+
     /// <summary>A report as the client sends it, with the antiforgery header.</summary>
     public static Task<HttpResponseMessage> PutAsync(
         HttpClient client,
@@ -126,7 +155,8 @@ internal static class Positions
         int OffsetSeconds,
         bool Finished,
         DateTimeOffset UpdatedAt,
-        Guid? DeviceId = null);
+        Guid? DeviceId = null,
+        bool Hidden = false);
 
     internal sealed record OwnBook(Guid Id, string Slug, Guid[] ChapterIds);
 }

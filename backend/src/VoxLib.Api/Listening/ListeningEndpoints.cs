@@ -81,6 +81,7 @@ public static class ListeningEndpoints
                     ICoverStorage covers,
                     CancellationToken cancellationToken,
                     bool? finished = null,
+                    bool? hidden = null,
                     int? limit = null) =>
                 {
                     // A value that does not parse never gets here: the framework
@@ -99,6 +100,7 @@ public static class ListeningEndpoints
                     var started = await progress.ListAsync(
                         session.Current,
                         finished,
+                        hidden,
                         limit,
                         cancellationToken);
 
@@ -224,8 +226,53 @@ public static class ListeningEndpoints
             .Produces(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status404NotFound);
 
+        // Off «Продовжити слухати» and back (023). The position is never
+        // touched: the book page still resumes from it.
+        position
+            .MapPut("/hidden", (string bookSlug, ListeningProgress progress, IAccountSession session, CancellationToken cancellationToken) =>
+                SetHidden(progress.HideAsync(session.Current, bookSlug, cancellationToken), bookSlug))
+            .RequireAuthorization(AccountDefaults.SignedInPolicy)
+            .AddEndpointFilter<NoStoreFilter>()
+            .AddEndpointFilter<AntiforgeryGuard>()
+            .WithName("HideListeningPosition")
+            .WithSummary("Take one book off the caller's «Продовжити слухати»")
+            .Produces(StatusCodes.Status204NoContent)
+            .Produces(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+        position
+            .MapDelete("/hidden", (string bookSlug, ListeningProgress progress, IAccountSession session, CancellationToken cancellationToken) =>
+                SetHidden(progress.ShowAsync(session.Current, bookSlug, cancellationToken), bookSlug))
+            .RequireAuthorization(AccountDefaults.SignedInPolicy)
+            .AddEndpointFilter<NoStoreFilter>()
+            .AddEndpointFilter<AntiforgeryGuard>()
+            .WithName("ShowListeningPosition")
+            .WithSummary("Put one book back on the caller's «Продовжити слухати»")
+            .Produces(StatusCodes.Status204NoContent)
+            .Produces(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
         return routes;
     }
+
+    private static async Task<IResult> SetHidden(Task<HideOutcome> pending, string bookSlug) =>
+        await pending switch
+        {
+            HideOutcome.Done => Results.NoContent(),
+            HideOutcome.NotSignedIn => Results.Unauthorized(),
+
+            // Two titles, so the client can tell "not a book to listen to" from
+            // "never listened to it" (023 contracts/api.md).
+            HideOutcome.NoPosition => Results.Problem(
+                title: "no-position",
+                detail: $"Nothing has been saved for '{bookSlug}'.",
+                statusCode: StatusCodes.Status404NotFound),
+
+            _ => Results.Problem(
+                title: "no-book",
+                detail: $"The catalogue has no book '{bookSlug}' to listen to.",
+                statusCode: StatusCodes.Status404NotFound),
+        };
 
     private static ListeningPositionResponse ToResponse(PositionInBook position) =>
         new(
@@ -233,7 +280,8 @@ public static class ListeningEndpoints
             (int)position.Offset.TotalSeconds,
             position.IsFinished,
             position.UpdatedAt,
-            position.DeviceId);
+            position.DeviceId,
+            position.IsHidden);
 
     private const int MaxListLimit = 100;
 

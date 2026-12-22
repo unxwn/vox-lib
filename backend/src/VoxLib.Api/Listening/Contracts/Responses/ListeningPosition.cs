@@ -15,9 +15,14 @@ namespace VoxLib.Api.Listening.Contracts.Responses;
 /// The device whose save this is (012), or null for one saved before 012 or by a client that
 /// named none.
 /// </param>
+/// <param name="Hidden">
+/// True while the caller has taken the book off «Продовжити слухати» (023). The position is kept and
+/// still resumable from the book's page; any newer report clears it.
+/// </param>
 public sealed record ListeningPosition(
     int ChapterPosition,
     int OffsetSeconds,
     bool Finished,
     DateTimeOffset UpdatedAt,
-    Guid? DeviceId);
+    Guid? DeviceId,
+    bool Hidden);

@@ -24,6 +24,7 @@ feature. VoiceOver on iOS and TalkBack on Android, each journey recorded in that
 | 016 chapter titles   | `specs/016-chapter-titles/manual-verification.md`: VoiceOver, TalkBack                         |
 | 018 player redesign  | `specs/018-player-redesign/manual-verification.md`: VoiceOver, TalkBack, iOS Safari focus ring |
 | 019 motion           | `specs/019-motion/manual-verification.md`: Safari, Firefox, VoiceOver, TalkBack                |
+| 023 library remove   | `specs/023-library-remove/quickstart.md` "Manual pass": VoiceOver, TalkBack                    |
 
 ## Technical debt and checks
 
@@ -138,8 +139,8 @@ feature. VoiceOver on iOS and TalkBack on Android, each journey recorded in that
   the book page only).~~ Done in 008.
 - **Library paging**: when a person's lists can exceed one page, page them as the catalogue is (008
   spec clarification).
-- **Remove a book from the library page itself** (008 out of scope): today it is done on the book's
-  own page.
+- ~~**Remove a book from the library page itself** (008 out of scope): today it is done on the book's
+  own page.~~ Done in 023.
 - ~~**`X-Robots-Tag: noindex` for app routes**: the static host sends it for `/library` and the account
   screens, configured from `frontend/site-rules.ts` with the redirects (Constitution IV; 008 plan).
   Until then only the meta tag keeps them out of an index.~~ Done in 010: the production host sends

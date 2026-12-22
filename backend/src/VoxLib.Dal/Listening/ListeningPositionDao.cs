@@ -21,6 +21,9 @@ public sealed class ListeningPositionDao
     /// <summary>The device whose save this is (012). Null for rows saved before it.</summary>
     public Guid? DeviceId { get; set; }
 
+    /// <summary>True while the book is off «Продовжити слухати» (023). Cleared by any newer report.</summary>
+    public bool IsHidden { get; set; }
+
     /// <summary>The server's time of the write, for diagnosis only. Nothing compares it.</summary>
     public DateTimeOffset ReceivedAt { get; set; }
 }

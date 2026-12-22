@@ -81,6 +81,12 @@ export interface paths {
     /** Report the caller's listening position in one book */
     put: operations['PutListeningPosition']
   }
+  '/api/account/listening-positions/{bookSlug}/hidden': {
+    /** Take one book off the caller's «Продовжити слухати» */
+    put: operations['HideListeningPosition']
+    /** Put one book back on the caller's «Продовжити слухати» */
+    delete: operations['ShowListeningPosition']
+  }
   '/api/account/saved-books': {
     /** List the caller's saved books */
     get: operations['ListSavedBooks']
@@ -296,6 +302,7 @@ export interface components {
       updatedAt: string
       /** Format: uuid */
       deviceId: null | string
+      hidden: boolean
     }
     ListeningPositionEntry: {
       book: components['schemas']['BookDetail']
@@ -403,6 +410,10 @@ export interface components {
     RegistrationRequest: {
       email: null | string
       password: null | string
+    }
+    SaveBookRequest: {
+      /** Format: date-time */
+      savedAt: null | string
     }
     SavedBook: {
       book: components['schemas']['BookSummary']
@@ -589,6 +600,7 @@ export interface operations {
     parameters: {
       query?: {
         finished?: boolean
+        hidden?: boolean
         limit?: number
       }
     }
@@ -898,6 +910,54 @@ export interface operations {
       }
     }
   }
+  /** Take one book off the caller's «Продовжити слухати» */
+  HideListeningPosition: {
+    parameters: {
+      path: {
+        bookSlug: string
+      }
+    }
+    responses: {
+      /** @description No Content */
+      204: {
+        content: never
+      }
+      /** @description Unauthorized */
+      401: {
+        content: never
+      }
+      /** @description Not Found */
+      404: {
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails']
+        }
+      }
+    }
+  }
+  /** Put one book back on the caller's «Продовжити слухати» */
+  ShowListeningPosition: {
+    parameters: {
+      path: {
+        bookSlug: string
+      }
+    }
+    responses: {
+      /** @description No Content */
+      204: {
+        content: never
+      }
+      /** @description Unauthorized */
+      401: {
+        content: never
+      }
+      /** @description Not Found */
+      404: {
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails']
+        }
+      }
+    }
+  }
   /** List the caller's saved books */
   ListSavedBooks: {
     responses: {
@@ -944,6 +1004,11 @@ export interface operations {
     parameters: {
       path: {
         bookSlug: string
+      }
+    }
+    requestBody?: {
+      content: {
+        'application/json': null | components['schemas']['SaveBookRequest']
       }
     }
     responses: {

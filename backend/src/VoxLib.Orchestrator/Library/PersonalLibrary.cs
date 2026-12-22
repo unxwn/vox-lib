@@ -116,9 +116,15 @@ public sealed class PersonalLibrary(
         ];
     }
 
+    /// <summary>
+    /// Saves the book, at <paramref name="requestedAt"/> when given (the undo of
+    /// a removal, 023 research R3), capped at now. A book already saved keeps
+    /// its own time, whatever is asked.
+    /// </summary>
     public async Task<SaveOutcome> SaveAsync(
         Listener listener,
         string slug,
+        DateTimeOffset? requestedAt,
         CancellationToken cancellationToken)
     {
         if (!listener.IsSignedIn)
@@ -133,7 +139,7 @@ public sealed class PersonalLibrary(
             return new SaveOutcome.NoSuchBook();
         }
 
-        await saves.AddAsync(SavedBook.For(book, listener, clock.GetUtcNow()), cancellationToken);
+        await saves.AddAsync(SavedBook.For(book, listener, clock.GetUtcNow(), requestedAt), cancellationToken);
 
         return new SaveOutcome.Saved();
     }

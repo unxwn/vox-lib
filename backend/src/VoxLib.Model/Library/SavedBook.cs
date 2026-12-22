@@ -26,19 +26,43 @@ public sealed class SavedBook
     /// only when <see cref="BookEntity.CanBeSavedBy"/> allows it, so no caller
     /// can store a save the rule refuses.
     /// </summary>
+    /// <param name="requestedAt">
+    /// When the person first saved it, for the undo of a removal (023); see
+    /// <see cref="Record"/>. Null for a plain save.
+    /// </param>
     /// <exception cref="InvalidOperationException">The listener may not save this book.</exception>
-    public static SavedBook For(BookEntity book, Listener listener, DateTimeOffset now)
+    public static SavedBook For(
+        BookEntity book,
+        Listener listener,
+        DateTimeOffset now,
+        DateTimeOffset? requestedAt = null)
     {
         if (!book.CanBeSavedBy(listener) || listener.AccountId is not { } accountId)
         {
             throw new InvalidOperationException($"The book '{book.Slug}' cannot be saved by this listener.");
         }
 
-        return new SavedBook
+        return Record(accountId, book.Id, requestedAt, now);
+    }
+
+    /// <summary>
+    /// A save with the rules a requested time has to meet. The time is
+    /// <paramref name="requestedAt"/> when given and not later than
+    /// <paramref name="now"/>, otherwise <paramref name="now"/>: the undo of a
+    /// removal puts the book back at the place it had in «Збережені» (023
+    /// research R3), and a time in the future is capped, as
+    /// <see cref="Listening.ListeningPosition.Record"/> caps a reported one,
+    /// rather than pinning the book to the top.
+    /// </summary>
+    public static SavedBook Record(
+        Guid accountId,
+        Guid bookId,
+        DateTimeOffset? requestedAt,
+        DateTimeOffset now) =>
+        new()
         {
             AccountId = accountId,
-            BookId = book.Id,
-            SavedAt = now.ToUniversalTime(),
+            BookId = bookId,
+            SavedAt = (requestedAt is { } at && at < now ? at : now).ToUniversalTime(),
         };
-    }
 }

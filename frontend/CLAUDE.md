@@ -114,6 +114,15 @@ start-up routine are in the root `CLAUDE.md`.
   `onDismiss` for script dismissals too (hence `endedByScript`) and returns focus on blur, so every
   exit goes through `leaveToast()` first. A spec enters a toast by Alt+T or from the last footer
   link and waits for `opacity: 1`.
+- **The undo message of a removal (023) times itself.** Sonner pauses its timer for a pointer on the
+  stack but not for focus inside a toast, so `UndoToast` is a `toast.custom` with
+  `duration: Infinity` and a countdown of its own (`library/countdown.ts`), held for a pointer, for
+  focus and for a hidden tab; `LibraryRemovals` owns the one offer, and every end it makes goes
+  through `end()` (marked in `endedByScript`, `leaveToast()` first). The ring is an SVG circle whose
+  length is `--duration-undo`, which the motion-off block deliberately does not zero: the timer still
+  runs with no motion, and the ring is drawn full and still. Under `page.clock`, Sonner removes a
+  dismissed toast a frame and 200 ms later on the fake clock, so a spec advances the clock before it
+  counts toasts.
 - **Interactive things inside a stretched-link card** (`BookCard`, history entries) need
   `position: relative; z-index: 1`, and the card draws its focus outline only for the title link.
 - **The book hero's buttons have fixed grid places**, so a late session answer moves nothing; a new

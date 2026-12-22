@@ -4,6 +4,7 @@ import { BookProgress } from '../components/BookProgress'
 import { PauseIcon, PlayIcon } from '../components/icons'
 import { nameWithBook } from '../components/ListenControl'
 import { useBookProgress, type SavedPosition } from '../catalogue/useSavedPosition'
+import { RemoveButton } from './RemoveButton'
 import { listen, listenKind, type ListenKind } from './listenAction'
 import { namesChapter } from '../player/chapterNames'
 import { elapsedInWords } from '../player/timeInWords'
@@ -22,6 +23,11 @@ type ContinueCardProps = {
   entry: ListeningPositionEntry
   /** h2 under a page's h1; h3 where the page already has h2 sections above the list. */
   headingLevel: 2 | 3
+  /**
+   * Takes the book off «Продовжити слухати» (023). Given, the card carries «Прибрати» beside
+   * «Продовжити»; the home page gives none (FR-005).
+   */
+  onRemove?: () => Promise<void>
 }
 
 /**
@@ -38,7 +44,7 @@ type ContinueCardProps = {
  * the card are reachable by keyboard, the title and this button, and a click on
  * the button is its own.
  */
-export function ContinueCard({ entry, headingLevel }: ContinueCardProps) {
+export function ContinueCard({ entry, headingLevel, onRemove }: ContinueCardProps) {
   const { book } = entry
   const player = usePlayer()
   // A book closed in this visit continues from where it was closed, which is
@@ -88,14 +94,20 @@ export function ContinueCard({ entry, headingLevel }: ContinueCardProps) {
           </p>
         )}
 
-        <button type="button" className="continue__button" aria-label={name} onClick={press}>
-          {text === 'Пауза' ? (
-            <PauseIcon size={18} className="continue__icon" />
-          ) : (
-            <PlayIcon size={18} className="continue__icon" />
+        <div className="continue__actions">
+          <button type="button" className="continue__button" aria-label={name} onClick={press}>
+            {text === 'Пауза' ? (
+              <PauseIcon size={18} className="continue__icon" />
+            ) : (
+              <PlayIcon size={18} className="continue__icon" />
+            )}
+            {text}
+          </button>
+
+          {onRemove !== undefined && (
+            <RemoveButton title={book.title} list="started" onRemove={onRemove} />
           )}
-          {text}
-        </button>
+        </div>
       </div>
     </BookCard>
   )

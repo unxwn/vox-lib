@@ -152,6 +152,77 @@ body:has(.player:not([data-expanded])) [data-sonner-toaster][data-y-position='bo
   background-color: var(--surface);
 }
 
+/*
+ * The undo message (023): the sentence, «Повернути» and a × with a ring round it, as one custom
+ * toast. Sonner puts a custom toast's content in its own content box, so the row is made here:
+ * the icon and the sentence, then the two buttons, which stay together on one line where the
+ * sentence has wrapped.
+ */
+.toast--undo .toast__content {
+  flex-basis: 100%;
+}
+
+.undo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.undo__icon {
+  flex: 0 0 auto;
+}
+
+.undo__text {
+  flex: 1 1 10rem;
+  min-width: 0;
+  margin: 0;
+}
+
+/* The pending button is a grid so its label and its words share one cell. */
+.toast__button.pending-button {
+  display: inline-grid;
+}
+
+.toast__close--timed {
+  position: relative;
+}
+
+/* The ring runs round the 44px target, behind the ×. The track is the whole circle at rest;
+   the fill starts at the top and goes clockwise as the time runs out. */
+.toast__ring-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke-width: 2;
+  transform: rotate(-90deg);
+  pointer-events: none;
+}
+
+.toast__ring-track {
+  stroke: var(--border-control);
+}
+
+.toast__ring {
+  stroke: var(--badge-listen-text);
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: toast-undo-ring var(--duration-undo) var(--ease-linear) forwards;
+}
+
+.undo[data-paused='true'] .toast__ring {
+  animation-play-state: paused;
+}
+
+@keyframes toast-undo-ring {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
 /* The stack arrives where it stands, with no slide, and goes the same way, under the
    three that switch motion off (019 FR-001, the query in tokens.css and motion.ts). */
 @media (prefers-reduced-motion: reduce), (forced-colors: active), (prefers-contrast: more) {
@@ -159,6 +230,12 @@ body:has(.player:not([data-expanded])) [data-sonner-toaster][data-y-position='bo
   [data-sonner-toast] {
     transition: none;
     animation: none;
+  }
+
+  /* The timer still runs; its ring is drawn full and still (023 FR-014a). */
+  .toast__ring {
+    animation: none;
+    stroke-dashoffset: 0;
   }
 }
 
@@ -172,6 +249,14 @@ body:has(.player:not([data-expanded])) [data-sonner-toaster][data-y-position='bo
     color: ButtonText;
     background-color: ButtonFace;
     border-color: ButtonText;
+  }
+
+  .toast__ring {
+    stroke: CanvasText;
+  }
+
+  .toast__ring-track {
+    stroke: GrayText;
   }
 
   .toast__link {

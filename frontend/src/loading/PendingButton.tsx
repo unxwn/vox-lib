@@ -5,6 +5,7 @@ import {
   useState,
   type ButtonHTMLAttributes,
   type MouseEvent,
+  type ReactNode,
   type Ref,
 } from 'react'
 import { IDLE, begin, end, nextChangeAt, tick, type WaitClock, WAIT_THRESHOLD_MS } from './waiting'
@@ -18,6 +19,14 @@ type PendingButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'childre
   pendingLabel: string
   /** The label, which is also the accessible name and never changes. */
   children: string
+  /**
+   * A fuller accessible name for a button that stands among others like it, such as «Прибрати»
+   * on every card (023). It has to begin with the label, so the visible words are in it
+   * (`label-content-name-mismatch`), and it never changes either.
+   */
+  name?: string
+  /** A decorative mark before the label, drawn inside the label's own cell. */
+  icon?: ReactNode
   ref?: Ref<HTMLButtonElement>
 }
 
@@ -47,6 +56,8 @@ export function PendingButton({
   shown,
   pendingLabel,
   children,
+  name,
+  icon,
   className,
   onClick,
   ...rest
@@ -55,13 +66,16 @@ export function PendingButton({
     <button
       {...rest}
       className={className === undefined ? 'pending-button' : `${className} pending-button`}
-      aria-label={children}
+      aria-label={name ?? children}
       aria-disabled={pending || undefined}
       data-pending={shown || undefined}
       data-pending-label={pendingLabel}
       onClick={pending ? refuse : onClick}
     >
-      <span className="pending-button__label">{children}</span>
+      <span className="pending-button__label">
+        {icon}
+        {children}
+      </span>
     </button>
   )
 }

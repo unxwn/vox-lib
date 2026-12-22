@@ -55,6 +55,12 @@ export type ListeningPosition = components['schemas']['ListeningPosition']
 export type ListeningPositionEntry = components['schemas']['ListeningPositionEntry']
 export type ListeningPositionList = components['schemas']['ListeningPositionList']
 
+/**
+ * A position as the client reports it. The server's `hidden` flag is not part of a report: any
+ * report that applies clears it (023).
+ */
+export type ReportedPosition = Omit<ListeningPosition, 'hidden'>
+
 export type PositionResult =
   | { ok: true; value: ListeningPosition }
   /** 404: nothing saved, or the book is no longer listed. Both mean "nothing to continue". */
@@ -111,7 +117,7 @@ export type SaveResult =
  */
 export async function saveListeningPosition(
   slug: string,
-  position: ListeningPosition,
+  position: ReportedPosition,
   { keepalive = false }: { keepalive?: boolean } = {},
 ): Promise<SaveResult> {
   const result = await send<void>(
