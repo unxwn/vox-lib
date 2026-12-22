@@ -1042,7 +1042,7 @@ test.describe('controls', () => {
     await settle(view(page))
 
     const targets = [
-      page.locator(`${VIEW} .player__button`).first(),
+      page.locator(`${VIEW} .player__controls .player__button`).first(),
       page.locator(`${VIEW} .dock-item`).first(),
       page.locator(`${VIEW} [role="tab"]:not([aria-selected="true"])`).first(),
     ]
@@ -1064,7 +1064,7 @@ test.describe('controls', () => {
     await expect(collapse(page)).toBeVisible()
     await settle(view(page))
 
-    const button = page.locator(`${VIEW} .player__button`).first()
+    const button = page.locator(`${VIEW} .player__controls .player__button`).first()
 
     await button.hover()
     await page.mouse.down()

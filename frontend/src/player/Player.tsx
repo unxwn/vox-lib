@@ -33,6 +33,7 @@ import { useKeepClearOfToast } from '../components/useKeepClearOfToast'
 import { RevealImg } from '../loading/RevealImg'
 import { clockTime } from './timeInWords'
 import { usePlayer, useProgress, useWayBack } from './usePlayer'
+import { type Detent } from './sheetPosition'
 import { usePlayerSheet } from './usePlayerSheet'
 import { VolumeControl } from './VolumeControl'
 import { WayBackControl } from './WayBackControl'
@@ -133,7 +134,29 @@ export function Player() {
     scroller,
     active: book !== null && expanded,
     onCollapse: collapse,
+    onChange: rescueFocus,
   })
+  // `inert` only in the band, and absent, not false, elsewhere (022 contracts/ui.md section 4).
+  // `aria-hidden` with it, for the same parts: `inert` already takes them out of the tree, but
+  // a locator or a tool that does not read it would count two play buttons.
+  const listAway = sheet.inBand && sheet.detent === 'list'
+  const playerAway = sheet.inBand && sheet.detent === 'player'
+
+  // What becomes `inert` at the other resting place cannot keep focus (022 FR-015): the list
+  // button, which is reachable at both, takes it before the move, while the part is still
+  // focusable. `preventScroll`, or the focus would scroll the sheet it is about to move.
+  function rescueFocus(next: Detent) {
+    const active = document.activeElement
+    const within = (selector: string) => active?.closest(selector) != null
+
+    if (
+      next === 'list'
+        ? within('.player__controls') || within('.player__collapse')
+        : within('.player__compact')
+    ) {
+      listToggle.current?.focus({ preventScroll: true })
+    }
+  }
 
   // The × and Escape: the message goes, and focus, which was on it, goes to the
   // page's heading as it did when the book closed.
@@ -560,13 +583,56 @@ export function Player() {
                       type="button"
                       className="player__collapse"
                       aria-label="Згорнути програвач"
+                      inert={listAway}
+                      aria-hidden={listAway ? true : undefined}
                       onClick={collapse}
                     >
                       <CollapseIcon size={22} className="player__icon" />
                       <span>Згорнути</span>
                     </button>
 
-                    <div className="player__compact" />
+                    {/*
+                      The head at «Список»: what is playing, and its button, while the cover and
+                      the controls are scrolled away under it. A second play button, so it is
+                      `inert` at «Плеєр» and the controls are at «Список»: one is reachable.
+                    */}
+                    <div
+                      className="player__compact"
+                      inert={playerAway}
+                      aria-hidden={playerAway ? true : undefined}
+                    >
+                      {smallest === undefined ? (
+                        <span
+                          className="player__compact-cover player__art--placeholder"
+                          aria-hidden="true"
+                        />
+                      ) : (
+                        <img
+                          className="player__compact-cover"
+                          src={smallest.url}
+                          width={32}
+                          height={48}
+                          alt=""
+                        />
+                      )}
+                      <div className="player__compact-titles">
+                        <p className="player__compact-book" lang={book.language}>
+                          {book.title}
+                        </p>
+                        <p className="player__compact-chapter" lang={book.language}>
+                          {chapterTitle}
+                          <CompactClock />
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        className="player__button player__button--play"
+                        aria-label={playName}
+                        onClick={toggle}
+                      >
+                        {playIcon(24)}
+                      </button>
+                    </div>
 
                     <button
                       ref={listToggle}
@@ -574,6 +640,7 @@ export function Player() {
                       className="player__list-toggle"
                       aria-label="Список на весь екран"
                       aria-pressed={sheet.detent === 'list'}
+                      onClick={() => sheet.moveTo(sheet.detent === 'list' ? 'player' : 'list')}
                     >
                       {sheet.detent === 'list' ? (
                         <CollapseIcon size={22} className="player__icon" />
@@ -606,7 +673,11 @@ export function Player() {
                       />
                     )}
 
-                    <div className="player__controls">
+                    <div
+                      className="player__controls"
+                      inert={listAway}
+                      aria-hidden={listAway ? true : undefined}
+                    >
                       <div className="player__stage">
                         {/* Focusable by script only: it takes focus whenever the view opens. */}
                         <h2
@@ -730,6 +801,11 @@ export function Player() {
                       book={book}
                       current={state.chapterPosition}
                       onStart={(position) => player.start(book, position, { cause: 'chapter' })}
+                      onWorkWithList={() => {
+                        if (playerAway) {
+                          sheet.moveTo('list')
+                        }
+                      }}
                     />
                   </div>
                 </div>
@@ -825,6 +901,13 @@ function BarProgress() {
       <span className="player__progress-fill" style={{ transform: `scaleX(${share})` }} />
     </div>
   )
+}
+
+/** The compact row's clock: its own component, so only it renders each second. */
+function CompactClock() {
+  const { elapsed } = useProgress()
+
+  return <span aria-hidden="true"> · {clockTime(elapsed)}</span>
 }
 
 function BarClock() {

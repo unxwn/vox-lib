@@ -1,4 +1,12 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type Ref } from 'react'
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type FocusEvent,
+  type KeyboardEvent,
+  type Ref,
+} from 'react'
 import type { BookDetail } from '../api/catalogue'
 import { NoteIcon } from '../components/icons'
 import { HistoryTab } from '../history/HistoryTab'
@@ -32,10 +40,17 @@ export function ChaptersAndNotes({
   book,
   current,
   onStart,
+  onWorkWithList,
 }: {
   book: BookDetail
   current: number
   onStart: (position: number) => void
+  /**
+   * The listener is about to work with the list: a pointer chose a tab, or keyboard focus
+   * entered the list. The phone player takes it to «Список» (022 FR-013); anywhere else it
+   * is not given.
+   */
+  onWorkWithList?: () => void
 }) {
   const { signedIn, kept } = useBookNotes(book.slug, { refresh: false })
   const tabbed = signedIn || kept
@@ -51,12 +66,38 @@ export function ChaptersAndNotes({
   })
 
   return tabbed ? (
-    <TabbedPanel ref={panel} book={book} current={current} onStart={onStart} />
+    <TabbedPanel
+      ref={panel}
+      book={book}
+      current={current}
+      onStart={onStart}
+      onWorkWithList={onWorkWithList}
+    />
   ) : (
-    <div ref={panel} className="player__chapters" tabIndex={-1}>
+    <div
+      ref={panel}
+      className="player__chapters"
+      tabIndex={-1}
+      onFocus={(event) => workWithList(event, onWorkWithList)}
+    >
       <PlayerChapterList book={book} current={current} onStart={onStart} />
     </div>
   )
+}
+
+/**
+ * Keyboard focus that lands in the selected tab's panel or in the signed-out list is the
+ * listener starting to work with the list (022 FR-013). Only a focus the browser draws a ring
+ * for: a press on a row also focuses it, and starts the chapter, which is not that.
+ */
+function workWithList(event: FocusEvent<HTMLElement>, onWorkWithList: (() => void) | undefined) {
+  if (
+    onWorkWithList !== undefined &&
+    event.target.closest('[role="tabpanel"], .player__chapter-list') !== null &&
+    event.target.matches(':focus-visible')
+  ) {
+    onWorkWithList()
+  }
 }
 
 /**
@@ -68,11 +109,13 @@ function TabbedPanel({
   book,
   current,
   onStart,
+  onWorkWithList,
   ref,
 }: {
   book: BookDetail
   current: number
   onStart: (position: number) => void
+  onWorkWithList?: () => void
   ref: Ref<HTMLDivElement>
 }) {
   const ids = useId()
@@ -104,11 +147,25 @@ function TabbedPanel({
     }
   }
 
+  // A pointer's choice of a tab is the start of work with the list; the arrows among the tabs are not.
+  function choose(tab: Tab, event: { detail: number }) {
+    setSelected(tab)
+
+    if (openedByOf(event) === 'pointer') {
+      onWorkWithList?.()
+    }
+  }
+
   const tabId = (tab: Tab) => `${ids}-tab-${tab}`
   const panelId = (tab: Tab) => `${ids}-panel-${tab}`
 
   return (
-    <div ref={ref} className="player__chapters" tabIndex={-1}>
+    <div
+      ref={ref}
+      className="player__chapters"
+      tabIndex={-1}
+      onFocus={(event) => workWithList(event, onWorkWithList)}
+    >
       <div
         className="player-tabs"
         role="tablist"
@@ -126,7 +183,7 @@ function TabbedPanel({
           aria-selected={selected === 'chapters'}
           aria-controls={panelId('chapters')}
           tabIndex={selected === 'chapters' ? 0 : -1}
-          onClick={() => setSelected('chapters')}
+          onClick={(event) => choose('chapters', event)}
         >
           Розділи
         </button>
@@ -141,7 +198,7 @@ function TabbedPanel({
           aria-selected={selected === 'notes'}
           aria-controls={panelId('notes')}
           tabIndex={selected === 'notes' ? 0 : -1}
-          onClick={() => setSelected('notes')}
+          onClick={(event) => choose('notes', event)}
         >
           Нотатки
           {notes.length > 0 && <span className="count">{notes.length}</span>}
@@ -157,7 +214,7 @@ function TabbedPanel({
           aria-selected={selected === 'history'}
           aria-controls={panelId('history')}
           tabIndex={selected === 'history' ? 0 : -1}
-          onClick={() => setSelected('history')}
+          onClick={(event) => choose('history', event)}
         >
           {HISTORY_TEXT.tab}
         </button>

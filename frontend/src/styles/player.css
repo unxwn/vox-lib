@@ -1047,6 +1047,8 @@
     height: calc(200dvh - var(--player-sheet-peek) - var(--player-compact));
     min-height: min-content;
     padding: 0 var(--space-4);
+    /* The panel's timeline is read by the head and the cover (the decoration below). */
+    timeline-scope: --player-panel;
   }
 
   /* The head stays at the top of the screen while the sheet scrolls: «Згорнути» and the
@@ -1066,6 +1068,62 @@
   .player__head > .player__collapse {
     grid-area: 1 / 2;
     justify-self: start;
+    transition: opacity var(--duration-panel) var(--ease-state);
+  }
+
+  /* The compact row: at «Список» it is the head, opaque, with the book, the chapter and
+     the clock, and the play button. Under the list button, which stays where it is. */
+  .player__compact {
+    grid-area: 1 / 1 / 2 / -1;
+    align-self: stretch;
+    display: grid;
+    grid-template-columns: var(--player-compact-cover) minmax(0, 1fr) var(--player-play);
+    column-gap: var(--space-3);
+    align-items: center;
+    padding-inline: var(--space-4) calc(var(--space-4) + var(--target-min) + var(--space-2));
+    background-color: var(--surface-raised);
+    border-bottom: 1px solid var(--border-structural);
+    opacity: 0;
+    transition: opacity var(--duration-panel) var(--ease-state);
+  }
+
+  .player__compact-cover {
+    width: var(--player-compact-cover);
+    aspect-ratio: 2 / 3;
+    object-fit: cover;
+    border-radius: var(--radius-sm);
+  }
+
+  .player__compact-titles {
+    min-width: 0;
+  }
+
+  .player__compact-book,
+  .player__compact-chapter {
+    margin: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .player__compact-book {
+    color: var(--heading);
+    font-size: var(--text-sm);
+    font-weight: 600;
+  }
+
+  .player__compact-chapter {
+    color: var(--text-muted);
+    font-size: var(--text-xs);
+  }
+
+  .player__view[data-detent='list'] .player__compact {
+    opacity: 1;
+  }
+
+  .player__view[data-detent='list'] .player__head > .player__collapse,
+  .player__view[data-detent='list'] .player__grabber {
+    opacity: 0;
   }
 
   .player__list-toggle {
@@ -1118,10 +1176,38 @@
     padding-top: var(--space-2);
     scroll-snap-align: start;
     scroll-margin-top: var(--player-compact);
+    view-timeline: --player-panel block;
   }
 
   .player__chapters .player-tabs {
     margin-bottom: var(--space-2);
+  }
+
+  /* The list scrolls by itself only at «Список»; before it a push moves the sheet. Still
+     scrollable by script, which is how the playing chapter is brought into view. A pull at
+     its start chains to the sheet, so `auto` and not `contain`. */
+  .player__chapters > [role='tabpanel'],
+  .player__chapters > .player__chapter-list {
+    overflow-y: hidden;
+    overscroll-behavior-y: auto;
+  }
+
+  /* Room under a short list so the playing chapter can be scrolled up to the first row of
+     the few that show at «Плеєр» (022 FR-007): a list of eight rows fits its screen-tall panel
+     and would not scroll at all. A screen's worth is more than the least that lets the last
+     row reach the top, and it is below the screen and out of reach of a finger. A box and not
+     padding, which would stop the panel from shrinking to its place. Only there;
+     at «Список» the list ends where it ends. */
+  .player__view[data-detent='player'] .player__chapters > [role='tabpanel']::after,
+  .player__view[data-detent='player'] .player__chapters > .player__chapter-list::after {
+    display: block;
+    height: calc(100dvh - var(--player-compact));
+    content: '';
+  }
+
+  .player__view[data-detent='list'] .player__chapters > [role='tabpanel'],
+  .player__view[data-detent='list'] .player__chapters > .player__chapter-list {
+    overflow-y: auto;
   }
 
   /* A vertical drag on the position slider moves neither the slider nor the sheet. The
@@ -1144,6 +1230,78 @@
       color: ButtonText;
       border-color: ButtonText;
     }
+
+    .player__compact {
+      border-bottom-color: CanvasText;
+    }
+  }
+}
+
+/*
+ * The decoration that follows the sheet (022 R8): where the browser can link an
+ * animation to a scroll (Chrome 115, Safari 26), the compact row fades in, «Згорнути»
+ * fades out and the cover shrinks and fades as the panel rises from its peek at «Плеєр»
+ * to the head at «Список». Nothing depends on it: the resting place's attribute above
+ * gives the end states, with a fade at the place where this is missing. It has no
+ * duration for 019's switch to zero, so the off query stops it, as `catalogue.css`
+ * stops the arrival's still mark.
+ */
+@keyframes player-compact-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes player-collapse-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes player-art-give-way {
+  to {
+    opacity: 0;
+    scale: 0.6;
+  }
+}
+
+@supports (animation-timeline: view()) {
+  @media (max-width: 59.99em) and (min-height: 30.01em) {
+    .player__compact,
+    .player__head > .player__collapse,
+    .player__art {
+      animation-duration: auto;
+      animation-timing-function: var(--ease-linear);
+      animation-fill-mode: both;
+      animation-timeline: --player-panel;
+      animation-range: cover var(--player-sheet-peek) cover calc(100dvh - var(--player-compact));
+    }
+
+    .player__compact {
+      animation-name: player-compact-in;
+    }
+
+    .player__head > .player__collapse {
+      animation-name: player-collapse-out;
+    }
+
+    .player__art {
+      animation-name: player-art-give-way;
+      transform-origin: 50% 0;
+    }
+  }
+}
+
+/* The same query as MOTION_OFF_QUERY in frontend/src/motion/motion.ts and the off switch in tokens.css. */
+@media (prefers-reduced-motion: reduce), (forced-colors: active), (prefers-contrast: more) {
+  .player__compact,
+  .player__head > .player__collapse,
+  .player__art {
+    animation: none;
   }
 }
 

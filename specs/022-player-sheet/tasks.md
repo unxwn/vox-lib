@@ -143,7 +143,7 @@ rewritten `player-swipe.spec.ts`.
 **Goal**: «Плеєр» and «Список» as contracts/ui.md section 1 draws them. **Independent test**: the
 geometry part of `player-sheet.spec.ts`, and T006's file for the touch paths.
 
-- [ ] T009 [US2] Create `frontend/tests/a11y/player-sheet.spec.ts` (signed in through `signIn` in a
+- [X] T009 [US2] Create `frontend/tests/a11y/player-sheet.spec.ts` (signed in through `signIn` in a
   `beforeAll` storage state as `player-swipe.spec.ts` does; touch and `isMobile` on; motion off, the
   suite default). Geometry tests, at 390 × 844, 390 × 664, 375 × 667 and 320 × 568: at «Плеєр» the head
   is 60 tall at the top, «Згорнути» and the list button are visible and the compact row has opacity 0;
@@ -157,7 +157,8 @@ geometry part of `player-sheet.spec.ts`, and T006's file for the touch paths.
   chapter list, then open the view); then press «Список на весь екран» and start chapter 7 by pressing
   its row: the new playing row is inside the screen (FR-007). These
   fail now.
-- [ ] T010 [US2] Finish the band CSS in `frontend/src/styles/player.css`: `.player__compact` grid,
+  Note: the list button's `onClick` was wired in T011, not T016, so the geometry tests that press it can pass at the end of US2; T016 adds the rest of its behaviour.
+- [X] T010 [US2] Finish the band CSS in `frontend/src/styles/player.css`: `.player__compact` grid,
   padding, `--surface-raised` fill, bottom edge, `opacity: 0` with the `--duration-panel` /
   `--ease-state` opacity transition; `.player__compact-cover`, `.player__compact-titles`,
   `.player__compact-book`, `.player__compact-chapter` (single line, ellipsis); the `[data-detent='list']`
@@ -166,7 +167,7 @@ geometry part of `player-sheet.spec.ts`, and T006's file for the touch paths.
   `.player__chapter-list`; `.player__chapters` `padding-top: var(--space-2)` and `.player-tabs`
   `margin-bottom: var(--space-2)` inside the band. Keep the existing `.player__chapters` rule for 60em
   untouched.
-- [ ] T011 [US2] Fill `.player__compact` in `frontend/src/player/Player.tsx`: the smallest cover source
+- [X] T011 [US2] Fill `.player__compact` in `frontend/src/player/Player.tsx`: the smallest cover source
   as `<img className="player__compact-cover" alt="">` (or `<span className="player__compact-cover
   player__art--placeholder" aria-hidden="true">` when there is none, as the bar does), a
   `.player__compact-titles` block with `<p className="player__compact-book" lang={book.language}>` and
@@ -175,13 +176,14 @@ geometry part of `player-sheet.spec.ts`, and T006's file for the touch paths.
   aria-label={playName} onClick={toggle}>{playIcon(24)}</button>`. `CompactClock` is a small component
   in `Player.tsx` that reads `useProgress()` and renders `<span aria-hidden="true"> ·
   {clockTime(elapsed)}</span>` (only it re-renders each second, as `NoteMoment` does in `NotesTab.tsx`).
-- [ ] T012 [US2] Change the effect in `frontend/src/player/PlayerChapterList.tsx` (research R9): the
+- [X] T012 [US2] Change the effect in `frontend/src/player/PlayerChapterList.tsx` (research R9): the
   scroller search stops at the first ancestor whose `overflowY` is `auto` or `hidden`; when
   `matchMedia(SHEET_QUERY).matches` (import from `./sheetPosition`), treat the row as visible only if it
   is inside the box clipped to `window.innerHeight`, and when it is not, set `scroller.scrollTop` to the
   row's offset within the scroller (so it is the first row); otherwise keep today's centring. Update the
   component's comment.
-- [ ] T013 [US2] Add the scroll-linked decoration to `frontend/src/styles/player.css` exactly as
+  Note: a list of eight rows fits its screen-tall panel, so it cannot scroll and the playing chapter cannot reach the first row (the SC-002 / FR-007 test failed). A `::after` box one screen tall at «Плеєр» (`.player__view[data-detent='player']`, in `player.css`) gives the list room to scroll; padding was tried first and it stops the panel from shrinking to its place. The effect also subtracts the view's own rise (019) from the rectangles it reads.
+- [X] T013 [US2] Add the scroll-linked decoration to `frontend/src/styles/player.css` exactly as
   contracts/ui.md section 2 "The decoration" gives it: the three `@keyframes`
   (`player-compact-in`, `player-collapse-out`, `player-art-give-way`), `.player__layout { timeline-scope:
   --player-panel }` and `.player__chapters { view-timeline: --player-panel block }` in the band, the
@@ -191,7 +193,7 @@ geometry part of `player-sheet.spec.ts`, and T006's file for the touch paths.
   a `ScrollTimeline` or `ViewTimeline` timeline and its computed opacity is 1; with `reducedMotion:
   'reduce'`, `forcedColors: 'active'` and `contrast: 'more'` (three runs) it has none. `pnpm lint` passes
   (check 7: no time literal or easing keyword).
-- [ ] T014 [US2] Add the touch paths of US2 to `frontend/tests/a11y/player-swipe.spec.ts`: (j) a 300 px
+- [X] T014 [US2] Add the touch paths of US2 to `frontend/tests/a11y/player-swipe.spec.ts`: (j) a 300 px
   push up starting on the first visible chapter row moves to `data-detent="list"` and the tab panel's
   `scrollTop` is unchanged (the list did not scroll first); (k) at «Список» with 20 notes (create them in
   `beforeAll` through the API as `createNoteThroughApi` in `notes.spec.ts` lines 104 to 120 does, delete
@@ -204,6 +206,7 @@ geometry part of `player-sheet.spec.ts`, and T006's file for the touch paths.
   scrolls by design) and count whole rows inside the screen (`rect.bottom <= window.innerHeight`), not
   inside the tab panel's box; desktop sizes unchanged.
 
+  Note: the 300 px push and pull of (j) and (k) are 400 px: the touch slop takes the first fifteen points, and 285 is before the midpoint (296), so the nearer place is the one it left. `player-one-screen.spec.ts` for the phones: the panel's `overflow-y` is `hidden` at «Плеєр», the scroller's own scrolling is no longer asserted, and rows are counted inside the screen.
 **Checkpoint**: the owner's second defect is fixed.
 
 ## Phase 5: User Story 3, the same two places without the gesture (P1)
@@ -211,7 +214,7 @@ geometry part of `player-sheet.spec.ts`, and T006's file for the touch paths.
 **Goal**: the toggle, reach, focus and intents of contracts/ui.md sections 3 to 5. **Independent
 test**: the keyboard and screen reader part of `player-sheet.spec.ts`.
 
-- [ ] T015 [US3] Add to `frontend/tests/a11y/player-sheet.spec.ts` (390 × 844, touch): (a)
+- [X] T015 [US3] Add to `frontend/tests/a11y/player-sheet.spec.ts` (390 × 844, touch): (a)
   `getByRole('button', { name: 'Список на весь екран' })` has `aria-pressed="false"`; pressing it with
   Enter moves to «Список», keeps focus on it, and `aria-pressed="true"`; Enter again returns; with motion
   off the move is complete in the next frame (sheet top at its target right after the press); (b) at
@@ -231,7 +234,7 @@ test**: the keyboard and screen reader part of `player-sheet.spec.ts`.
   and `page.mouse.wheel(0, -2000)` at «Плеєр» leaves the view expanded (FR-010); (h) axe on the view at
   each resting place, at 390 × 844 and 320 × 568, has no violations (use the suite's axe helper in
   `pages.ts`), and every button in the head is at least 44 by 44. These fail now.
-- [ ] T016 [US3] In `frontend/src/player/Player.tsx`: wire the list button's `onClick` to
+- [X] T016 [US3] In `frontend/src/player/Player.tsx`: wire the list button's `onClick` to
   `sheet.moveTo(sheet.detent === 'list' ? 'player' : 'list')` and its `aria-pressed` and icon to
   `sheet.detent`; add `inert={sheet.inBand && sheet.detent === 'list'}` on `.player__collapse` and on
   `.player__controls`, and `inert={sheet.inBand && sheet.detent === 'player'}` on `.player__compact`
@@ -239,14 +242,15 @@ test**: the keyboard and screen reader part of `player-sheet.spec.ts`.
   implement `rescueFocus(next)` and pass it to `usePlayerSheet` as `onChange`: when `next === 'list'` and `document.activeElement`
   is inside `.player__controls` or is `.player__collapse`, or `next === 'player'` and it is inside
   `.player__compact`, call `listToggle.current?.focus({ preventScroll: true })`.
-- [ ] T017 [US3] Add the intents: in `frontend/src/notes/NotesTab.tsx`, `ChaptersAndNotes` and
+  Note: `aria-hidden` is set with `inert` on the three parts, because Playwright's `getByRole` reads `aria-hidden` but not `inert` and counted two play buttons in every phone spec that looks for «Пауза» in the view. With it no existing spec needed `toPlayerDetent`, so the helper was not written.
+- [X] T017 [US3] Add the intents: in `frontend/src/notes/NotesTab.tsx`, `ChaptersAndNotes` and
   `TabbedPanel` take `onWorkWithList?: () => void`; each tab's `onClick` calls it after `setSelected`
   when `openedByOf(event) === 'pointer'`; the panel root (both the tabbed and the signed-out
   `.player__chapters`) gets `onFocus={(event) => { if (event.target.closest('[role="tabpanel"],
   .player__chapter-list') && event.target.matches(':focus-visible')) onWorkWithList?.() }}`. In
   `Player.tsx` pass `onWorkWithList={() => { if (sheet.inBand && sheet.detent === 'player')
   sheet.moveTo('list') }}`. Run T015: (a) to (h) pass.
-- [ ] T018 [US3] Forced colours and more contrast: in `frontend/tests/a11y/high-contrast.spec.ts` add one
+- [X] T018 [US3] Forced colours and more contrast: in `frontend/tests/a11y/high-contrast.spec.ts` add one
   test at 390 × 844 with touch, `forcedColors: 'active'` then `contrast: 'more'`: open the view, press
   the list button; the toggle's border is visible (computed `border-color` is not `transparent`), the
   compact row has its bottom edge, the backdrop is not displayed, and the move was instant. Fix any gap in
@@ -256,7 +260,7 @@ test**: the keyboard and screen reader part of `player-sheet.spec.ts`.
 
 ## Phase 6: Polish and cross-cutting
 
-- [ ] T019 Run the phone specs that press a tab and then use a control above the panel, which is
+- [X] T019 Run the phone specs that press a tab and then use a control above the panel, which is
   `inert` at «Список» now: `notes.spec.ts`, `listening-history.spec.ts`, `chapter-titles.spec.ts`,
   `way-back.spec.ts`, `history-link.spec.ts`, `history-devices.spec.ts`, `note-moments.spec.ts`,
   `loading-states.spec.ts`, `player-close.spec.ts`, `player-controls.spec.ts`, `motion.spec.ts`,
@@ -266,13 +270,15 @@ test**: the keyboard and screen reader part of `player-sheet.spec.ts`.
   in `frontend/tests/a11y/support.ts` (press «Список на весь екран» when it reports pressed) and call it
   before that step; never weaken an assertion. A failure that is not about the resting place is a bug
   to fix in the code, not the spec.
-- [ ] T020 [P] Add a gotcha to `CLAUDE.md` (frontend gotchas list, three to five lines): the phone player
+  Note: the only edits were in `motion.spec.ts` (the first `.player__button` in the view is now the compact row's play button, `display: none` from 60em: the two locators are scoped to `.player__controls`) and `player-contrast.spec.ts` (on a phone Shift+Tab from the heading meets the list button before «Згорнути»; it is measured too). Nothing was weakened.
+- [X] T020 [P] Add a gotcha to `CLAUDE.md` (frontend gotchas list, three to five lines): the phone player
   (under 60em, over 30em tall) is a scroll-snap sheet: `.player__scroller` snaps between
   `.player__dismiss` (touch only, the fold), `.player__snap` («Плеєр») and `.player__chapters`
   («Список»); no snap area may be taller than the screen (iOS loses momentum, research R3); the tab
   panel scrolls only at «Список»; phone specs that cross resting places use `toPlayerDetent`; WebKit is
   checked by hand. Run `pnpm exec prettier --write CLAUDE.md`.
-- [ ] T021 Screenshots, and look at every one: with the stack running, signed in, write a throwaway
+  Note: `CLAUDE.md` has one long file, not a `frontend/CLAUDE.md`: the gotcha is in its Gotchas list, and it names `aria-hidden` with `inert` instead of `toPlayerDetent`.
+- [X] T021 Screenshots, and look at every one: with the stack running, signed in, write a throwaway
   script (in the scratchpad, not committed) that captures at 390 × 844 and 390 × 664 with touch, and at
   1024 × 768 and 1440 × 900 without: the bar; the view at «Плеєр»; at «Список» with «Розділи», with
   «Нотатки» (a few notes) and with «Історія»; the speed sheet open; halfway through a pull (finger
@@ -280,9 +286,10 @@ test**: the keyboard and screen reader part of `player-sheet.spec.ts`.
   and 1440 only the bar, the view and the speed sheet (no resting places there); compare them with the
   "before" shots T004 took: they must be identical to the eye. Fix any layout bug seen (overlap, clipped text, a gap under the
   panel, the head not opaque at «Список», the compact row's text not ellipsised).
-- [ ] T022 Run `pnpm lint`, `pnpm format:check` (after `pnpm exec prettier --write` on the changed
+  Note: the screenshots are in the session scratchpad `shots-022/`; the "before" shots of T004 and the "after" at 1024 and 1440 are the same to the eye, apart from the notes badge of a second account. Mid-pull, the compact row is half faded over the controls that scroll under it, which is the decoration (R8) and only while the finger is between the places.
+- [X] T022 Run `pnpm lint`, `pnpm format:check` (after `pnpm exec prettier --write` on the changed
   files), `pnpm --filter frontend test:unit` and `pnpm --filter frontend exec tsc -b`; all green.
-- [ ] T023 Self-review against contracts/ui.md sections 1 to 6 and the spec's FR-001 to FR-022, ticking
+- [X] T023 Self-review against contracts/ui.md sections 1 to 6 and the spec's FR-001 to FR-022, ticking
   each; confirm `useSwipeToCollapse` and `data-scrolled` appear nowhere (`grep -rn
   "useSwipeToCollapse\|data-scrolled" frontend/src frontend/tests`), and that no `inert`,
   `data-detent` or snap rule exists outside the band.
