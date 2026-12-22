@@ -132,12 +132,17 @@ export function LibraryRemovalsProvider({ children }: { children: ReactNode }) {
           ? await saveBook(slug, { savedAt: target.entry.savedAt })
           : await showStarted(slug)
 
-      // Ended while the request ran: the person signed out or somebody else signed in.
-      if (offer.current?.id !== id) {
+      // Somebody else is here now: this answer is about the person who ended.
+      if (latest.current.account !== owner) {
         return
       }
 
-      end(id)
+      // A request in flight finishes whatever became of the offer meanwhile: the server has
+      // the book back (or has not), so the page and the toggles must hear of it. A newer offer
+      // is not this one's to end.
+      if (offer.current?.id === id) {
+        end(id)
+      }
 
       if (outcome === 'done') {
         if (target.list === 'saved') {

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 import {
   INITIAL,
+  learned,
   press,
   readAnswered,
   reading,
@@ -197,5 +198,31 @@ describe('a read', () => {
 
     assert.equal(answered.confirmed, false)
     assert.equal(answered.intended, false)
+  })
+})
+
+describe('what a removal or its undo learned', () => {
+  test('is stored as known, and is not overwritten by a read that began before it', () => {
+    const asked = reading(INITIAL)
+    const started = { presses: asked.presses, sending: asked.sending }
+    const taught = learned(asked, true)
+
+    assert.equal(taught.status, 'known')
+    assert.equal(taught.confirmed, true)
+    assert.equal(taught.intended, true)
+
+    const answered = readAnswered(taught, started, false)
+
+    assert.equal(answered.confirmed, true)
+    assert.equal(answered.intended, true)
+  })
+
+  test('leaves a toggle in flight to settle by the last press, which sends the follow-up', () => {
+    const pressed = press(known(false))
+    const taught = learned(pressed.entry, false)
+    const answered = settled(taught, true, 'done')
+
+    assert.equal(answered.send, true)
+    assert.equal(answered.entry.intended, false)
   })
 })

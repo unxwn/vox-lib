@@ -11,6 +11,7 @@ import { StatePanel } from '../components/StatePanel'
 import { SignedOutPanel } from '../library/LibraryStates'
 import { ContinueListening } from '../library/ContinueListening'
 import { LibraryFrame } from '../library/LibraryFrame'
+import { insertNewestFirst } from '../library/listOrder'
 import { useRemovals, type RemovalTarget } from '../library/LibraryRemovals'
 import { RemoveButton } from '../library/RemoveButton'
 import { SectionSkeleton } from '../loading/Skeleton'
@@ -196,7 +197,8 @@ type FocusTarget =
  * A card leaves only when the server has answered (R8), and focus then goes to the «Прибрати» now
  * at the same place, else the one before it, else the section's heading, in a layout effect so it
  * is there when the card is gone. An undo from anywhere comes back as an event of the removals
- * provider and the card returns to the index it left.
+ * provider and the card returns to where the list's own order puts it (newest first, as the server
+ * returns it), so it lands right even when the page was left and opened again meanwhile.
  */
 function Sections({
   initialStarted,
@@ -212,15 +214,16 @@ function Sections({
   const savedSection = useRef<HTMLElement>(null)
   const startedHeading = useRef<HTMLHeadingElement>(null)
   const savedHeading = useRef<HTMLHeadingElement>(null)
-  // The lists as of the latest render, for the answers that land between renders.
-  const latest = useRef({ started, saved })
-  // Where each removed book stood, so an undo puts it back there.
-  const places = useRef(new Map<string, number>())
+  // The lists as last set, for the answers that land between renders: it is written together
+  // with the state, so two answers in one tick each start from the other's result.
+  const latest = useRef({ started: initialStarted, saved: initialSaved })
   const focus = useRef<FocusTarget | null>(null)
 
-  useEffect(() => {
-    latest.current = { started, saved }
-  })
+  function show(next: { started: readonly ListeningPositionEntry[]; saved: readonly SavedBook[] }) {
+    latest.current = next
+    setStarted(next.started)
+    setSaved(next.saved)
+  }
 
   useLayoutEffect(() => {
     const target = focus.current
@@ -257,8 +260,6 @@ function Sections({
     () =>
       removals.onRestored((restored) => {
         const slug = restored.entry.book.slug
-        const key = `${restored.list}:${slug}`
-        const index = places.current.get(key) ?? 0
 
         if (restored.list === 'saved') {
           if (latest.current.saved.some((item) => item.book.slug === slug)) {
@@ -266,14 +267,24 @@ function Sections({
           }
 
           focus.current = { list: 'saved', slug }
-          setSaved((current) => insertAt(current, restored.entry, index))
+          show({
+            ...latest.current,
+            saved: insertNewestFirst(latest.current.saved, restored.entry, (item) => item.savedAt),
+          })
         } else {
           if (latest.current.started.some((item) => item.book.slug === slug)) {
             return
           }
 
           focus.current = { list: 'started', slug }
-          setStarted((current) => insertAt(current, restored.entry, index))
+          show({
+            ...latest.current,
+            started: insertNewestFirst(
+              latest.current.started,
+              restored.entry,
+              (item) => item.position.updatedAt,
+            ),
+          })
         }
       }),
     [removals],
@@ -296,16 +307,20 @@ function Sections({
       return
     }
 
-    places.current.set(`${target.list}:${slug}`, index)
-
     const left = list.length - 1
 
     focus.current = { list: target.list, at: left === 0 ? 'heading' : Math.min(index, left - 1) }
 
     if (target.list === 'saved') {
-      setSaved((current) => current.filter((item) => item.book.slug !== slug))
+      show({
+        ...latest.current,
+        saved: latest.current.saved.filter((item) => item.book.slug !== slug),
+      })
     } else {
-      setStarted((current) => current.filter((item) => item.book.slug !== slug))
+      show({
+        ...latest.current,
+        started: latest.current.started.filter((item) => item.book.slug !== slug),
+      })
     }
   }
 
@@ -358,13 +373,6 @@ function Sections({
       </section>
     </div>
   )
-}
-
-/** The list with `item` put in at `index`, or last when the list is shorter than that. */
-function insertAt<T>(list: readonly T[], item: T, index: number): readonly T[] {
-  const at = Math.min(index, list.length)
-
-  return [...list.slice(0, at), item, ...list.slice(at)]
 }
 
 function Nothing({ children }: { children: string }) {

@@ -11,6 +11,7 @@ import { useSession } from '../account/useSession'
 import { readSavedBook, removeSavedBook, saveBook } from '../api/library'
 import {
   INITIAL,
+  learned,
   press,
   readAnswered,
   reading,
@@ -216,12 +217,7 @@ export function SavedBooksProvider({ children }: { children: ReactNode }) {
 
   const learn = useCallback(
     (slug: string, owner: string, saved: boolean) => {
-      change(slug, owner, (entry) => ({
-        ...entry,
-        status: 'known',
-        confirmed: saved,
-        intended: saved,
-      }))
+      change(slug, owner, (entry) => learned(entry, saved))
     },
     [change],
   )

@@ -129,6 +129,90 @@ test.describe('removing a book from the library page', () => {
     expect(await titlesIn(page, SAVED)).toEqual([third.title, second.title, first.title])
   })
 
+  test('«Повернути» after leaving the page and coming back puts the card in its own place', async ({
+    page,
+  }) => {
+    const books = await seedRemovableBooks(tag, 4)
+    const [first, second, third, fourth] = books
+
+    await saveAll(page, books)
+    await openLibrary(page)
+    expect(await titlesIn(page, SAVED)).toEqual([
+      fourth.title,
+      third.title,
+      second.title,
+      first.title,
+    ])
+
+    await removeSaved(page, second).click()
+    await expect.poll(() => titlesIn(page, SAVED)).toEqual([fourth.title, third.title, first.title])
+    await expect(page.locator(OFFER)).toHaveCount(1)
+
+    // The message outlives the page: leave, and come back to a list read afresh.
+    await navigateInSite(page, '/')
+    await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible()
+    await navigateInSite(page, '/library')
+    await expect(section(page, SAVED)).toBeVisible()
+    await expect.poll(() => titlesIn(page, SAVED)).toEqual([fourth.title, third.title, first.title])
+    await expect(page.locator(OFFER)).toHaveCount(1)
+
+    await page.locator(OFFER).getByRole('button', { name: 'Повернути' }).click()
+
+    await expect
+      .poll(() => titlesIn(page, SAVED))
+      .toEqual([fourth.title, third.title, second.title, first.title])
+  })
+
+  test('a restore still on its way finishes when another book is removed meanwhile', async ({
+    page,
+  }) => {
+    const books = await seedRemovableBooks(tag, 3)
+    const [first, second, third] = books
+    let release: () => void = () => {}
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+
+    await saveAll(page, books)
+    await openLibrary(page)
+    await removeSaved(page, second).click()
+    await expect(page.locator(OFFER)).toContainText(second.title)
+
+    // Hold the restore of the second book until the first has been removed.
+    await page.route(`**/api/account/saved-books/${second.slug}`, async (route) => {
+      if (route.request().method() === 'PUT') {
+        await gate
+      }
+
+      await route.continue()
+    })
+    await page.locator(OFFER).getByRole('button', { name: 'Повернути' }).click()
+    await expect(page.locator(OFFER).getByRole('button', { name: 'Повернути' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    )
+
+    await removeSaved(page, first).click()
+    await expect(page.locator(OFFER)).toContainText(first.title)
+    await expect.poll(() => titlesIn(page, SAVED)).toEqual([third.title])
+
+    release()
+
+    await expect.poll(() => titlesIn(page, SAVED)).toEqual([third.title, second.title])
+    await expect(
+      page.locator(TOAST).filter({ hasText: `«${second.title}» повернуто.` }),
+    ).toHaveCount(1)
+    // The one offer left is still the second removal's.
+    await expect(page.locator(OFFER)).toContainText(first.title)
+
+    // The toggle of the restored book knows it is saved, without asking the server again.
+    await navigateInSite(page, `/books/${second.slug}`)
+    await expect(page.getByRole('heading', { level: 1, name: second.title })).toBeVisible()
+    await expect(
+      page.getByRole('main').getByRole('button', { name: 'Зберегти в мою бібліотеку' }).first(),
+    ).toHaveAttribute('aria-pressed', 'true')
+  })
+
   test('removing the only saved book shows the empty state, with focus on the heading', async ({
     page,
   }) => {
