@@ -239,6 +239,144 @@ test.describe('removing a book from the library page', () => {
     ).toBeVisible()
   })
 
+  test.describe('«Продовжити слухати»', () => {
+    /** Two started books; the second is the more recent, so it comes first. */
+    async function startTwo(page: Page) {
+      const books = await seedRemovableBooks(tag, 2)
+
+      await setPosition(page.context(), books[0].slug, PLACE)
+      await setPosition(page.context(), books[1].slug, PLACE)
+
+      return books
+    }
+
+    test('removing the first leaves focus on the other «Прибрати», and the home page forgets it', async ({
+      page,
+    }) => {
+      const [older, newer] = await startTwo(page)
+
+      await openLibrary(page)
+      expect(await titlesIn(page, STARTED)).toEqual([newer.title, older.title])
+
+      await removeStarted(page, newer).click()
+
+      await expect.poll(() => titlesIn(page, STARTED)).toEqual([older.title])
+      await expect(removeStarted(page, older)).toBeFocused()
+      await expect(page.locator(OFFER)).toContainText(
+        `«${newer.title}» прибрано з „Продовжити слухати“.`,
+      )
+
+      await page.goto('/')
+      await waitForHydration(page)
+      await expect(
+        page.locator('.landing__continue').getByRole('link', { name: older.title }),
+      ).toBeVisible()
+      await expect(page.getByRole('link', { name: newer.title })).toHaveCount(0)
+      // The home page has no «Прибрати» (FR-005).
+      await expect(page.getByRole('button', { name: /^Прибрати/ })).toHaveCount(0)
+    })
+
+    test('the book page still offers «Продовжити» from the same place', async ({ page }) => {
+      const [, newer] = await startTwo(page)
+
+      await openLibrary(page)
+      await removeStarted(page, newer).click()
+      await expect(page.locator(OFFER)).toHaveCount(1)
+
+      await navigateInSite(page, `/books/${newer.slug}`)
+
+      await expect(page.getByRole('heading', { level: 1, name: newer.title })).toBeVisible()
+      await expect(
+        page
+          .getByRole('main')
+          .getByRole('button', { name: `Продовжити: 10 хвилин «${newer.title}»` })
+          .first(),
+      ).toBeVisible()
+    })
+
+    test('listening again brings it back on the next read', async ({ page }) => {
+      const [older, newer] = await startTwo(page)
+
+      await openLibrary(page)
+      await removeStarted(page, newer).click()
+      await expect.poll(() => titlesIn(page, STARTED)).toEqual([older.title])
+
+      await setPosition(page.context(), newer.slug, { ...PLACE, offsetSeconds: 700 })
+      await page.reload()
+      await waitForHydration(page)
+      await expect(section(page, STARTED).locator('.book-card')).toHaveCount(2)
+      expect(await titlesIn(page, STARTED)).toEqual([newer.title, older.title])
+    })
+
+    test('«Повернути» puts it back in its place, with focus on its «Прибрати»', async ({
+      page,
+    }) => {
+      const [older, newer] = await startTwo(page)
+
+      await openLibrary(page)
+      await removeStarted(page, newer).click()
+      await expect.poll(() => titlesIn(page, STARTED)).toEqual([older.title])
+
+      await page.locator(OFFER).getByRole('button', { name: 'Повернути' }).click()
+
+      await expect.poll(() => titlesIn(page, STARTED)).toEqual([newer.title, older.title])
+      await expect(removeStarted(page, newer)).toBeFocused()
+    })
+
+    test('a book that is started and saved stays in «Збережені»', async ({ page }) => {
+      const [both] = await seedRemovableBooks(tag, 1)
+
+      await saveAll(page, [both])
+      await setPosition(page.context(), both.slug, PLACE)
+      await openLibrary(page)
+      await removeStarted(page, both).click()
+
+      await expect(section(page, STARTED).locator('.book-card')).toHaveCount(0)
+      await expect(section(page, SAVED).locator('.book-card')).toHaveCount(1)
+    })
+
+    test('another browser of the same account no longer lists it', async ({
+      page,
+      browser,
+      context,
+    }) => {
+      const [older, newer] = await startTwo(page)
+
+      await openLibrary(page)
+      await removeStarted(page, newer).click()
+      await expect(page.locator(OFFER)).toHaveCount(1)
+
+      const other = await browser.newContext({ storageState: await context.storageState() })
+      const elsewhere = await other.newPage()
+
+      await openLibrary(elsewhere)
+      expect(await titlesIn(elsewhere, STARTED)).toEqual([older.title])
+      await other.close()
+    })
+
+    test('offline, the card stays with focus on its «Прибрати» and the error message stays', async ({
+      page,
+      context,
+    }) => {
+      const [, newer] = await startTwo(page)
+
+      await openLibrary(page)
+      await context.route('**/api/account/listening-positions/**/hidden', (route) => route.abort())
+
+      const button = removeStarted(page, newer)
+
+      await button.click()
+
+      const failure = page.locator(`${TOAST}.toast--error`)
+
+      await expect(failure).toContainText('Не вдалося прибрати книжку.')
+      await expect(section(page, STARTED).locator('.book-card')).toHaveCount(2)
+      await expect(button).toBeFocused()
+      await page.waitForTimeout(500)
+      await expect(failure).toBeVisible()
+    })
+  })
+
   test('has no critical or serious axe violation while the message shows', async ({ page }) => {
     const books = await seedRemovableBooks(tag, 3)
 
