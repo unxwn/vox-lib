@@ -85,6 +85,8 @@ export function Player() {
   const view = useRef<HTMLDivElement>(null)
   const scroller = useRef<HTMLDivElement>(null)
   const listToggle = useRef<HTMLButtonElement>(null)
+  // Ends the room kept under a scrolled list at «Список», when there is one.
+  const endRoom = useRef<(() => void) | null>(null)
   const heading = useRef<HTMLHeadingElement>(null)
   // The control that asked for the view, to get focus back when it closes, and
   // whether focus is still owed to the heading (014 R6). `focusToggle` is set
@@ -155,6 +157,15 @@ export function Player() {
         : within('.player__compact')
     ) {
       listToggle.current?.focus({ preventScroll: true })
+    }
+
+    // The list scrolled into the room under it at «Плеєр» keeps the room at «Список», or the
+    // panel's scroll would clamp to 0 and every row would jump under the finger (022 R2). Held
+    // until the next move to «Список»: back at «Плеєр» the band's own rule has the room, and
+    // taking the attribute off before that render would clamp the scroll there.
+    if (next === 'list') {
+      endRoom.current?.()
+      endRoom.current = keepRoom(scroller.current)
     }
   }
 
@@ -840,6 +851,41 @@ let closingToastId: string | number = 'book-closed'
  * «Сховати повідомлення» by the Toaster. Nothing says it a second time: the toast region is
  * the polite one, and the provider no longer announces it.
  */
+/**
+ * The list's room (the `::after` the band gives the selected panel at «Плеєр») stays while
+ * the panel is scrolled into it, at «Список» too (022 R2): without it the eight rows fit the
+ * panel and its scroll clamps to 0 mid-gesture. `data-room` holds it, and it ends when the
+ * list no longer reaches into the room, so nothing clamps, or at the next move to «Список».
+ * Returns what ends it, or null if the panel is at its start.
+ */
+function keepRoom(scroller: HTMLElement | null): (() => void) | null {
+  const panel = scroller?.querySelector<HTMLElement>(
+    ".player__chapters > [role='tabpanel']:not([hidden]), .player__chapters > .player__chapter-list",
+  )
+
+  if (!panel || panel.scrollTop <= 0) {
+    return null
+  }
+
+  const room = parseFloat(getComputedStyle(panel, '::after').height)
+
+  function onScroll() {
+    if (panel!.scrollTop <= Math.max(0, panel!.scrollHeight - room - panel!.clientHeight)) {
+      end()
+    }
+  }
+
+  function end() {
+    panel!.removeEventListener('scroll', onScroll)
+    panel!.removeAttribute('data-room')
+  }
+
+  panel.setAttribute('data-room', '')
+  panel.addEventListener('scroll', onScroll, { passive: true })
+
+  return end
+}
+
 function showClosingToast(
   outcome: { text: string; book: BookDetail; place: ListeningPosition | null },
   { onContinue, onHide }: { onContinue: () => void; onHide: (id: string | number) => void },

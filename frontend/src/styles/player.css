@@ -577,6 +577,19 @@
   user-select: none;
 }
 
+/* Wherever the view is fixed and as tall as the screen the backdrop stays on it as the
+   scroller scrolls (the frame is inside the scroller, so an absolute one would scroll away,
+   022 R4), and on the phone it travels down with the sheet when that is pulled down. It
+   takes no room in the flow. Below 30em tall the scroller does not scroll. */
+@media (min-height: 30.01em) {
+  .player__backdrop-frame {
+    position: sticky;
+    top: 0;
+    height: 100dvh;
+    margin-bottom: -100dvh;
+  }
+}
+
 .player__scroller {
   position: absolute;
   inset: 0;
@@ -1023,16 +1036,6 @@
     background-color: var(--ground);
   }
 
-  /* The cover's backdrop covers the screen whenever the sheet's top is at or above the
-     screen's top, and travels down with the sheet when it is pulled down. It takes no
-     room in the flow. */
-  .player__backdrop-frame {
-    position: sticky;
-    top: 0;
-    height: 100dvh;
-    margin-bottom: -100dvh;
-  }
-
   /*
    * The head, the cover, the controls and the panel. The layout is as tall as puts the
    * panel's top at `--player-sheet-peek` above the screen's bottom (the tabs and two
@@ -1047,8 +1050,9 @@
     height: calc(200dvh - var(--player-sheet-peek) - var(--player-compact));
     min-height: min-content;
     padding: 0 var(--space-4);
-    /* The panel's timeline is read by the head and the cover (the decoration below). */
-    timeline-scope: --player-panel;
+    /* The panel's and the snap mark's timelines are read by the head and the cover (the
+       decoration below). */
+    timeline-scope: --player-panel, --player-top;
   }
 
   /* The head stays at the top of the screen while the sheet scrolls: «Згорнути» and the
@@ -1154,6 +1158,7 @@
     scroll-snap-align: start;
     scroll-snap-stop: always;
     pointer-events: none;
+    view-timeline: --player-top block;
   }
 
   /* Placed by hand, because the snap mark is. */
@@ -1197,9 +1202,11 @@
      and would not scroll at all. A screen's worth is more than the least that lets the last
      row reach the top, and it is below the screen and out of reach of a finger. A box and not
      padding, which would stop the panel from shrinking to its place. Only there;
-     at «Список» the list ends where it ends. */
+     at «Список» the list ends where it ends, unless it was scrolled into the room and the
+     room is kept for it (`data-room`, 022 R2). */
   .player__view[data-detent='player'] .player__chapters > [role='tabpanel']::after,
-  .player__view[data-detent='player'] .player__chapters > .player__chapter-list::after {
+  .player__view[data-detent='player'] .player__chapters > .player__chapter-list::after,
+  .player__chapters > [data-room]::after {
     display: block;
     height: calc(100dvh - var(--player-compact));
     content: '';
@@ -1256,6 +1263,18 @@
   }
 }
 
+@keyframes player-compact-ground {
+  from {
+    opacity: 1;
+    background-color: transparent;
+    border-bottom-color: transparent;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
 @keyframes player-collapse-out {
   to {
     opacity: 0;
@@ -1269,20 +1288,44 @@
   }
 }
 
+/*
+ * The head's surface first, its content last (022 R3): the compact row's ground is whole
+ * after the first `--player-compact` of travel from «Плеєр», on every phone, before the
+ * transport can reach the head, and «Згорнути» goes as it comes. The row's content fades in
+ * over the last `--player-compact` before «Список», on its own opaque surface, so there is
+ * never text without a surface under it.
+ */
 @supports (animation-timeline: view()) {
   @media (max-width: 59.99em) and (min-height: 30.01em) {
     .player__compact,
+    .player__compact > *,
     .player__head > .player__collapse,
     .player__art {
       animation-duration: auto;
       animation-timing-function: var(--ease-linear);
       animation-fill-mode: both;
+    }
+
+    .player__compact,
+    .player__head > .player__collapse {
+      animation-timeline: --player-top;
+      animation-range: exit-crossing 0% exit-crossing var(--player-compact);
+    }
+
+    .player__compact > *,
+    .player__art {
       animation-timeline: --player-panel;
       animation-range: cover var(--player-sheet-peek) cover calc(100dvh - var(--player-compact));
     }
 
     .player__compact {
+      animation-name: player-compact-ground;
+    }
+
+    .player__compact > * {
       animation-name: player-compact-in;
+      animation-range: cover calc(100dvh - 2 * var(--player-compact)) cover
+        calc(100dvh - var(--player-compact));
     }
 
     .player__head > .player__collapse {
@@ -1299,6 +1342,7 @@
 /* The same query as MOTION_OFF_QUERY in frontend/src/motion/motion.ts and the off switch in tokens.css. */
 @media (prefers-reduced-motion: reduce), (forced-colors: active), (prefers-contrast: more) {
   .player__compact,
+  .player__compact > *,
   .player__head > .player__collapse,
   .player__art {
     animation: none;

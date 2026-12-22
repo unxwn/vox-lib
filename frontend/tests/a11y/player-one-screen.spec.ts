@@ -424,6 +424,28 @@ test.describe('the expanded player fits one screen, signed in', () => {
       })
     }
 
+    test('at 1024 × 500 the backdrop stays on the screen when the view scrolls to its end (022 R4)', async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 1024, height: 500 })
+      await openByToggle(page)
+
+      const frame = await page.evaluate(async () => {
+        const scroller = document.querySelector('.player__scroller') as HTMLElement
+
+        scroller.scrollTop = scroller.scrollHeight
+        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+
+        const rect = document.querySelector('.player__backdrop-frame')!.getBoundingClientRect()
+
+        return { scrolls: scroller.scrollTop, top: rect.top, bottom: rect.bottom }
+      })
+
+      expect(frame.scrolls, 'the view does scroll here').toBeGreaterThan(0)
+      expect(frame.top).toBeCloseTo(0, 0)
+      expect(frame.bottom).toBeCloseTo(500, 0)
+    })
+
     test('after the bar was folded by the keyboard, a click on its toggle draws no ring on the heading (FR-003)', async ({
       page,
     }) => {

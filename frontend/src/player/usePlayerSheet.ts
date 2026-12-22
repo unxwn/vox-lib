@@ -58,6 +58,19 @@ export function usePlayerSheet({
     () => false,
   )
   const [detent, setDetent] = useState<Detent>('player')
+  // «Плеєр» again in the render that opens the view (or brings it into the band), not in an
+  // effect after it: the controls are `inert` at «Список», and the opening's focus and
+  // scrolling run in its first commit.
+  const [inSheet, setPlacedIn] = useState(active && inBand)
+
+  if (inSheet !== (active && inBand)) {
+    setPlacedIn(active && inBand)
+
+    if (active && inBand) {
+      setDetent('player')
+    }
+  }
+
   // The latest callbacks and place, read by the listeners, so a render in the middle of a drag
   // does not tear them down.
   const collapse = useRef(onCollapse)
@@ -109,7 +122,6 @@ export function usePlayerSheet({
 
     place.element.scrollTop = place.sheetTop
     at.current = 'player'
-    setDetent('player')
     placed.current = true
 
     return () => {

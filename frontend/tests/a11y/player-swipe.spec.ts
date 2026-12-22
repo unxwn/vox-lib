@@ -499,12 +499,21 @@ test.describe('the list at «Список», and the way between the resting pla
   }) => {
     const client = await ready(page)
     const row = (await page.locator(`${REGION} .player__chapter-button`).first().boundingBox())!
+    const at = { x: row.x + 40, y: row.y + row.height / 2 }
 
-    await drag(client, { x: row.x + 40, y: row.y + row.height / 2 }, -400, {
-      steps: 30,
-      pause: 20,
-      hold: 200,
-    })
+    // Before the midpoint, finger still down: the sheet has moved and the list has not scrolled.
+    await drag(client, at, -200, { steps: 20, pause: 20, lift: false })
+    await page.waitForTimeout(100)
+    expect(await sheetTop(page)).toBeLessThan(-150)
+    expect(await panel(page).evaluate((el) => el.scrollTop)).toBe(0)
+
+    for (let step = 1; step <= 10; step += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 20))
+      await moveTo(client, at.x, at.y - 200 - (200 * step) / 10)
+    }
+
+    await new Promise((resolve) => setTimeout(resolve, 200))
+    await lift(client)
 
     await expect(view(page)).toHaveAttribute('data-detent', 'list')
     expect(await panel(page).evaluate((el) => el.scrollTop)).toBe(0)
@@ -569,5 +578,71 @@ test.describe('the list at «Список», and the way between the resting pla
     await page.waitForTimeout(600)
     expect(await isExpanded(page)).toBe(true)
     expect(await sheetTop(page)).toBeLessThan(0.5)
+  })
+
+  // Last: it leaves chapter 5 as the saved place, which the other tests of the describe do not want.
+  test('with a late chapter playing, the list stays where it was under a finger that crosses the midpoint', async ({
+    page,
+  }) => {
+    await page.goto(`/books/${BOOK}`)
+    await waitForHydration(page)
+    await expect(page.locator('.session-menu__slot[data-session="signedIn"]')).toBeAttached()
+    await page.locator('.chapters__play').nth(4).click()
+    await expect(collapseButton(page)).toBeVisible()
+    await expect.poll(() => view(page).evaluate((el) => el.getAnimations().length)).toBe(0)
+
+    const client = await page.context().newCDPSession(page)
+    const playing = page.locator(`${REGION} .player__chapter-button[aria-current="true"]`)
+    const top = () => playing.evaluate((el) => el.getBoundingClientRect().top)
+    const scrolled = () => panel(page).evaluate((el) => el.scrollTop)
+    const scrollerTop = () =>
+      page.locator(`${REGION} .player__scroller`).evaluate((el) => el.scrollTop)
+
+    await expect(playing).toBeVisible()
+
+    const before = { row: await top(), list: await scrolled(), sheet: await scrollerTop() }
+    const at = { x: 60, y: before.row + 20 }
+
+    expect(before.list, 'the playing chapter was scrolled into view').toBeGreaterThan(0)
+
+    // Past the midpoint with the finger still down.
+    await drag(client, at, -330, { steps: 33, pause: 20, lift: false })
+    await page.waitForTimeout(150)
+    await expect(view(page)).toHaveAttribute('data-detent', 'list')
+    expect(await scrolled(), 'the list has not been scrolled by the move').toBe(before.list)
+    expect(
+      Math.abs(before.row - (await top()) - ((await scrollerTop()) - before.sheet)),
+      'the playing row moves with the sheet and not further',
+    ).toBeLessThan(2)
+    await lift(client)
+
+    // Back at «Плеєр» by the button: the playing chapter is still among the rows shown.
+    await page.locator(`${REGION} .player__list-toggle`).click()
+    await settleAt(page, 'player')
+    expect(await top()).toBeGreaterThanOrEqual(0)
+    expect(await top()).toBeLessThan(844)
+
+    // At «Список» again: scrolled to its start and to its end, the list ends where it ends.
+    await page.locator(`${REGION} .player__list-toggle`).click()
+    await settleAt(page, 'list')
+
+    for (const place of ['start', 'end']) {
+      await panel(page).evaluate((el, where) => {
+        el.scrollTop = where === 'end' ? el.scrollHeight : 0
+      }, place)
+      await page.waitForTimeout(100)
+
+      // What the panel scrolls over beyond its own box and its last row: the room is a screen, a row is 48.
+      const below = await panel(page).evaluate((el) => {
+        const last = el
+          .querySelector('.player__chapter-list > li:last-child')!
+          .getBoundingClientRect()
+        const content = last.bottom - el.getBoundingClientRect().top + el.scrollTop
+
+        return el.scrollHeight - Math.max(content, el.clientHeight)
+      })
+
+      expect(below, `no screen of blank below the last row at the ${place}`).toBeLessThanOrEqual(48)
+    }
   })
 })

@@ -399,6 +399,59 @@ test.describe('the button, the reach and the intents', () => {
     expect(await detentOf(page)).toBe('list')
   })
 
+  test('a view folded at «Список» opens again at «Плеєр», with focus on the heading and the playing chapter in sight', async ({
+    page,
+  }) => {
+    await page.goto(`/books/${BOOK}`)
+    await waitForHydration(page)
+    await expect(page.locator('.session-menu__slot[data-session="signedIn"]')).toBeAttached()
+    await page.locator('.chapters__play').nth(4).click()
+    await expect(page.locator(`${REGION} button.player__collapse`)).toBeVisible()
+    await settle(page)
+    await goTo(page, 'list')
+    await page.keyboard.press('Escape')
+    await expect(page.locator(`${REGION} .player__layout`)).toHaveCount(0)
+
+    // Watched from before the second opening: the controls are never inert in any commit of it.
+    await page.evaluate(() => {
+      const seen = { inert: false }
+      const look = () => {
+        if (document.querySelector('.player__controls[inert]') !== null) {
+          seen.inert = true
+        }
+      }
+
+      ;(window as unknown as { controlsSeen: typeof seen }).controlsSeen = seen
+      new MutationObserver(look).observe(document.body, {
+        subtree: true,
+        childList: true,
+        attributes: true,
+        attributeFilter: ['inert'],
+      })
+    })
+    await page.locator('.chapters__play').nth(4).click()
+    await expect(page.locator(`${REGION} button.player__collapse`)).toBeVisible()
+    await settle(page)
+
+    await expect(page.locator(`${REGION} .player__heading`)).toBeFocused()
+    await expect(view(page)).toHaveAttribute('data-detent', 'player')
+    expect(
+      await page.evaluate(
+        () => (window as unknown as { controlsSeen: { inert: boolean } }).controlsSeen.inert,
+      ),
+    ).toBe(false)
+    expect(
+      await page
+        .locator(`${REGION} .player__chapter-button[aria-current="true"]`)
+        .evaluate((row) => {
+          const rect = row.getBoundingClientRect()
+
+          return rect.top >= 0 && rect.bottom <= window.innerHeight
+        }),
+      'the playing row is inside the screen',
+    ).toBe(true)
+  })
+
   test('Escape at «Список» folds, and the next opening is «Плеєр»; resizing leaves the band and back', async ({
     page,
   }) => {
@@ -533,12 +586,14 @@ test.describe('the decoration that follows the sheet', () => {
     isMobile: true,
   })
 
-  /** What drives the compact row's own animations: the timeline's class name, one per animation. */
-  const timelines = (page: Page) =>
+  /** What drives the animations of the compact row and of what is in it: the timeline's class name, one per animation. */
+  const timelines = (page: Page, selector = '.player__compact') =>
     page
-      .locator(`${REGION} .player__compact`)
-      .evaluate((el) =>
-        el.getAnimations().map((animation) => animation.timeline?.constructor.name ?? 'none'),
+      .locator(`${REGION} ${selector}`)
+      .evaluateAll((elements) =>
+        elements.flatMap((el) =>
+          el.getAnimations().map((animation) => animation.timeline?.constructor.name ?? 'none'),
+        ),
       )
 
   /** Open, and past the view's own rise, which is the only time-based animation on it. */
@@ -583,8 +638,92 @@ test.describe('the decoration that follows the sheet', () => {
       test.skip(kinds.length === 0, 'this browser has no scroll-linked animations')
       expect(kinds).toHaveLength(1)
       expect(['ScrollTimeline', 'ViewTimeline']).toContain(kinds[0])
+      // The row's content has its own: the cover, the titles and the play button.
+      expect(await timelines(page, '.player__compact > *')).toEqual([
+        'ViewTimeline',
+        'ViewTimeline',
+        'ViewTimeline',
+      ])
       await expect(page.locator(`${REGION} .player__compact`)).toHaveCSS('opacity', '1')
     })
+
+    for (const [width, height] of [
+      [390, 844],
+      [390, 664],
+    ]) {
+      test.describe(`${width} × ${height}`, () => {
+        test.use({ viewport: { width, height } })
+
+        test('the head has its surface before any text shows on it, at every place between', async ({
+          page,
+        }) => {
+          await openAndWait(page)
+
+          const kinds = await timelines(page)
+
+          test.skip(kinds.length === 0, 'this browser has no scroll-linked animations')
+
+          // A script holds the places between «Плеєр» and «Список» that a finger passes through.
+          const range = await view(page).evaluate((el) => {
+            const scroller = el.querySelector('.player__scroller') as HTMLElement
+            const sheet = el.querySelector('.player__sheet') as HTMLElement
+
+            scroller.style.scrollSnapType = 'none'
+
+            return { from: sheet.offsetTop, to: scroller.scrollHeight - scroller.clientHeight }
+          })
+          const travels = [
+            30,
+            60,
+            120,
+            240,
+            ...Array.from({ length: 10 }, (_, tenth) =>
+              Math.round(((range.to - range.from) * (tenth + 1)) / 10),
+            ),
+          ]
+
+          for (const travel of travels) {
+            const read = await view(page).evaluate(async (el, top) => {
+              const scroller = el.querySelector('.player__scroller') as HTMLElement
+              const compact = el.querySelector('.player__compact') as HTMLElement
+              const transport = el.querySelector('.player__transport--large') as HTMLElement
+
+              scroller.scrollTop = top
+              await new Promise((resolve) =>
+                requestAnimationFrame(() => requestAnimationFrame(resolve)),
+              )
+
+              const style = getComputedStyle(compact)
+              const ground = style.backgroundColor
+              const opacity = Number(style.opacity)
+              const alpha =
+                ground === 'transparent' ? 0 : Number(ground.split(',')[3]?.replace(')', '') ?? 1)
+
+              return {
+                // What the row's surface is worth on the screen: its colour's alpha, under the row's opacity.
+                surface: (Number.isNaN(alpha) ? 1 : alpha) * opacity,
+                transportTop: transport.getBoundingClientRect().top,
+                text:
+                  opacity *
+                  Math.max(
+                    ...[...compact.children].map((child) =>
+                      Number(getComputedStyle(child).opacity),
+                    ),
+                  ),
+              }
+            }, range.from + travel)
+
+            if (travel >= 60) {
+              expect(read.surface, `the head's surface at a travel of ${travel}`).toBe(1)
+            }
+
+            if (read.transportTop < 60 && read.text > 0) {
+              expect(read.surface, `text only over a surface at a travel of ${travel}`).toBe(1)
+            }
+          }
+        })
+      })
+    }
   })
 
   for (const [name, options] of [
@@ -603,6 +742,7 @@ test.describe('the decoration that follows the sheet', () => {
         await expect(view(page)).toHaveAttribute('data-detent', 'list')
 
         expect(await timelines(page)).toEqual([])
+        expect(await timelines(page, '.player__compact > *')).toEqual([])
         await expect(page.locator(`${REGION} .player__compact`)).toHaveCSS('opacity', '1')
       })
     })
