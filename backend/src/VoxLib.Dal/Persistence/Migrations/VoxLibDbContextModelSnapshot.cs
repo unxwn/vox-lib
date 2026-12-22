@@ -17,7 +17,7 @@ namespace VoxLib.Dal.Persistence.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.15")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -339,6 +339,10 @@ namespace VoxLib.Dal.Persistence.Migrations
                         .HasMaxLength(16)
                         .HasColumnType("character varying(16)")
                         .HasColumnName("publication_state");
+
+                    b.Property<int?>("RecommendedPlace")
+                        .HasColumnType("integer")
+                        .HasColumnName("recommended_place");
 
                     b.Property<string>("Slug")
                         .IsRequired()

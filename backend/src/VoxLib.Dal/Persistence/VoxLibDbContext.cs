@@ -120,6 +120,11 @@ public sealed class VoxLibDbContext(DbContextOptions<VoxLibDbContext> options)
                 .HasColumnName("added_to_catalogue_at")
                 .IsRequired();
 
+            // The book's place on the home page's «Радимо послухати», null when it is
+            // not recommended. No index and no constraint: sync refuses a duplicate
+            // before it writes (024 R2).
+            book.Property(b => b.RecommendedPlace).HasColumnName("recommended_place");
+
             // A slug identifies at most one book, which is what makes it safe to
             // put in an address.
             book.HasIndex(b => b.Slug).IsUnique().HasDatabaseName("ix_books_slug");

@@ -122,6 +122,9 @@ Several sessions and agents can work at once, each in its own worktree.
 - **The catalogue is seeded from `VoxLib.Dal/Seed/`.** `content.md` is the readable source of
   `books.json` (edit both); a new person goes in `authors.json` first, or sync fails. The cover
   `EmbeddedResource` glob must stay `Seed\covers\*.webp`, or the source PNGs ship in the assembly.
+  `recommendedPlace` in `books.json` (and `Радимо: N` in `content.md`) puts a book on the home
+  page's «Радимо послухати» in that order; places are unique and start at 1, or sync refuses the
+  source.
 - **`CatalogueSync` makes the database match the seed files on every Development start and every
   release.** Books and people match by slug: a book removed from the files goes to `Draft`, never
   deleted. Chapters match by position: reordering moves listeners' saved places, removing one

@@ -18,7 +18,8 @@ public sealed record BookSummaryResponse(
     IReadOnlyList<AuthorReferenceResponse> Authors,
     CoverResponse? Cover,
     int ChapterCount,
-    int TotalRunningTimeSeconds);
+    int TotalRunningTimeSeconds,
+    bool HasRecording = false);
 
 public sealed record BookDetailResponse(
     string Slug,
@@ -67,3 +68,8 @@ public sealed record AuthorDetailResponse(
 
 /// <summary>A credit on one book: who, and how they are credited.</summary>
 public sealed record AuthorReferenceResponse(string Slug, string Name, string Role);
+
+/// <summary>The home page's shelves, as specs/024-home-showcase/contracts/showcase.yaml declares them.</summary>
+public sealed record ShowcaseResponse(
+    IReadOnlyList<BookSummaryResponse> Recommended,
+    IReadOnlyList<BookSummaryResponse> NewArrivals);

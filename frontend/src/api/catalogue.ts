@@ -8,6 +8,7 @@ import type { components } from './schema'
  */
 export type BookSummary = components['schemas']['BookSummary']
 export type PagedBooks = components['schemas']['PagedBooks']
+export type Showcase = components['schemas']['Showcase']
 export type BookDetail = components['schemas']['BookDetail']
 export type Chapter = components['schemas']['Chapter']
 export type Cover = components['schemas']['Cover']
@@ -39,4 +40,9 @@ export function fetchAuthors(): Promise<ApiResult<{ items: AuthorSummary[] }>> {
 
 export function fetchAuthor(slug: string): Promise<ApiResult<AuthorDetail>> {
   return apiGet<AuthorDetail>(`/api/authors/${encodeURIComponent(slug)}`)
+}
+
+/** The home page's two shelves: the owner's recommendations and the newest arrivals (024). */
+export function fetchShowcase(): Promise<ApiResult<Showcase>> {
+  return apiGet<Showcase>('/api/showcase')
 }

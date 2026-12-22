@@ -17,6 +17,7 @@ using VoxLib.Api.Listening;
 using VoxLib.Api.Notes;
 using VoxLib.Api.OpenApi;
 using VoxLib.Api.Search;
+using VoxLib.Api.Showcase;
 using VoxLib.Api.Site;
 using VoxLib.Dal.Account;
 using VoxLib.Dal.Book;
@@ -81,6 +82,7 @@ var connectionString =
 builder.Services.AddDbContext<VoxLibDbContext>(options => options.UseNpgsql(connectionString));
 builder.Services.AddScoped<IBookRepository, BookRepository>();
 builder.Services.AddScoped<IBookCatalogue, BookCatalogue>();
+builder.Services.AddScoped<IShowcase, Showcase>();
 builder.Services.AddScoped<IAuthorRepository, AuthorRepository>();
 builder.Services.AddScoped<IAuthorCatalogue, AuthorCatalogue>();
 builder.Services.AddScoped<ICatalogueSuggestions, CatalogueSuggestions>();
@@ -521,6 +523,7 @@ app.MapGet("/health", () => Results.Ok(new { status = "ok", utc = DateTimeOffset
 
 app.MapBookEndpoints();
 app.MapAuthorEndpoints();
+app.MapShowcaseEndpoints();
 app.MapSearchEndpoints();
 app.MapAccountEndpoints();
 app.MapSessionEndpoints();

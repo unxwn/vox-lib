@@ -192,7 +192,8 @@ public sealed class CatalogueSync(VoxLibDbContext database, ILogger<CatalogueSyn
             || book.CoverKey != seed.CoverKey
             || book.Narrator != seed.Narrator
             || book.Language != seed.Language
-            || book.PublicationState != seed.PublicationState)
+            || book.PublicationState != seed.PublicationState
+            || book.RecommendedPlace != seed.RecommendedPlace)
         {
             return true;
         }
@@ -230,6 +231,7 @@ public sealed class CatalogueSync(VoxLibDbContext database, ILogger<CatalogueSyn
             Language = seed.Language,
             PublicationState = seed.PublicationState,
             AddedToCatalogue = now,
+            RecommendedPlace = seed.RecommendedPlace,
             Credits =
             [
                 .. seed.Authors.Select(credit => new BookAuthorDao
@@ -262,6 +264,11 @@ public sealed class CatalogueSync(VoxLibDbContext database, ILogger<CatalogueSyn
         book.Narrator = seed.Narrator;
         book.Language = seed.Language;
         book.PublicationState = seed.PublicationState;
+
+        // Cleared when the source drops the mark, so unrecommending is one edit
+        // (024 FR-003). AddedToCatalogue is deliberately not touched here: it is
+        // when the book first joined, kept across a withdrawal (024 FR-007).
+        book.RecommendedPlace = seed.RecommendedPlace;
 
         // Credits are keyed by (book, person), so a changed role is an update
         // and only a person no longer credited is removed.
@@ -350,6 +357,7 @@ public sealed class CatalogueSync(VoxLibDbContext database, ILogger<CatalogueSyn
         }
 
         var bookSlugs = new HashSet<string>(StringComparer.Ordinal);
+        var placeOwners = new Dictionary<int, string>();
         var keyOwners = new Dictionary<string, string>(StringComparer.Ordinal);
 
         foreach (var book in source.Books)
@@ -359,6 +367,27 @@ public sealed class CatalogueSync(VoxLibDbContext database, ILogger<CatalogueSyn
                 problems.Add(
                     $"books.json gives the slug '{book.Slug}' to more than one book. "
                         + "Book slugs must be unique.");
+            }
+
+            // A mark on a draft is allowed: a book can be marked before it is
+            // published, and nothing shows it until then (024 FR-004, FR-005).
+            if (book.RecommendedPlace is { } place)
+            {
+                if (place < 1)
+                {
+                    problems.Add(
+                        $"The book '{book.Slug}' has the recommended place {place}; "
+                            + "a place is a whole number from 1.");
+                }
+                else if (placeOwners.TryGetValue(place, out var placeOwner))
+                {
+                    problems.Add(
+                        $"The books '{placeOwner}' and '{book.Slug}' share the recommended place {place}.");
+                }
+                else
+                {
+                    placeOwners[place] = book.Slug;
+                }
             }
 
             foreach (var credit in book.Authors.Where(credit => !names.Contains(credit.Name)))

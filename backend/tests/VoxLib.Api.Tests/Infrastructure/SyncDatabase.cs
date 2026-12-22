@@ -124,7 +124,8 @@ public static class Sources
         SeedChapter[] chapters,
         string? title = null,
         PublicationState state = PublicationState.Published,
-        CreditRole role = CreditRole.Author) =>
+        CreditRole role = CreditRole.Author,
+        int? recommendedPlace = null) =>
         new(
             slug,
             title ?? $"Book {slug}",
@@ -134,7 +135,8 @@ public static class Sources
             "uk",
             state,
             [.. authors.Select(name => new SeedCredit(name, role))],
-            chapters);
+            chapters,
+            recommendedPlace);
 
     public static CatalogueSource Of(SeedAuthor[] people, params SeedBook[] books) => new(books, people);
 }

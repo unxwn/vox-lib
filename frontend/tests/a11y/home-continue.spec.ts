@@ -49,6 +49,31 @@ async function tabStopsInMain(page: Page): Promise<string[]> {
   return stops
 }
 
+/**
+ * The stops the two shelves add (024), in the order they are on the page, named as
+ * `tabStopsInMain` names them. Read from the page rather than listed, because on the
+ * dev server a browser fixture's book may be on «Нові надходження»; that Tab reaches
+ * exactly these, in this order, is what the assertions below check.
+ */
+function shelfStops(page: Page): Promise<string[]> {
+  return page.evaluate(() =>
+    [...document.querySelectorAll('.landing__shelf a, .landing__shelf button')].map(
+      (element) => element.getAttribute('aria-label') ?? element.textContent?.trim() ?? '',
+    ),
+  )
+}
+
+/**
+ * A card's badge button names what it would do, and that word changes when the card
+ * is focused (it reads the listener's place then: «Слухати» becomes «Продовжити»), so
+ * a walk by Tab and a read of the page before it disagree on the last word only.
+ */
+function withoutAction(stops: string[]): string[] {
+  return stops.map((stop) =>
+    stop.replace(/(Слухати знову|Слухати|Продовжити|Зберегти|Відтворити|Пауза)$/, ''),
+  )
+}
+
 /** The text of every live region on the page, which is what an announcement is made of. */
 function liveTexts(page: Page): Promise<(string | null)[]> {
   return page.evaluate(() =>
@@ -59,14 +84,18 @@ function liveTexts(page: Page): Promise<(string | null)[]> {
 }
 
 test.describe('signed out', () => {
-  test('the home page has no such section and the same tab stops', async ({ page }) => {
+  test('the home page has no such section and only the shelves add tab stops', async ({ page }) => {
     await page.goto('/')
     await waitForHydration(page)
     await expect(page.locator('.session-menu__slot[data-session="anonymous"]')).toBeVisible()
 
     await expect(page.getByText(HEADING)).toHaveCount(0)
     await expect(page.locator('.landing__continue')).toHaveCount(0)
-    expect(await tabStopsInMain(page)).toEqual(['Переглянути каталог', 'Про проєкт'])
+    expect(await tabStopsInMain(page)).toEqual([
+      'Переглянути каталог',
+      'Про проєкт',
+      ...(await shelfStops(page)),
+    ])
   })
 })
 
@@ -96,10 +125,14 @@ test.describe('signed in', () => {
     await expect(page.getByText(HEADING)).toHaveCount(0)
     await expect(page.locator('.landing__continue')).toHaveCount(0)
     await expect(page.getByRole('main')).not.toContainText('Ви ще не почали')
-    expect(await tabStopsInMain(page)).toEqual(['Переглянути каталог', 'Про проєкт'])
+    expect(await tabStopsInMain(page)).toEqual([
+      'Переглянути каталог',
+      'Про проєкт',
+      ...(await shelfStops(page)),
+    ])
   })
 
-  test('a book in progress adds the section after «Про проєкт», and moves nothing', async ({
+  test('a book in progress adds the section after the shelves, and moves nothing', async ({
     page,
     context,
   }) => {
@@ -124,11 +157,19 @@ test.describe('signed in', () => {
     await expect.poll(() => asked).not.toBe('')
 
     const cta = page.getByRole('link', { name: 'Переглянути каталог' })
+    // Both shelves stand above the section, so none of them may move either
+    // (024 SC-006).
     const boxes = () =>
       Promise.all(
-        [page.getByRole('heading', { level: 1 }), page.locator('.landing__lead'), cta].map(
-          (locator) => locator.boundingBox(),
-        ),
+        [
+          page.getByRole('heading', { level: 1 }),
+          page.locator('.landing__lead'),
+          cta,
+          page.getByRole('heading', { level: 2, name: 'Радимо послухати' }),
+          page.getByRole('heading', { level: 2, name: 'Нові надходження' }),
+          page.locator('.landing__shelf .book-card').first(),
+          page.locator('.landing__shelf .book-card').last(),
+        ].map((locator) => locator.boundingBox()),
       )
 
     await cta.focus()
@@ -139,9 +180,10 @@ test.describe('signed in', () => {
     release()
     await expect(page.locator('.landing__continue')).toBeVisible()
 
-    expect(await boxes(), 'the heading, the lead and the way into the catalogue stay put').toEqual(
-      before,
-    )
+    expect(
+      await boxes(),
+      'the heading, the lead, the way into the catalogue and both shelves stay put',
+    ).toEqual(before)
     await expect(cta, 'focus stays where it was').toBeFocused()
     expect(await liveTexts(page), 'no live region changed').toEqual(announced)
     await expect(
@@ -154,7 +196,7 @@ test.describe('signed in', () => {
     expect(query.get('finished')).toBe('false')
     expect(query.get('limit')).toBe('4')
 
-    // After the «Про проєкт» paragraph, as the last thing in the column.
+    // After both shelves, as the last thing in the column.
     const section = page.locator('.landing > .landing__continue')
 
     await expect(section.getByRole('heading', { level: 2, name: HEADING })).toBeVisible()
@@ -167,20 +209,28 @@ test.describe('signed in', () => {
     await expect(page.locator('.landing > :last-child')).toHaveClass(/^landing__continue\b/)
     await expect(
       page.locator('.landing__continue').locator('xpath=preceding-sibling::*[1]'),
-    ).toContainText('Про проєкт')
+    ).toHaveAccessibleName('Нові надходження')
+    await expect(
+      page.locator('.landing__continue').locator('xpath=preceding-sibling::*[1]'),
+    ).toHaveClass(/\blanding__shelf\b/)
 
     // From a fresh document: the focus above would be where Tab starts from.
     await page.reload()
     await waitForHydration(page)
     await expect(section.locator('.book-card')).toHaveCount(1)
 
-    expect(await tabStopsInMain(page)).toEqual([
-      'Переглянути каталог',
-      'Про проєкт',
-      'Уся моя бібліотека',
-      TITLE,
-      `Продовжити «${TITLE}»: ${LONG_CHAPTER.title}, 10 хвилин`,
-    ])
+    const stops = await tabStopsInMain(page)
+
+    expect(withoutAction(stops)).toEqual(
+      withoutAction([
+        'Переглянути каталог',
+        'Про проєкт',
+        ...(await shelfStops(page)),
+        'Уся моя бібліотека',
+        TITLE,
+        `Продовжити «${TITLE}»: ${LONG_CHAPTER.title}, 10 хвилин`,
+      ]),
+    )
   })
 
   test('resumes within 30 seconds of where it stopped, without leaving the page', async ({

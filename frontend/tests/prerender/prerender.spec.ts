@@ -202,6 +202,36 @@ test.describe('the documents the build emits for readers', () => {
     expect(document).not.toContain('landing__continue')
   })
 
+  test('the landing page carries both shelves as markup, with no arrival animation (024 FR-012)', () => {
+    // Read before any script runs: the shelves are the same for every visitor, so
+    // they are in the document, as the catalogue's own cards are. Counted as markup,
+    // because the hydration data repeats every title.
+    const document = readFileSync(`${build}/index.html`, 'utf8')
+
+    for (const text of ['Радимо послухати', 'Нові надходження', 'Увесь каталог']) {
+      expect(document, `${text} is in the landing page`).toContain(text)
+    }
+
+    for (const title of [
+      'Стратегія і тактика лідерства',
+      'Щоденник сотника Устима',
+      'Євген Коновалець. Ода вождизму',
+      'Людина на перехресті',
+    ]) {
+      expect(document, `${title} is on a shelf`).toContain(title)
+    }
+
+    expect(document.match(/class="landing__shelf"/g)).toHaveLength(2)
+    expect(document.match(/<li class="book-card/g)).toHaveLength(4)
+    expect(document).toContain('href="/books/stratehiia-i-taktyka-liderstva"')
+
+    // 020 FR-019: an animation also runs on a first paint, so nothing a document
+    // already holds may carry one.
+    const shelves = document.slice(document.indexOf('class="landing__shelf"'))
+
+    expect(shelves.slice(0, shelves.indexOf('</main>'))).not.toMatch(/\barrives\b/)
+  })
+
   test('the search results are not emitted, because they depend on a query', () => {
     expect(existsSync(`${build}/search/index.html`)).toBe(false)
   })

@@ -25,6 +25,12 @@ public sealed class BookDao
 
     public DateTimeOffset AddedToCatalogue { get; set; }
 
+    /// <summary>
+    /// The book's place on the home page's «Радимо послухати», 1 first, or null
+    /// when the owner has not recommended it (024 R2).
+    /// </summary>
+    public int? RecommendedPlace { get; set; }
+
     public List<BookAuthorDao> Credits { get; set; } = [];
 
     public List<ChapterDao> Chapters { get; set; } = [];

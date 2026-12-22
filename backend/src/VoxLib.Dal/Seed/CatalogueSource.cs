@@ -71,7 +71,8 @@ public sealed record SeedBook(
     string Language,
     PublicationState PublicationState,
     IReadOnlyList<SeedCredit> Authors,
-    IReadOnlyList<SeedChapter> Chapters);
+    IReadOnlyList<SeedChapter> Chapters,
+    int? RecommendedPlace = null);
 
 public sealed record SeedCredit(string Name, CreditRole Role);
 

@@ -626,7 +626,10 @@ async function transitionsRun(page: Page): Promise<string[]> {
 }
 
 async function inSiteToCatalogue(page: Page) {
-  await page.goto('/')
+  // From the about page rather than the home page: the home page's shelves (024)
+  // hold cards of their own, so a gate on the cover requests would hold the home
+  // page's `load` event, and these specs would wait for a page that never settles.
+  await page.goto('/about')
   await waitForHydration(page)
   await page.getByRole('banner').getByRole('link', { name: 'Каталог', exact: true }).click()
   await expect(page).toHaveURL(/\/books$/)
@@ -1364,8 +1367,9 @@ test.describe('motion off', () => {
           await route.fulfill({ status: 401, json: { detail: 'Не вдалося увійти з цими даними.' } })
         })
 
-        // The bar: an address that is not the catalogue's own, held at its data.
-        await page.goto('/')
+        // The bar: an address that is not the catalogue's own, held at its data. Not
+        // the home page, whose shelves (024) have covers held here, so it would never load.
+        await page.goto('/about')
         await waitForHydration(page)
         await page.getByRole('banner').getByRole('link', { name: 'Каталог', exact: true }).click()
 

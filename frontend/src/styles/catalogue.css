@@ -2011,14 +2011,18 @@
  * The home page's «Продовжити слухати» (008 ui section 6): the same column as
  * the rest of the page, after its last paragraph. It exists only for a
  * signed-in person with a book in progress, so nothing here reserves space.
+ * The two shelves of 024 are drawn the same way, by the same rules: no new
+ * visual language (024 FR-017).
  */
-.landing__continue {
+.landing__continue,
+.landing__shelf {
   margin-top: var(--space-6);
 }
 
 /* The heading and «Уся моя бібліотека» on one line, the link at its end; on a
    narrow screen the link wraps under the heading rather than squeezing it. */
-.landing__continue-head {
+.landing__continue-head,
+.landing__shelf-head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -2080,7 +2084,8 @@
   }
 }
 
-.landing__continue h2 {
+.landing__continue h2,
+.landing__shelf h2 {
   margin: 0;
   font-family: var(--font-display);
   font-size: 1.5rem;

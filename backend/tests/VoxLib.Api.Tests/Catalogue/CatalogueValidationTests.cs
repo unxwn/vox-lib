@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using VoxLib.Api.Tests.Infrastructure;
 using VoxLib.Dal.Seed;
+using VoxLib.Model.Book;
 using static VoxLib.Api.Tests.Infrastructure.Sources;
 
 namespace VoxLib.Api.Tests.Catalogue;
@@ -110,6 +111,43 @@ public class CatalogueValidationTests
         var problem = Assert.Single(refusal.Problems);
         Assert.Contains("'maria'", problem);
         Assert.Contains("position 0", problem);
+    }
+
+    [Fact]
+    public async Task Two_books_sharing_a_recommended_place_are_refused()
+    {
+        var refusal = await RefusedAsync(Of(
+            [Vovchok],
+            Entry("a", [Vovchok.Name], [Chapter(1)], recommendedPlace: 1),
+            Entry("b", [Vovchok.Name], [Chapter(1)], recommendedPlace: 1)));
+
+        Assert.Equal(
+            "The books 'a' and 'b' share the recommended place 1.",
+            Assert.Single(refusal.Problems));
+    }
+
+    [Fact]
+    public async Task A_recommended_place_below_one_is_refused()
+    {
+        var refusal = await RefusedAsync(Of(
+            [Vovchok],
+            Entry("a", [Vovchok.Name], [Chapter(1)], recommendedPlace: 0)));
+
+        Assert.Equal(
+            "The book 'a' has the recommended place 0; a place is a whole number from 1.",
+            Assert.Single(refusal.Problems));
+    }
+
+    [Fact]
+    public async Task A_place_on_a_draft_book_is_allowed()
+    {
+        await using var db = await SyncDatabase.CreateAsync();
+
+        var report = await db.SyncAsync(Of(
+            [Vovchok],
+            Entry("a", [Vovchok.Name], [Chapter(1)], state: PublicationState.Draft, recommendedPlace: 1)));
+
+        Assert.Equal(1, report.BooksAdded);
     }
 
     [Fact]
