@@ -180,8 +180,9 @@ feature. VoiceOver on iOS and TalkBack on Android, each journey recorded in that
   specifying.
 - **Home page as a showcase**: the page a visitor lands on could greet them and suggest books worth
   listening to. Check first what it already offers.
-- **Site version and changelog**: whether to show the current version somewhere and keep a public
-  changelog.
+- ~~**Site version and changelog**: whether to show the current version somewhere and keep a public
+  changelog.~~ Done in 025: «Версія X.Y · Що нового» in the footer of every page, the page at
+  `/whats-new`, entries in `frontend/src/changelog/releases.ts`.
 - ~~**Feedback button**: «suggest a feature or a book», «found a bug» and the like.~~ Done in 007:
   «Написати нам» and «Повідомити про помилку» in the footer of every page.
 - **Later**: speed and skip intervals synced across devices, offline downloads (V2), HLS (V2),

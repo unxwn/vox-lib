@@ -326,6 +326,13 @@ The catalogue goes back to that revision's content too. Accounts and listening p
 touched, and the database does not need restoring, because every schema change is compatible with
 the release before it.
 
+### The version listeners see
+
+The footer of every page shows the newest release in `frontend/src/changelog/releases.ts` and
+links to «Що нового» (`/whats-new`). A merge that adds no release deploys the same version. A
+rollback shows the older version and page, because both are in the image. The build's own identity
+is the commit sha that `/health` answers with as `revision`.
+
 ### If a release fails
 
 The `deploy` job's log ends with the release step's own lines, each starting `release:`, and a

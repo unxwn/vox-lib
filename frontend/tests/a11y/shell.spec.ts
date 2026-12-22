@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { awaitSessionMenu, PAGES_IN_SCOPE, AUTHOR, BOOK, SEARCH_TERM } from './pages'
 import { waitForHydration } from './support'
+import { CURRENT_VERSION } from '../../src/changelog/releases.ts'
 
 /**
  * The skeleton every page carries: the landmarks a screen reader moves between,
@@ -20,6 +21,7 @@ const TRAILS: ReadonlyArray<{ path: string; trail: readonly string[] }> = [
   { path: '/authors', trail: ['Головна', 'Автори'] },
   { path: `/authors/${AUTHOR}`, trail: ['Головна', 'Автори', 'Джоко Віллінк'] },
   { path: '/about', trail: ['Головна', 'Про проєкт'] },
+  { path: '/whats-new', trail: ['Головна', 'Що нового'] },
   { path: '/search', trail: ['Головна', 'Пошук'] },
   // The account screens carry none: signing in is a task rather than a place in
   // the catalogue, so there is nothing above it to climb back to.
@@ -215,8 +217,14 @@ test.describe('the footer', () => {
     const footer = page.getByRole('contentinfo')
 
     // 006 FR-039 and FR-046: the canvas's sentence, with the site's own name.
-    await expect(footer.locator('p')).toHaveText('AUDIO library, бібліотека українських аудіокниг')
+    await expect(footer.locator('.site-footer__about')).toHaveText(
+      'AUDIO library, бібліотека українських аудіокниг',
+    )
     await expect(footer.getByRole('link', { name: 'Про проєкт' })).toBeVisible()
+    // 025: the site's version, linking to «Що нового».
+    await expect(
+      footer.getByRole('link', { name: `Версія ${CURRENT_VERSION}, Що нового` }),
+    ).toHaveAttribute('href', '/whats-new')
     // 007 FR-030: the way to write to the owner, from every page.
     await expect(footer.getByRole('link', { name: 'Написати нам' })).toHaveAttribute(
       'href',

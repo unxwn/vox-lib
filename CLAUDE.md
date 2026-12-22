@@ -172,6 +172,12 @@ Several sessions and agents can work at once, each in its own worktree.
   Fill in the sections `.github/pull_request_template.md` has now; do not copy an older PR.
 - Conventional Commits: `type(scope): subject`, imperative, lowercase, no period. Types `feat` `fix`
   `refactor` `perf` `docs` `test` `build` `ci` `chore`; scopes `api`, `web`, `devcontainer`, `deps`.
+- A change a listener notices adds a release at the top of `frontend/src/changelog/releases.ts` in
+  the same PR: the next minor version (major only when the owner says so, then minor 0), the merge
+  day's date (on the last rebase, correct the date if the merge slipped and renumber if another
+  release reached `main` first), one or two plain Ukrainian sentences per
+  change for listeners, no technology. Tooling, tests, docs and dependency bumps add nothing and
+  keep the version. The footer shows the newest; `tests/unit/releases.test.ts` checks the list.
 
 ## CI and deploy
 

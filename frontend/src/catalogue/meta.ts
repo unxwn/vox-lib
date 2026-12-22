@@ -135,6 +135,17 @@ export function aboutMeta() {
   ]
 }
 
+/** The «Що нового» page's title and description (025). */
+export function whatsNewMeta() {
+  return [
+    { title: `Що нового · ${SITE_NAME}` },
+    {
+      name: 'description',
+      content: 'Що змінилося на сайті для слухачів, від найновішого.',
+    },
+  ]
+}
+
 /** The title for a page that could not be found. */
 export function notFoundMeta() {
   return [{ title: `Сторінку не знайдено · ${SITE_NAME}` }, { name: 'robots', content: 'noindex' }]

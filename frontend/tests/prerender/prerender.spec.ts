@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 import { withoutFixtures } from './catalogue-read'
+import { RELEASES, releaseDateInWords } from '../../src/changelog/releases.ts'
 
 /**
  * Assertions about what the build emitted, rather than about a running browser.
@@ -99,6 +100,7 @@ test.describe('the documents the build emits for readers', () => {
       ['the landing page', 'index.html'],
       ['the catalogue', 'books/index.html'],
       ['the about page', 'about/index.html'],
+      ["the what's new page", 'whats-new/index.html'],
     ]) {
       expect(existsSync(`${build}/${path}`), `${name} is emitted as a document`).toBe(true)
     }
@@ -107,6 +109,37 @@ test.describe('the documents the build emits for readers', () => {
     // exactly as useless to a crawler as no document at all.
     expect(readFileSync(`${build}/books/index.html`, 'utf8')).toContain('Каталог аудіокниг')
     expect(readFileSync(`${build}/index.html`, 'utf8')).toContain('бібліотека українських')
+
+    const whatsNew = textOf(readFileSync(`${build}/whats-new/index.html`, 'utf8'))
+
+    expect(whatsNew).toContain('Що нового')
+    expect(whatsNew).toContain(`Версія ${RELEASES[0].version}`)
+    expect(whatsNew).toContain(releaseDateInWords(RELEASES[0].date))
+  })
+
+  test("every emitted document carries the footer's version link (025 SC-002, FR-013)", () => {
+    function documents(directory: string): string[] {
+      return readdirSync(directory).flatMap((name) => {
+        const path = `${directory}/${name}`
+
+        if (statSync(path).isDirectory()) {
+          return documents(path)
+        }
+
+        return name === 'index.html' ? [path] : []
+      })
+    }
+
+    const found = documents(build)
+
+    expect(found.length).toBeGreaterThan(1)
+
+    for (const path of found) {
+      const document = readFileSync(path, 'utf8')
+
+      expect(document, path).toContain('href="/whats-new"')
+      expect(textOf(document), path).toContain(`Версія ${RELEASES[0].version}`)
+    }
   })
 
   test('every published book has its own document, carrying its own title', async ({ request }) => {
