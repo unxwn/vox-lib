@@ -21,7 +21,9 @@ time.
 - **API** (R5): `GET /api/showcase` answers `{ recommended: BookSummary[], newArrivals:
   BookSummary[] }`, anonymous and with no query parameters, like `/api/books`.
 - **Frontend** (R6, R7, R8): `routes/landing.tsx` gains a `loader` (not `clientLoader`), so both
-  shelves are in the prerendered `index.html` and in its `.data` file. A new `Shelf` component
+  shelves are in the prerendered `index.html` and in its `.data` file. A pure
+  `landingShelves(showcase)` decides which shelves show and which carries the link (unit-tested,
+  because no browser test can empty a built page's shelves). A new `Shelf` component
   draws a named `<section>` with the heading row of «Продовжити слухати», the existing `BookList`
   and, on the last shelf shown, the pill link «Увесь каталог». `HomeContinue` stays last. In
   development a failed read draws no shelf; in the production build it fails the build.
@@ -135,14 +137,14 @@ frontend/
 │   ├── api/catalogue.ts            # + Showcase type, fetchShowcase()
 │   ├── api/schema.d.ts             # regenerated
 │   ├── catalogue/showcase.ts       # new: loadShowcase(), the state type
-│   ├── catalogue/showcaseLink.ts   # new: pure, which shelf carries «Увесь каталог»
+│   ├── catalogue/landingShelves.ts # new: pure, which shelves show and which carries the link
 │   ├── components/Shelf.tsx        # new
 │   ├── routes/landing.tsx          # + loader, the two shelves before HomeContinue
 │   └── styles/catalogue.css        # shelf selectors join the continue section's rules
 └── tests/
     ├── a11y/home-showcase.spec.ts  # new
     ├── a11y/home-continue.spec.ts  # the section now follows the last shelf
-    ├── unit/showcaseLink.test.ts   # new: the link rule under node --test
+    ├── unit/landingShelves.test.ts # new: FR-009 and FR-011 under node --test
     └── prerender/prerender.spec.ts # + the shelves are in index.html
 
 docs/BACKLOG.md                     # strike «Home page as a showcase»

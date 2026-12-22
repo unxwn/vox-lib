@@ -48,6 +48,10 @@ No index and no constraint (research R2, R3). Migration `AddRecommendedPlace`, a
 - `Update` sets it the same way, so removing the mark clears the column;
 - `Differs` compares it, so a change to the mark alone is written and counted as an update.
 
+A book the source drops is withdrawn to `Draft` as before and keeps its `recommended_place`; nothing
+shows it while it is a draft, and when it returns the source's value is written again. Validation
+reads only the source, so a withdrawn book's old place never blocks a release.
+
 `added_to_catalogue_at` (existing) is the addition time. Set once by `NewBook`, never by `Update`.
 
 ## 3. Domain
