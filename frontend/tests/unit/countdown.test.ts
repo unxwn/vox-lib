@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { done, left, pause, resume, start } from '../../src/library/countdown.ts'
+import { done, left, pause, resume, start, wait } from '../../src/library/countdown.ts'
 
 describe('the undo message countdown', () => {
   it('a running countdown reaches zero at its total and not before', () => {
@@ -45,5 +45,24 @@ describe('the undo message countdown', () => {
     const countdown = resume(pause(start(8000, 0), 2500), 2500)
 
     assert.equal(left(countdown, 2500), 5500)
+  })
+
+  it('under a millisecond left counts as over, and a timer is asked for whole milliseconds', () => {
+    const countdown = start(8000, 0)
+
+    assert.equal(done(countdown, 7998.4), false)
+    assert.equal(wait(countdown, 7998.4), 2)
+    assert.equal(done(countdown, 7999.4), true)
+    assert.equal(wait(countdown, 0), 8000)
+    assert.equal(wait(countdown, 8000), 0)
+  })
+
+  it('a timer that fired early looks again and finds the end after waiting for what is left', () => {
+    const countdown = resume(pause(start(8000, 0), 2500.5), 3000)
+    const early = 3000 + 5497.8
+
+    assert.equal(done(countdown, early), false)
+    assert.equal(wait(countdown, early), 2)
+    assert.equal(done(countdown, early + wait(countdown, early)), true)
   })
 })

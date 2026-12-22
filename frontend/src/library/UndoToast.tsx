@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { CheckIcon, CloseIcon } from '../components/icons'
 import { PendingButton, usePendingAction } from '../loading/PendingButton'
-import { done, left, pause, resume, start, type Countdown } from './countdown'
+import { done, pause, resume, start, wait, type Countdown } from './countdown'
 
 /** How long the message stays when the token cannot be read, in milliseconds. */
 const FALLBACK_MS = 8000
@@ -106,14 +106,20 @@ export function UndoToast({ text, onUndo, onEnd }: UndoToastProps) {
       return
     }
 
-    const timer = setTimeout(
-      () => {
-        if (done(next, performance.now())) {
-          ended.current()
-        }
-      },
-      left(next, now),
-    )
+    let timer: ReturnType<typeof setTimeout>
+
+    // A timer that fires early looks again for what is left, so the message always ends.
+    const look = () => {
+      const at = performance.now()
+
+      if (done(next, at)) {
+        ended.current()
+      } else {
+        timer = setTimeout(look, wait(next, at))
+      }
+    }
+
+    timer = setTimeout(look, wait(next, now))
 
     return () => clearTimeout(timer)
   }, [paused, length])

@@ -40,7 +40,18 @@ export function resume(countdown: Countdown, now: number): Countdown {
   return countdown.runningSince === null ? { ...countdown, runningSince: now } : countdown
 }
 
-/** True once nothing is left. */
+/**
+ * True once less than a millisecond is left. A timer may fire a fraction early (a clock that is
+ * coarse, a delay a browser truncates), and a fraction is not worth another wait.
+ */
 export function done(countdown: Countdown, now: number): boolean {
-  return left(countdown, now) <= 0
+  return left(countdown, now) < 1
+}
+
+/**
+ * How long to wait before looking again: what is left, rounded up to a whole millisecond, which
+ * is all a timer can be asked for, so the look is never earlier than the end.
+ */
+export function wait(countdown: Countdown, now: number): number {
+  return Math.ceil(left(countdown, now))
 }
