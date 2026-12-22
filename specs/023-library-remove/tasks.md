@@ -134,7 +134,7 @@ any page.
 - [x] T044 Screenshots of `/library` at 1440, 1024 and 390 wide: the two sections with «Прибрати», a continue card with both buttons, the undo message showing (ring mid-way), the error message, an emptied section. Look at every one for layout faults (overlap, clipping, misalignment, a button that wraps alone) and fix them. Save them under the scratchpad, not the repository.
 - [x] T045 [P] In `docs/BACKLOG.md`: add a row «023 library remove» to the manual screen reader table pointing at `specs/023-library-remove/quickstart.md` "Manual pass"; strike the item **Remove a book from the library page itself** under "Product: next features" with «Done in 023.».
 - [x] T046 [P] If anything here deserves a gotcha (for example the own-timer toast pattern or the upsert clearing `is_hidden`), add one short entry to `frontend/CLAUDE.md` or `CLAUDE.md`, then `pnpm exec prettier --write` the file.
-- [ ] T047 Full checks once: `pnpm lint:cs && dotnet test backend/VoxLib.slnx && pnpm format:check && pnpm lint && pnpm --filter frontend test:unit && pnpm build`, then `pnpm test:a11y:built`. Record failures that are not this feature's (the known flakes in `docs/BACKLOG.md`) in the report rather than fixing them. Commit.
+- [x] T047 Full checks once: `pnpm lint:cs && dotnet test backend/VoxLib.slnx && pnpm format:check && pnpm lint && pnpm --filter frontend test:unit && pnpm build`, then `pnpm test:a11y:built`. Record failures that are not this feature's (the known flakes in `docs/BACKLOG.md`) in the report rather than fixing them. Commit.
 
 ---
 
